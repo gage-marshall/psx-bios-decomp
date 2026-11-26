@@ -135,6 +135,12 @@ These all look like optimiser (`uopt`) behaviour, and neither release's `uopt` r
   `tools/framegap.py` finds where one fits. (An earlier FRAME_GAP macro modelled this as a
   compiler quirk; a ugen branch-flip scan found no such rule.)
 - `p + 1 >= end` stays as is in the ROM; 2.10 rewrites it to `p >= end - 1` (`_circputc`).
+- Divide-by-zero checks: all 7 `break 7` sites in ROM+kernel (0x12CC, 0x28A8, 0x2A88, 0x126FC,
+  0x12738, 0x12868, 0x128A4) read `div[u]; mfhi/mflo [; use]; bnez rt; nop; break 7`, i.e. the
+  result is moved out before the check. Our toolchain emits `div[u]; bnez; nop; break 7; mflo`.
+  The check is compiler-generated, so no source form controls it. It blocks `read`, `write`
+  (otherwise identical to the ROM), `strtol`, and the doprnt/strtoul sites. A toolchain
+  candidate (repeated, cross-function), not yet patched.
 - No uopt switch changes any of this: every option was swept over all WIP files
   (`build/exp/optfn.sh`) without a single new match.
 - IDO 4.1 (MIPS 3.10) emits `or` moves and 48-byte leaf frames, so it isn't the BIOS compiler.

@@ -7,7 +7,7 @@
 Creates build/permute/<func>/ with:
   base.c       the C file preprocessed (host cpp) and stripped to the one function
   target.o     the function's splat asm assembled by GNU as (ELF; symbols/relocs by name)
-  compile.sh   native MIPS 2.10 driver -> tools/ecoff2elf.py (ELF for objdump)
+  compile.sh   BIOS toolchain driver (build/bios-native) -> tools/ecoff2elf.py (ELF for objdump)
   settings.toml
 Score 0 means the compiled function matches the ROM.
 """
@@ -71,7 +71,7 @@ def main():
     open(cs, "w").write(f"""#!/bin/sh
 set -e
 TMP=$(mktemp -t permute.XXXXXX)
-IRIX4_ROOT={ROOT}/ref/irix4-root IRIX4_TIME=0 {ROOT}/build/irix4-native/usr/lib/driver -c -EL {a.cflags} -w \\
+IRIX4_ROOT={ROOT}/ref/irix4-root IRIX4_TIME=0 IRIX4_NATIVE={ROOT}/build/bios-native {ROOT}/build/bios-native/usr/lib/driver -c -EL {a.cflags} -w \\
     -I{ROOT}/include -o "$TMP.o" "$1"
 python3 {ROOT}/tools/ecoff2elf.py "$TMP.o" "$3"
 rm -f "$TMP" "$TMP.o"
