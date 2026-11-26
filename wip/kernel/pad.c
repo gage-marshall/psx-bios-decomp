@@ -1,3 +1,9 @@
+/*
+ * WIP: replaces asm/kernel/text_13e90.s (kernel PAD + memory-card SIO driver; -signed).
+ * 23/34. Not yet written: func_000051F4 (card write steps), func_00005688 (card read steps).
+ * Statics live in the kernel BSS (0x74A0..0x75C0) and still need laying out.
+ * Near-misses: constants rematerialised per call in the ROM (func_00005000), index CSE.
+ */
 #include "common.h"
 
 /* Kernel controller (PAD) and memory card low-level driver over SIO0. */
@@ -58,7 +64,7 @@ static long D_00007508[2];          /* card: sector */
 extern long D_00007514;
 extern long D_00007520;
 static long D_00007560[2];         /* card: checksum */
-extern void A_bufs_cb_0(void), A_bufs_cb_1(void), A_bufs_cb_2(void);
+extern void A_bufs_cb_0(void), A_bufs_cb_1(void), A_bufs_cb_2(void), A_bufs_cb_3(void);
 extern void DeliverEvent(unsigned long class, long spec);
 extern void UnDeliverEvent(unsigned long class, long spec);
 extern void func_00006390(unsigned char *buf, unsigned char *st, long *chk);
@@ -603,4 +609,75 @@ int func_00005000(void)
     D_00007514 = 0;
     D_00007520 = 0;
     return func_00004D6C();
+}
+
+/* card "info" transfer, one step per SIO interrupt: 1 if done, 0 to continue, -1 on error */
+int func_00005B64(void)
+{
+    volatile struct sio *s;
+    int port, sel;
+    unsigned char c;
+
+    port = D_00007264;
+    switch (D_00007514) {
+    case 1:
+        if (port == 0)
+            sel = 0;
+        else
+            sel = 0x2000;
+        s = D_00007258;
+        s->ctrl = sel | 0x1003;
+        s->data;
+        s->data = (char)(D_00007500[port] & 0xF) + 0x81;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        D_0000755A = 1;
+        D_000074A0 = sel;
+        return 0;
+    case 2:
+        s = D_00007258;
+        s->data;
+        s->data = 'R';
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        return 0;
+    case 3:
+        s = D_00007258;
+        c = s->data;
+        s->data = 0;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        if (D_000074C0)
+            return 0;
+        if (c & 4) {
+            D_000074C0 = 0;
+            D_00007568[port] = 1;
+            D_0000751C = D_00007264;
+            A_bufs_cb_1();
+            DeliverEvent(0xF0000011, 0x8000);
+            D_00007520 = 1;
+            return -1;
+        }
+        if (c & 8) {
+            D_000074C0 = 0;
+            D_00007568[port] = 1;
+            D_0000751C = D_00007264;
+            A_bufs_cb_3();
+            DeliverEvent(0xF0000011, 0x2000);
+            D_00007520 = 1;
+            return -1;
+        }
+        return 0;
+    case 4:
+        s = D_00007258;
+        c = s->data;
+        s->data = 0;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        if (c == 0x5A)
+            return 1;
+        return -1;
+    default:
+        return -1;
+    }
 }
