@@ -23,7 +23,7 @@ from match import load_function  # noqa: E402
 # CHECK_NATIVE / CHECK_SYSROOT select another recompiled toolchain (e.g. build/irix4-native for
 # plain 2.10). The default is the build's: 2.10 with IDO 4.0.1's ugen (configure.py MIXDIR).
 NATIVE = os.path.join(ROOT, os.environ.get("CHECK_NATIVE", "build/bios-native"))
-DRIVER = os.path.join(NATIVE, "usr/lib/driver")
+DRIVER = os.environ.get("CHECK_DRIVER") or os.path.join(NATIVE, "usr/lib/driver")  # CHECK_DRIVER: any cc-like command
 SYSROOT = os.path.join(ROOT, os.environ.get("CHECK_SYSROOT", "ref/irix4-root"))
 ROM = os.path.join(ROOT, "roms/SCPH-5501.BIN")
 

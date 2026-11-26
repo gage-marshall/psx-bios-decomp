@@ -85,7 +85,7 @@ def read_symbol_addrs():
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--split", action="store_true", help="re-run splat before generating")
-    ap.add_argument("--toolchain", choices=("native", "irix4cc"), default="native",
+    ap.add_argument("--toolchain", choices=("native", "irix4cc", "news"), default="native",
                     help="native: statically recompiled 2.10 tools + IDO 4.0.1 ugen (tools/recomp); "
                          "irix4cc: the original binaries in the reference emulator")
     ap.add_argument("--builddir", default="build")
@@ -98,6 +98,12 @@ def main():
         CC_CMD = f"{env} {MIXDIR}/usr/lib/driver"
         LD_CMD = f"{env} {MIXDIR}/usr/bin/ld"
         tool_dep = " ".join(f"{MIXDIR}/{t}" for t in MIXLINKS)
+    elif a.toolchain == "news":
+        # Sony NEWS-OS 4.2.1R MIPS compilers 2.11 (emulated); 2.10's ld links
+        CC_CMD = "tools/news/cc211"
+        env += f" IRIX4_NATIVE={os.path.join(ROOT, MIXDIR)}"
+        LD_CMD = f"{env} {MIXDIR}/usr/bin/ld"
+        tool_dep = "tools/irix4cc/irix4cc.py tools/news/cc211"
     else:
         CC_CMD = f"{env} tools/irix4cc/irix4cc cc"
         LD_CMD = f"{env} tools/irix4cc/irix4cc /usr/bin/ld"
@@ -147,7 +153,8 @@ def main():
     w(f"rule asm2mips\n  command = python3 tools/asm2mips.py $in $out --syms $syms $flags\n"
       "  description = CONVERT $in\n\n")
     w(f"rule mas\n  command = {CC_CMD} -c -EL -G 0 -o $out $in\n  description = AS $in\n\n")
-    w(f"rule mcc\n  command = {CC_CMD} -c -EL {CFLAGS} $extra -Iinclude -o $out $in\n  description = CC $in\n\n")
+    cflags = "-O2 -G 0" if a.toolchain == "news" else CFLAGS
+    w(f"rule mcc\n  command = {CC_CMD} -c -EL {cflags} $extra -Iinclude -o $out $in\n  description = CC $in\n\n")
     w(f"rule externs\n  command = python3 tools/mkexterns.py $seg $out {B}/layout.json\n"
       "  description = EXTERNS $seg\n\n")
     w(f"rule mld\n  command = {LD_CMD} -N -T $text -D $data -e $entry -o $out $in\n"
@@ -205,7 +212,8 @@ def main():
                 if name in holders:
                     objs.append(holders.pop(name))
                 obj = f"{B}/obj/{name}.o"
-                w(f"build {obj}: mcc src/{name}.c | {tool_dep} cflags.yaml\n  extra = {file_cflags.get(name, '')}\n")
+                extra = file_cflags.get(name, '') or ("-unsigned" if a.toolchain == "news" else "")
+                w(f"build {obj}: mcc src/{name}.c | {tool_dep} cflags.yaml\n  extra = {extra}\n")
                 lo, hi = vram + sub_start - start, vram + sub_end - start
                 c_syms.update({k: v for k, v in symaddrs.items() if lo <= v < hi})
             else:

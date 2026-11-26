@@ -1,0 +1,5 @@
+#!/bin/sh
+# Sony NEWS-OS 4.2.1R's MIPS compilers 2.11, run in the irix4cc emulator (IRIX4_OS=newsos).
+# Needs the extracted compiler tree in ref/newsos/cc211 (see tools/news/README).
+here=$(cd "$(dirname "$0")/../.." && pwd)
+IRIX4_OS=newsos IRIX4_TIME=0 exec "$here/tools/irix4cc/irix4cc" --root "$here/ref/newsos/cc211" /usr/bin/cc2.11 "$@"

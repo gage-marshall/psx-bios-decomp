@@ -42,6 +42,11 @@ ENOTDIR, EISDIR, EINVAL, EMFILE, ENOTTY, ESPIPE = 20, 21, 22, 24, 25, 29
 O_MAP = [(0x08, os.O_APPEND), (0x100, os.O_CREAT), (0x200, os.O_TRUNC), (0x400, os.O_EXCL)]
 ACC = {0: os.O_RDONLY, 1: os.O_WRONLY, 2: os.O_RDWR}
 
+# IRIX4_OS=newsos: run Sony NEWS-OS 4.x (4.3BSD) binaries, e.g. its MIPS compilers 2.11.
+NEWSOS = os.environ.get("IRIX4_OS") == "newsos"
+if NEWSOS:
+    O_MAP = [(0x08, os.O_APPEND), (0x200, os.O_CREAT), (0x400, os.O_TRUNC), (0x800, os.O_EXCL)]
+
 
 class GuestError(Exception):
     def __init__(self, errno):
@@ -292,7 +297,8 @@ class Process:
         args = [uc.reg_read(r) for r in (UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3)]
         sp = uc.reg_read(UC_MIPS_REG_SP)
         args += [self.rd32(sp + 16 + 4 * i) for i in range(2)]
-        handler = getattr(self, f"sys_{SYSCALLS.get(num, num)}", None)
+        table = BSD_SYSCALLS if NEWSOS else SYSCALLS
+        handler = getattr(self, f"sys_{table.get(num, num)}", None)
         # Unicorn reports PC already past the syscall instruction; nothing to skip.
         if handler is None:
             self.rt.log(f"[{self.pid}] unimplemented syscall {num} args={[hex(a) for a in args[:4]]}")
@@ -552,6 +558,76 @@ class Process:
     def sys_sigprocmask(self, *_):
         return 0
 
+    # -- NEWS-OS (4.3BSD) ------------------------------------------------------
+    def _bsd_stat(self, st, buf):
+        # 4.3BSD MIPS struct stat (64 bytes)
+        self.uc.mem_write(buf, struct.pack(
+            ">hhIHhhhhhiiiiiiiiii", st.st_dev & 0x7FFF, 0, st.st_ino & 0xFFFFFFFF, st.st_mode & 0xFFFF,
+            min(st.st_nlink, 0x7FFF), 0, 0, 0, 0, min(st.st_size, 0x7FFFFFFF),
+            int(st.st_atime), 0, int(st.st_mtime), 0, int(st.st_ctime), 0, 4096,
+            (st.st_size + 511) // 512, 0))
+        return 0
+
+    def sys_bsd_stat(self, path, buf, *_):
+        try:
+            return self._bsd_stat(os.stat(self.rt.host_path(self.rdstr(path))), buf)
+        except FileNotFoundError:
+            raise GuestError(ENOENT)
+
+    sys_bsd_lstat = sys_bsd_stat
+
+    def sys_bsd_fstat(self, fd, buf, *_):
+        return self._bsd_stat(os.fstat(self.fds.host(fd)), buf)
+
+    def sys_bsd_creat(self, path, mode, *_):
+        return self.sys_open(path, 0x1 | 0x200 | 0x400, mode)
+
+    def sys_getpagesize(self, *_):
+        return PAGE
+
+    def sys_getdtablesize(self, *_):
+        return 64
+
+    def sys_bsd_fcntl(self, fd, cmd, arg, *_):
+        return self.sys_fcntl(fd, cmd, arg)
+
+    def sys_dup2(self, fd, fd2, *_):
+        h = os.dup(self.fds.host(fd))
+        if fd2 in self.fds.fds:
+            self.fds.close(fd2)
+        self.fds.fds[fd2] = h
+        return fd2
+
+    def sys_bsd_zero(self, *_):
+        return 0
+
+    def sys_gettimeofday(self, tv, *_):
+        if tv:
+            self.uc.mem_write(tv, struct.pack(">ii", self.sys_time(), 0))
+        return 0
+
+    def sys_getrusage(self, who, buf, *_):
+        if buf:
+            self.uc.mem_write(buf, b"\0" * 72)
+        return 0
+
+    def sys_writev(self, fd, iov, n, *_):
+        total = 0
+        for i in range(n):
+            base, ln = struct.unpack(">II", self.rd(iov + 8 * i, 8))
+            total += self.sys_write(fd, base, ln)
+        return total
+
+    def sys_bsd_wait(self, _pid=0, statp=0, *_):
+        # NEWS-OS: syscall 7 is wait4(pid, &status, options, rusage)
+        pid, status = self.sys_wait()
+        if statp:
+            try:
+                self.uc.mem_write(statp, struct.pack(">I", status))
+            except Exception:
+                pass
+        return pid, status
+
 
 SYSCALLS = {1: "exit", 2: "fork", 3: "read", 4: "write", 5: "open", 6: "close", 7: "wait",
             8: "creat", 10: "unlink", 11: "execv", 13: "time", 15: "chmod", 17: "brk",
@@ -559,6 +635,14 @@ SYSCALLS = {1: "exit", 2: "fork", 3: "read", 4: "write", 5: "open", 6: "close", 
             33: "access", 37: "kill", 40: "syssgi", 41: "dup", 43: "times", 47: "getgid",
             48: "signal", 50: "sysmips", 54: "ioctl", 59: "execve", 60: "umask", 62: "fcntl",
             63: "ulimit", 82: "sginap", 114: "rename", 117: "lstat"}
+
+BSD_SYSCALLS = {1: "exit", 2: "fork", 3: "read", 4: "write", 5: "open", 6: "close", 7: "bsd_wait",
+                8: "bsd_creat", 10: "unlink", 11: "execv", 15: "chmod", 17: "brk", 19: "lseek",
+                20: "getpid", 24: "getuid", 33: "access", 37: "kill", 38: "bsd_stat", 40: "bsd_lstat",
+                41: "dup", 47: "getgid", 54: "ioctl", 59: "execve", 60: "umask", 62: "bsd_fstat",
+                64: "getpagesize", 66: "vfork", 84: "bsd_wait", 89: "getdtablesize", 90: "dup2",
+                92: "bsd_fcntl", 103: "bsd_zero", 108: "bsd_zero", 109: "bsd_zero", 110: "bsd_zero",
+                112: "bsd_zero", 116: "gettimeofday", 117: "getrusage", 121: "writev", 128: "rename"}
 
 
 class Runtime:
