@@ -186,8 +186,8 @@ int func_BFC07410(void)
         v <<= 8;
         v += p[2];
         pt->lba = v;
+        pt->parent = (p[7] + p[6]) & 0xFFFF;   /* sic: should be p[6] + (p[7] << 8) */
         pt->id = id;
-        pt->parent = (p[6] + p[7]) & 0xFFFF;   /* sic: should be p[6] + (p[7] << 8) */
         len = p[0];
         id++;
         memcpy(pt->name, p + 8, len);

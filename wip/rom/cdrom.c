@@ -83,7 +83,7 @@ static unsigned char D_A00091B6, D_A00091B7, D_A00091B8;   /* first/last/current
 static long D_A00091BC;     /* unused */
 static long D_A00091C0;     /* unused */
 static long D_A00091C4, D_A00091C8, D_A00091CC;
-static struct INTRQ D_A00091D0, D_A00091E0;
+static struct INTRQ D_A00091D0[2];   /* CD, DMA */
 extern unsigned char D_A000B930[8];
 extern long D_A000B938[2];  /* auto-abort: CD, DMA */
 
@@ -155,8 +155,8 @@ int func_BFC04610(int n)
 /* EvCB table */
 int func_BFC04678(int n)
 {
-    long *p, *q;
     int cnt;
+    long *p, *q, *e;
 
     printf(D_BFC0DF20, n);
     cnt = n;
@@ -165,7 +165,8 @@ int func_BFC04678(int n)
         return 0;
     D_A0000124 = n;
     D_A0000120 = p;
-    for (q = p; q < (long *)((char *)p + cnt * 28); q = (long *)((char *)q + 28))
+    e = (long *)((char *)p + cnt * 28);
+    for (q = p; q < e; q = (long *)((char *)q + 28))
         q[1] = 0;
     return n;
 }
@@ -173,9 +174,9 @@ int func_BFC04678(int n)
 /* PCB and TCB tables */
 int func_BFC0472C(int npcb, int ntcb)
 {
-    long *pcb, *q;
-    struct TCBS *tcb, *t;
     int cpcb, ctcb;
+    long *pcb, *q;
+    struct TCBS *tcb, *t, *te;
 
     printf(D_BFC0DF40, ntcb);
     cpcb = npcb;
@@ -188,7 +189,8 @@ int func_BFC0472C(int npcb, int ntcb)
         return 0;
     for (q = pcb; q < pcb + cpcb; q++)
         *q = 0;
-    for (t = tcb; t < tcb + ctcb; t++)
+    te = tcb + ctcb;
+    for (t = tcb; t < te; t++)
         t->status = 0x1000;
     tcb->status = 0x4000;
     *pcb = (long)tcb;
@@ -201,12 +203,12 @@ void EnqueueCdIntr(void)
 {
     struct INTRQ *q;
 
-    q = &D_A00091D0;
+    q = D_A00091D0;
     q->next = NULL;
     q->func2 = (int (*)())CdromIoIrqFunc2;
     q->func1 = CdromIoIrqFunc1;
     C_SysEnqIntRP(0, q);
-    q = &D_A00091E0;
+    q++;
     q->next = NULL;
     q->func2 = (int (*)())CdromDmaIrqFunc2;
     q->func1 = CdromDmaIrqFunc1;
@@ -217,9 +219,9 @@ void DequeueCdIntr(void)
 {
     struct INTRQ *q;
 
-    q = &D_A00091D0;
+    q = D_A00091D0;
     C_SysDeqIntRP(0, q);
-    q = &D_A00091E0;
+    q++;
     C_SysDeqIntRP(0, q);
 }
 
