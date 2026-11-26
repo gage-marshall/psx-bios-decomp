@@ -230,7 +230,8 @@ int CdInitSubFunc(void)
     D_A000B938[1] = 1;
     D_A000B938[0] = 1;
     *DMA_DPCR = 0x9099;
-    v = (*DMA_DICR & 0xFFFFFF) | 0x88000000;
+    v = *DMA_DICR & 0xFFFFFF;
+    v |= 0x88000000;
     *DMA_DICR = v;
     D_A0009158 = 0xFFFF;
     D_A0009154 = 0xCCC;
@@ -269,22 +270,24 @@ int CdAsyncSeekL(unsigned char *msf)
     case 0xEB:
         if (D_A000915C == 0)
             return 0;
+        break;
     case 0xFFFF:
-        if (((st = *CD_INDEX) & 0x10) != 0x10)
-            return 0;
-        func_BFC064D8();
-        if (D_A0009154 == 0xE6 || D_A0009154 == 0xEB)
-            D_A0009158 = D_A0009154;
-        *CD_INDEX = 0;
-        *CD_REG2 = msf[0];
-        *CD_REG2 = msf[1];
-        *CD_REG2 = msf[2];
-        *CD_REG1 = 2;           /* Setloc */
-        D_A0009154 = 0xF2;
-        return 1;
+        break;
     default:
         return 0;
     }
+    if (((st = *CD_INDEX) & 0x10) != 0x10)
+        return 0;
+    func_BFC064D8();
+    if (D_A0009154 == 0xE6 || D_A0009154 == 0xEB)
+        D_A0009158 = D_A0009154;
+    *CD_INDEX = 0;
+    *CD_REG2 = msf[0];
+    *CD_REG2 = msf[1];
+    *CD_REG2 = msf[2];
+    *CD_REG1 = 2;       /* Setloc */
+    D_A0009154 = 0xF2;
+    return 1;
 }
 
 int CdAsyncGetStatus(unsigned char *status)
@@ -345,8 +348,10 @@ int CdAsyncSetMode(int mode)
 
 int CdromIoIrqFunc1(void)
 {
+    int unused[7];
     volatile int i;
-    unsigned char st, irq, bits;
+    int st;
+    unsigned char irq, bits;
 
     if (!(I_REG[1] & 4))
         return 0;
@@ -358,13 +363,13 @@ int CdromIoIrqFunc1(void)
         *CD_INDEX = 1;
         *CD_REG3 = 7;
         for (i = 0; i < 4; i++)
-            *(int *)0 = i;
+            *(volatile int *)0 = i;
     }
     if ((bits = st & 0x18) != 0) {
         *CD_INDEX = 1;
         *CD_REG3 = bits;
         for (i = 0; i < 4; i++)
-            *(int *)0 = i;
+            *(volatile int *)0 = i;
     }
     switch (irq) {
     case 1:
@@ -383,10 +388,12 @@ int CdromIoIrqFunc1(void)
         func_BFC057B0();
         return 1;
     }
-    if (bits)
+    if (bits == 0)
         return 1;
+    /* unhandled interrupt bits: reported only in a debug build */
     return 1;
 }
+
 
 int CdromDmaIrqFunc1(void)
 {
@@ -437,12 +444,13 @@ void func_BFC050FC(void)
 
 void func_BFC05120(void)
 {
+    int unused;
     volatile int i;
 
     *CD_INDEX = 1;
     *CD_REG3 = 0x1F;
     for (i = 0; i < 4; i++)
-        *(int *)0 = i;
+        *(volatile int *)0 = i;
 }
 
 /* INT3: command acknowledged */
@@ -611,8 +619,8 @@ void func_BFC057B0(void)
     D_A00091C8 = 1;
     D_A0009158 = 0xFFFF;
     *CD_INDEX = 0;
-    *CD_REG1 = 0x0A;            /* Init */
     D_A0009154 = 0xDDD;
+    *CD_REG1 = 0x0A;            /* Init */
 }
 
 /* INT1: data ready */
