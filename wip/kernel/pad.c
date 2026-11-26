@@ -72,14 +72,14 @@ extern void func_00006380(void);
 extern void A_bufs_cb_0(void), A_bufs_cb_1(void), A_bufs_cb_2(void), A_bufs_cb_3(void);
 extern void DeliverEvent(unsigned long class, long spec);
 extern void UnDeliverEvent(unsigned long class, long spec);
-extern void func_00006390(unsigned char *buf, unsigned char *st, long *chk);
+extern void func_00006390(unsigned char *buf, volatile unsigned char *st, long *chk);
 extern long D_0000751C;             /* card: current port */
 static int (*D_00007528[2])();      /* card: transfer state function */
 static struct INTRQ D_00007540;
 static unsigned char *D_00007550[2];    /* card: buffer */
 extern unsigned char D_0000755A;
 extern volatile unsigned char D_00007264;
-static unsigned char D_00007568[2]; /* card: status (1 idle, 2 read, 4 write, 8 info) */
+static volatile unsigned char D_00007568[2]; /* (updated by the SIO interrupt) card: status (1 idle, 2 read, 4 write, 8 info) */
 static long D_0000756C;
 static unsigned char D_00007570[34];    /* pad 1 reply */
 static unsigned char D_00007598[34];    /* pad 2 reply */
@@ -394,7 +394,7 @@ long _card_chan(void)
 
 int _card_read(int chan, int sector, unsigned char *buf)
 {
-    unsigned char *st;
+    volatile unsigned char *st;
     int port;
 
     port = chan / 16;
@@ -413,7 +413,7 @@ int _card_read(int chan, int sector, unsigned char *buf)
 
 int _card_write(int chan, int sector, unsigned char *buf)
 {
-    unsigned char *st;
+    volatile unsigned char *st;
     int port;
 
     port = chan / 16;
@@ -432,7 +432,7 @@ int _card_write(int chan, int sector, unsigned char *buf)
 
 int _card_info_subfunc(int chan)
 {
-    unsigned char *st;
+    volatile unsigned char *st;
     int port;
 
     port = chan / 16;
