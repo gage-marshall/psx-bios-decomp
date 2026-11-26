@@ -201,6 +201,24 @@ Other candidates from the scan (pattern effect only, not yet regression-tested):
 (dead copy kept); uoptloc 0x41B2D0 / 0x41B870 (constant test), 0x419A58 (`p + 1`), 0x41B128
 (one-pass loop), 0x41FEDC (same as 0x41EA68 but loses 7 functions).
 
+## Second rule: propagated constants aren't cleaned up (2026-11-26)
+Regression tests of the cruder patches (on top of the stride fix, 225 matches):
+uoptkill 0x40B860 / 0x40CDF4 -> 1 lose 85 (calls don't kill everything in the ROM);
+0x40C09C / 0x40D3A4 -> 1 lose 5; uoptloc 0x41B2D0 -> 1 loses 10, 0x41B870 loses 38. None gains.
+What the losses show:
+- The dead-copy patches keep every variable copy, including ones loaded from memory (`f` in
+  `nextfile`, `s` in `func_000043E8`); the ROM only keeps variables assigned a constant or an
+  address (`q = &D_A00091D0` in `DequeueCdIntr`).
+- The constant-test patch stops all folding, including address-constant loop tests the ROM does
+  fold (`f < &D_8648[16]` in `func_00003060`); the ROM only leaves tests on a constant that copy
+  propagation put in a variable (`i = 0x100000` in `gpu_sync`, loaded into a register but the
+  branch not folded).
+Rule: **the BIOS uopt propagates constants into a variable's uses, but doesn't then fold branches
+on them or delete the now-dead assignment.** Constants written directly are folded normally.
+The decision is spread across helpers (0x40D3A4 walks a list and asks 0x40C09C / 0x40BFB8 about
+each entry after an opcode-class test), so the next place to look is uoptcopy.p (0x4247F4-0x429904):
+scan its functions with the t_dead / t_const tests, then regression-test the hits.
+
 ## Hand-written asm (leave as asm)
 - `addi`/`addiu` mixed oddly, use of `$sp` as data, `mtc0`/`rfe`/`syscall`, or register
   save/restore sequences (`setjmp`) all mean hand-written assembly.
