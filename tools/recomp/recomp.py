@@ -13,6 +13,7 @@ native implementation (runtime.c). Control flow model:
     it upward. That makes longjmp, tail jumps and computed jumps work without
     special cases, because all guest state lives in emulated registers/memory.
 """
+import re
 import argparse
 import os
 import struct
@@ -180,6 +181,7 @@ class Emitter:
             "neg": lambda: self.W(rd, f"0u - {rt}"),
             "and": lambda: self.W(rd, f"{rs} & {rt}"),
             "or": lambda: self.W(rd, f"{rs} | {rt}"),
+            "move": lambda: self.W(rd, f"{rs} | {rt}"),     # rabbitizer's name for or rd, rs, $zero
             "xor": lambda: self.W(rd, f"{rs} ^ {rt}"),
             "nor": lambda: self.W(rd, f"~({rs} | {rt})"),
             "not": lambda: self.W(rd, f"~{rs}"),
@@ -243,6 +245,18 @@ class Emitter:
             "c.lt.s": f"fcc = getf({fs}) < getf({ft});", "c.lt.d": f"fcc = getd({fs}) < getd({ft});",
             "c.le.s": f"fcc = getf({fs}) <= getf({ft});", "c.le.d": f"fcc = getd({fs}) <= getd({ft});",
         }
+        m = re.match(r"c\.(\w+)\.([sd])$", op)
+        if m and op not in fp:
+            cond, t = m.groups()
+            g = "getf" if t == "s" else "getd"
+            a, b = f"{g}({fs})", f"{g}({ft})"
+            un = f"({a} != {a} || {b} != {b})"
+            rel = {"f": "0", "un": un, "eq": f"{a} == {b}", "ueq": f"({un} || {a} == {b})",
+                   "olt": f"{a} < {b}", "ult": f"({un} || {a} < {b})", "ole": f"{a} <= {b}",
+                   "ule": f"({un} || {a} <= {b})", "sf": "0", "ngle": un, "seq": f"{a} == {b}",
+                   "ngl": f"({un} || {a} == {b})", "lt": f"{a} < {b}", "nge": f"({un} || {a} < {b})",
+                   "le": f"{a} <= {b}", "ngt": f"({un} || {a} <= {b})"}[cond]
+            return f"fcc = {rel};"
         if op in fp:
             return fp[op]
         raise SystemExit(f"unhandled instruction {op} ({w:08x}) at {a:#x}")

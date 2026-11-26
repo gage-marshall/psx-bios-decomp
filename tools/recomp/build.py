@@ -14,7 +14,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TOOLS = ["/lib/cpp", "/usr/lib/driver", "/usr/lib/acpp", "/usr/lib/accom", "/usr/lib/uopt",
+TOOLS = ["/lib/cpp", "/usr/lib/driver", "/usr/lib/acpp", "/usr/lib/accom", "/usr/lib/ccom", "/usr/lib/uopt",
          "/usr/lib/ugen", "/usr/lib/as0", "/usr/lib/as1", "/usr/bin/ld"]
 CC = os.environ.get("CC", "cc")
 CFLAGS = os.environ.get("CFLAGS", "-O1").split() + ["-w", "-std=gnu11", f"-I{HERE}"]
