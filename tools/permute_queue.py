@@ -15,7 +15,7 @@ import sys
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BASE = "-O2 -G 0 -Wo,-do_opt_saved_regs"
+BASE = "-O2 -G 0"
 
 
 def main():

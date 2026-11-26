@@ -7,7 +7,7 @@
 Creates build/permute/<func>/ with:
   base.c       the C file preprocessed (host cpp) and stripped to the one function
   target.o     the function's splat asm assembled by GNU as (ELF; symbols/relocs by name)
-  compile.sh   BIOS toolchain driver (build/bios-native) -> tools/ecoff2elf.py (ELF for objdump)
+  compile.sh   the BIOS compiler, NEWS-OS 2.11 (tools/news/cc211) -> tools/ecoff2elf.py (ELF for objdump)
   settings.toml
 Score 0 means the compiled function matches the ROM.
 """
@@ -44,7 +44,7 @@ def main():
     ap.add_argument("c_file")
     ap.add_argument("asm_file")
     ap.add_argument("func")
-    ap.add_argument("--cflags", default="-O2 -G 0 -Wo,-do_opt_saved_regs")
+    ap.add_argument("--cflags", default="-O2 -G 0 -signed")
     ap.add_argument("--run", action="store_true")
     ap.add_argument("permuter_args", nargs=argparse.REMAINDER)
     a = ap.parse_args()
@@ -71,8 +71,7 @@ def main():
     open(cs, "w").write(f"""#!/bin/sh
 set -e
 TMP=$(mktemp -t permute.XXXXXX)
-IRIX4_ROOT={ROOT}/ref/irix4-root IRIX4_TIME=0 IRIX4_NATIVE={ROOT}/build/bios-native {ROOT}/build/bios-native/usr/lib/driver -c -EL {a.cflags} -w \\
-    -I{ROOT}/include -o "$TMP.o" "$1"
+{ROOT}/tools/news/cc211 -c -EL {a.cflags} -w -I{ROOT}/include -o "$TMP.o" "$1"
 python3 {ROOT}/tools/ecoff2elf.py "$TMP.o" "$3"
 rm -f "$TMP" "$TMP.o"
 """)
