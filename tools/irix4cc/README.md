@@ -62,6 +62,5 @@ hook records where execution stopped, because PC isn't reliable after an exit.
   for each segment reproduce the ROM's SHA1 (about 6 s on 8 cores).
 - `as1` limits found along the way (all are 256-entry tables): procedures per file, labels per
   procedure, and `.word`s following a real instruction. `tools/asm2mips.py` stays under all three.
-- Portability: Unicorn works on macOS/Linux/Windows but is slow to start and carries the
-  workaround above. The long-term plan is a static recompilation of the 2.10 binaries to
-  portable C, in the style of decompals/ido-static-recomp, so that `cc` runs natively anywhere.
+- Portability: the native toolchain is `tools/recomp` (static recompilation). irix4cc stays
+  as the reference that the recompiled tools are checked against.

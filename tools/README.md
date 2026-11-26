@@ -12,6 +12,7 @@ Target: `SCPH-5501.BIN` (SHA1 `0555c6fae8906f3f09baf5988f00e55f88e9f30b`), PS1 B
 | `psyq/4.0` … `psyq/4.6` | SN CC1PSX.EXE / ASPSX.EXE (mkst/esa) | `bin/wibo` 1.2.0 (x86_64, Rosetta) |
 | `psyq/3.3`, `3.5`, `3.6` | DOS-extender binaries: stored for reference only | cc.sh substitutes old-gcc 2.6.0 / 2.6.3 |
 | `maspsx/` | mkst/maspsx @ 4ffa8b5 (ASPSX emulation for GNU as) | python3 |
+| `recomp/` | **static recompiler**: the 2.10 tools (+ libc_s) → portable C → native executables; the default toolchain | `recomp/build.py` (ninja runs it) |
 | `irix4cc/` | **MIPS compilers 2.10 (IDO 4.0): the BIOS compiler**, run in an IRIX 4 user-mode emulator | `irix4cc/irix4cc cc ...`; sysroot from your discs (`irix4cc/mksysroot.py`) |
 | `sgi/efs.py`, `sgi/inst.py` | read SGI EFS disc images and IRIX 4 `inst` packages | python3 |
 | `ido/5.3`, `ido/7.1` | decompals/ido-static-recomp v1.4 (macOS) | native; same family, but `move`→`or` (doesn't match) |

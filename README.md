@@ -7,11 +7,14 @@ SHA1 `0555c6fae8906f3f09baf5988f00e55f88e9f30b`.
 
 ```sh
 ./configure.py --split    # splat: ROM -> asm/, assets/  (needs .venv)
-ninja                     # -> build/scph5501.bin, verified against the SHA1 (~6 s)
+ninja                     # -> build/scph5501.bin, verified against the SHA1 (~1.3 s)
 ```
 
 The whole ROM is built with the original 1991–92 toolchain, **MIPS compilers 2.10**
-(IRIS Development Option 4.0), running in `tools/irix4cc`:
+(IRIS Development Option 4.0). By default its binaries are statically recompiled to native
+executables (`tools/recomp`, built once by `ninja` in about 40 s). `./configure.py --toolchain irix4cc`
+runs the original binaries in the reference emulator (`tools/irix4cc`) instead; both produce
+byte-identical output.
 
 | Step | Tool |
 |---|---|
@@ -22,6 +25,7 @@ The whole ROM is built with the original 1991–92 toolchain, **MIPS compilers 2
 
 Requirements:
 - `ninja`
+- a C compiler (clang or GCC) on macOS/Linux
 - Python 3 with `.venv` (`python3 -m venv .venv && .venv/bin/pip install 'splat64[mips]' unicorn`)
 - the IRIX 4 sysroot built from your own discs: `tools/irix4cc/mksysroot.py` (see `tools/irix4cc/README.md`)
 
@@ -60,7 +64,7 @@ once every function in it matches.
 1. Pick an asm file (`asm/<segment>/text_<offset>.s`) and write its functions in C.
 2. Check each function as you go:
    ```sh
-   tools/irix4cc/irix4cc cc -c -EL -O2 -G 0 -Iinclude -o build/try.o try.c
+   IRIX4_ROOT=$PWD/ref/irix4-root build/irix4-native/usr/lib/driver -c -EL -O2 -G 0 -Iinclude -o build/try.o try.c
    python3 tools/match.py build/try.o func 0xBFC0xxxx     # or tools/fdiff.py for a diff
    ```
 3. When all of a file's functions match: change its subsegment in `scph5501.yaml` from `asm` to

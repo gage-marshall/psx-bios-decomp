@@ -537,7 +537,8 @@ class Process:
         return 0
 
     def sys_time(self, *_):
-        return int(time.time())
+        fixed = os.environ.get("IRIX4_TIME")  # reproducible object timestamps
+        return int(fixed, 0) if fixed else int(time.time())
 
     def sys_times(self, buf, *_):
         if buf:
