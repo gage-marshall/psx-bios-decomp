@@ -14,13 +14,20 @@ import hashlib, os, shutil, struct, sys
 
 UOPT_SHA1 = "2f6c7240ac3e95431a06b90ed684c9b771cf2f88"   # IDO 4.0 (MIPS 2.10) /usr/lib/uopt
 
+RETURN = "return"     # make the procedure return immediately
+NEVER = "never"       # make a conditional branch never taken
+
 PATCHES = [
-    # (address, description)
-    (0x41EA68, "index-stride factoring (uoptloc.p): moves an ixa's element-size multiply into a "
-               "separate node so local CSE shares i*4 across statements; the BIOS uopt recomputes "
-               "it per statement (func_BFC0BFF0, dev_cd_nextfile)"),
+    # (address, kind, description)
+    (0x41EA68, RETURN,
+     "index-stride factoring (uoptloc.p): moves an ixa's element-size multiply into a separate "
+     "node so local CSE shares i*4 across statements; the BIOS uopt recomputes it per statement "
+     "(func_BFC0BFF0, dev_cd_nextfile)"),
+    (0x45D750, NEVER,
+     "complete unrolling of short constant loops (uoptroll.p): when the trip count is a constant "
+     "below twice the unroll factor, 2.10 unrolls the loop away; the BIOS uopt always uses the "
+     "general unroller, which keeps the loop (func_BFC0884C, func_BFC05D04, func_BFC06038)"),
 ]
-RETURN = [0x03E00008, 0x00000000]   # jr $ra ; nop
 
 def patch(data):
     d = bytearray(data)
@@ -29,10 +36,17 @@ def patch(data):
     for n in range(nscns):
         name, _, vaddr, size, scnptr = struct.unpack_from('>8sIIII', d, 20 + opthdr + 40 * n)
         if name.rstrip(b'\0') == b'.text':
-            for addr, _ in PATCHES:
+            for addr, kind, _ in PATCHES:
                 assert vaddr <= addr < vaddr + size
-                for j, w in enumerate(RETURN):
-                    struct.pack_into('>I', d, addr - vaddr + scnptr + 4 * j, w)
+                at = addr - vaddr + scnptr
+                if kind == RETURN:
+                    words = [0x03E00008, 0x00000000]             # jr $ra ; nop
+                else:
+                    old, = struct.unpack_from('>I', d, at)
+                    assert old >> 26 in (4, 5, 6, 7, 1), 'not a conditional branch'
+                    words = [0x14000000 | (old & 0xFFFF)]     # bne $0, $0, same target
+                for j, w in enumerate(words):
+                    struct.pack_into('>I', d, at + 4 * j, w)
             return bytes(d)
     raise ValueError('no .text section')
 
@@ -57,8 +71,8 @@ def main():
     out = os.path.join(dst, 'usr/lib/uopt')
     open(out, 'wb').write(patch(data))
     os.chmod(out, 0o755)
-    for addr, desc in PATCHES:
-        print('patched %#x: %s' % (addr, desc.split(':')[0]))
+    for addr, kind, desc in PATCHES:
+        print('patched %#x (%s): %s' % (addr, kind, desc.split(':')[0]))
 
 if __name__ == '__main__':
     main()
