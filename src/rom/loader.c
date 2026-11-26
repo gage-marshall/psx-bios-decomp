@@ -1,8 +1,4 @@
-/*
- * WIP: replaces asm/rom/text_39b0.s. Compile with: -O2 -G 0 -signed
- * 2/4 match (LoadTest, header reader). Load: code identical, ROM frame 8 bytes larger.
- * LoadExec: loops/registers differ (ROM: *q = toupper(*p) tested after store).
- */
+/* Loading and running PS-X EXE files (Load, LoadTest, LoadExec). */
 #include "common.h"
 
 /* PS-X EXE header (libapi `struct EXEC`), found at offset 0x10 of the file's 2K header */
@@ -68,7 +64,7 @@ int Load(char *name, struct EXEC *exec)
 void LoadExec(char *file, unsigned long s_addr, unsigned long s_size)
 {
     char *p, *q;
-    char name[28];
+    char name[20];
 
     p = file;
     q = name;

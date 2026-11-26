@@ -4,3 +4,4 @@
 rom/string: -signed
 rom/main: -signed
 kernel/krom: -signed
+rom/loader: -signed
