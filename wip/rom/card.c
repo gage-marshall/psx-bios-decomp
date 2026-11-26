@@ -110,7 +110,6 @@ int func_BFC092EC(int chan, int sector, int n, unsigned char *buf)
 {
     int port, i, total, s, r;
 
-    sector = (short)sector;
     i = 0;
     total = 0;
     if (n > 0) {
@@ -123,18 +122,17 @@ int func_BFC092EC(int chan, int sector, int n, unsigned char *buf)
             if ((r = func_BFC0895C()) == 4) {
                 if ((s = func_BFC09540(port, sector - 1)) == -1)
                     s = sector - 1;
-                i++;
                 if (func_BFC09598(chan, s, buf - 128) == 0) {
                     D_A0009F80[port] = 1;
                     return -1;
                 }
             } else {
-                i++;
                 if (r > 0) {
                     D_A0009F80[port] = r;
                     return -1;
                 }
             }
+            i++;
             buf += 128;
             total += 128;
             sector++;
@@ -366,19 +364,20 @@ int func_BFC08FFC(int port, int n)
 {
     struct cardent *dir, *e, *b;
     int want, ok, blocks, k;
-    unsigned short next;
+    int first, next;
 
     dir = D_A000BA88[port];
     e = &dir[n];
-    if (e->attr == 0x51)
+    if ((unsigned char)e->attr == 0x51)
         want = 0xA0;
-    else if (e->attr == 0xA1)
+    else if ((unsigned char)e->attr == 0xA1)
         want = 0x50;
     else
         return 0;
     blocks = e->size / 0x2000 - 1;
-    next = e->next;
+    first = e->next;
     ok = 1;
+    next = first;
     for (k = blocks; k > 0 && next != 0xFFFF; k--) {
         b = &dir[next];
         if (want == (b->attr & 0xF0)) {
@@ -392,7 +391,7 @@ int func_BFC08FFC(int port, int n)
         e->attr = 0xA0;
         e->size = 0;
         e->next = 0xFFFF;
-        next = e->next;
+        next = first;
         for (k = blocks; k > 0 && next != 0xFFFF; k--) {
             b = &dir[next];
             next = b->next;
@@ -478,8 +477,10 @@ int func_BFC09598(int chan, int sector, unsigned char *buf)
     port = chan / 16;
     list = D_A000B9E8[port];
     for (;;) {
-        while (list[i] != -1 && ++i != 20)
-            ;
+        do {
+            if (list[i] == -1)
+                break;
+        } while (++i != 20);
         if (i >= 20)
             return 0;
         slot = &list[i];
@@ -586,53 +587,54 @@ int dev_card_open(struct FCB *f, char *name, int mode)
                 nfree++;
         }
         f->size = ((mode >> 16) & 0xFFFF) << 13;
-        if ((nfree << 13) < f->size) {
+        if ((nfree << 13) >= f->size) {
+            blocks = f->size >> 13;
+            if (f->size & 0x1FFF)
+                blocks++;
+            used = 0;
+            for (i = 0, e = dir; i != 15; e++) {
+                if ((e->attr & 0xF0) == 0xA0) {
+                    if (used == 0) {
+                        e->attr = 0x51;
+                        prev = i;
+                        e->size = f->size;
+                        first = i;
+                        strncpy(e->name, name, 20);
+                        n = i;
+                        attr[i] = 0x51;
+                    } else {
+                        dir[prev].next = i;
+                        prev = i;
+                        e->attr = 0x52;
+                        if (attr[i] != 0x51)
+                            attr[i] = 0x52;
+                    }
+                    used++;
+                    i++;
+                    if (used >= blocks) {
+                        e->next = 0xFFFF;
+                        if (used >= 2)
+                            e->attr = 0x53;
+                        if (func_BFC098A8(f->unit, attr) != 0) {
+                            do {                /* sic: reads back the 0xFFFF it just wrote */
+                                e = &dir[first];
+                                e->next = 0xFFFF;
+                                first = e->next;
+                                e->attr = 0xA0;
+                                e->size = 0;
+                            } while (first != 0);
+                            f->errno = 16;
+                            return 1;
+                        }
+                        break;
+                    }
+                } else {
+                    i++;
+                }
+            }
+        } else {
             f->errno = 28;
             return 1;
-        }
-        blocks = f->size >> 13;
-        if (f->size & 0x1FFF)
-            blocks++;
-        used = 0;
-        for (i = 0, e = dir; i != 15; e++) {
-            if ((e->attr & 0xF0) == 0xA0) {
-                if (used == 0) {
-                    e->attr = 0x51;
-                    prev = i;
-                    e->size = f->size;
-                    first = i;
-                    strncpy(e->name, name, 20);
-                    n = i;
-                    attr[i] = 0x51;
-                } else {
-                    dir[prev].next = i;
-                    prev = i;
-                    e->attr = 0x52;
-                    if (attr[i] != 0x51)
-                        attr[i] = 0x52;
-                }
-                used++;
-                i++;
-                if (used >= blocks) {
-                    e->next = 0xFFFF;
-                    if (used >= 2)
-                        e->attr = 0x53;
-                    if (func_BFC098A8(f->unit, attr) != 0) {
-                        do {                /* sic: reads back the 0xFFFF it just wrote */
-                            e = &dir[first];
-                            e->next = 0xFFFF;
-                            first = e->next;
-                            e->attr = 0xA0;
-                            e->size = 0;
-                        } while (first != 0);
-                        f->errno = 16;
-                        return 1;
-                    }
-                    break;
-                }
-            } else {
-                i++;
-            }
         }
     } else {
         C_set_card_find_mode(0);
@@ -660,7 +662,8 @@ int dev_card_close(struct FCB *f)
 int dev_card_read(struct FCB *f, unsigned char *buf, int n)
 {
     long *state;
-    int port, sector, count, done, k, s, r, total;
+    int port, sector, done, k, s, r, total;
+    int unused;
 
     f->errno = 16;
     port = f->unit / 16;
@@ -679,17 +682,17 @@ int dev_card_read(struct FCB *f, unsigned char *buf, int n)
     total = n;
     done = 0;
     sector = f->pos >> 7;
-    count = n / 128;
+    n = n / 128;
     if ((f->status & 0x8000) == 0x8000) {   /* asynchronous */
         if (*state != 0)
             return -1;
         *state = 2;
         D_A0009F50[port] = sector;
-        D_A0009F58[port] = count;
+        D_A0009F58[port] = n;
         D_A0009F78[port] = buf;
         D_A0009F70[port] = f;
         func_BFC0884C();
-        if (count == 0) {
+        if (n == 0) {
             f->errno = 0;
             D_A000B9D0[0] = 1;
             func_BFC0BFF0(port, 4);
@@ -704,13 +707,16 @@ int dev_card_read(struct FCB *f, unsigned char *buf, int n)
         f->errno = 0;
         return 0;
     }
-    while (count > 0) {
-        k = 64 - sector % 64;
-        if (k >= count)
-            k = count;
-        count -= k;
-        if (func_BFC091CC(f->unit, func_BFC0A3D4(port, f->lba, sector), k, buf) != k << 7)
+    while (n > 0) {
+        if (64 - sector % 64 < n)
+            k = 64 - sector % 64;
+        else
+            k = n;
+        if (func_BFC091CC(f->unit, func_BFC0A3D4(port, f->lba, sector), k, buf) != k << 7) {
+            n -= k;
             break;
+        }
+        n -= k;
         sector += k;
         buf += k << 7;
         done += k;
@@ -726,7 +732,8 @@ int dev_card_read(struct FCB *f, unsigned char *buf, int n)
 int dev_card_write(struct FCB *f, unsigned char *buf, int n)
 {
     long *state;
-    int port, sector, count, done, k, s, r, total;
+    int port, sector, done, k, s, r, total;
+    int unused;
 
     f->errno = 16;
     port = f->unit / 16;
@@ -745,17 +752,17 @@ int dev_card_write(struct FCB *f, unsigned char *buf, int n)
     total = n;
     done = 0;
     sector = f->pos >> 7;
-    count = n / 128;
+    n = n / 128;
     if ((f->status & 0x8000) == 0x8000) {   /* asynchronous */
         if (*state != 0)
             return -1;
         *state = 3;
         D_A0009F50[port] = sector;
-        D_A0009F58[port] = count;
+        D_A0009F58[port] = n;
         D_A0009F78[port] = buf;
         D_A0009F70[port] = f;
         func_BFC0884C();
-        if (count == 0) {
+        if (n == 0) {
             f->errno = 0;
             D_A000B9D0[0] = 1;
             func_BFC0BFF0(port, 4);
@@ -771,13 +778,16 @@ int dev_card_write(struct FCB *f, unsigned char *buf, int n)
         f->errno = 0;
         return 0;
     }
-    while (count > 0) {
-        k = 64 - sector % 64;
-        if (k >= count)
-            k = count;
-        count -= k;
-        if (func_BFC092EC(f->unit, func_BFC0A3D4(port, f->lba, sector), k, buf) != k << 7)
+    while (n > 0) {
+        if (64 - sector % 64 < n)
+            k = 64 - sector % 64;
+        else
+            k = n;
+        if (func_BFC092EC(f->unit, func_BFC0A3D4(port, f->lba, sector), k, buf) != k << 7) {
+            n -= k;
             break;
+        }
+        n -= k;
         sector += k;
         buf += k << 7;
         done += k;
@@ -819,23 +829,21 @@ int func_BFC0A43C(char *name, char *pat)
 /* directory index of the first file from `start` matching name (deleted files if find mode) */
 int func_BFC0A754(int chan, int start, char *name)
 {
-    struct cardent *e;
-    char *n;
+    struct cardent *dir, *e;
     int i;
 
+    dir = D_A000BA88[chan / 16];
     for (i = start; i < 15; i++) {
-        e = &D_A000BA88[chan / 16][i];
+        e = &dir[i];
         if (C_get_card_find_mode() == 0) {
             if (e->attr == 0x51) {
-                n = e->name;
-                if (strlen(n) != 0 && func_BFC0A43C(n, name) != 0) {
+                if (strlen(e->name) != 0 && func_BFC0A43C(e->name, name) != 0) {
                     D_A0009F8C = i;
                     return i;
                 }
             }
         } else if (e->attr == 0xA1) {
-            n = e->name;
-            if (strlen(n) != 0 && func_BFC0A43C(n, name) != 0) {
+            if (strlen(e->name) != 0 && func_BFC0A43C(e->name, name) != 0) {
                 D_A0009F8C = i;
                 return i;
             }
@@ -1102,7 +1110,6 @@ int func_BFC0B170(int chan)
 {
     unsigned char *buf;
     struct cardent *e;
-    long *p;
     int port, i;
 
     port = chan / 16;
@@ -1115,7 +1122,7 @@ int func_BFC0B170(int chan)
     if (B__card_write(chan, 0, buf) != 1)
         return 0;
     func_BFC09144();
-    for (i = 0; i != 15; ) {
+    for (i = 0; i != 15; i++) {
         e = &D_A000BA88[port][i];
         bzero(e, 0x20);
         e->attr = 0xA0;
@@ -1123,14 +1130,13 @@ int func_BFC0B170(int chan)
         e->next = 0xFFFF;
         memcpy(buf, e, 0x20);
         func_BFC087C4(buf);
-        if (B__card_write(chan, ++i, buf) != 1)
+        if (B__card_write(chan, i + 1, buf) != 1)
             return 0;
         func_BFC0895C();
     }
     for (i = 0; i != 20; i++) {
-        p = &D_A000B9E8[port][i];
-        *p = -1;
-        memcpy(buf, p, 4);
+        D_A000B9E8[port][i] = -1;
+        memcpy(buf, &D_A000B9E8[port][i], 4);
         func_BFC087C4(buf);
         if (B__card_write(chan, i + 0x10, buf) != 1)
             return 0;
@@ -1152,8 +1158,8 @@ void func_BFC0B394(void)
     if (state == 3 || state == 5 || state == 6) {
         D_A0009F20[port] = 5;
         s = func_BFC0A3D4(port, D_A0009F70[port]->lba, D_A0009F50[port] - 1);
-        if ((r = func_BFC09540(port, (short)s)) == -1)
-            r = (short)s;
+        if ((r = func_BFC09540(port, s)) == -1)
+            r = s;
         list = D_A000B9E8[port];
         for (i = 0; i < 20 && *list != -1; i++, list++)
             ;
