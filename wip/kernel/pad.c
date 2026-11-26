@@ -43,12 +43,13 @@ static volatile long *D_0000725C = (long *)0x1F801070;
 
 extern long D_8914;                 /* auto-clear PAD irq */
 static struct INTRQ D_000074A8;
+extern long D_000074A0;
 static long D_000074B8;             /* pads enabled */
 static long D_000074BC;             /* cards enabled */
 static long D_000074C0;
 static unsigned short *D_000074C4;   /* PAD_dr result: buttons of pad 1, pad 2 */
 static unsigned char *D_000074C8[2];
-static char *D_000074D0[2];
+static unsigned char *D_000074D0[2];
 static long D_000074D8[2];
 static long D_000074E0[2];
 extern long D_000074A4;
@@ -74,9 +75,9 @@ int func_00005688(void);
 int func_00005B64(void);
 
 void func_0000445C(volatile int n);
-void func_00004498(int port);
+int func_00004498(int port);
 int func_00004A4C(void);
-int func_00004B70(char *b0, int n0, char *b1, int n1);
+int func_00004B70(unsigned char *b0, int n0, unsigned char *b1, int n1);
 void func_00004C54(void);
 void func_00004C64(void);
 
@@ -112,6 +113,115 @@ void func_0000445C(volatile int n)
 {
     while (n--)
         ;
+}
+
+/* wait for /ACK (IRQ7), at most 80 polls */
+#define WAIT_ACK()                              \
+    if (!(*I & 0x80)) {                         \
+        do {                                    \
+            if (++t >= 81)                      \
+                goto fail;                      \
+        } while (!(*I & 0x80));                 \
+    }
+
+#define SEND(b)                                 \
+    s->ctrl |= 0x10;                            \
+    *I = ~0x80;                                 \
+    t = 0
+
+/* poll the pad on port: returns 0, or 0xFFFF if nothing answered */
+int func_00004498(int port)
+{
+    volatile struct sio *s;
+    volatile long *I;
+    volatile int t;
+    unsigned char *in, *out, **inp, **outp;
+    int sel, n, enable;
+    unsigned char c;
+
+    t = 0;
+    inp = &D_000074C8[port];
+    enable = 0;
+    **inp = 0xFF;
+    if (port == 0)
+        sel = 0;
+    else
+        sel = 0x2000;
+    s = D_00007258;
+    outp = &D_000074D0[port];
+    s->ctrl = sel | 2;
+    out = *outp;
+    in = *inp + 1;
+    if (*out != 0 && out != NULL)
+        enable = -1;
+    s->data;
+    out++;
+    func_0000445C(40);
+    s->ctrl = sel | 0x1003;
+    D_000074A0 = sel;
+    while (!(s->stat & 1))
+        ;
+    s->data = 0x01;
+    func_0000445C(20);
+    I = D_0000725C;
+    SEND();
+    while (!(s->stat & 2))
+        ;
+    s->data;
+    func_0000445C(40);
+    WAIT_ACK();
+    s->data = 0x42;
+    func_0000445C(25);
+    SEND();
+    while (!(s->stat & 2))
+        ;
+    c = s->data;
+    *in++ = c;
+    if ((n = (char)c & 0xF) == 0)
+        n = 16;
+    WAIT_ACK();
+    s->data = 0;
+    func_0000445C(20);
+    SEND();
+    while (!(s->stat & 2))
+        ;
+    if ((char)s->data == 0x5A) {
+        for (; n > 0; n--) {
+            WAIT_ACK();
+            s->data = out[0] != 0 && enable != 0;
+            func_0000445C(10);
+            SEND();
+            while (!(s->stat & 2)) {
+                if (*I & 0x80) {
+                    while (!(s->stat & 2))
+                        ;
+                    s->data;
+                    goto fail;
+                }
+            }
+            *in++ = s->data;
+            WAIT_ACK();
+            s->data = out[1] != 0 && enable != 0;
+            out += 2;
+            func_0000445C(10);
+            SEND();
+            while (!(s->stat & 2))
+                ;
+            *in++ = s->data;
+        }
+        **inp = 0;
+        s->ctrl = 0;
+        return 0;
+    }
+fail:
+    **inp = 0xFF;
+    if (outp != &D_000074D0[0])
+        s->ctrl = 2;
+    else
+        s->ctrl = 0x2002;
+    func_0000445C(10);
+    s->ctrl = 0;
+    return 0xFFFF;
 }
 
 int func_000049BC(void)
@@ -161,7 +271,7 @@ int InitPAD2(unsigned char *buf0, int n0, unsigned char *buf1, int n1)
     return 1;
 }
 
-int func_00004B70(char *b0, int n0, char *b1, int n1)
+int func_00004B70(unsigned char *b0, int n0, unsigned char *b1, int n1)
 {
     D_000074D0[0] = b0;
     D_000074D0[1] = b1;
