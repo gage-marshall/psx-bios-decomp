@@ -114,6 +114,8 @@ modern reader wouldn't guess from the C.
   `func_BFC0D600`); 2.10 removes it.
 - The ROM recomputes array index scaling (`i*4`, `i*24`) for each access in a statement
   sequence (`func_BFC0BFF0`, `dev_cd_nextfile`, `dev_tty_open`); 2.10 shares one computation.
+  The permuter matched `dev_tty_open` by indexing with `ch ^ 0`, which blocks 2.10's CSE.
+  That confirms the cause, but it's a trick, so it isn't used in the source.
 - `p + 1 >= end` stays as is in the ROM; 2.10 rewrites it to `p >= end - 1` (`_circputc`).
 - IDO 4.1 (MIPS 3.10) narrows once, but emits `or` moves and 48-byte leaf frames, so it isn't
   the BIOS compiler either; the BIOS compiler looks like a release between 2.10 and 3.10.
