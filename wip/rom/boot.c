@@ -138,7 +138,8 @@ void func_BFC00944(char *cnf, long *val, char *key)
     char *p;
     long v;
     char c;
-    int x, t;
+    unsigned x;
+    int t;
 
     p = cnf;
     if (*cnf != '\0' && strncmp(cnf, key, strlen(key)) != 0) {
@@ -217,8 +218,10 @@ void func_BFC00B7C(char *cnf, char *boot, char *arg, char *key)
                     c = *++p;
                 }
                 q = p;
-                while (c != '\n')
-                    c = *++p;
+                if (c != '\n')
+                    do
+                        ;
+                    while (*++p != '\n');
                 *p = '\0';
                 for (r = q; !isspace(*r); r++)
                     ;

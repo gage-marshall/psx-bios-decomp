@@ -212,10 +212,12 @@ int dev_tty_ioctl(struct FCB *fcb, int cmd, int arg)
 /* program the baud rate of channel ch */
 int func_BFC0CD80(unsigned int ch)
 {
+    int unused[2];
     volatile struct duart *u;
     long *baud;
+    volatile unsigned char mr1;
+    unsigned char mr2;
     volatile int d1, d2;
-    unsigned char mr1, mr2;
     int code, n;
 
     baud = &D_A000A020[ch];
@@ -322,10 +324,12 @@ long func_BFC0D0CC(long baud)
 int func_BFC0D11C(unsigned int ch)
 {
     volatile struct duart *u;
-    volatile int d1, d2, d3;
     int sr;
     long *baud;
-    int n, c;
+    int c;
+    volatile int d1, d2;
+    int n;
+    volatile int d3;
 
     u = D_A000A028[ch];
     sr = u->sr;
@@ -368,10 +372,9 @@ int func_BFC0D11C(unsigned int ch)
 void func_BFC0D34C(char c, unsigned int ch)
 {
     volatile struct duart *u;
-    volatile int d1;
     struct ttybuf *q;
     int n;
-    volatile int d2;
+    volatile int d1, d2;
 
     q = &D_A000BF48[ch];
     while (q->flags & 2)

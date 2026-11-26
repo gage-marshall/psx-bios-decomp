@@ -151,7 +151,7 @@ int func_BFC07410(void)
     long *w;
     int id, len;
     long v;
-    int unused[2];
+    int unused[3];
 
     if (CdReadSector(1, 16, D_A000B070) != 1)
         return 0;
@@ -192,7 +192,7 @@ int func_BFC07410(void)
         id++;
         memcpy(pt->name, p + 8, len);
         pt->name[len] = '\0';
-        if ((p[0] & 1) == 1)
+        if ((p[0] & 1) == 1U)
             p += p[0] + 9;
         else
             p += p[0] + 8;
@@ -355,9 +355,10 @@ int CdGetLbn(char *name)
 
 int CdReadSector(int count, int sector, void *buf)
 {
+    int unused1;
     unsigned char msf[3];
     int tries, i, r;
-    int unused[2];
+    int unused2;
     volatile int t;
 
     tries = 0;
