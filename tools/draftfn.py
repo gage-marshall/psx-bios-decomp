@@ -3,7 +3,12 @@
 import re
 import sys
 
-src = open(sys.argv[1]).read()
+lines = open(sys.argv[1]).read().splitlines()
 for name in sys.argv[2:]:
-    m = re.search(r"^[^\n]*\b" + re.escape(name) + r"\([^\n]*\) \{\n.*?^\}\n", src, re.S | re.M)
-    print(m.group(0) if m else f"/* {name}: not found */")
+    start = next((i for i, l in enumerate(lines)
+                  if re.match(r"^\S.*\b" + re.escape(name) + r"\(.*\) \{$", l)), None)
+    if start is None:
+        print(f"/* {name}: not found */")
+        continue
+    end = next(i for i in range(start, len(lines)) if lines[i] == "}")
+    print("\n".join(lines[start:end + 1]))
