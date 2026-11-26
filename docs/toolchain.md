@@ -35,20 +35,34 @@ all three linked segments.
 - `tools/irix4cc` with `IRIX4_OS=newsos`: the reference emulator for NEWS-OS binaries.
 - `tools/news/cc211`: a `cc` front door (native when built, emulated otherwise).
 
-## The shells' compiler (2026-11-26)
+## Divide expansions across every BIOS version (2026-11-26)
 
-Divide expansions in the shells (0x18000+) match neither surviving compiler: unsigned divides put
-`mflo`/`mfhi` before the zero check (as NEWS-OS 2.11 does; IRIX 2.10 puts them after), but signed
-divides put the zero and overflow checks first and `mflo` after `break 6` (as IRIX 2.10 does;
-NEWS-OS 2.11 moves it first). So the shells were assembled by a third build of the 2.x as1, not
-2.11 as shipped on NEWS-OS 4.2.1aRD. The BIOS core has no signed divides to compare, so it may
-share that build, which would also explain its residual differences.
+`build/exp/divscan.py`-style scan of every `div`/`divu` in all retail and DTL ROMs (core =
+ROM + kernel images below 0x18000; shells unpacked for v4.x):
+
+- **Core, v1.0 through v4.5:** no signed divide by a variable at all (every signed divide is by a
+  constant, which needs no check, so they say nothing about the compiler); the 7 unsigned divides
+  are 2.11-style (`mflo` before the zero check) in every version, v1.0 included. Nothing in the core
+  of any version needs a compiler other than NEWS-OS 2.11.
+- **Shells:** mostly 2.11-style too (46 signed `mflo`-first divides in SCPH-5501), plus a minority
+  of functions whose sequence is exactly IRIX 2.10's (`div`, one scheduled filler, zero check,
+  `-1`/`0x80000000` overflow check, `break 6`, then `mflo`): 3 divides in v1.0/1.1, 5 in v2.0-v3.0
+  (two functions, at 0x8003F414 and 0x800417A0 in SCPH-5501), 16-17 in v4.x. So the shells link
+  objects from two compilers, 2.11 and 2.10 (perhaps a library built earlier), and the amount of
+  2.10 code grows across versions. An earlier note here claimed a "third as1 build"; that came
+  from counting totals instead of per function and is wrong.
+- One 2.10-style sequence in the 5501 shell (0x800419B8) tests the overflow case on the destination
+  register instead of the dividend; neither 2.10 nor 2.11 reproduces that in a quick test. Open.
 
 ## Residue classes in the NON_MATCHING functions
 
 `tools/residue.py` sorts each NON_MATCHING function's differing instructions into compare-operand
 swaps, register renumbering, stack-offset changes and structural (opcode) differences. Classes that
-recur across several functions with nothing else left are treated as compiler-side:
+recur across several functions with nothing else left were treated as compiler-side. **These are
+hypotheses, not findings**: every earlier "compiler" class (the frame gap, scheduling, much register
+allocation) has since turned out to have a source cause (dead locals, line layout, unsigned types,
+variable reuse, alias vs direct indexing, declaration order), which suggests 2.11 is the actual
+compiler and the residue is source not yet reconstructed:
 
 - **Compare operand order only** (`beq $17,$x` in the ROM, `beq $x,$17` here): func_BFC00944,
   func_BFC00B7C, strtod. Every source arrangement tried gives the same canonical order.
