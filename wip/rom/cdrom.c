@@ -114,12 +114,12 @@ void func_BFC05A44(void);
 void func_BFC05C18(int seek);
 void func_BFC05C50(void);
 void func_BFC05D04(void);
-void func_BFC05DB0(int c);
+void func_BFC05DB0(unsigned char c);
 void func_BFC05DF4(void);
 void func_BFC05E58(void);
 void func_BFC05F08(void);
 void func_BFC06010(void);
-void func_BFC06038(int c);
+void func_BFC06038(unsigned char c);
 void func_BFC060DC(int c);
 void func_BFC0615C(void);
 void func_BFC061A0(void);
@@ -728,12 +728,9 @@ void func_BFC05D04(void)
     B_DeliverEvent(HwCdRom, EvSpCOMP);
 }
 
-void func_BFC05DB0(int c)
+void func_BFC05DB0(unsigned char c)
 {
-    unsigned char t;
-
-    t = c;
-    *D_A0009164 = t;
+    *D_A0009164 = c;
     D_A0009154 = 0xFFFF;
     B_DeliverEvent(HwCdRom, EvSpCOMP);
 }
@@ -797,11 +794,10 @@ void func_BFC06010(void)
     B_DeliverEvent(HwCdRom, EvSpDR);
 }
 
-void func_BFC06038(int c)
+void func_BFC06038(unsigned char c)
 {
     int i;
 
-    c &= 0xFF;
     D_A000B930[0] = c;
     for (i = 1; i < 8; i++)
         D_A000B930[i] = *CD_REG1;
