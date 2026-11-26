@@ -897,7 +897,7 @@ int func_BFC0A754(int chan, int start, char *name)
 /* NON_MATCHING: register allocation / frame layout */
 int dev_card_erase(struct FCB *f, char *name)
 {
-    int n;
+    unsigned n;
     int i;
     int k;
     int b;
@@ -993,7 +993,7 @@ int dev_card_undelete(struct FCB *f, char *name)
     int i;
     int blk;
     int n;
-    int next;
+    unsigned next;
     long attr[15];
     int port;
     int chan;
