@@ -216,9 +216,9 @@ int func_BFC0CD80(unsigned int ch)
     int unused[2];
     volatile struct duart *u;
     long *baud;
+    volatile int d1, d2;
     volatile unsigned char mr1;
     unsigned char mr2;
-    volatile int d1, d2;
     int code;
     unsigned char stat;         /* status register sample */
     int n, sr;
