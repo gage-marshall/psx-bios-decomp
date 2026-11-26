@@ -1364,14 +1364,15 @@ void func_BFC0BFF0(int port, long spec)
 int card_write_test(int chan)
 {
     long *state;
-    int port, r;
+    int port, r, ok;
 
     port = chan / 16;
     state = &(&D_A0009F20)[port];
     *state = 8;
     B__new_card();
+    ok = B__card_write(chan, 0x3F, D_A000BE48[port]);
     r = 1;
-    if (B__card_write(chan, 0x3F, D_A000BE48[port]) == 0) {
+    if (ok == 0) {
         r = 0;
         *state = 0;
     }
