@@ -21,30 +21,12 @@ import sys
 import rabbitizer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "irix4cc"))
-from irix4cc import ECOFF  # noqa: E402
+sys.path.insert(0, os.path.join(HERE, "..", "sgi"))
+from ecoff import ECOFF  # noqa: E402  (no Unicorn needed)
 
 
 def s16(x):
     return x - 0x10000 if x & 0x8000 else x
-
-
-def ecoff_text_symbols(path):
-    """External text symbols (scText) of an unstripped ECOFF (libc_s)."""
-    d = open(path, "rb").read()
-    symptr, = struct.unpack_from(">I", d, 8)
-    if not symptr:
-        return {}
-    h = struct.unpack_from(">hh23I", d, symptr)
-    if h[0] != 0x7009:
-        return {}
-    iext, cb_ext, cb_ss_ext = h[23], h[24], h[18]
-    out = {}
-    for i in range(iext):
-        iss, value, bits = struct.unpack_from(">III", d, cb_ext + 16 * i + 4)
-        if ((bits >> 21) & 0x1F) == 1:
-            out[value] = d[cb_ss_ext + iss:d.index(b"\0", cb_ss_ext + iss)].decode()
-    return out
 
 
 class Program:
@@ -71,8 +53,8 @@ class Program:
                 else:
                     for i in range(0, len(data) - 3, 4):
                         self.data_words.append(struct.unpack_from(">I", data, i)[0])
-        for lib in exe.libs:
-            self.lib_syms.update(ecoff_text_symbols(root + lib))
+        for img in self.images[1:]:
+            self.lib_syms.update(img.text_symbols())
         self.regions.sort()
 
     def in_code(self, a):

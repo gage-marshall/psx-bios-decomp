@@ -48,5 +48,5 @@ IRIX4_ROOT=$PWD/ref/irix4-root build/irix4-native/usr/lib/driver -c -EL -O2 -G 0
 - POSIX hosts only (`mmap`, `fork`, `execve`). Windows would need WSL, or a port to
   `VirtualAlloc` plus spawn-style process creation for the driver.
 - Little-endian hosts only (the word-swapped memory layout).
-- Building needs the original binaries (`tools/irix4cc/mksysroot.py`) plus Python with rabbitizer.
-  The generated C and the resulting executables are derived from SGI's binaries.
+- Building needs the original binaries (`tools/irix4cc/mksysroot.py`) plus Python with rabbitizer
+  (no Unicorn: the ECOFF loader is the dependency-free `tools/sgi/ecoff.py`).

@@ -26,7 +26,8 @@ byte-identical output.
 Requirements:
 - `ninja`
 - a C compiler (clang or GCC) on macOS/Linux
-- Python 3 with `.venv` (`python3 -m venv .venv && .venv/bin/pip install 'splat64[mips]' unicorn`)
+- Python 3 with `.venv` (`python3 -m venv .venv && .venv/bin/pip install 'splat64[mips]'`).
+  Add `unicorn` only if you want the reference emulator (`--toolchain irix4cc`).
 - the IRIX 4 sysroot built from your own discs: `tools/irix4cc/mksysroot.py` (see `tools/irix4cc/README.md`)
 
 ## ROM layout
@@ -75,3 +76,11 @@ Progress: `src/rom/bstring.c` (`bcopy`, `bzero`, `bcmp`) is linked as C.
 
 Known limitation: calls *from* asm files are emitted as raw words (see `tools/asm2mips.py`), so
 the layout has to stay fixed while code is still asm. That's fine for matching, but not shiftable yet.
+
+## Distribution plan
+
+This tree is the working copy. When it's time to publish, it splits into two projects:
+1. **MIPS compilers 2.10, natively recompiled**: `tools/recomp` + `tools/irix4cc` (reference)
+   + `tools/sgi`, shipped with prebuilt native binaries and a minimal sysroot.
+2. **The BIOS decompilation**, built with (1), aiming to cover every ROM that shares this code.
+

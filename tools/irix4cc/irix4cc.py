@@ -20,6 +20,9 @@ import struct
 import sys
 import time
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sgi"))
+from ecoff import ECOFF  # noqa: E402
+
 from unicorn import (UC_ARCH_MIPS, UC_HOOK_CODE, UC_HOOK_INTR, UC_MODE_BIG_ENDIAN, UC_MODE_MIPS32,
                      UC_PROT_ALL, Uc, UcError)
 from unicorn.mips_const import (UC_CPU_MIPS32_24KF, UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2,
@@ -43,41 +46,6 @@ ACC = {0: os.O_RDONLY, 1: os.O_WRONLY, 2: os.O_RDWR}
 class GuestError(Exception):
     def __init__(self, errno):
         self.errno = errno
-
-
-class ECOFF:
-    def __init__(self, path):
-        d = open(path, "rb").read()
-        magic, nscns, _, _, _, opthdr, _ = struct.unpack_from(">HHIIIHH", d, 0)
-        if magic not in (0x160, 0x162):
-            raise ValueError(f"{path}: not a big-endian MIPS ECOFF (magic {magic:#x})")
-        (_, _, self.tsize, self.dsize, self.bsize, self.entry, self.text_start,
-         self.data_start, self.bss_start) = struct.unpack_from(">HHIIIIIII", d, 20)
-        self.gp, = struct.unpack_from(">I", d, 20 + 52)
-        self.sections, self.libs = [], []
-        o = 20 + opthdr
-        for i in range(nscns):
-            name, _, vaddr, size, scnptr = struct.unpack_from(">8sIIII", d, o + 40 * i)
-            name = name.rstrip(b"\0").decode()
-            if name == ".lib":
-                self.libs = self._parse_lib(d[scnptr:scnptr + size])
-                continue
-            bss = name in (".bss", ".sbss")
-            data = b"" if bss else d[scnptr:scnptr + size]
-            self.sections.append((name, vaddr, size, data))
-        self.end = max(v + s for _, v, s, _ in self.sections)
-
-    @staticmethod
-    def _parse_lib(blob):
-        libs, o = [], 0
-        while o + 8 <= len(blob):
-            words, off = struct.unpack_from(">II", blob, o)
-            if words == 0:
-                break
-            name = blob[o + off * 4: o + words * 4].split(b"\0")[0].decode()
-            libs.append(name)
-            o += words * 4
-        return libs
 
 
 class FDTable:
