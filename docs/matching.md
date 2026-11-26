@@ -15,6 +15,20 @@ modern reader wouldn't guess from the C.
   source said `signed char` explicitly (the ctype table, `toupper`).
 - K&R and ANSI definitions produced the same code in every case tried.
 
+## Per-file flags
+- Some files were built with `-signed` (`char` is signed): the string library (`text_3190`)
+  uses `lb` throughout and matches only with `-signed`. `mem*` and `bstring` use unsigned chars.
+
+## Variables and evaluation order
+- **Walking pointers:** library code often walks the parameter itself and keeps a copy for the
+  result: `ret = dst; while (*dst++ = *src++); return ret;` (`strcpy`, `strcat`). In `strtok` it
+  is the reverse: a separate walking pointer `p`, with the parameter only used to set it up.
+- **Comparison operands:** their order is visible in the code (`beq a,b`). If the only
+  difference is swapped registers in a compare, swap the operands (`*q == *p`).
+- **Declaration and initialisation order:** this decides register choice. Permute them when a
+  function differs only in registers (`strstr` matched that way).
+- **Pre-decrement vs index:** `*--s2` and `s2[-1]` generate different code.
+
 ## Loops
 - Counting loops are usually written decrement-first inside the body:
   `while (n > 0) { n--; *d++ = *s++; }`. That gives the rotated form with `n--` in the delay slot.
@@ -60,5 +74,8 @@ modern reader wouldn't guess from the C.
 | heap `01C8C`, `01E5C` | not started properly; need statics |
 | `lsearch` `func_BFC02D20` | body matches; `$s18` save/restore is placed only around the loop in the ROM |
 | `qsort` recursion `func_BFC02F20` | loop test canonicalised differently (`hi < lo` vs `lo < hi+1`) |
+| `strpbrk` | 15/16 of the string file match; register swap between `start` and the current char |
+
+Work in progress is kept in `wip/` (tracked but not built), with a status header per file.
 
 These are good candidates for a permuter.

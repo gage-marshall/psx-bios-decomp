@@ -1,0 +1,199 @@
+/*
+ * WIP: replaces asm/rom/text_1b80.s (heap: InitHeap/malloc/free/realloc/calloc).
+ * 4/7 match (InitHeap, free, realloc, calloc). Heap globals at 0xA0009000-0xA000900C are
+ * file-statics (uopt keeps them in registers); 0xA000B060/64 are separate globals.
+ * func_BFC01B80 (grow): 18 instructions off, tail scheduling. 01C8C/01E5C: rough drafts.
+ */
+#include "common.h"
+
+/*
+ * BIOS heap (A0-table InitHeap/malloc/free/calloc/realloc).
+ * Every block starts with a header word: size in bytes | 1 while free.
+ * A header of -2 marks the end of the arena.
+ */
+static unsigned long *D_A0009000; /* heap_top: current end-of-arena sentinel */
+static unsigned long D_A0009004;  /* heap_size */
+static unsigned long *D_A0009008; /* heap_end */
+static int D_A000900C;            /* heap_initialized */
+static unsigned long *D_A000B060; /* heap_first */
+static unsigned long *D_A000B064; /* heap_rover */
+
+extern char *bcopy(char *src, char *dst, int n);
+extern char *bzero(char *p, int n);
+
+int func_BFC01B80(unsigned long size);
+void *func_BFC01C8C(void *ptr, unsigned long size);
+void *func_BFC01E5C(unsigned long size);
+void func_BFC020F0(void *ptr);
+
+int func_BFC01B80(unsigned long size)
+{
+    unsigned long n, big, small, avail;
+
+    if (size != 0) {
+        if (D_A0009004 >= size) { big = D_A0009004; small = size; }
+        else { big = size; small = D_A0009004; }
+        avail = (D_A0009008 - D_A0009000) * 4 - 4;
+        if (avail >= big) n = big;
+        else if (avail >= small) n = small;
+        else return -1;
+    } else {
+        if (D_A0009000 >= D_A0009008) return -1;
+        n = 0;
+    }
+    D_A0009000[(int)n / 4] = -2;
+    D_A0009000[-1] = n | 1;
+    D_A0009000 += (int)(n + 4) / 4;
+    return 0;
+}
+
+void *func_BFC01C8C(void *ptr, unsigned long size)
+{
+    unsigned long *hdr, *p;
+    unsigned long have, total, h, need;
+
+    size = (size + 3) & ~3;
+    if (((unsigned long *)ptr)[-1] == (unsigned long)-2)
+        return 0;
+    hdr = (unsigned long *)ptr - 1;
+    have = *hdr & ~1;
+    if (have < size) {
+        p = hdr;
+        total = have;
+        for (;;) {
+            p = p + (*p >> 2) + 1;
+            h = *p;
+            if (h != (unsigned long)-2 && !(h & 1))
+                break;
+            if (h == (unsigned long)-2) {
+                need = size - total;
+                if ((unsigned long)((D_A0009008 - p) - 4) < need)
+                    break;
+                p[need >> 2] = -2;
+                *p = need | 1;
+                h = *p;
+            }
+            *hdr += h & ~1;
+            total += *p & ~1;
+            if (total >= size)
+                break;
+        }
+        have = *hdr & ~1;
+    }
+    if (size < (*hdr & ~3)) {
+        p = hdr + (int)size / 4;
+        p[1] = have - size - 4;
+        p[1] |= 1;
+        *hdr = size | (*hdr & 1);
+        return ptr;
+    }
+    if (have < size)
+        return 0;
+    return ptr;
+}
+
+void func_BFC01E24(unsigned long *head, unsigned long size)
+{
+    D_A0009000 = head;
+    *head = 0;
+    D_A0009008 = head + (size >> 2) + 1;
+    D_A0009004 = size;
+    D_A000900C = 0;
+}
+
+void *func_BFC01E5C(unsigned long size)
+{
+    int tries = 2;
+    unsigned long h, want;
+    unsigned long *p;
+
+    size = (size + 3) & ~3;
+    if (D_A000900C == 0) {
+        if (D_A0009000 >= D_A0009008)
+            return 0;
+        *D_A0009000 = -2;
+        D_A000B064 = D_A0009000;
+        D_A0009000++;
+        if (func_BFC01B80(size) != 0)
+            return 0;
+        D_A000B060 = D_A000B064;
+        D_A000900C = 1;
+    }
+    h = *D_A000B064;
+    for (;;) {
+        if (h & 1) {
+            want = size | 1;
+            if (want == h) {
+                *D_A000B064 = h & ~1;
+                return D_A000B064 + 1;
+            }
+            if (want < h) {
+                D_A000B064[(int)size / 4 + 1] = h - size - 4;
+                *D_A000B064 = size;
+                return D_A000B064 + 1;
+            }
+            if (h < size) {
+                p = D_A000B064 + (h >> 2);
+                if (p[1] == (unsigned long)-2) {
+                    if (--tries <= 0) {
+                        if (func_BFC01B80(size) != 0)
+                            return 0;
+                    } else {
+                        D_A000B064 = D_A000B060;
+                    }
+                } else if (p[1] & 1) {
+                    *D_A000B064 = h + (p[1] & ~1) + 4;
+                } else {
+                    D_A000B064 = p + 1;
+                }
+                h = *D_A000B064;
+            }
+            continue;
+        }
+        if (h != (unsigned long)-2) {
+            D_A000B064 = D_A000B064 + (h >> 2) + 1;
+        } else if (--tries <= 0) {
+            if ((p = (unsigned long *)func_BFC01B80(size)) != 0)
+                return p;
+        } else {
+            D_A000B064 = D_A000B060;
+        }
+        h = *D_A000B064;
+    }
+}
+
+void func_BFC020F0(void *ptr)
+{
+    ((unsigned long *)ptr)[-1] |= 1;
+}
+
+void *func_BFC02104(void *ptr, unsigned long size)
+{
+    void *new;
+
+    if (ptr == 0) {
+        new = func_BFC01E5C(size);
+    } else if (size == 0) {
+        func_BFC020F0(ptr);
+    } else {
+        new = func_BFC01C8C(ptr, size);
+        if (new == 0) {
+            new = func_BFC01E5C(size);
+            if (new != 0) {
+                bcopy(ptr, new, size);
+                func_BFC020F0(ptr);
+            }
+        }
+    }
+    return new;
+}
+
+void *func_BFC021A0(unsigned long n, unsigned long size)
+{
+    void *p;
+
+    if ((p = func_BFC01E5C(size * n)) == 0)
+        return 0;
+    bzero(p, size * n);
+    return p;
+}
