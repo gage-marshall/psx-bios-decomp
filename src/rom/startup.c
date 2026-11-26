@@ -133,7 +133,7 @@ void func_BFC008A0(char *cnf, long *conf, char *boot)
 }
 
 /* key = hex value */
-/* NON_MATCHING: register allocation: the ROM keeps v in $s1 (no spill around toupper, 40-byte frame vs 48) */
+/* NON_MATCHING: compare operand order only (beq $17,$4 in the ROM, 3 sites); see func_BFC00B7C */
 void func_BFC00944(char *cnf, long *val, char *key)
 {
     char *p;
@@ -184,6 +184,9 @@ void func_BFC00944(char *cnf, long *val, char *key)
             t = (D_BFC0DDB0 + 1)[(unsigned char)x];
         }
         *val = v;
+        if (c)
+            ;   /* dead: c stays live to here in the ROM's allocation; the body
+                   generated no code (presumably a debug print compiled out of retail) */
         printf("%s\t%08x\n", key, v);
     }
 }
