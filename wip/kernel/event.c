@@ -370,8 +370,9 @@ void UnDeliverEvent(unsigned long class, long spec)
 {
     struct EvCB *e, *end;
 
-    end = D_A0000120 + D_A0000124 / sizeof(struct EvCB);
-    for (e = D_A0000120; e < end; e++)
+    e = D_A0000120;
+    end = e + D_A0000124 / sizeof(struct EvCB);
+    for (; e < end; e++)
         if (e->status == EvStALREADY && class == e->class && spec == e->spec && e->mode == EvMdNOINTR)
             e->status = EvStACTIVE;
 }
