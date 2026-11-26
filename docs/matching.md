@@ -219,6 +219,18 @@ The decision is spread across helpers (0x40D3A4 walks a list and asks 0x40C09C /
 each entry after an opcode-class test), so the next place to look is uoptcopy.p (0x4247F4-0x429904):
 scan its functions with the t_dead / t_const tests, then regression-test the hits.
 
+## Near-miss survey with the BIOS uopt (2026-11-26)
+After adopting the stride patch (225 WIP matches), `docs/near-misses.txt` lists every remaining
+WIP function by distance, split into: opcode-identical (registers/immediates only, 2 functions),
+same size but opcodes differ (30: mostly scheduling and constant-load order; 11 are within 10
+instructions), and size differs (55: structure, or the known patterns: one-pass unrolled loops
+`func_BFC0884C`/`func_BFC05C50`/`func_BFC06038`/`func_BFC05120`/`func_BFC0D600`, the dead copy
+in `DequeueCdIntr`, the constant test in `gpu_sync`). The stride patch improved 18 more
+functions (e.g. `dev_tty_open` 55 -> 2, `func_BFC08B3C` 293 -> 219); `func_BFC0472C`,
+`dev_card_read` and `dev_card_write` got worse, i.e. their source was shaped around 2.10's
+index sharing and needs revisiting. Declaration order, FRAME_GAP and comparison-order searches
+find nothing new under the new toolchain.
+
 ## Hand-written asm (leave as asm)
 - `addi`/`addiu` mixed oddly, use of `$sp` as data, `mtc0`/`rfe`/`syscall`, or register
   save/restore sequences (`setjmp`) all mean hand-written assembly.
