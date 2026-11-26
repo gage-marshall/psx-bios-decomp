@@ -361,9 +361,10 @@ struct DCB *func_00003108(char *name)
 /* split "dev<unit>:rest"; returns rest, or -1 if the device is unknown */
 char *func_000031E8(char *path, struct DCB **dcb, int *unit)
 {
-    char name[32];
-    char *p, *q;
     int i;
+    char *q;
+    char *p;
+    char name[32];
 
     while (*path == ' ')
         path++;
@@ -381,14 +382,16 @@ char *func_000031E8(char *path, struct DCB **dcb, int *unit)
         while (isxdigit(name[i]))
             i--;
         i++;
-        for (q = &name[i]; *q != '\0'; q++)
-            *unit = *unit * 16 + A_toupper(*q) - (isdigit(*q) ? '0' : 'A' - 10);
-        name[i] = '\0';
+        q = &name[i];
+        for (; name[i] != '\0'; i++)
+            *unit = *unit * 16 + A_toupper(name[i]) - (isdigit(name[i]) ? '0' : 'A' - 10);
+        *q = '\0';
     }
     if ((*dcb = func_00003108(name)) == NULL)
         return (char *)-1;
     return p;
 }
+
 
 int func_000033A4(unsigned int a, unsigned int b)
 {
