@@ -56,14 +56,15 @@ void SysInitMemory(unsigned long *head, unsigned long size)
     D_00006D30 = 0;
 }
 
+#define WORDALIGN(n) ((n)++, (n)++, (n)++, (n) &= ~3)   /* see the ROM heap */
+
 void *alloc_kernel_memory(unsigned long size)
 {
     int tries = 2;
-    unsigned long h, want;
+    unsigned long h, next;
     unsigned long *p;
-    int r;
 
-    size = (size + 3) & ~3;
+    WORDALIGN(size);
     if (D_00006D30 == 0) {
         if (D_00007460 >= D_00007468)
             return 0;
@@ -75,48 +76,43 @@ void *alloc_kernel_memory(unsigned long size)
         D_85F8 = D_85FC;
         D_00006D30 = 1;
     }
-    h = *D_85FC;
     for (;;) {
-        if (h & 1) {
-            want = size | 1;
-            if (want == h) {
+        h = *D_85FC;
+        if (h & 1) {                    /* free block */
+            if ((size | 1) == h) {
                 *D_85FC = h & ~1;
-                return D_85FC + 1;
+                break;
             }
-            if (want < h) {
+            if ((size | 1) < h) {       /* split */
                 D_85FC[(int)size / 4 + 1] = h - size - 4;
                 *D_85FC = size;
-                return D_85FC + 1;
+                break;
             }
-            if (h < size) {
-                p = D_85FC + (h >> 2);
-                if (p[1] == (unsigned long)-2) {
+            if (h < size) {             /* too small: merge with the next block or move on */
+                p = D_85FC + (h >> 2) + 1;
+                next = *p;
+                if (next == (unsigned long)-2) {
                     if (--tries <= 0) {
                         if (func_00001030(size) != 0)
                             return 0;
-                    } else {
+                    } else
                         D_85FC = D_85F8;
-                    }
-                } else if (p[1] & 1) {
-                    *D_85FC = h + (p[1] & ~1) + 4;
-                } else {
-                    D_85FC = p + 1;
-                }
-                h = *D_85FC;
+                } else if (next & 1)
+                    *D_85FC = h + (next & ~1) + 4;
+                else
+                    D_85FC = p;
             }
-        } else if (h != (unsigned long)-2) {
-            D_85FC = D_85FC + (h >> 2) + 1;
-            h = *D_85FC;
-        } else {
+        } else if (h != (unsigned long)-2)
+            D_85FC += (h >> 2) + 1;
+        else {                          /* end of the arena */
             if (--tries <= 0) {
-                if ((r = func_00001030(size)) != 0)
-                    return (void *)r;
-            } else {
+                if ((p = (unsigned long *)func_00001030(size)) != 0)
+                    return p;
+            } else
                 D_85FC = D_85F8;
-            }
-            h = *D_85FC;
         }
     }
+    return D_85FC + 1;
 }
 
 void free_kernel_memory(void *ptr)
