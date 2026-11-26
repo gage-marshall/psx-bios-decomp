@@ -139,6 +139,25 @@ These all look like optimiser (`uopt`) behaviour, and neither release's `uopt` r
   A weaker optimiser than 2.10's (keeping dead copies, not sharing index arithmetic) suggests
   the BIOS `uopt` may be older than 2.10, not newer.
 
+## Optimiser investigation (2026-11-26)
+`tools/patterns/t.c` has one small function per pattern; `tools/patterns/classify.py [flags]` compiles
+it and labels each pattern ROM-like or 2.10-like.
+- **Survey of the ROM:** no function anywhere in 0x0-0x18000 reuses a scaled array index from one
+  statement in a later one (12 functions recompute it, all unmatched); within one statement it is
+  shared (`func_BFC0CD80`). Expressions such as `n * 28` and parameters such as `ch` are likewise
+  recomputed or reloaded per statement (`func_BFC0472C`, `func_BFC04678`, `func_BFC0CD80`).
+- **-O1 (no uopt)** gives the ROM's shape for cross-statement scaling, recomputed expressions,
+  parameter reloads, unfolded constant tests and `p + 1 >= end`, but loses register allocation,
+  so whole functions get worse. The BIOS optimiser looks like uopt's register allocation and
+  local optimisation without its global CSE / constant propagation.
+- **Loops:** 2.10 unrolls a constant 4-iteration loop completely; the ROM unrolls it by 4,
+  removes dead stores in the body, but keeps the loop branch. `-loopunroll`, `-varref` and
+  `-unrolllimit` just disable unrolling.
+- **No uopt switch reproduces any of this** (all options, the `-O` level passed to uopt itself,
+  `-moremotion` only changes the parameter case). uopt's strings also hold phase names
+  (`zaloc`, `zscm`, `zstor`, `zcomo`, `zcopy`, `zmovc`, `zdbug`, `zvref`, `zmark`) next to its
+  per-phase timing messages; their syntax is unknown (`-zcomo` is "unrecognized").
+
 ## Hand-written asm (leave as asm)
 - `addi`/`addiu` mixed oddly, use of `$sp` as data, `mtc0`/`rfe`/`syscall`, or register
   save/restore sequences (`setjmp`) all mean hand-written assembly.
