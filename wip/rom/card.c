@@ -423,22 +423,20 @@ int func_BFC091CC(int chan, int sector, int n, unsigned char *buf)
     total = 0;
     if (n > 0) {
         port = chan / 16;
-        for (;;) {
+        do {
             if ((s = func_BFC09540(port, sector)) == -1)
                 s = sector;
             if (B__card_read(chan, s, buf) != 1)
                 return 0;
             if ((r = func_BFC0895C()) != 0) {
                 D_A0009F80[port] = r;
-                break;
+                return total;
             }
             i++;
             buf += 128;
             total += 128;
             sector++;
-            if (i == n)
-                break;
-        }
+        } while (i != n);
     }
     return total;
 }
@@ -1144,8 +1142,12 @@ void func_BFC0B394(void)
         if ((r = func_BFC09540(port, s)) == -1)
             r = s;
         list = D_A000B9E8[port];
-        for (i = 0; i < 20 && *list != -1; i++, list++)
-            ;
+        i = 0;
+        while (*list != -1) {
+            if (++i == 20)
+                break;
+            list++;
+        }
         if (i < 20 && B__card_write(chan, i + 0x24, D_A0009F78[port] - 128) == 1) {
             *list = -2;
             D_A0009F60[port] = i;
@@ -1198,7 +1200,7 @@ void func_BFC0B648(void)
     struct cardent *e;
     unsigned char *buf;
     long *state;
-    int chan, port, sec, r, i, k;
+    int chan, port, r, i, k;
     int next;
 
     chan = B__card_chan();
@@ -1213,18 +1215,17 @@ void func_BFC0B648(void)
             B_DeliverEvent(D_A0009F70[port]->fileid, 4);
             return;
         }
-        D_A0009F78[port] += 128;
         D_A0009F70[port]->pos += 128;
+        D_A0009F78[port] += 128;
         D_A0009F50[port]++;
-        sec = func_BFC0A3D4(port, D_A0009F70[port]->lba, D_A0009F50[port]);
-        if ((r = func_BFC09540(port, sec)) == -1)
-            r = sec;
+        i = func_BFC0A3D4(port, D_A0009F70[port]->lba, D_A0009F50[port]);
+        if ((r = func_BFC09540(port, i)) == -1)
+            r = i;
         if (B__card_read(chan, r, D_A0009F78[port]) != 1)
             CARD_ERROR(port);
         return;
-    case 6:                     /* broken sector replaced: carry on writing */
-        *state = 3;
     case 3:                     /* async write: next sector */
+write_next:
         if (--D_A0009F58[port] == 0) {
             D_A000B9D0[0] = 0;
             if (_card_info(chan) != 1) {
@@ -1234,12 +1235,12 @@ void func_BFC0B648(void)
             D_A0009F20[port] = 7;
             return;
         }
-        D_A0009F78[port] += 128;
         D_A0009F70[port]->pos += 128;
+        D_A0009F78[port] += 128;
         D_A0009F50[port]++;
-        sec = func_BFC0A3D4(port, D_A0009F70[port]->lba, D_A0009F50[port]);
-        if ((r = func_BFC09540(port, sec)) == -1)
-            r = sec;
+        i = func_BFC0A3D4(port, D_A0009F70[port]->lba, D_A0009F50[port]);
+        if ((r = func_BFC09540(port, i)) == -1)
+            r = i;
         D_A0009F88[port] = r;
         if (B__card_write(chan, r, D_A0009F78[port]) != 1)
             CARD_ERROR(port);
@@ -1254,6 +1255,9 @@ void func_BFC0B648(void)
         if (B__card_write(chan, D_A0009F60[port] + 0x10, buf) != 1)
             CARD_ERROR(port);
         return;
+    case 6:                     /* broken sector replaced: carry on writing */
+        *state = 3;
+        goto write_next;
     case 7:                     /* write finished */
         B_DeliverEvent(D_A0009F70[port]->fileid, 4);
         D_A0009F70[port]->pos += 128;
@@ -1263,7 +1267,17 @@ void func_BFC0B648(void)
         return;
     case 4:                     /* async mount */
         switch (D_A0009F28[port]) {
-        case 1:                 /* header */
+        case 1:
+            goto mount_header;
+        case 2:
+            goto mount_dir;
+        case 3:
+            goto mount_bad;
+        default:
+            goto error;
+        }
+mount_header:                   /* header */
+        {
             buf = D_A000BE48[port];
             if (buf[0] != 'M' || buf[1] != 'C') {
                 D_A000B9D0[0] = 0;
@@ -1284,7 +1298,9 @@ void func_BFC0B648(void)
             D_A0009F30[port] = 0;
             D_A0009F28[port] = 2;
             return;
-        case 2:                 /* directory frames */
+        }
+mount_dir:                      /* directory frames */
+        {
             buf = D_A000BE48[port];
             if (func_BFC08720(buf))
                 memcpy(&D_A000BA88[port][D_A0009F30[port]], buf, 0x20);
@@ -1320,7 +1336,9 @@ void func_BFC0B648(void)
             D_A0009F30[port] = 0;
             D_A0009F28[port] = 3;
             return;
-        case 3:                 /* broken-sector list */
+        }
+mount_bad:                      /* broken-sector list */
+        {
             buf = D_A000BE48[port];
             if (func_BFC08720(buf))
                 memcpy(&D_A000B9E8[port][D_A0009F30[port]], buf, 4);
@@ -1333,6 +1351,7 @@ void func_BFC0B648(void)
             return;
         }
     default:
+error:
         CARD_ERROR(port);
         return;
     }
