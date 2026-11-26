@@ -119,7 +119,8 @@ only if its whole remaining diff is one of these and the pattern shows up in sev
           (func_BFC01B80 and its kmem twin func_00001030: n+4, -2, n|1 and the return 0 all
           sit above the (int)n / 4 fix-up in the ROM; every statement order tried leaves them below).
 - P-fold  constant-valued tests left unfolded / dead copies kept (the "second rule"): gpu_sync,
-          DequeueCdIntr, func_BFC0D34C (li $16,1000 dead, then li 999 + blez).
+          func_BFC0D34C, atoi (dead max = -1 kept in $19). (DequeueCdIntr was source: the queue heads
+          are a 2-element static array reached with q++.) (li $16,1000 dead, then li 999 + blez).
 - P-sched prologue store hoisted above `sw $ra` with a second lui (_bu_init, func_BFC088A0);
           delay-slot choice (init_timer); hoisting in gpu_send_dma.
 - P-regs  register numbering/assignment differs with identical shape: qsort (hi/compar $21/$22),
@@ -145,7 +146,7 @@ only if its whole remaining diff is one of these and the pattern shows up in sev
           from 32 to 4 off by reordering/declaring locals) ours 8 bytes larger with every used slot at the same offset (unused space at the top
           of ours, below the incoming-argument homes): dev_card_read, dev_card_write,
           func_BFC09598, func_BFC0B170, func_BFC0B394 (card.c), func_BFC04678, func_BFC0472C
-          (cdrom.c). Removing/merging locals doesn't shrink it (tested on dev_card_read and
+          (cdrom.c; both later matched by declaration order + end-pointer locals). Removing/merging locals doesn't shrink it (tested on dev_card_read and
           func_BFC04678); it travels with a parameter-register choice difference (n in $a2 in the
           ROM, $a1 in ours, func_BFC04678).
 
