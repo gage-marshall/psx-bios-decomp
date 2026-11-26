@@ -43,3 +43,20 @@ divides put the zero and overflow checks first and `mflo` after `break 6` (as IR
 NEWS-OS 2.11 moves it first). So the shells were assembled by a third build of the 2.x as1, not
 2.11 as shipped on NEWS-OS 4.2.1aRD. The BIOS core has no signed divides to compare, so it may
 share that build, which would also explain its residual differences.
+
+## Residue classes in the NON_MATCHING functions
+
+`tools/residue.py` sorts each NON_MATCHING function's differing instructions into compare-operand
+swaps, register renumbering, stack-offset changes and structural (opcode) differences. Classes that
+recur across several functions with nothing else left are treated as compiler-side:
+
+- **Compare operand order only** (`beq $17,$x` in the ROM, `beq $x,$17` here): func_BFC00944,
+  func_BFC00B7C, strtod. Every source arrangement tried gives the same canonical order.
+- **Frame 8 bytes larger, everything else identical** (offsets shift by a constant): func_00004498
+  (pad), func_BFC0D11C (duart).
+- **malloc / alloc_kernel_memory**: the ROM heap and kernel heap are the same source compiled twice
+  and leave identical residue, so they count as one case, not two.
+
+Everything else still has structural differences and is open source work, notably card.c's large
+functions, func_BFC07410, func_BFC062CC/063CC and func_BFC01C8C. printf's argument homing (a1/a2
+copied through $3/$8) has no second instance in the BIOS to compare against, so it isn't attributed.
