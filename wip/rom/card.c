@@ -1491,6 +1491,7 @@ void func_BFC0C354(void)
 void func_BFC0C3AC(void)
 {
     int fd, i, j;
+    FRAME_GAP;
     unsigned char rbuf[0x20000];
     unsigned char wbuf[0x20000];
 
