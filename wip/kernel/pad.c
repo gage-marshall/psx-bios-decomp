@@ -56,7 +56,7 @@ static long D_000074BC;             /* cards enabled */
 static long D_000074C0;
 static unsigned short *D_000074C4;   /* PAD_dr result: buttons of pad 1, pad 2 */
 static unsigned char *D_000074C8[2];
-static unsigned char *D_000074D0[2];
+static char *D_000074D0[2];
 static long D_000074D8[2];
 static long D_000074E0[2];
 extern long D_000074A4;
@@ -65,7 +65,7 @@ static long D_00007508[2];          /* card: sector */
 extern long D_00007514;
 extern long D_00007520;
 static long D_00007560[2];         /* card: checksum */
-static long D_000074F8[2];
+static unsigned long D_000074F8[2];
 static unsigned char D_00007558[2];      /* card read: byte to send */         /* card: status byte from the card */
 extern void A_bufs_cb_4(void);
 extern void func_00006380(void);
@@ -94,7 +94,7 @@ int func_00005B64(void);
 void func_0000445C(volatile int n);
 int func_00004498(int port);
 int func_00004A4C(void);
-int func_00004B70(unsigned char *b0, int n0, unsigned char *b1, int n1);
+int func_00004B70(char *b0, int n0, char *b1, int n1);
 void func_00004C54(void);
 void func_00004C64(void);
 
@@ -136,7 +136,7 @@ void func_0000445C(volatile int n)
 #define WAIT_ACK()                              \
     if (!(*I & 0x80)) {                         \
         do {                                    \
-            if (++t >= 81)                      \
+            if (t++ > 80)                      \
                 goto fail;                      \
         } while (!(*I & 0x80));                 \
     }
@@ -149,12 +149,14 @@ void func_0000445C(volatile int n)
 /* poll the pad on port: returns 0, or 0xFFFF if nothing answered */
 int func_00004498(int port)
 {
+    int unused;
     volatile struct sio *s;
     volatile long *I;
     volatile int t;
-    unsigned char *in, *out, **inp, **outp;
-    int sel, n, enable;
-    unsigned char c;
+    unsigned char *in, **inp;
+    char *out, **outp;
+    int sel, enable;
+    char n, c;
 
     t = 0;
     inp = &D_000074C8[port];
@@ -194,7 +196,7 @@ int func_00004498(int port)
         ;
     c = s->data;
     *in++ = c;
-    if ((n = (char)c & 0xF) == 0)
+    if ((n = c & 0xF) == 0)
         n = 16;
     WAIT_ACK();
     s->data = 0;
@@ -202,10 +204,11 @@ int func_00004498(int port)
     SEND();
     while (!(s->stat & 2))
         ;
-    if ((char)s->data == 0x5A) {
+    c = s->data;
+    if (c == 0x5A) {
         for (; n > 0; n--) {
             WAIT_ACK();
-            s->data = out[0] != 0 && enable != 0;
+            s->data = *out++ != 0 && enable != 0;
             func_0000445C(10);
             SEND();
             while (!(s->stat & 2)) {
@@ -216,15 +219,16 @@ int func_00004498(int port)
                     goto fail;
                 }
             }
-            *in++ = s->data;
+            c = s->data;
+            *in++ = c;
             WAIT_ACK();
-            s->data = out[1] != 0 && enable != 0;
-            out += 2;
+            s->data = *out++ != 0 && enable != 0;
             func_0000445C(10);
             SEND();
             while (!(s->stat & 2))
                 ;
-            *in++ = s->data;
+            c = s->data;
+            *in++ = c;
         }
         **inp = 0;
         s->ctrl = 0;
@@ -288,7 +292,7 @@ int InitPAD2(unsigned char *buf0, int n0, unsigned char *buf1, int n1)
     return 1;
 }
 
-int func_00004B70(unsigned char *b0, int n0, unsigned char *b1, int n1)
+int func_00004B70(char *b0, int n0, char *b1, int n1)
 {
     D_000074D0[0] = b0;
     D_000074D0[1] = b1;
@@ -396,10 +400,12 @@ int _card_read(int chan, int sector, unsigned char *buf)
 {
     volatile unsigned char *st;
     int port;
+    int c;
 
     port = chan / 16;
     st = &D_00007568[port];
-    if (!(*st & 1) || sector < 0 || sector > 0x400)
+    c = *st;
+    if (!(c & 1) || sector < 0 || sector > 0x400)
         return 0;
     D_00007514 = 0;
     D_000074A4 = 0;
@@ -415,10 +421,12 @@ int _card_write(int chan, int sector, unsigned char *buf)
 {
     volatile unsigned char *st;
     int port;
+    int c;
 
     port = chan / 16;
     st = &D_00007568[port];
-    if (!(*st & 1) || sector < 0 || sector > 0x400)
+    c = *st;
+    if (!(c & 1) || sector < 0 || sector > 0x400)
         return 0;
     D_00007514 = 0;
     D_000074A4 = 0;
@@ -434,10 +442,12 @@ int _card_info_subfunc(int chan)
 {
     volatile unsigned char *st;
     int port;
+    int c;
 
     port = chan / 16;
     st = &D_00007568[port];
-    if (!(*st & 1))
+    c = *st;
+    if (!(c & 1))
         return 0;
     D_00007514 = 0;
     D_000074A4 = 0;
@@ -533,26 +543,13 @@ int func_00004D6C(void)
         sel = 0;
     else
         sel = 0x2000;
-    D_00007258->ctrl |= sel | 0x12;
+    D_00007258->ctrl = D_00007258->ctrl | sel | 0x12;
     D_00007514++;
     D_000074A0 = sel;
     switch ((*D_00007528[D_00007264])()) {
     case 1:                     /* done */
         D_000074A4 = 0;
-        D_0000755A = 0;
-        D_00007258->ctrl = 0;
-        D_00007514 = 0;
-        SysDeqIntRP(1, &D_00007540);
-        D_0000725C[0] = ~0x80;
-        D_0000725C[1] &= ~0x80;
-        if (D_00007520 == 0) {
-            D_000074C0 = 0;
-            D_00007568[D_00007264] = 1;
-            D_0000751C = D_00007264;
-            A_bufs_cb_0();
-            DeliverEvent(0xF0000011, 0x0004);
-        }
-        return 0;
+        break;
     case 0:                     /* continue */
         D_0000725C[0] = ~0x80;
         D_0000725C[1] |= 0x80;
@@ -575,6 +572,20 @@ int func_00004D6C(void)
         D_0000725C[1] &= ~0x80;
         return 0;
     }
+    D_0000755A = 0;
+    D_00007258->ctrl = 0;
+    D_00007514 = 0;
+    SysDeqIntRP(1, &D_00007540);
+    D_0000725C[0] = ~0x80;
+    D_0000725C[1] &= ~0x80;
+    if (D_00007520 == 0) {
+        D_000074C0 = 0;
+        D_00007568[D_00007264] = 1;
+        D_0000751C = D_00007264;
+        A_bufs_cb_0();
+        DeliverEvent(0xF0000011, 0x0004);
+    }
+    return 0;
 }
 
 int func_00005000(void)
@@ -621,7 +632,7 @@ int func_00005B64(void)
 {
     volatile struct sio *s;
     int port, sel;
-    unsigned char c;
+    int c;
 
     port = D_00007264;
     switch (D_00007514) {
@@ -638,14 +649,14 @@ int func_00005B64(void)
         *D_0000725C = ~0x80;
         D_0000755A = 1;
         D_000074A0 = sel;
-        return 0;
+        break;
     case 2:
         s = D_00007258;
         s->data;
         s->data = 'R';
         s->ctrl |= 0x10;
         *D_0000725C = ~0x80;
-        return 0;
+        break;
     case 3:
         s = D_00007258;
         c = s->data;
@@ -653,7 +664,7 @@ int func_00005B64(void)
         s->ctrl |= 0x10;
         *D_0000725C = ~0x80;
         if (D_000074C0)
-            return 0;
+            break;
         if (c & 4) {
             D_000074C0 = 0;
             D_00007568[port] = 1;
@@ -672,31 +683,34 @@ int func_00005B64(void)
             D_00007520 = 1;
             return -1;
         }
-        return 0;
+        break;
     case 4:
         s = D_00007258;
         c = s->data;
         s->data = 0;
         s->ctrl |= 0x10;
         *D_0000725C = ~0x80;
-        if (c == 0x5A)
-            return 1;
-        return -1;
+        if (c != 0x5A)
+            return -1;
+        return 1;
     default:
         return -1;
     }
+    return 0;
 }
 
 /* card write, one step per SIO interrupt: 1 if done, 0 to continue, -1 on error */
 int func_000051F4(void)
 {
+    int unused;
+    unsigned char c;
+    unsigned char t;            /* card status byte saved in case 3 */
     volatile struct sio *s;
     int port, sel;
-    unsigned short sector;
-    unsigned char c, v;
+    unsigned int sector;
 
     port = D_00007264;
-    sector = D_00007508[port];
+    sector = (unsigned short)D_00007508[port];
     switch (D_00007514) {
     case 1:
         if (port == 0)
@@ -711,14 +725,14 @@ int func_000051F4(void)
         s->ctrl |= 0x10;
         *D_0000725C = ~0x80;
         D_000074A0 = sel;
-        return 0;
+        break;
     case 2:
         s = D_00007258;
         s->data;
         s->data = 'W';
         s->ctrl |= 0x10;
         *D_0000725C = ~0x80;
-        return 0;
+        break;
     case 3:
         s = D_00007258;
         c = s->data;
@@ -727,7 +741,7 @@ int func_000051F4(void)
         *D_0000725C = ~0x80;
         D_000074F8[port] = c;
         if (D_000074C0)
-            return 0;
+            break;
         if (c & 8) {
             D_000074C0 = 0;
             D_00007568[port] = 1;
@@ -737,7 +751,7 @@ int func_000051F4(void)
             D_00007520 = 1;
             return -1;
         }
-        return 0;
+        break;
     case 4:
         s = D_00007258;
         c = s->data;
@@ -745,29 +759,27 @@ int func_000051F4(void)
         s->ctrl |= 0x10;
         *D_0000725C = ~0x80;
         if (c == 0x5A)
-            return 0;
+            break;
         return -1;
     case 5:
         s = D_00007258;
         c = s->data;
-        v = sector >> 8;
-        s->data = v;
+        s->data = (sector >> 8) & 0xFF;
         s->ctrl |= 0x10;
         *D_0000725C = ~0x80;
         if (c != 0x5D)
             return -1;
-        D_00007560[port] = v;
-        return 0;
+        D_00007560[port] = (sector >> 8) & 0xFF;
+        break;
     case 6:
         s = D_00007258;
         s->data;
-        v = sector;
-        s->data = v;
+        s->data = sector & 0xFF;
         s->ctrl |= 0x10;
         *D_0000725C = ~0x80;
-        D_00007560[port] ^= v;
+        D_00007560[port] ^= sector & 0xFF;
         func_00006380();        /* the 128 data bytes go out from the IRQ handler */
-        return 0;
+        break;
     case 7:
         s = D_00007258;
         s->data;
@@ -775,14 +787,14 @@ int func_000051F4(void)
         s->data = D_00007560[port];
         s->ctrl |= 0x10;
         *D_0000725C = ~0x80;
-        return 0;
+        break;
     case 8:
         s = D_00007258;
         s->data;
         s->data = 0;
         s->ctrl |= 0x10;
         *D_0000725C = ~0x80;
-        return 0;
+        break;
     case 9:
         s = D_00007258;
         c = s->data;
@@ -790,7 +802,7 @@ int func_000051F4(void)
         s->ctrl |= 0x10;
         *D_0000725C = ~0x80;
         if (c == 0x5C)
-            return 0;
+            break;
         return -1;
     case 10:
         s = D_00007258;
@@ -803,7 +815,7 @@ int func_000051F4(void)
         while (!(s->stat & 2))
             ;
         c = s->data;
-        if (!D_000074C0 && ((unsigned char)D_000074F8[port] & 4)) {
+        if (!D_000074C0 && ((t = D_000074F8[port]) & 4)) {
             D_000074C0 = 0;
             D_0000751C = D_00007264;
             D_00007568[D_00007264] = 1;
@@ -824,6 +836,7 @@ int func_000051F4(void)
     default:
         return -1;
     }
+    return 0;
 }
 
 /* card read, one step per SIO interrupt: 1 if done, 0 to continue, -1 on error */
@@ -831,12 +844,12 @@ int func_00005688(void)
 {
     volatile struct sio *s;
     int port, sel;
-    unsigned short sector;
+    unsigned int sector;
     unsigned char *buf;
     unsigned char c, hi;
 
     port = D_00007264;
-    sector = D_00007508[port];
+    sector = (unsigned short)D_00007508[port];
     buf = D_00007550[port];
     switch (D_00007514) {
     case 1:
@@ -852,14 +865,14 @@ int func_00005688(void)
         *D_0000725C = ~0x80;
         D_0000755A = 1;
         D_000074A0 = sel;
-        return 0;
+        break;
     case 2:
         s = D_00007258;
         s->data;
         s->data = 'R';
         s->ctrl |= 0x10;
         *D_0000725C = ~0x80;
-        return 0;
+        break;
     case 3:
         s = D_00007258;
         c = s->data;
@@ -867,7 +880,7 @@ int func_00005688(void)
         s->ctrl |= 0x10;
         *D_0000725C = ~0x80;
         if (D_000074C0)
-            return 0;
+            break;
         if (c & 8) {
             D_000074C0 = 0;
             D_00007568[port] = 1;
@@ -877,7 +890,7 @@ int func_00005688(void)
             D_00007520 = 1;
             return -1;
         }
-        return 0;
+        break;
     case 4:
         s = D_00007258;
         c = s->data;
@@ -885,31 +898,31 @@ int func_00005688(void)
         s->ctrl |= 0x10;
         *D_0000725C = ~0x80;
         if (c == 0x5A)
-            return 0;
+            break;
         return -1;
     case 5:
         s = D_00007258;
         c = s->data;
-        s->data = sector >> 8;
+        s->data = (sector >> 8) & 0xFF;
         s->ctrl |= 0x10;
         *D_0000725C = ~0x80;
         if (c == 0x5D)
-            return 0;
+            break;
         return -1;
     case 6:
         s = D_00007258;
         s->data;
-        s->data = sector;
+        s->data = sector & 0xFF;
         s->ctrl |= 0x10;
         *D_0000725C = ~0x80;
-        return 0;
+        break;
     case 7:
         s = D_00007258;
         s->data;
         s->data = 0;
         s->ctrl |= 0x10;
         *D_0000725C = ~0x80;
-        return 0;
+        break;
     case 8:
         s = D_00007258;
         c = s->data;
@@ -917,7 +930,7 @@ int func_00005688(void)
         s->ctrl |= 0x10;
         *D_0000725C = ~0x80;
         if (c == 0x5C)
-            return 0;
+            break;
         return -1;
     case 9:
         s = D_00007258;
@@ -926,7 +939,7 @@ int func_00005688(void)
         s->ctrl |= 0x10;
         *D_0000725C = ~0x80;
         if (c == 0x5D)
-            return 0;
+            break;
         return -1;
     case 10:
         s = D_00007258;
@@ -937,9 +950,9 @@ int func_00005688(void)
         hi = sector >> 8;
         if (c != hi)
             return -1;
-        D_00007560[port] = (unsigned char)sector ^ hi;
+        D_00007560[port] = (unsigned char)(sector & 0xFF) ^ (hi & 0xFF);
         D_00007558[port] = 0;
-        return 0;
+        break;
     case 11:
         s = D_00007258;
         c = s->data;
@@ -949,7 +962,7 @@ int func_00005688(void)
         if (c != (unsigned char)sector)
             return -1;
         func_00006380();        /* the 128 data bytes come in from the IRQ handler */
-        return 0;
+        break;
     case 12:
         s = D_00007258;
         c = s->data;
@@ -958,7 +971,7 @@ int func_00005688(void)
         *D_0000725C = ~0x80;
         buf[127] = c;
         D_00007560[port] ^= buf[127];
-        return 0;
+        break;
     case 13:
         s = D_00007258;
         c = s->data;
@@ -969,10 +982,12 @@ int func_00005688(void)
             return -1;
         while (!(s->stat & 2))
             ;
-        if (s->data == 'G')
-            return 1;
-        return -1;
+        c = s->data;
+        if (c != 'G')
+            return -1;
+        return 1;
     default:
         return -1;
     }
+    return 0;
 }
