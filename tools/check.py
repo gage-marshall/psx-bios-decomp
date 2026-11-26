@@ -23,7 +23,10 @@ from match import load_function  # noqa: E402
 # CHECK_NATIVE / CHECK_SYSROOT select another recompiled toolchain (e.g. build/irix4-native for
 # plain 2.10). The default is the build's: 2.10 with IDO 4.0.1's ugen (configure.py MIXDIR).
 NATIVE = os.path.join(ROOT, os.environ.get("CHECK_NATIVE", "build/bios-native"))
-DRIVER = os.environ.get("CHECK_DRIVER") or os.path.join(NATIVE, "usr/lib/driver")  # CHECK_DRIVER: any cc-like command
+# Default: the BIOS compiler, NEWS-OS MIPS compilers 2.11 (tools/news). CHECK_DRIVER=native selects the
+# patched 2.10 mix; any other value is a cc-like command.
+_cd = os.environ.get("CHECK_DRIVER", "news")
+DRIVER = os.path.join(ROOT, "tools/news/cc211") if _cd == "news" else os.path.join(NATIVE, "usr/lib/driver") if _cd == "native" else _cd
 SYSROOT = os.path.join(ROOT, os.environ.get("CHECK_SYSROOT", "ref/irix4-root"))
 ROM = os.path.join(ROOT, "roms/SCPH-5501.BIN")
 
@@ -83,7 +86,7 @@ def main():
     ap.add_argument("asm")
     ap.add_argument("-d", "--diff", metavar="FUNC")
     ap.add_argument("--draft", action="store_true", help="print an m2c draft for the asm file")
-    ap.add_argument("--cflags", default="-O2 -G 0 -Wo,-do_opt_saved_regs")
+    ap.add_argument("--cflags", default="-O2 -G 0 -signed")
     a = ap.parse_args()
 
     if a.draft:
@@ -112,6 +115,8 @@ def main():
         except SystemExit:
             print(f"  MISSING  {name}")
             continue
+        while len(code) > size and code[-4:] == b"\0\0\0\0":   # 2.11 pads the last function
+            code, mask = code[:-4], mask[:-4]
         bad = compare(code, mask, off)
         rom = open(ROM, "rb").read()
         pad_ok = len(code) < size and not any(rom[off + len(code):off + size])  # trailing nop padding

@@ -467,7 +467,7 @@ void func_BFC05120(void)
 /* INT3: command acknowledged */
 void func_BFC05194(void)
 {
-    int c;
+    unsigned char c;
 
     if (D_A0009154 == 0x10) {
         func_BFC05C50();

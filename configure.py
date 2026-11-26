@@ -85,8 +85,9 @@ def read_symbol_addrs():
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--split", action="store_true", help="re-run splat before generating")
-    ap.add_argument("--toolchain", choices=("native", "irix4cc", "news"), default="native",
-                    help="native: statically recompiled 2.10 tools + IDO 4.0.1 ugen (tools/recomp); "
+    ap.add_argument("--toolchain", choices=("native", "irix4cc", "news"), default="news",
+                    help="news (default): Sony NEWS-OS 4.2.1R MIPS compilers 2.11, the BIOS compiler (tools/news); "
+                         "native: statically recompiled 2.10 tools + IDO 4.0.1 ugen + patched uopt/as1 (tools/recomp); "
                          "irix4cc: the original binaries in the reference emulator")
     ap.add_argument("--builddir", default="build")
     a = ap.parse_args()
@@ -269,7 +270,7 @@ def main():
     json.dump(layout, open(os.path.join(ROOT, B, "layout.json"), "w"), indent=1)
     open(os.path.join(ROOT, ninja_file), "w").write("".join(n))
     print(f"{ninja_file}: {sum(1 for l in n if l.startswith(f'build {B}/obj/'))} objects, "
-          f"{len(layout['segments'])} linked segments, MIPS 2.10 + IDO 4.0.1 ugen + BIOS uopt/as1 ({a.toolchain})")
+          f"{len(layout['segments'])} linked segments, {"NEWS-OS MIPS compilers 2.11" if a.toolchain == "news" else "MIPS 2.10 + IDO 4.0.1 ugen + BIOS uopt/as1"} ({a.toolchain})")
 
 
 if __name__ == "__main__":
