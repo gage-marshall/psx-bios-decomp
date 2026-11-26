@@ -216,6 +216,7 @@ void DequeueCdIntr(void)
 
 int CdInitSubFunc(void)
 {
+    long v;
     int i;
 
     D_A00091C4 = 0;
@@ -229,7 +230,8 @@ int CdInitSubFunc(void)
     D_A000B938[1] = 1;
     D_A000B938[0] = 1;
     *DMA_DPCR = 0x9099;
-    *DMA_DICR = (*DMA_DICR & 0xFFFFFF) | 0x88000000;
+    v = (*DMA_DICR & 0xFFFFFF) | 0x88000000;
+    *DMA_DICR = v;
     D_A0009158 = 0xFFFF;
     D_A0009154 = 0xCCC;
     D_A0009160 = 0;
@@ -388,11 +390,14 @@ int CdromIoIrqFunc1(void)
 
 int CdromDmaIrqFunc1(void)
 {
+    long v;
+
     if (!(I_REG[1] & 8))
         return 0;
     if (!((D_A0009150 = I_REG[0]) & 8))
         return 0;
-    *DMA_DICR = (*DMA_DICR & 0xFFFFFF) | 0x88000000;
+    v = (*DMA_DICR & 0xFFFFFF) | 0x88000000;
+    *DMA_DICR = v;
     if (--D_A0009180 == 0)
         B_DeliverEvent(HwCdRom, EvSpDACK);
     D_A0009160 = 0;
@@ -713,7 +718,10 @@ void func_BFC05D04(void)
 
 void func_BFC05DB0(int c)
 {
-    *D_A0009164 = c & 0xFF;
+    unsigned char t;
+
+    t = c;
+    *D_A0009164 = t;
     D_A0009154 = 0xFFFF;
     B_DeliverEvent(HwCdRom, EvSpCOMP);
 }
@@ -920,8 +928,12 @@ void func_BFC06548(void)
 
 void func_BFC065C0(long addr, long words)
 {
-    *DMA_DICR = (*DMA_DICR & 0xFFFFFF) | 0x880000;
-    *DMA_DPCR |= 0x8000;
+    long v;
+
+    v = (*DMA_DICR & 0xFFFFFF) | 0x880000;
+    *DMA_DICR = v;
+    v = *DMA_DPCR | 0x8000;
+    *DMA_DPCR = v;
     DMA3[0] = addr;
     DMA3[1] = words | 0x10000;
     DMA3[2] = 0x11000000;

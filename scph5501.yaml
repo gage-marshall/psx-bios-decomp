@@ -38,6 +38,7 @@ segments:
       - [0x80, textbin, rom/header]
       - [0x150, asm, rom/boot]
       - [0x460, asm, rom/text_0460]
+      - [0xDA0, asm, rom/text_0da0]
       - [0x18E0, asm, rom/text_18e0]
       - [0x1920, asm, rom/text_1920]
       - [0x1A90, c, rom/bstring]
@@ -126,7 +127,8 @@ segments:
       - [0xDC90, rodata, rom/text_8720]
       - [0xDCB0, rodata, rom/text_c890]
       # .data of each object, in link order (string literals and initialised data)
-      - [0xDD10, data, rom/boot]
+      - [0xDD10, data, rom/text_0460]
+      - [0xDD60, data, rom/text_0da0]
       - [0xDDB0, data, rom/ctype]
       - [0xDE40, data, rom/text_3910]
       - [0xDE50, data, rom/text_39b0]
