@@ -113,9 +113,17 @@ modern reader wouldn't guess from the C.
 - After unrolling, the ROM keeps a loop that runs exactly once (e.g. `func_BFC0884C`,
   `func_BFC0D600`); 2.10 removes it.
 - The ROM recomputes array index scaling (`i*4`, `i*24`) for each access in a statement
-  sequence (`func_BFC0BFF0`, `dev_cd_nextfile`, `dev_tty_open`); 2.10 shares one computation.
+  sequence (`func_BFC0BFF0`, `dev_cd_nextfile`, `dev_tty_open`, kernel `_card_read`/`_card_write`/
+  `_card_info_subfunc`); 2.10 shares one computation. `volatile`, pointer arithmetic and -O1
+  don't reproduce it.
   The permuter matched `dev_tty_open` by indexing with `ch ^ 0`, which blocks 2.10's CSE.
   That confirms the cause, but it's a trick, so it isn't used in the source.
+- The ROM keeps a test on a propagated constant (`gpu_sync`'s BG2 timeout, `i` never
+  decremented); 2.10 folds it away.
+- The ROM masks a byte before an `sb` (`func_BFC05DB0`); 2.10 drops the `andi` because the
+  store truncates anyway.
+- No uopt switch changes any of this: every option was swept over all WIP files
+  (`build/exp/optfn.sh`) without a single new match.
 - `p + 1 >= end` stays as is in the ROM; 2.10 rewrites it to `p >= end - 1` (`_circputc`).
 - IDO 4.1 (MIPS 3.10) narrows once, but emits `or` moves and 48-byte leaf frames, so it isn't
   the BIOS compiler either; the BIOS compiler looks like a release between 2.10 and 3.10.
