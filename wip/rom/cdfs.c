@@ -383,12 +383,12 @@ retry:
 int CdGetStatus(void)
 {
     unsigned char status;
-    unsigned char unused[4];    /* dead, but it takes frame space in the ROM */
+    unsigned char r;
     int i;
 
     status = 0;
     i = 9;
-    while ((unsigned char)A_CdAsyncGetStatus(&status) == 0)
+    while ((r = A_CdAsyncGetStatus(&status)) == 0)
         if (--i <= 0)
             break;
     if (i <= 0) {
@@ -396,9 +396,9 @@ int CdGetStatus(void)
         return -1;
     }
     while (i > 0) {
-        if ((unsigned char)B_TestEvent(D_A000B9BC) == 1)
+        if ((r = B_TestEvent(D_A000B9BC)) == 1)
             break;
-        if ((unsigned char)B_TestEvent(D_A000B9C8) == 1) {
+        if ((r = B_TestEvent(D_A000B9C8)) == 1) {
             SystemError('D', 0x20);
             return -1;
         }
