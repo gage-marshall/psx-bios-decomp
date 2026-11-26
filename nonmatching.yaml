@@ -27,5 +27,6 @@ files:
 bss:
   rom:
     - [0xA0009000, 0x10, rom/heap]      # heap top/size/end/initialised
+    - [0xA0009F20, 0x8, rom/card]       # async operation state per port
   kernel:
     - [0x00007460, 0xc, kernel/kmem]    # arena top/size/end

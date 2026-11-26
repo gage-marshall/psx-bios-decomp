@@ -149,11 +149,10 @@ unsigned long strtoul(char *s, char **endp, int base)
     return val;
 }
 
-/* NON_MATCHING: s/d registers swapped; the ROM spills cutoff inside the loop; one word shorter */
 long strtol(char *s, char **endp, unsigned int base)
 {
     unsigned long val, d;
-    volatile unsigned long cutoff;
+    unsigned long cutoff;
     int sign;
 
     sign = 1;
@@ -192,7 +191,10 @@ long strtol(char *s, char **endp, unsigned int base)
         cutoff = (unsigned long)-1 / base;
         do {
             if (val > cutoff) {
-                /* overflow: nothing is done about it in this build */
+                /* overflow: the handling (LONG_MIN or LONG_MAX by sign) is compiled
+                 * out of this build, but the test on sign still shapes the code */
+                if (sign < 0)
+                    ;
             }
             val *= base;
             val += d;
