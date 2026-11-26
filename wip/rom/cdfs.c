@@ -502,7 +502,7 @@ int func_BFC083CC(int start, char *name)
 {
     char elem[20];
     char *p, *q;
-    int dir, depth, i, n;
+    int dir, i, n;
 
     if (*name != '\\') {
         strcpy(D_A0009E18, D_A0009D80);
@@ -514,7 +514,7 @@ int func_BFC083CC(int start, char *name)
     elem[0] = '\0';
     p = D_A0009E18 + 1;
     dir = 1;
-    for (depth = 0; depth < 8; depth++) {
+    for (i = 0; i < 8; i++) {
         q = elem;
         while (*p != '\\' && *p != '\0')
             *q++ = *p++;
@@ -527,7 +527,9 @@ int func_BFC083CC(int start, char *name)
             break;
         }
     }
-    if (depth >= 8 || elem[0] == '\0')
+    if (i >= 8)
+        return -1;
+    if (elem[0] == '\0')
         return -1;
     *q = '\0';
     if (func_BFC07700(dir) == 0)
