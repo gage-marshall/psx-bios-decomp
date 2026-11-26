@@ -51,6 +51,25 @@ static unsigned char *D_000074C8[2];
 static char *D_000074D0[2];
 static long D_000074D8[2];
 static long D_000074E0[2];
+extern long D_000074A4;
+static long D_00007500[2];          /* card: channel per port */
+static long D_00007508[2];          /* card: sector */
+extern long D_00007514;
+extern long D_0000751C;             /* card: current port */
+static int (*D_00007528[2])();      /* card: transfer state function */
+static struct INTRQ D_00007540;
+static unsigned char *D_00007550[2];    /* card: buffer */
+extern unsigned char D_0000755A;
+extern unsigned char D_00007264;
+static unsigned char D_00007568[2]; /* card: status (1 idle, 2 read, 4 write, 8 info) */
+static long D_0000756C;
+extern int func_000063BC(void);
+extern int func_000063F8(void);
+int func_00004D6C(void);
+int func_00004F90(void);
+int func_000051F4(void);
+int func_00005688(void);
+int func_00005B64(void);
 
 void func_0000445C(volatile int n);
 void func_00004498(int port);
@@ -179,4 +198,153 @@ void func_00004C54(void)
 void func_00004C64(void)
 {
     D_000074B8 = 0;
+}
+
+int StartCARD2(void)
+{
+    func_000043E8();
+    func_00006B80();
+    SysDeqIntRP(2, &D_000074A8);
+    SysEnqIntRP(2, &D_000074A8);
+    D_0000725C[1] |= 1;
+    ChangeClearPAD(1);
+    ChangeClearRCnt(3, 0);
+    D_000074BC = 1;
+    func_00006B90();
+    return 1;
+}
+
+int StopCARD2(void)
+{
+    func_00006B80();
+    ChangeClearRCnt(3, 1);
+    SysDeqIntRP(2, &D_000074A8);
+    D_000074BC = 0;
+    func_00006B90();
+    return 1;
+}
+
+void _new_card(void)
+{
+    D_000074C0 = 1;
+}
+
+long func_00004D4C(long flag)
+{
+    long old;
+
+    old = D_0000756C;
+    D_0000756C = flag;
+    return old;
+}
+
+void func_00004D64(void)
+{
+}
+
+void InitCARD2(long pads)
+{
+    func_00004A94();
+    D_0000755A = 0;
+    D_00007264 = 0;
+    D_00007568[0] = 1;
+    D_00007568[1] = 1;
+    D_00007540.func2 = func_00004D6C;
+    D_00007540.func1 = func_00004F90;
+    D_00007540.next = NULL;
+    D_00007540.pad = 0;
+    func_000063BC();
+    func_00004D4C(1);
+    D_000074B8 = pads;
+}
+
+long _card_chan(void)
+{
+    return D_00007500[D_0000751C];
+}
+
+int _card_read(int chan, int sector, unsigned char *buf)
+{
+    unsigned char *st;
+    int port;
+
+    port = chan / 16;
+    st = &D_00007568[port];
+    if (!(*st & 1) || sector < 0 || sector > 0x400)
+        return 0;
+    D_00007514 = 0;
+    D_000074A4 = 0;
+    D_00007500[port] = chan;
+    D_00007550[port] = buf;
+    D_00007528[port] = func_00005688;
+    D_00007508[port] = sector;
+    *st = 2;
+    return 1;
+}
+
+int _card_write(int chan, int sector, unsigned char *buf)
+{
+    unsigned char *st;
+    int port;
+
+    port = chan / 16;
+    st = &D_00007568[port];
+    if (!(*st & 1) || sector < 0 || sector > 0x400)
+        return 0;
+    D_00007514 = 0;
+    D_000074A4 = 0;
+    D_00007500[port] = chan;
+    D_00007550[port] = buf;
+    D_00007528[port] = func_000051F4;
+    D_00007508[port] = sector;
+    *st = 4;
+    return 1;
+}
+
+int _card_info_subfunc(int chan)
+{
+    unsigned char *st;
+    int port;
+
+    port = chan / 16;
+    st = &D_00007568[port];
+    if (!(*st & 1))
+        return 0;
+    D_00007514 = 0;
+    D_000074A4 = 0;
+    D_00007500[port] = chan;
+    D_00007550[port] = 0;
+    D_00007528[port] = func_00005B64;
+    D_00007508[port] = 0;
+    *st = 8;
+    return 1;
+}
+
+unsigned char _card_status(int port)
+{
+    return D_00007568[port];
+}
+
+unsigned char _card_wait(int port)
+{
+    volatile unsigned char *st;
+    unsigned char c;
+
+    st = &D_00007568[port];
+    do
+        c = *st;
+    while (!(c & 1));
+    return *st;
+}
+
+int func_00004F90(void)
+{
+    int r;
+
+    if (!(D_0000725C[1] & 0x80) || !(D_0000725C[0] & 0x80))
+        return 0;
+    r = 1;
+    if (func_000063F8() & 1)
+        r = 0;
+    return r;
 }
