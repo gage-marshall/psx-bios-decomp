@@ -14,6 +14,7 @@ rom:
   end: 0xA000C160
   owners:
     - [0xA0009010, 0x4, rom/rand]     # next (rand seed)
+    - [0xA0009030, 0x104, rom/string] # strtok buffer + next pointer
 
 kernel:
   vram: 0x00007460   # the kernel image's zero-filled tail (ROM 0x16F60..0x18000)

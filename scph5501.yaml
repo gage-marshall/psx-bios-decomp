@@ -51,7 +51,7 @@ segments:
       - [0x2D20, c, rom/search]
       - [0x2EA0, c, rom/ctype]
       - [0x2F20, asm, rom/text_2f20]
-      - [0x3190, asm, rom/text_3190]
+      - [0x3190, c, rom/string]
       - [0x3910, c, rom/vsync]
       - [0x3950, asm, rom/text_3950]
       - [0x39B0, c, rom/loader]

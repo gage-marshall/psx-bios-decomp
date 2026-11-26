@@ -1,8 +1,6 @@
 /*
- * WIP: replaces asm/rom/text_3190.s. Compile with: -O2 -G 0 -signed
- * 15/16 functions match. strpbrk: 12 instructions off (start/char register swap: ROM keeps
- * start in $v0 and the current char in $v1).
- * BSS owner: strtok_buf/strtok_next are statics at 0xA0009030 (bss.yaml).
+ * String functions (A0h table). strtok_buf/strtok_next are file statics at 0xA0009030
+ * (bss.yaml).
  */
 #include "common.h"
 
@@ -176,20 +174,19 @@ char *strrchr(char *s, int c)
     return NULL;
 }
 
-/* NON_MATCHING: start/current char in $v0/$v1 swapped; one extra move (one word longer) */
 char *strpbrk(char *s, char *set)
 {
     char *start = s;
     char *q;
 
-    for (; *s; s++) {
+    for (; *s; s++)
         for (q = set; *q; q++)
             if (*q == *s)
                 return s;
-    }
     if (start == s)
-        start = NULL;
-    return start;
+        return NULL;
+    /* BIOS bug: no return here. The function falls off the end with start still
+     * in $v0, so a non-empty string with no match returns the string itself. */
 }
 
 int strspn(char *s, char *set)
