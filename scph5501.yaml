@@ -38,7 +38,7 @@ segments:
       - [0x80, textbin, rom/header]
       - [0x150, asm, rom/boot]
       - [0x460, asm, rom/text_0460]
-      - [0xDA0, asm, rom/text_0da0]
+      - [0xDA0, c, rom/doprnt]
       - [0x18E0, asm, rom/text_18e0]
       - [0x1920, asm, rom/text_1920]
       - [0x1A60, c, rom/post]
@@ -130,7 +130,7 @@ segments:
       - [0xDCB0, rodata, rom/text_c890]
       # .data of each object, in link order (string literals and initialised data)
       - [0xDD10, data, rom/text_0460]
-      - [0xDD60, data, rom/text_0da0]
+      - [0xDD60, .data, rom/doprnt]
       - [0xDDB0, data, rom/ctype]
       - [0xDE40, .data, rom/vsync]
       - [0xDE50, .data, rom/loader]
@@ -153,7 +153,7 @@ segments:
     subsegments:
       - [0x10000, asm, kernel/text_10000]
       - [0x10B30, asm, kernel/text_10b30]
-      - [0x10F20, asm, kernel/text_10f20]
+      - [0x10F20, c, kernel/event]
       - [0x122C0, asm, kernel/text_122c0]
       - [0x13980, c, kernel/tty]
       - [0x13E90, asm, kernel/text_13e90]
@@ -179,13 +179,13 @@ segments:
       - [0x16670, asm, kernel/text_16670]
       - [0x16680, asm, kernel/text_16680]
       # .rdata of each object, in link order
-      - [0x16760, rodata, kernel/text_10f20]
+      - [0x16760, .rodata, kernel/event]
       - [0x16770, rodata, kernel/text_13e90]
       - [0x167E0, .rodata, kernel/krom]
       # .data of each object, in link order (kernel vram = ROM offset - 0x10000 + 0x500)
       - [0x167F0, data, kernel/text_10000]
       - [0x16830, data, kernel/text_10b30]
-      - [0x16840, data, kernel/text_10f20]
+      - [0x16840, .data, kernel/event]
       - [0x168C0, data, kernel/text_122c0]
       - [0x16D10, .data, kernel/tty]
       - [0x16D20, data, kernel/data_16d20]

@@ -34,3 +34,12 @@ all three linked segments.
   tools' manual pages from MAN). `ninja` builds it into build/newscc.
 - `tools/irix4cc` with `IRIX4_OS=newsos`: the reference emulator for NEWS-OS binaries.
 - `tools/news/cc211`: a `cc` front door (native when built, emulated otherwise).
+
+## The shells' compiler (2026-11-26)
+
+Divide expansions in the shells (0x18000+) match neither surviving compiler: unsigned divides put
+`mflo`/`mfhi` before the zero check (as NEWS-OS 2.11 does; IRIX 2.10 puts them after), but signed
+divides put the zero and overflow checks first and `mflo` after `break 6` (as IRIX 2.10 does;
+NEWS-OS 2.11 moves it first). So the shells were assembled by a third build of the 2.x as1, not
+2.11 as shipped on NEWS-OS 4.2.1aRD. The BIOS core has no signed divides to compare, so it may
+share that build, which would also explain its residual differences.

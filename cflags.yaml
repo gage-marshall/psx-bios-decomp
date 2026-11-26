@@ -7,3 +7,5 @@ kernel/krom: -signed
 rom/loader: -signed
 kernel/tty: -signed
 rom/cdexec: -signed
+kernel/event: -signed
+rom/doprnt: -signed
