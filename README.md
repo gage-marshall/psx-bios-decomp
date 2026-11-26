@@ -34,17 +34,16 @@ and the toolchains under `tools/` (see `tools/README.md`).
 
 ## Compiler
 
-C is compiled with **IDO** (`tools/cc.sh ido5.3`): `-EL -mips1 -non_shared -O2 -G 0`.
-asm-processor splices `#pragma GLOBAL_ASM("...")` blocks for functions that aren't decompiled yet.
+The BIOS was built with **MIPS compilers 2.10** (IRIS Development Option 4.0). The ROM code
+and kernel (`0x0`–`0x18000`) are byte-identical in BIOS v2.2 (1995), v3.0 (1996) and v4.1 (1997),
+so they were compiled once, around 1994–95. MIPS 2.x is the last generation whose assembler
+encodes `move` as `addu`, as the BIOS does; 3.x and all later IDO releases use `or`.
 
-IDO 5.3/7.1 match this BIOS's code generation (register allocation, scheduling, layout) but
-**not its exact toolchain**:
-- IDO's assembler encodes `move` as `or rd,rs,$zero`; the BIOS uses `addu rd,rs,$zero`
-  (3,333 times; the only `or` moves are hand-written reset code).
-- IDO removes a dead instruction that the ROM keeps after delay-slot filling (`bcmp`).
+`tools/irix4cc` runs the original 2.10 binaries (see `tools/irix4cc/README.md`). With
+`cc -c -EL -O2 -G 0`, `bcopy`, `bzero` and `bcmp` match the ROM byte-for-byte.
 
-Both point at an older MIPS compiler (pre-IRIX 5 IDO, or a MIPS RISCompiler release).
-Finding it is the top open task. Until then, `src/rom/bstring.c` is `NON_MATCHING`.
+The build still compiles with IDO 5.3 (`tools/cc.sh ido5.3`) until linking moves to IRIX 4 `ld`
+inside irix4cc. Until then `src/rom/bstring.c` stays `NON_MATCHING`.
 
 ## Workflow
 

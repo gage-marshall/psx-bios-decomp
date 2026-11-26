@@ -1,13 +1,11 @@
 #include "common.h"
 
 /*
- * NON_MATCHING notes for this file (IDO 5.3 / 7.1):
- *  - IDO's assembler encodes `move` as `or rd,rs,$zero`; the BIOS's assembler
- *    used `addu rd,rs,$zero`. Otherwise bcopy and bzero match exactly.
- *  - bcmp: the ROM keeps a dead copy of `addiu a2,a2,-1` at +0x18 after the
- *    bnez delay slot was filled from its target (IDO moves it instead), and
- *    ca/cb are allocated to swapped registers.
- * Both point at an older MIPS compiler/assembler than IDO 5.3.
+ * All three functions below match the ROM byte-for-byte when compiled with
+ * MIPS compilers 2.10 (IDO 4.0) via tools/irix4cc: cc -c -EL -O2 -G 0.
+ * They stay under NON_MATCHING until the build switches from IDO 5.3 to 2.10
+ * (IDO 5.3's as1 encodes `move` as `or`, and its optimiser lays out bcmp
+ * differently).
  */
 
 #ifdef NON_MATCHING
@@ -53,22 +51,13 @@ char *bzero(char *p, int n)
 /* Note: on a mismatch this compares the bytes *after* the differing pair. */
 int bcmp(char *a, char *b, int n)
 {
-    char ca, cb;
-    int r;
-
     if (a == NULL || b == NULL)
         return 0;
     while (--n >= 0) {
-        cb = *b++;
-        ca = *a++;
-        if (ca != cb)
+        if (*a++ != *b++)
             break;
     }
-    if (n < 0)
-        r = 0;
-    else
-        r = *a - *b;
-    return r;
+    return (n < 0) ? 0 : *a - *b;
 }
 #else
 #pragma GLOBAL_ASM("asm/nonmatchings/rom/bstring/bcmp.s")
