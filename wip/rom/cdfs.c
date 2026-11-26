@@ -150,14 +150,18 @@ int func_BFC07410(void)
     struct cdpath *pt;
     long *w;
     int id, len;
+    long v;
 
     if (CdReadSector(1, 16, D_A000B070) != 1)
         return 0;
     if (strncmp(D_A000B070 + 1, "CD001", 5) != 0)
         return 0;
     D_A0009D70 = *(long *)(D_A000B070 + 0x84);
-    D_A0009D78 = ((((((unsigned char)D_A000B070[0xA1] << 8) + (unsigned char)D_A000B070[0xA0]) << 8)
-                  + (unsigned char)D_A000B070[0x9F]) << 8) + (unsigned char)D_A000B070[0x9E];
+    v = ((unsigned char *)D_A000B070)[0xA1];
+    v = (v << 8) + ((unsigned char *)D_A000B070)[0xA0];
+    v = (v << 8) + ((unsigned char *)D_A000B070)[0x9F];
+    v = (v << 8) + ((unsigned char *)D_A000B070)[0x9E];
+    D_A0009D78 = v;
     D_A0009D7C = *(long *)(D_A000B070 + 0x50);
     D_A0009D74 = *(long *)(D_A000B070 + 0x8C);
     if (CdReadSector(1, D_A0009D74, D_A000B070) != 1)
@@ -170,7 +174,11 @@ int func_BFC07410(void)
     for (;;) {
         if (p[0] == 0)
             break;
-        pt->lba = (((((p[5] << 8) + p[4]) << 8) + p[3]) << 8) + p[2];
+        v = p[5];
+        v = (v << 8) + p[4];
+        v = (v << 8) + p[3];
+        v = (v << 8) + p[2];
+        pt->lba = v;
         pt->id = id;
         pt->parent = (p[6] + p[7]) & 0xFFFF;   /* sic: should be p[6] + (p[7] << 8) */
         len = p[0];
