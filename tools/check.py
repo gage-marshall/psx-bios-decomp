@@ -127,6 +127,17 @@ def main():
             print(f"  MATCH    {name}")
         else:
             print(f"  DIFF     {name}: {bad}/{size // 4} instructions{size_note}")
+    # definition order must follow the ROM (the compiler emits functions in source order)
+    import re
+    src_text = open(a.src).read()
+    names = {n for n, _, _ in funcs}
+    defined = [m.group(1) for m in re.finditer(r"^[A-Za-z_][^;{}\n]*?\b(\w+)\s*\([^;{]*\)\s*\n?\{", src_text, re.M)
+               if m.group(1) in names]
+    rom_order = [n for n, _, _ in funcs if n in defined]
+    if defined != rom_order:
+        first = next(i for i, (x, y) in enumerate(zip(defined, rom_order)) if x != y)
+        print(f"  ORDER    source defines {defined[first]} where the ROM has {rom_order[first]}")
+        total_ok = min(total_ok, len(funcs) - 1)
     want = (sum(s for _, _, s in funcs) + 15) & ~15
     got = (text_size(obj) + 15) & ~15  # ld pads each object's .text to 16
     print(f"{total_ok}/{len(funcs)} functions match; .text {got:#x} vs {want:#x}"

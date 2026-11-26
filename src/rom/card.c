@@ -107,59 +107,6 @@ struct FCB {
 };
 int _card_info(int chan);
 extern void longjmp(void *jb, int v);
-/* write n sectors, replacing sectors the card reports as broken */
-int func_BFC092EC(int chan, int sector, int n, unsigned char *buf)
-{
-    int port, i, total, s, r;
-
-    i = 0;
-    total = 0;
-    if (n > 0) {
-        port = chan / 16;
-        for (;;) {
-            if ((s = func_BFC09540(port, sector)) == -1)
-                s = sector;
-            if (B__card_write(chan, s, buf) != 1)
-                return 0;
-            if ((r = func_BFC0895C()) == 4) {
-                if ((s = func_BFC09540(port, sector - 1)) == -1)
-                    s = sector - 1;
-                if (func_BFC09598(chan, s, buf - 128) == 0) {
-                    D_A0009F80[port] = 1;
-                    return -1;
-                }
-            } else {
-                if (r > 0) {
-                    D_A0009F80[port] = r;
-                    return -1;
-                }
-            }
-            i++;
-            buf += 128;
-            total += 128;
-            sector++;
-            if (i == n)
-                break;
-        }
-    }
-    if (_card_info(chan) != 1)
-        return 0;
-    if ((r = func_BFC0895C()) == 4) {
-        port = chan / 16;
-        if ((s = func_BFC09540(port, sector - 1)) == -1)
-            s = sector;                     /* sic: not sector - 1 */
-        if (func_BFC09598(chan, s, buf - 128) == 0) {
-            D_A0009F80[port] = 1;
-            return -1;
-        }
-    }
-    if (r > 0) {
-        D_A0009F80[chan / 16] = r;
-        return -1;
-    }
-    return total;
-}
-
 int func_BFC09540(int port, int sector);
 int func_BFC09144(void);
 int func_BFC09720(int chan, void *jb, int (*skip)(), long *arg);
@@ -439,6 +386,59 @@ int func_BFC091CC(int chan, int sector, int n, unsigned char *buf)
         buf += 128;
         total += 128;
         sector++;
+    }
+    return total;
+}
+
+/* write n sectors, replacing sectors the card reports as broken */
+int func_BFC092EC(int chan, int sector, int n, unsigned char *buf)
+{
+    int port, i, total, s, r;
+
+    i = 0;
+    total = 0;
+    if (n > 0) {
+        port = chan / 16;
+        for (;;) {
+            if ((s = func_BFC09540(port, sector)) == -1)
+                s = sector;
+            if (B__card_write(chan, s, buf) != 1)
+                return 0;
+            if ((r = func_BFC0895C()) == 4) {
+                if ((s = func_BFC09540(port, sector - 1)) == -1)
+                    s = sector - 1;
+                if (func_BFC09598(chan, s, buf - 128) == 0) {
+                    D_A0009F80[port] = 1;
+                    return -1;
+                }
+            } else {
+                if (r > 0) {
+                    D_A0009F80[port] = r;
+                    return -1;
+                }
+            }
+            i++;
+            buf += 128;
+            total += 128;
+            sector++;
+            if (i == n)
+                break;
+        }
+    }
+    if (_card_info(chan) != 1)
+        return 0;
+    if ((r = func_BFC0895C()) == 4) {
+        port = chan / 16;
+        if ((s = func_BFC09540(port, sector - 1)) == -1)
+            s = sector;                     /* sic: not sector - 1 */
+        if (func_BFC09598(chan, s, buf - 128) == 0) {
+            D_A0009F80[port] = 1;
+            return -1;
+        }
+    }
+    if (r > 0) {
+        D_A0009F80[chan / 16] = r;
+        return -1;
     }
     return total;
 }
@@ -813,31 +813,6 @@ int func_BFC0A43C(char *name, char *pat)
 }
 
 /* directory index of the first file from `start` matching name (deleted files if find mode) */
-/* NON_MATCHING: register allocation / frame layout */
-int func_BFC0A754(int chan, int start, char *name)
-{
-    struct cardent *dir, *e;
-
-    dir = D_A000BA88[chan / 16];
-    for (; start < 15; start++) {
-        e = &dir[start];
-        if (C_get_card_find_mode() == 0) {
-            if (e->attr == 0x51) {
-                if (strlen(e->name) != 0 && func_BFC0A43C(e->name, name) != 0) {
-                    D_A0009F8C = start;
-                    return start;
-                }
-            }
-        } else if (e->attr == 0xA1) {
-            if (strlen(e->name) != 0 && func_BFC0A43C(e->name, name) != 0) {
-                D_A0009F8C = start;
-                return start;
-            }
-        }
-    }
-    return -1;
-}
-
 struct DIRENTRY *dev_card_nextfile(struct FCB *f, struct DIRENTRY *d)
 {
     int chan;
@@ -891,6 +866,31 @@ struct DIRENTRY *dev_card_firstfile(struct FCB *f, char *pattern, struct DIRENTR
     *q = '\0';
     D_A0009F8C = -1;
     return dev_card_nextfile(f, d);
+}
+
+/* NON_MATCHING: register allocation / frame layout */
+int func_BFC0A754(int chan, int start, char *name)
+{
+    struct cardent *dir, *e;
+
+    dir = D_A000BA88[chan / 16];
+    for (; start < 15; start++) {
+        e = &dir[start];
+        if (C_get_card_find_mode() == 0) {
+            if (e->attr == 0x51) {
+                if (strlen(e->name) != 0 && func_BFC0A43C(e->name, name) != 0) {
+                    D_A0009F8C = start;
+                    return start;
+                }
+            }
+        } else if (e->attr == 0xA1) {
+            if (strlen(e->name) != 0 && func_BFC0A43C(e->name, name) != 0) {
+                D_A0009F8C = start;
+                return start;
+            }
+        }
+    }
+    return -1;
 }
 
 /* NON_MATCHING: register allocation / frame layout */

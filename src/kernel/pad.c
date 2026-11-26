@@ -380,165 +380,6 @@ void func_00004D64(void)
 {
 }
 
-void InitCARD2(long pads)
-{
-    func_00004A94();
-    D_0000755A = 0;
-    D_00007264 = 0;
-    D_00007568[0] = 1;
-    D_00007568[1] = 1;
-    D_00007540.func2 = func_00004D6C;
-    D_00007540.func1 = func_00004F90;
-    D_00007540.next = NULL;
-    D_00007540.pad = 0;
-    func_000063BC();
-    func_00004D4C(1);
-    D_000074B8 = pads;
-}
-
-long _card_chan(void)
-{
-    return D_00007500[D_0000751C];
-}
-
-int _card_read(int chan, int sector, unsigned char *buf)
-{
-    volatile unsigned char *st;
-    int port;
-    int c;
-
-    port = chan / 16;
-    st = &D_00007568[port];
-    c = *st;
-    if (!(c & 1) || sector < 0 || sector > 0x400)
-        return 0;
-    D_00007514 = 0;
-    D_000074A4 = 0;
-    D_00007500[port] = chan;
-    D_00007550[port] = buf;
-    D_00007528[port] = func_00005688;
-    D_00007508[port] = sector;
-    *st = 2;
-    return 1;
-}
-
-int _card_write(int chan, int sector, unsigned char *buf)
-{
-    volatile unsigned char *st;
-    int port;
-    int c;
-
-    port = chan / 16;
-    st = &D_00007568[port];
-    c = *st;
-    if (!(c & 1) || sector < 0 || sector > 0x400)
-        return 0;
-    D_00007514 = 0;
-    D_000074A4 = 0;
-    D_00007500[port] = chan;
-    D_00007550[port] = buf;
-    D_00007528[port] = func_000051F4;
-    D_00007508[port] = sector;
-    *st = 4;
-    return 1;
-}
-
-int _card_info_subfunc(int chan)
-{
-    volatile unsigned char *st;
-    int port;
-    int c;
-
-    port = chan / 16;
-    st = &D_00007568[port];
-    c = *st;
-    if (!(c & 1))
-        return 0;
-    D_00007514 = 0;
-    D_000074A4 = 0;
-    D_00007500[port] = chan;
-    D_00007550[port] = 0;
-    D_00007528[port] = func_00005B64;
-    D_00007508[port] = 0;
-    *st = 8;
-    return 1;
-}
-
-unsigned char _card_status(int port)
-{
-    return D_00007568[port];
-}
-
-unsigned char _card_wait(int port)
-{
-    volatile unsigned char *st;
-    unsigned char c;
-
-    st = &D_00007568[port];
-    do
-        c = *st;
-    while (!(c & 1));
-    return *st;
-}
-
-int func_00004F90(void)
-{
-    if (!(D_0000725C[1] & 0x80) || !(D_0000725C[0] & 0x80))
-        return 0;
-    if (func_000063F8() & 1)
-        return 0;
-    return 1;
-}
-
-long PAD_init2(unsigned long type, unsigned short *buf, long a, long b)
-{
-    int i;
-
-    if (type == 0x10000001) {
-        A_printf("TYPE : Dual cross key  ->  not supported!\n");
-        return 0;
-    }
-    if (type == 0x20000000 || type == 0x20000001) {
-        A_printf("TYPE : 6 free button or flying-V form\n");
-        for (i = 0; i < 34; i++) {
-            D_00007598[i] = 0xFF;
-            D_00007570[i] = 0xFF;
-        }
-        InitPAD2(D_00007570, 34, D_00007598, 34);
-        D_000074C4 = buf;
-        StartPAD2();
-        return 2;
-    }
-    A_printf("TYPE : Unknown (%d)  ->  not supported!\n");    /* sic: no argument */
-    return 0;
-}
-
-long PAD_dr(void)
-{
-    *(long *)D_000074C4 = -1;
-    if (D_00007570[0] == 0 && (D_00007570[1] == 0x41 || 0x23 == D_00007570[1])) {
-        D_000074C4[0] = (D_00007570[2] << 8) | (D_00007570[3] & 0xFF);
-        if (0x23 == D_00007570[1]) {
-            D_000074C4[0] |= 0x7C7;
-            if (D_00007570[5] > 0x10U)
-                D_000074C4[0] &= ~0x40;
-            if (D_00007570[6] > 0x10U)
-                D_000074C4[0] &= ~0x80;
-        }
-    }
-    if (D_00007598[0] == 0 && (D_00007598[1] == 0x41 || 0x23 == D_00007598[1])) {
-        D_000074C4[1] = (D_00007598[2] << 8) | (D_00007598[3] & 0xFF);
-        if (0x23 == D_00007598[1]) {
-            D_000074C4[1] |= 0x7C7;
-            if (D_00007598[5] > 0x10U)
-                D_000074C4[1] &= ~0x40;
-            if (D_00007598[6] > 0x10U)
-                D_000074C4[1] &= ~0x80;
-        }
-    }
-    return *(long *)D_000074C4;
-}
-
 /* card SIO interrupt: run the state function of the current port */
 int func_00004D6C(void)
 {
@@ -598,6 +439,15 @@ done:
     return 0;
 }
 
+int func_00004F90(void)
+{
+    if (!(D_0000725C[1] & 0x80) || !(D_0000725C[0] & 0x80))
+        return 0;
+    if (func_000063F8() & 1)
+        return 0;
+    return 1;
+}
+
 int func_00005000(void)
 {
     struct INTRQ *r;
@@ -635,78 +485,6 @@ int func_00005000(void)
     D_00007514 = 0;
     D_00007520 = 0;
     return func_00004D6C();
-}
-
-/* card "info" transfer, one step per SIO interrupt: 1 if done, 0 to continue, -1 on error */
-int func_00005B64(void)
-{
-    volatile struct sio *s;
-    int port, sel;
-    int c;
-
-    port = D_00007264;
-    switch (D_00007514) {
-    case 1:
-        if (port == 0)
-            sel = 0;
-        else
-            sel = 0x2000;
-        s = D_00007258;
-        s->ctrl = sel | 0x1003;
-        s->data;
-        s->data = (char)(D_00007500[port] & 0xF) + 0x81;
-        s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
-        D_0000755A = 1;
-        D_000074A0 = sel;
-        break;
-    case 2:
-        s = D_00007258;
-        s->data;
-        s->data = 'R';
-        s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
-        break;
-    case 3:
-        s = D_00007258;
-        c = s->data;
-        s->data = 0;
-        s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
-        if (D_000074C0)
-            break;
-        if (c & 4) {
-            D_000074C0 = 0;
-            D_00007568[port] = 1;
-            D_0000751C = D_00007264;
-            A_bufs_cb_1();
-            DeliverEvent(0xF0000011, 0x8000);
-            D_00007520 = 1;
-            return -1;
-        }
-        if (c & 8) {
-            D_000074C0 = 0;
-            D_00007568[port] = 1;
-            D_0000751C = D_00007264;
-            A_bufs_cb_3();
-            DeliverEvent(0xF0000011, 0x2000);
-            D_00007520 = 1;
-            return -1;
-        }
-        break;
-    case 4:
-        s = D_00007258;
-        c = s->data;
-        s->data = 0;
-        s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
-        if (c != 0x5A)
-            return -1;
-        return 1;
-    default:
-        return -1;
-    }
-    return 0;
 }
 
 /* card write, one step per SIO interrupt: 1 if done, 0 to continue, -1 on error */
@@ -1001,3 +779,226 @@ int func_00005688(void)
     }
     return 0;
 }
+
+/* card "info" transfer, one step per SIO interrupt: 1 if done, 0 to continue, -1 on error */
+int func_00005B64(void)
+{
+    volatile struct sio *s;
+    int port, sel;
+    int c;
+
+    port = D_00007264;
+    switch (D_00007514) {
+    case 1:
+        if (port == 0)
+            sel = 0;
+        else
+            sel = 0x2000;
+        s = D_00007258;
+        s->ctrl = sel | 0x1003;
+        s->data;
+        s->data = (char)(D_00007500[port] & 0xF) + 0x81;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        D_0000755A = 1;
+        D_000074A0 = sel;
+        break;
+    case 2:
+        s = D_00007258;
+        s->data;
+        s->data = 'R';
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        break;
+    case 3:
+        s = D_00007258;
+        c = s->data;
+        s->data = 0;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        if (D_000074C0)
+            break;
+        if (c & 4) {
+            D_000074C0 = 0;
+            D_00007568[port] = 1;
+            D_0000751C = D_00007264;
+            A_bufs_cb_1();
+            DeliverEvent(0xF0000011, 0x8000);
+            D_00007520 = 1;
+            return -1;
+        }
+        if (c & 8) {
+            D_000074C0 = 0;
+            D_00007568[port] = 1;
+            D_0000751C = D_00007264;
+            A_bufs_cb_3();
+            DeliverEvent(0xF0000011, 0x2000);
+            D_00007520 = 1;
+            return -1;
+        }
+        break;
+    case 4:
+        s = D_00007258;
+        c = s->data;
+        s->data = 0;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        if (c != 0x5A)
+            return -1;
+        return 1;
+    default:
+        return -1;
+    }
+    return 0;
+}
+
+void InitCARD2(long pads)
+{
+    func_00004A94();
+    D_0000755A = 0;
+    D_00007264 = 0;
+    D_00007568[0] = 1;
+    D_00007568[1] = 1;
+    D_00007540.func2 = func_00004D6C;
+    D_00007540.func1 = func_00004F90;
+    D_00007540.next = NULL;
+    D_00007540.pad = 0;
+    func_000063BC();
+    func_00004D4C(1);
+    D_000074B8 = pads;
+}
+
+long _card_chan(void)
+{
+    return D_00007500[D_0000751C];
+}
+
+int _card_read(int chan, int sector, unsigned char *buf)
+{
+    volatile unsigned char *st;
+    int port;
+    int c;
+
+    port = chan / 16;
+    st = &D_00007568[port];
+    c = *st;
+    if (!(c & 1) || sector < 0 || sector > 0x400)
+        return 0;
+    D_00007514 = 0;
+    D_000074A4 = 0;
+    D_00007500[port] = chan;
+    D_00007550[port] = buf;
+    D_00007528[port] = func_00005688;
+    D_00007508[port] = sector;
+    *st = 2;
+    return 1;
+}
+
+int _card_write(int chan, int sector, unsigned char *buf)
+{
+    volatile unsigned char *st;
+    int port;
+    int c;
+
+    port = chan / 16;
+    st = &D_00007568[port];
+    c = *st;
+    if (!(c & 1) || sector < 0 || sector > 0x400)
+        return 0;
+    D_00007514 = 0;
+    D_000074A4 = 0;
+    D_00007500[port] = chan;
+    D_00007550[port] = buf;
+    D_00007528[port] = func_000051F4;
+    D_00007508[port] = sector;
+    *st = 4;
+    return 1;
+}
+
+int _card_info_subfunc(int chan)
+{
+    volatile unsigned char *st;
+    int port;
+    int c;
+
+    port = chan / 16;
+    st = &D_00007568[port];
+    c = *st;
+    if (!(c & 1))
+        return 0;
+    D_00007514 = 0;
+    D_000074A4 = 0;
+    D_00007500[port] = chan;
+    D_00007550[port] = 0;
+    D_00007528[port] = func_00005B64;
+    D_00007508[port] = 0;
+    *st = 8;
+    return 1;
+}
+
+unsigned char _card_status(int port)
+{
+    return D_00007568[port];
+}
+
+unsigned char _card_wait(int port)
+{
+    volatile unsigned char *st;
+    unsigned char c;
+
+    st = &D_00007568[port];
+    do
+        c = *st;
+    while (!(c & 1));
+    return *st;
+}
+
+long PAD_init2(unsigned long type, unsigned short *buf, long a, long b)
+{
+    int i;
+
+    if (type == 0x10000001) {
+        A_printf("TYPE : Dual cross key  ->  not supported!\n");
+        return 0;
+    }
+    if (type == 0x20000000 || type == 0x20000001) {
+        A_printf("TYPE : 6 free button or flying-V form\n");
+        for (i = 0; i < 34; i++) {
+            D_00007598[i] = 0xFF;
+            D_00007570[i] = 0xFF;
+        }
+        InitPAD2(D_00007570, 34, D_00007598, 34);
+        D_000074C4 = buf;
+        StartPAD2();
+        return 2;
+    }
+    A_printf("TYPE : Unknown (%d)  ->  not supported!\n");    /* sic: no argument */
+    return 0;
+}
+
+long PAD_dr(void)
+{
+    *(long *)D_000074C4 = -1;
+    if (D_00007570[0] == 0 && (D_00007570[1] == 0x41 || 0x23 == D_00007570[1])) {
+        D_000074C4[0] = (D_00007570[2] << 8) | (D_00007570[3] & 0xFF);
+        if (0x23 == D_00007570[1]) {
+            D_000074C4[0] |= 0x7C7;
+            if (D_00007570[5] > 0x10U)
+                D_000074C4[0] &= ~0x40;
+            if (D_00007570[6] > 0x10U)
+                D_000074C4[0] &= ~0x80;
+        }
+    }
+    if (D_00007598[0] == 0 && (D_00007598[1] == 0x41 || 0x23 == D_00007598[1])) {
+        D_000074C4[1] = (D_00007598[2] << 8) | (D_00007598[3] & 0xFF);
+        if (0x23 == D_00007598[1]) {
+            D_000074C4[1] |= 0x7C7;
+            if (D_00007598[5] > 0x10U)
+                D_000074C4[1] &= ~0x40;
+            if (D_00007598[6] > 0x10U)
+                D_000074C4[1] &= ~0x80;
+        }
+    }
+    return *(long *)D_000074C4;
+}
+

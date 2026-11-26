@@ -106,11 +106,15 @@ def main():
     ap.add_argument("--builddir", default=None, help="default: build (build-nonmatching with --non-matching)")
     ap.add_argument("--non-matching", action="store_true",
                     help="build the drop-in files listed in nonmatching.yaml from their C (not byte-exact)")
+    ap.add_argument("--nm-files", default="",
+                    help="with --non-matching: comma-separated C files to build from C even if not drop-in "
+                         "(for tools/difftest.py; calls from asm into them break)")
     a = ap.parse_args()
     B = a.builddir or ("build-nonmatching" if a.non_matching else "build")
     nm_cfg = yaml.safe_load(open(os.path.join(ROOT, "nonmatching.yaml"))) or {}
     if a.non_matching:
-        NM_RENAME.update({v["asm"]: c for c, v in nm_cfg.get("files", {}).items() if v.get("dropin")})
+        forced = set(filter(None, a.nm_files.split(",")))
+        NM_RENAME.update({v["asm"]: c for c, v in nm_cfg.get("files", {}).items() if v.get("dropin") or c in forced})
     env = f"env IRIX4_ROOT={os.path.join(ROOT, ROOTDIR)} IRIX4_TIME=0"
     if a.toolchain == "native":
         # IRIX4_NATIVE makes the 2.10 driver exec the stages in MIXDIR (4.0.1's ugen included)
@@ -195,7 +199,7 @@ def main():
         w(f"rule sha1\n  command = echo '{SHA1}  $in' | shasum -a 1 -c - && touch $out\n"
           "  description = SHA1 $in\n\n")
     w(f"rule configure\n  command = ./configure.py --toolchain {a.toolchain} --builddir {B}"
-      f"{' --non-matching' if a.non_matching else ''}\n"
+      f"{' --non-matching' if a.non_matching else ''}{' --nm-files ' + a.nm_files if a.nm_files else ''}\n"
       "  generator = 1\n  description = CONFIGURE\n\n")
     ninja_file = "build.ninja" if B == "build" else os.path.join(B, "build.ninja")
     w(f"build {ninja_file}: configure | configure.py {YAML} symbol_addrs.txt bss.yaml cflags.yaml "
