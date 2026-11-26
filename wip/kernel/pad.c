@@ -25,7 +25,7 @@ extern int SysEnqIntRP(int prio, struct INTRQ *q);
 extern char *func_00002150(void *p, int n);     /* kernel bzero */
 extern void func_00006B80(void);                /* enter critical */
 extern void func_00006B90(void);                /* exit critical */
-extern void PAD_dr(void);
+long PAD_dr(void);
 extern void func_00005000(void);
 
 static volatile long *D_00007220 = (long *)0x1F801070;
@@ -46,7 +46,7 @@ static struct INTRQ D_000074A8;
 static long D_000074B8;             /* pads enabled */
 static long D_000074BC;             /* cards enabled */
 static long D_000074C0;
-static void *D_000074C4;
+static unsigned short *D_000074C4;   /* PAD_dr result: buttons of pad 1, pad 2 */
 static unsigned char *D_000074C8[2];
 static char *D_000074D0[2];
 static long D_000074D8[2];
@@ -63,6 +63,8 @@ extern unsigned char D_0000755A;
 extern unsigned char D_00007264;
 static unsigned char D_00007568[2]; /* card: status (1 idle, 2 read, 4 write, 8 info) */
 static long D_0000756C;
+static unsigned char D_00007570[34];    /* pad 1 reply */
+static unsigned char D_00007598[34];    /* pad 2 reply */
 extern int func_000063BC(void);
 extern int func_000063F8(void);
 int func_00004D6C(void);
@@ -347,4 +349,53 @@ int func_00004F90(void)
     if (func_000063F8() & 1)
         r = 0;
     return r;
+}
+
+long PAD_init2(unsigned long type, unsigned short *buf, long a, long b)
+{
+    int i;
+
+    if (type == 0x10000001) {
+        A_printf("TYPE : Dual cross key  ->  not supported!\n");
+        return 0;
+    }
+    if (type == 0x20000000 || type == 0x20000001) {
+        A_printf("TYPE : 6 free button or flying-V form\n");
+        for (i = 0; i < 34; i++) {
+            D_00007598[i] = 0xFF;
+            D_00007570[i] = 0xFF;
+        }
+        InitPAD2(D_00007570, 34, D_00007598, 34);
+        D_000074C4 = buf;
+        StartPAD2();
+        return 2;
+    }
+    A_printf("TYPE : Unknown (%d)  ->  not supported!\n");    /* sic: no argument */
+    return 0;
+}
+
+long PAD_dr(void)
+{
+    D_000074C4[0] = -1;
+    if (D_00007570[0] == 0 && (D_00007570[1] == 0x41 || D_00007570[1] == 0x23)) {
+        D_000074C4[0] = (D_00007570[2] << 8) | D_00007570[3];
+        if (D_00007570[1] == 0x23) {
+            D_000074C4[0] |= 0x7C7;
+            if (D_00007570[5] > 0x10)
+                D_000074C4[0] &= ~0x40;
+            if (D_00007570[6] > 0x10)
+                D_000074C4[0] &= ~0x80;
+        }
+    }
+    if (D_00007598[0] == 0 && (D_00007598[1] == 0x41 || D_00007598[1] == 0x23)) {
+        D_000074C4[1] = (D_00007598[2] << 8) | D_00007598[3];
+        if (D_00007598[1] == 0x23) {
+            D_000074C4[1] |= 0x7C7;
+            if (D_00007598[5] > 0x10)
+                D_000074C4[1] &= ~0x40;
+            if (D_00007598[6] > 0x10)
+                D_000074C4[1] &= ~0x80;
+        }
+    }
+    return D_000074C4[0];
 }
