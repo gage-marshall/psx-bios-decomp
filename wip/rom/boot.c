@@ -17,7 +17,7 @@ extern int toupper(int c);
 extern void SendGP1Command(unsigned long cmd);
 extern void GPU_cw(unsigned long cmd);
 extern void GPU_cwp(unsigned long *p, int n);
-extern void func_BFC03910(void);
+extern void wait_vblank(void);
 extern void func_BFC03990(void);
 extern char D_BFC0DDB0[];           /* ctype */
 
@@ -71,13 +71,13 @@ int func_BFC00460(void)
 
 void func_BFC00678(void)
 {
-    func_BFC03910();
+    wait_vblank();
     func_BFC006D8(0, 0, 0x45);
 }
 
 void func_BFC006A8(void)
 {
-    func_BFC03910();
+    wait_vblank();
     func_BFC006D8(0, 0x45, 0);
 }
 
