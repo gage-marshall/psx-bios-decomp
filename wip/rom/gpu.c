@@ -3,7 +3,7 @@
  * (register pointers + strings at 0xDE90; switch its subsegment to .data when linking).
  * 8/11 match. The register pointers are `static volatile`: uopt then knows stores through
  * them cannot change the pointer variables.
- * Open: GPU_dw (23), gpu_send_dma (17), gpu_sync (11: ROM keeps
+ * Open: GPU_dw (18, registers), gpu_send_dma (17), gpu_sync (11: ROM keeps
  * the BG2 timeout test that never fires; this compile constant-folds it away).
  */
 #include "common.h"
@@ -35,10 +35,12 @@ void GPU_dw(int x, int y, unsigned long w, unsigned long h, unsigned long *src)
     }
     *GPU_DATA = 0xA0000000;
     *GPU_DATA = (y << 16) | (x & 0xFFFF);
-    *GPU_DATA = (w & 0xFFFF) | (h << 16);
+    *GPU_DATA = (h << 16) | (w & 0xFFFF);
     n = (w * h) >> 1;
-    while (n--)
-        *GPU_DATA = *src++;
+    while (n--) {
+        *GPU_DATA = *src;
+        src++;
+    }
 }
 
 void gpu_send_dma(int x, int y, unsigned long w, unsigned long h, unsigned long *src)
