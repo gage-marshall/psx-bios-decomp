@@ -23,8 +23,8 @@ extern char *bzero(char *p, int n);
 
 int func_BFC01B80(unsigned long size);
 void *func_BFC01C8C(void *ptr, unsigned long size);
-void *func_BFC01E5C(unsigned long size);
-void func_BFC020F0(void *ptr);
+void *malloc(unsigned long size);
+void free(void *ptr);
 
 int func_BFC01B80(unsigned long size)
 {
@@ -92,7 +92,7 @@ void *func_BFC01C8C(void *ptr, unsigned long size)
     return ptr;
 }
 
-void func_BFC01E24(unsigned long *head, unsigned long size)
+void InitHeap(unsigned long *head, unsigned long size)
 {
     D_A0009000 = head;
     *head = 0;
@@ -101,7 +101,7 @@ void func_BFC01E24(unsigned long *head, unsigned long size)
     D_A000900C = 0;
 }
 
-void *func_BFC01E5C(unsigned long size)
+void *malloc(unsigned long size)
 {
     int tries = 2;
     unsigned long h, want;
@@ -162,37 +162,37 @@ void *func_BFC01E5C(unsigned long size)
     }
 }
 
-void func_BFC020F0(void *ptr)
+void free(void *ptr)
 {
     ((unsigned long *)ptr)[-1] |= 1;
 }
 
-void *func_BFC02104(void *ptr, unsigned long size)
+void *realloc(void *ptr, unsigned long size)
 {
     void *new;
 
     if (ptr == 0) {
-        new = func_BFC01E5C(size);
+        new = malloc(size);
     } else if (size == 0) {
-        func_BFC020F0(ptr);
+        free(ptr);
     } else {
         new = func_BFC01C8C(ptr, size);
         if (new == 0) {
-            new = func_BFC01E5C(size);
+            new = malloc(size);
             if (new != 0) {
                 bcopy(ptr, new, size);
-                func_BFC020F0(ptr);
+                free(ptr);
             }
         }
     }
     return new;
 }
 
-void *func_BFC021A0(unsigned long n, unsigned long size)
+void *calloc(unsigned long n, unsigned long size)
 {
     void *p;
 
-    if ((p = func_BFC01E5C(size * n)) == 0)
+    if ((p = malloc(size * n)) == 0)
         return 0;
     bzero(p, size * n);
     return p;

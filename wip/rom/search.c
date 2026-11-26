@@ -4,7 +4,7 @@
  */
 #include "common.h"
 
-char *func_BFC02D20(char *key, char *base, int nel, int width, int (*compar)())
+char *lsearch(char *key, char *base, int nel, int width, int (*compar)())
 {
     while (nel >= 0) {
         if ((*compar)(key, base) == 0)
@@ -16,7 +16,7 @@ char *func_BFC02D20(char *key, char *base, int nel, int width, int (*compar)())
 }
 
 /* Note: compares against base[lo], not base[mid]. */
-char *func_BFC02DAC(char *key, char *base, int nel, int width, int (*compar)())
+char *bsearch(char *key, char *base, int nel, int width, int (*compar)())
 {
     int lo, hi, mid;
     char *p;

@@ -106,7 +106,7 @@ def main():
     w(f"rule asm2mips\n  command = python3 tools/asm2mips.py $in $out --syms $syms $flags\n"
       "  description = CONVERT $in\n\n")
     w(f"rule mas\n  command = {CC_CMD} -c -EL -G 0 -o $out $in\n  description = AS $in\n\n")
-    w(f"rule mcc\n  command = {CC_CMD} -c -EL {CFLAGS} -Iinclude -o $out $in\n  description = CC $in\n\n")
+    w(f"rule mcc\n  command = {CC_CMD} -c -EL {CFLAGS} $extra -Iinclude -o $out $in\n  description = CC $in\n\n")
     w(f"rule externs\n  command = python3 tools/mkexterns.py $seg $out {B}/layout.json\n"
       "  description = EXTERNS $seg\n\n")
     w(f"rule mld\n  command = {LD_CMD} -N -T $text -D $data -e $entry -o $out $in\n"
@@ -120,12 +120,13 @@ def main():
     w(f"rule configure\n  command = ./configure.py --toolchain {a.toolchain} --builddir {B}\n"
       "  generator = 1\n  description = CONFIGURE\n\n")
     ninja_file = "build.ninja" if B == "build" else os.path.join(B, "build.ninja")
-    w(f"build {ninja_file}: configure | configure.py {YAML} symbol_addrs.txt bss.yaml\n\n")
+    w(f"build {ninja_file}: configure | configure.py {YAML} symbol_addrs.txt bss.yaml cflags.yaml\n\n")
 
     layout = {"segments": [], "extra_symbol_files": ["linker/undefined_syms_auto.txt",
                                                     "linker/undefined_funcs_auto.txt", "symbol_addrs.txt"]}
     all_syms, rom_parts = [], []
     bss_cfg = yaml.safe_load(open(os.path.join(ROOT, "bss.yaml"))) or {}
+    file_cflags = yaml.safe_load(open(os.path.join(ROOT, "cflags.yaml"))) or {}
     for i, seg in enumerate(segs):
         start = seg["start"]
         end = segs[i + 1]["start"] if i + 1 < len(segs) else rom_end
@@ -163,7 +164,7 @@ def main():
                 if name in holders:
                     objs.append(holders.pop(name))
                 obj = f"{B}/obj/{name}.o"
-                w(f"build {obj}: mcc src/{name}.c | {tool_dep}\n")
+                w(f"build {obj}: mcc src/{name}.c | {tool_dep} cflags.yaml\n  extra = {file_cflags.get(name, '')}\n")
                 lo, hi = vram + sub_start - start, vram + sub_end - start
                 c_syms.update({k: v for k, v in symaddrs.items() if lo <= v < hi})
             else:

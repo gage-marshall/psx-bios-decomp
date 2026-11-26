@@ -32,3 +32,4 @@ __pycache__/
 
 # reference material (not ours)
 /ref/
+tools/decomp-permuter/

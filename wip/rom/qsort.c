@@ -8,8 +8,8 @@
 extern char *D_A0009020; /* qsort base */
 extern char *D_A0009024; /* qsort temp element */
 
-extern void *func_BFC01E5C(unsigned long size); /* malloc */
-extern void func_BFC020F0(void *p);             /* free */
+extern void *malloc(unsigned long size); /* malloc */
+extern void free(void *p);             /* free */
 extern char *memcpy(char *dst, char *src, int n);
 
 void func_BFC03104(int a, int b, int width);
@@ -38,12 +38,12 @@ void func_BFC02F20(int lo, int hi, int width, int (*compar)())
     }
 }
 
-void func_BFC03098(char *base, int nel, int width, int (*compar)())
+void qsort(char *base, int nel, int width, int (*compar)())
 {
     D_A0009020 = base;
-    if ((D_A0009024 = func_BFC01E5C(width)) != NULL) {
+    if ((D_A0009024 = malloc(width)) != NULL) {
         func_BFC02F20(0, nel - 1, width, compar);
-        func_BFC020F0(D_A0009024);
+        free(D_A0009024);
     }
 }
 
