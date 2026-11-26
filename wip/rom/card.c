@@ -1490,9 +1490,9 @@ void func_BFC0C354(void)
 /* unreferenced bench test: write 0x1E000 random bytes to bu00:s002 and read them back */
 void func_BFC0C3AC(void)
 {
-    unsigned char rbuf[0x1E000];
-    unsigned char wbuf[0x1E000];
-    int fd, i;
+    int fd, i, j;
+    unsigned char rbuf[0x20000];
+    unsigned char wbuf[0x20000];
 
     for (i = 0; i < 0x1E000; i++) {
         rbuf[i] = 0xFF;
@@ -1512,8 +1512,8 @@ void func_BFC0C3AC(void)
     printf("read=%x\n", B_read(fd, rbuf, 0x1E000));
     B_close(fd);
     for (i = 0; i < 0x1E000; i++) {
-        if (wbuf[i] != rbuf[i]) {
-            printf("error(%d,%d)\n", i, rbuf[i]);
+        if (rbuf[i] != wbuf[i]) {
+            printf("error(%d,%d)\n", i, j);    /* sic: j is never set */
             break;
         }
     }

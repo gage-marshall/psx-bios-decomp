@@ -118,6 +118,11 @@ modern reader wouldn't guess from the C.
   don't reproduce it.
   The permuter matched `dev_tty_open` by indexing with `ch ^ 0`, which blocks 2.10's CSE.
   That confirms the cause, but it's a trick, so it isn't used in the source.
+- The ROM leaves an 8-byte gap just below a function's first memory-resident local (an
+  address-taken scalar, a volatile, or an array). 2.10 doesn't. A dummy `char pad[8]` declared
+  right after that local reproduces it exactly: `getc` then matches, `func_BFC0C3AC` and
+  `func_BFC057B0` get to 2 off, and `dev_cd_firstfile` (which keeps one, commented) matches.
+  It's a frame-layout difference between compiler versions, not a missing local.
 - The ROM keeps a test on a propagated constant (`gpu_sync`'s BG2 timeout, `i` never
   decremented); 2.10 folds it away.
 - The ROM masks a byte before an `sb` (`func_BFC05DB0`); 2.10 drops the `andi` because the
