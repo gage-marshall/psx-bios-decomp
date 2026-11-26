@@ -1,7 +1,3 @@
-/*
- * WIP: replaces asm/rom/text_2d20.s. bsearch matches; lsearch body matches but the ROM saves
- * and restores $s18 only around the loop.
- */
 #include "common.h"
 
 char *lsearch(char *key, char *base, int nel, int width, int (*compar)())

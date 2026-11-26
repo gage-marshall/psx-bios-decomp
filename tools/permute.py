@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Set up (and optionally run) decomp-permuter for one function.
 
-    tools/permute.py wip/rom/string.c asm/rom/text_3190.s strpbrk --cflags "-O2 -G 0 -signed"
+    tools/permute.py wip/rom/string.c asm/rom/text_3190.s strpbrk --cflags "-O2 -G 0 -Wo,-do_opt_saved_regs -signed"
     tools/permute.py ... --run [-- permuter args, e.g. -j8 --stop-on-zero]
 
 Creates build/permute/<func>/ with:
@@ -44,7 +44,7 @@ def main():
     ap.add_argument("c_file")
     ap.add_argument("asm_file")
     ap.add_argument("func")
-    ap.add_argument("--cflags", default="-O2 -G 0")
+    ap.add_argument("--cflags", default="-O2 -G 0 -Wo,-do_opt_saved_regs")
     ap.add_argument("--run", action="store_true")
     ap.add_argument("permuter_args", nargs=argparse.REMAINDER)
     a = ap.parse_args()

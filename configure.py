@@ -31,7 +31,7 @@ except ImportError:  # PyYAML lives in the project venv (installed with splat)
 
 YAML = "scph5501.yaml"
 SHA1 = "0555c6fae8906f3f09baf5988f00e55f88e9f30b"
-CFLAGS = "-O2 -G 0"
+CFLAGS = "-O2 -G 0 -Wo,-do_opt_saved_regs"  # uopt shrink-wraps callee-saved regs, as in the ROM
 ROOTDIR = "ref/irix4-root"  # IRIX 4 sysroot (tools/irix4cc/mksysroot.py)
 
 

@@ -3,7 +3,7 @@
  * (register pointers + strings at 0xDE90; switch its subsegment to .data when linking).
  * 7/11 match. The register pointers are `static volatile`: uopt then knows stores through
  * them cannot change the pointer variables.
- * Open: GPU_dw (58), gpu_send_dma (17), GPU_cwp (2, n-- placement), gpu_sync (11: ROM keeps
+ * Open: GPU_dw (23), gpu_send_dma (17), GPU_cwp (2, n-- placement), gpu_sync (11: ROM keeps
  * the BG2 timeout test that never fires; this compile constant-folds it away).
  */
 #include "common.h"

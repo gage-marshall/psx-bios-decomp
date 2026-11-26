@@ -50,6 +50,7 @@ int LoadTest(char *name, struct EXEC *exec)
 
 int Load(char *name, struct EXEC *exec)
 {
+    int unused[2];  /* dead local: never referenced, but it still takes 8 bytes in the ROM frame */
     int fd;
 
     if ((fd = B_open(name, 1)) < 0)
@@ -66,18 +67,24 @@ int Load(char *name, struct EXEC *exec)
 
 void LoadExec(char *file, unsigned long s_addr, unsigned long s_size)
 {
-    char name[28];
     char *p, *q;
+    char name[28];
 
     p = file;
     q = name;
-    while (*p != '\0' && *p != ':')
-        *q++ = *p++;
-    while (*q++ = toupper(*p++))
-        ;
-    for (q = name; *q != '\0' && *q != ';'; q++)
-        ;
-    if (*q == '\0')
+    while (*p != '\0' && *p != ':') {
+        *q = *p;
+        p++;
+        q++;
+    }
+    while ((*q = toupper(*p)) != '\0') {
+        p++;
+        q++;
+    }
+    for (p = name; *p != '\0'; p++)
+        if (*p == ';')
+            break;
+    if (*p == '\0')
         strcat(name, ";1");
     D_A0009144 = D_A000B870.s_addr;
     D_A0009148 = D_A000B870.s_size;

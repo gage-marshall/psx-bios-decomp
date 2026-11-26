@@ -10,7 +10,7 @@ if not m:
 tmp = os.path.join("build/check", "try_" + os.path.basename(src))
 for name, body in runpy.run_path(vfile)["VARIANTS"].items():
     open(tmp, "w").write(text[:m.start()] + body.strip("\n") + "\n" + text[m.end():])
-    out = subprocess.run([sys.executable, "tools/check.py", "--cflags", os.environ.get("TRY_CFLAGS", "-O2 -G 0"), tmp, asm], capture_output=True, text=True).stdout
+    out = subprocess.run([sys.executable, "tools/check.py", "--cflags", os.environ.get("TRY_CFLAGS", "-O2 -G 0 -Wo,-do_opt_saved_regs"), tmp, asm], capture_output=True, text=True).stdout
     line = next((l for l in out.splitlines()
                  if len(l.split()) > 1 and l.split()[1].rstrip(":") == func), "?")
     print(f"{name:20} {line.strip()}")

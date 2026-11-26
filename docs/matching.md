@@ -1,10 +1,17 @@
-# Matching notes: MIPS compilers 2.10 (`-O2 -G 0`)
+# Matching notes: MIPS compilers 2.10 (`-O2 -G 0 -Wo,-do_opt_saved_regs`)
 
 Things learned by matching BIOS functions. Most of them are compiler behaviour that a
 modern reader wouldn't guess from the C.
 
 ## Flags
-- Everything so far is `cc -c -EL -O2 -G 0`. `-O1` is far off, and `-O3` is the same as `-O2` here.
+- Everything is `cc -c -EL -O2 -G 0 -Wo,-do_opt_saved_regs`. `-O1` is far off, and `-O3` is the
+  same as `-O2` here.
+- **`-Wo,-do_opt_saved_regs`** (a uopt option, listed in its option strings): shrink-wraps the
+  saves of callee-saved registers. The ROM saves an `$s` register only in the region that uses it
+  (after an early-exit test, or just around a loop), in an extra slot above `$ra`, and paths that
+  never reach that region don't restore it. Without the flag, every save is in the prologue.
+  Only a few ROM functions are affected (lsearch, GPU_dw, the pad tests), but the flag doesn't
+  change any other function: the whole ROM still builds to the same SHA1 with it on.
 
 ## Parameters and narrowing
 - **`char` parameters:** an ANSI `char` parameter is narrowed twice (once on entry, once
@@ -62,6 +69,21 @@ modern reader wouldn't guess from the C.
   are listed in `bss.yaml` as `[vram, size, file]`; generated `.lcomm` placeholders fill the gaps.
   Example: `rand.c`'s `static unsigned long next` at `0xA0009010`.
 
+## Stack frames and locals
+- Locals are laid out from the top of the frame down, in declaration order: the first-declared
+  local gets the highest address.
+- A local that is never referenced still gets its frame slot if it is an array (`int x[2]`).
+  `Load` and `test_pad6_quick` have 8 unexplained bytes at the top of the frame that only a dead
+  `int unused[2]` declared first reproduces. Prefer a real temporary where one exists:
+  `func_BFC0D688`'s +8 turned out to be an `unsigned char c` temp for a register read.
+- Scalar locals kept in registers can still get a stack home (`LoadExec`'s `p`/`q`).
+- **Fixed addresses shared with the shell** (e.g. the CD-reset flag at `0xA000DFFC`, which the
+  shell writes) are accessed as `*(int *)ADDR`, not as an `extern`. The two programs are
+  linked separately. The code differs: the `lui` and the `lw` use different registers.
+- **Hardware register pointers** are `static volatile T *NAME = (T *)ADDR;` in `.data` (GPU, CD,
+  DMA). With `static`, uopt knows a store through one can't change the pointer variables, so it
+  doesn't reload them.
+
 ## Hand-written asm (leave as asm)
 - `addi`/`addiu` mixed oddly, use of `$sp` as data, `mtc0`/`rfe`/`syscall`, or register
   save/restore sequences (`setjmp`) all mean hand-written assembly.
@@ -72,8 +94,10 @@ modern reader wouldn't guess from the C.
 |---|---|
 | heap `func_BFC01B80` | 18 instructions off: tail scheduling (`n\|1` and `v0=0` computed early); needs statics |
 | heap `01C8C`, `01E5C` | not started properly; need statics |
-| `lsearch` `func_BFC02D20` | body matches; `$s18` save/restore is placed only around the loop in the ROM |
 | `qsort` recursion `func_BFC02F20` | loop test canonicalised differently (`hi < lo` vs `lo < hi+1`) |
+| `LoadExec` | code identical; frame 80 vs 88 (`p`/`q` get stack homes here, none in the ROM) |
+| GPU `GPU_dw`, `gpu_send_dma`, `GPU_cwp`, `gpu_sync` | 23/17/2/11 off; `gpu_sync` keeps a never-firing timeout test in the ROM |
+| CD `func_BFC0D600` | ROM keeps a 4-iteration store loop unrolled x4; this compile folds it away |
 | `strpbrk` | 15/16 of the string file match; register swap between `start` and the current char |
 
 Work in progress is kept in `wip/` (tracked but not built), with a status header per file.

@@ -78,7 +78,7 @@ def main():
     ap.add_argument("asm")
     ap.add_argument("-d", "--diff", metavar="FUNC")
     ap.add_argument("--draft", action="store_true", help="print an m2c draft for the asm file")
-    ap.add_argument("--cflags", default="-O2 -G 0")
+    ap.add_argument("--cflags", default="-O2 -G 0 -Wo,-do_opt_saved_regs")
     a = ap.parse_args()
 
     if a.draft:
