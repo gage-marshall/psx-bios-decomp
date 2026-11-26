@@ -20,8 +20,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from match import load_function  # noqa: E402
 
-DRIVER = os.path.join(ROOT, "build/irix4-native/usr/lib/driver")
-SYSROOT = os.path.join(ROOT, "ref/irix4-root")
+# CHECK_NATIVE / CHECK_SYSROOT select another recompiled toolchain (e.g. build/ido401-native
+# with ref/ido401-root); the default is the 2.10 build.
+DRIVER = os.path.join(ROOT, os.environ.get("CHECK_NATIVE", "build/irix4-native"), "usr/lib/driver")
+SYSROOT = os.path.join(ROOT, os.environ.get("CHECK_SYSROOT", "ref/irix4-root"))
 ROM = os.path.join(ROOT, "roms/SCPH-5501.BIN")
 
 
