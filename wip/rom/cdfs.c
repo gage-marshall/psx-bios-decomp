@@ -151,6 +151,7 @@ int func_BFC07410(void)
     long *w;
     int id, len;
     long v;
+    int unused[2];
 
     if (CdReadSector(1, 16, D_A000B070) != 1)
         return 0;
@@ -171,7 +172,7 @@ int func_BFC07410(void)
     p = (unsigned char *)D_A000B070;
     pt = D_A00095B0;
     id = 1;
-    for (;;) {
+    while (p < (unsigned char *)(D_A000B070 + 0x800) && id != 45) {
         if (p[0] == 0)
             break;
         v = p[5];
@@ -190,8 +191,6 @@ int func_BFC07410(void)
         else
             p += p[0] + 8;
         pt++;
-        if (p >= (unsigned char *)(D_A000B070 + 0x800) || id == 45)
-            break;
     }
     D_A0009E00 = id - 1;
     D_A0009E08 = 0;
@@ -228,7 +227,7 @@ int func_BFC07700(int id)
     d = D_A00091F0;
     p = (unsigned char *)D_A000B070;
     n = 0;
-    for (;;) {
+    while (p < (unsigned char *)(D_A000B070 + 0x800) && d < &D_A00091F0[40]) {
         if (p[0] == 0)
             break;
         lba = p[5];
@@ -247,8 +246,6 @@ int func_BFC07700(int id)
         d++;
         p += p[0];
         n++;
-        if (p >= (unsigned char *)(D_A000B070 + 0x800) || d >= &D_A00091F0[40])
-            break;
     }
     D_A0009E08 = id;
     D_A0009E04 = n;
@@ -346,19 +343,21 @@ int CdGetLbn(char *name)
 int CdReadSector(int count, int sector, void *buf)
 {
     unsigned char msf[3];
-    int tries, i, r, t;
+    int tries, i, r;
+    int unused[2];
+    volatile int t;
 
     tries = 0;
     sector += 150;
 retry:
-    if (++tries >= 10) {
+    if (tries++ >= 10) {
         SystemError('D', 0xC);
         return -1;
     }
     i = 99999;
     t = sector / 4500;
-    sector -= t * 4500;
     msf[0] = t % 10 + (t / 10) * 16;
+    sector -= t * 4500;
     t = sector / 75;
     msf[1] = t % 10 + (t / 10) * 16;
     t = sector - t * 75;
@@ -370,7 +369,9 @@ retry:
         SystemError('D', 0xB);
         return -1;
     }
-    while (B_TestEvent(D_A000B9BC) != 1) {
+    for (;;) {
+        if (B_TestEvent(D_A000B9BC) == 1)
+            break;
         if (B_TestEvent(D_A000B9C8) == 1) {
             SystemError('D', 0xC);
             goto retry;
@@ -385,8 +386,10 @@ retry:
         return -1;
     }
     while (i > 0) {
-        if (B_TestEvent(D_A000B9BC) == 1)
-            return count;
+        if (B_TestEvent(D_A000B9BC) == 1) {
+            r = count;
+            break;
+        }
         if (B_TestEvent(D_A000B9C8) == 1) {
             SystemError('D', 0x16);
             goto retry;
@@ -521,6 +524,7 @@ int func_BFC083CC(int start, char *name)
 {
     char *p;
     char *q;
+    int unused[4];
     char elem[20];
     int dir;
     int i;
