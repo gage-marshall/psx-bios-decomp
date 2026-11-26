@@ -1,0 +1,16 @@
+# Uninitialised data (.bss) of each linked segment.
+#
+# Only C files that *define* file-static variables are listed. Those have to be real
+# definitions, because uopt keeps a static (address never taken) in a register across
+# pointer stores, so an `extern` declaration compiles differently.
+# Everything else in the range is reserved by generated `.lcomm` placeholders, and its
+# symbols stay absolute equates (linker/*_auto.txt, tools/mkexterns.py).
+#
+# IRIX ld lays out .bss in object order, padding each object's .bss to 16 bytes, so
+# owners must be listed in link order: [vram, size of the file's .bss, C file].
+
+rom:
+  vram: 0xA0009000   # cleared by the boot code up to `end`
+  end: 0xA000C160
+  owners:
+    - [0xA0009010, 0x4, rom/rand]     # next (rand seed)

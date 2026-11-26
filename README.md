@@ -71,6 +71,9 @@ once every function in it matches.
 3. When all of a file's functions match: change its subsegment in `scph5501.yaml` from `asm` to
    `c`, name the functions in `symbol_addrs.txt`, put the C in `src/<segment>/<name>.c`, run
    `./configure.py`, then `ninja`. The SHA1 check is final.
+4. Data: a file's strings and tables live in its own `data`/`rodata` subsegments (named after
+   the file). Once the C file emits them itself, change their type to `.data`/`.rodata`.
+   File-statics the C file defines go in `bss.yaml`. See `docs/matching.md`.
 
 Progress: `src/rom/bstring.c` (`bcopy`, `bzero`, `bcmp`) is linked as C.
 

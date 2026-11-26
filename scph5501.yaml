@@ -118,7 +118,25 @@ segments:
       - [0xDC30, asm, rom/text_dc30]
       - [0xDC40, asm, rom/text_dc40]
       - [0xDC50, asm, rom/text_dc50]
-      - [0xDC60, rodata, rom/rodata]
+      # .rdata of each object, in link order (MIPS 2.10 puts doubles and switch tables here)
+      - [0xDC60, rodata, rom/text_22c0]
+      - [0xDC70, rodata, rom/text_4610]
+      - [0xDC90, rodata, rom/text_8720]
+      - [0xDCB0, rodata, rom/text_c890]
+      # .data of each object, in link order (string literals and initialised data)
+      - [0xDD10, data, rom/boot]
+      - [0xDDB0, data, rom/ctype]
+      - [0xDE40, data, rom/text_3910]
+      - [0xDE50, data, rom/text_39b0]
+      - [0xDE90, data, rom/text_3d80]
+      - [0xDF20, data, rom/text_4610]
+      - [0xDFB0, data, rom/text_6680]
+      - [0xE2E0, data, rom/text_71a0]
+      - [0xE3B0, .data, rom/text_86e0]
+      - [0xE3D0, data, rom/text_8720]
+      - [0xE4B0, data, rom/text_c580]
+      - [0xE530, data, rom/text_c890]
+      - [0xE620, data, rom/text_d570]
 
   # Copied to 0x00000500 by the boot code (0x8BF0 bytes from 0xBFC10000).
   - name: kernel

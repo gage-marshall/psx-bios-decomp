@@ -28,9 +28,25 @@ modern reader wouldn't guess from the C.
   taken into a register and keeps it there across pointer stores. If the ROM keeps a global in a
   register across stores, the original was a `static` defined in that file (example: the heap
   globals at `0xA0009000`). Those live in the ROM segment's BSS, which the boot code clears at
-  `0xA0009000`–`0xA000C160`. Linking C-defined statics needs BSS support in the build (TODO).
+  `0xA0009000`–`0xA000C160`. Define them in the C file and list the file in `bss.yaml`.
 - **Static functions:** declaring a function `static` can make uopt specialise or inline it
   differently (seen in `qsort`'s recursion). Keep functions non-static unless the ROM shows otherwise.
+
+## Sections and data layout
+- **Where MIPS 2.10 puts things:** double constants and `switch` jump tables go in `.rdata`;
+  string literals and initialised (static or global) data go in **`.data`** (later IDO uses
+  `.rodata` for strings).
+- **Layout:** IRIX `ld` lays out each section in object (link) order, padding each object's
+  piece to 16 bytes. The ROM's data area is therefore all objects' `.rdata` (`0xDC60`–`0xDD10`)
+  followed by all objects' `.data` (from `0xDD10`).
+- **In `scph5501.yaml`:** each piece is a subsegment named after its owning text file
+  (`[0xDF20, data, rom/text_4610]`), and `configure.py` links it right after the owner.
+  - When a C file emits the data itself (literals, initialised tables), change the type to
+    `.data` / `.rodata`: splat then generates no asm for it.
+  - Until then the C file uses `extern` and the asm piece stays.
+- **BSS:** the ROM's `.bss` starts at `0xA0009000` (`ld -B`). C files that define file-statics
+  are listed in `bss.yaml` as `[vram, size, file]`; generated `.lcomm` placeholders fill the gaps.
+  Example: `rand.c`'s `static unsigned long next` at `0xA0009010`.
 
 ## Hand-written asm (leave as asm)
 - `addi`/`addiu` mixed oddly, use of `$sp` as data, `mtc0`/`rfe`/`syscall`, or register

@@ -49,6 +49,9 @@ def subsegments(seg):
             yield sub[0], sub[1], sub[2], None
 
 
+C_OWNED = (".data", ".rodata", ".rdata", ".bss")  # emitted by the C file itself: no asm piece
+
+
 def asm_path(kind, name):
     return {"asm": f"asm/{name}.s", "textbin": f"asm/data/{name}.s", "data": f"asm/data/{name}.data.s",
             "rodata": f"asm/data/{name}.rodata.s"}[kind]
@@ -111,16 +114,18 @@ def main():
     w("rule ecoff2bin\n  command = python3 tools/ecoff2bin.py $in $out --base $base --size $size\n"
       "  description = BIN $out\n\n")
     w("rule cat\n  command = cat $in > $out\n  description = ROM $out\n\n")
+    w("rule bssholder\n  command = printf '\\t.lcomm $sym, $size\\n' > $out\n  description = BSS $out\n\n")
     w(f"rule sha1\n  command = echo '{SHA1}  $in' | shasum -a 1 -c - && touch $out\n"
       "  description = SHA1 $in\n\n")
     w(f"rule configure\n  command = ./configure.py --toolchain {a.toolchain} --builddir {B}\n"
       "  generator = 1\n  description = CONFIGURE\n\n")
     ninja_file = "build.ninja" if B == "build" else os.path.join(B, "build.ninja")
-    w(f"build {ninja_file}: configure | configure.py {YAML} symbol_addrs.txt\n\n")
+    w(f"build {ninja_file}: configure | configure.py {YAML} symbol_addrs.txt bss.yaml\n\n")
 
     layout = {"segments": [], "extra_symbol_files": ["linker/undefined_syms_auto.txt",
                                                     "linker/undefined_funcs_auto.txt", "symbol_addrs.txt"]}
     all_syms, rom_parts = [], []
+    bss_cfg = yaml.safe_load(open(os.path.join(ROOT, "bss.yaml"))) or {}
     for i, seg in enumerate(segs):
         start = seg["start"]
         end = segs[i + 1]["start"] if i + 1 < len(segs) else rom_end
@@ -129,13 +134,34 @@ def main():
             continue
         vram = seg["vram"]
         objs, syms, c_syms = [], [], {}
+        bss = bss_cfg.get(seg["name"])
+        holders = {}  # owner C file name -> placeholder object to put before it (None key = trailing)
+        if bss:
+            cur, idx = bss["vram"], 0
+            for addr, size, owner in bss.get("owners", []) + [[bss["end"], 0, None]]:
+                gap = addr - cur
+                if gap < 0:
+                    sys.exit(f"bss.yaml: {seg['name']}: {owner} at {addr:#x} overlaps previous owner")
+                if gap:
+                    hs, ho = f"{B}/sgi/bss/{seg['name']}_{idx}.s", f"{B}/obj/bss/{seg['name']}_{idx}.o"
+                    w(f"build {hs}: bssholder\n  sym = __bss_{seg['name']}_{idx}\n  size = {gap}\n")
+                    w(f"build {ho}: mas {hs} | {tool_dep}\n")
+                    holders[owner] = ho
+                    idx += 1
+                cur = addr + ((size + 15) & ~15)
         data_start = None
         subs = list(subsegments(seg))
+        text_names = {n for _, k, n, o in subs if k in ("asm", "c", "textbin") or o == ".text"}
+        pending = {}  # owner name -> data/rodata objects to place right after the owner
         for j, (sub_start, kind, name, order) in enumerate(subs):
             sub_end = subs[j + 1][0] if j + 1 < len(subs) else end
-            if kind in ("data", "rodata") and order != ".text" and data_start is None:
+            if kind.lstrip(".") in ("data", "rodata", "rdata") and order != ".text" and data_start is None:
                 data_start = sub_start
+            if kind in C_OWNED:
+                continue
             if kind == "c":
+                if name in holders:
+                    objs.append(holders.pop(name))
                 obj = f"{B}/obj/{name}.o"
                 w(f"build {obj}: mcc src/{name}.c | {tool_dep}\n")
                 lo, hi = vram + sub_start - start, vram + sub_end - start
@@ -149,7 +175,26 @@ def main():
                 obj = f"{B}/obj/{src[:-2]}.o"
                 w(f"build {obj}: mas {conv} | {tool_dep}\n")
                 syms.append(sy)
+            if kind in ("data", "rodata") and order != ".text" and name in text_names:
+                pending.setdefault(name, []).append(obj)
+                continue
             objs.append(obj)
+        # IRIX ld lays out .rdata and .data in object order: each piece follows its owner.
+        ordered = []
+        for o in objs:
+            ordered.append(o)
+            for owner, extra in list(pending.items()):
+                if o in (f"{B}/obj/{owner}.o", f"{B}/obj/asm/{owner}.o", f"{B}/obj/asm/data/{owner}.o"):
+                    ordered.extend(extra)
+                    del pending[owner]
+        if pending:
+            sys.exit(f"{seg['name']}: data pieces without an owner object: {sorted(pending)}")
+        objs = ordered
+        if bss:
+            if None in holders:
+                objs.append(holders.pop(None))
+            if holders:
+                sys.exit(f"bss.yaml: {seg['name']}: owners not found as C subsegments: {sorted(holders)}")
         all_syms += syms
         ext_s, ext_o = f"{B}/sgi/{seg['name']}_externs.s", f"{B}/obj/{seg['name']}_externs.o"
         w(f"build {ext_s}: externs | {B}/layout.json tools/mkexterns.py ALLSYMS\n  seg = {seg['name']}\n")
@@ -157,7 +202,9 @@ def main():
         data_vram = vram + ((data_start if data_start is not None else end) - start)
         entry = open(os.path.join(ROOT, asm_path(subs[0][1], subs[0][2]))).read().split("glabel ")[1].split()[0]
         out, bin_ = f"{B}/{seg['name']}.out", f"{B}/{seg['name']}.bin"
-        w(f"build {out}: mld {' '.join(objs)} {ext_o} | {tool_dep}\n  text = {vram:x}\n  data = {data_vram:x}\n  entry = {entry}\n")
+        bssflag = f" -B {bss['vram']:x}" if bss else ""
+        w(f"build {out}: mld {' '.join(objs)} {ext_o} | {tool_dep}\n  text = {vram:x}\n  data = {data_vram:x}{bssflag}\n"
+          f"  entry = {entry}\n")
         w(f"build {bin_}: ecoff2bin {out}\n  base = {vram:#x}\n  size = {end - start:#x}\n\n")
         rom_parts.append(bin_)
         layout["segments"].append({"name": seg["name"], "vram": vram, "rom": start, "syms": syms,
