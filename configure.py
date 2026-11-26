@@ -213,13 +213,27 @@ def main():
         data_start = None
         subs = list(subsegments(seg))
         text_names = {n for _, k, n, o in subs if k in ("asm", "c", "textbin") or o == ".text"}
+        data_only = set()
         pending = {}  # owner name -> data/rodata objects to place right after the owner
+        prev_owner = None  # owner of the previous data piece (a data-only C file links after it)
         for j, (sub_start, kind, name, order) in enumerate(subs):
             sub_end = subs[j + 1][0] if j + 1 < len(subs) else end
             if kind.lstrip(".") in ("data", "rodata", "rdata") and order != ".text" and data_start is None:
                 data_start = sub_start
             if kind in C_OWNED:
+                if kind != ".bss" and name not in text_names and name not in data_only:
+                    # a C file with data but no code (e.g. a table): compile it and link it
+                    # right after the previous data piece's owner
+                    data_only.add(name)
+                    obj = f"{B}/obj/{name}.o"
+                    extra = file_cflags.get(name, '') or ("-unsigned" if a.toolchain == "news" else "")
+                    w(f"build {obj}: mcc src/{name}.c | {tool_dep} cflags.yaml\n  extra = {extra}\n")
+                    pending.setdefault(prev_owner, []).append(obj)
+                if kind != ".bss":
+                    prev_owner = name
                 continue
+            if kind.lstrip(".") in ("data", "rodata", "rdata"):
+                prev_owner = name
             if kind == "c":
                 if name in holders:
                     objs.append(holders.pop(name))

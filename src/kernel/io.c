@@ -644,5 +644,3 @@ int get_card_find_mode(void)
     return D_8644;
 }
 
-struct DCB D_00006EE0[10] = { NODEV, NODEV, NODEV, NODEV, NODEV, NODEV, NODEV, NODEV, NODEV, NODEV };
-int D_00007200 = 10;

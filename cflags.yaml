@@ -9,3 +9,5 @@ kernel/tty: -signed
 rom/cdexec: -signed
 kernel/event: -signed
 rom/doprnt: -signed
+kernel/io: -signed
+kernel/devtab: -signed
