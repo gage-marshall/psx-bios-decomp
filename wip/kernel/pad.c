@@ -70,7 +70,7 @@ static unsigned char D_00007558[2];      /* card read: byte to send */         /
 extern void A_bufs_cb_4(void);
 extern void func_00006380(void);
 extern void A_bufs_cb_0(void), A_bufs_cb_1(void), A_bufs_cb_2(void), A_bufs_cb_3(void);
-extern void DeliverEvent(unsigned long class, long spec);
+extern void DeliverEvent(long class, long spec);
 extern void UnDeliverEvent(unsigned long class, long spec);
 extern void func_00006390(unsigned char *buf, volatile unsigned char *st, long *chk);
 extern long D_0000751C;             /* card: current port */
@@ -149,15 +149,18 @@ void func_0000445C(volatile int n)
 /* poll the pad on port: returns 0, or 0xFFFF if nothing answered */
 int func_00004498(int port)
 {
-    int unused;
-    volatile struct sio *s;
-    volatile long *I;
+    register char **outp;
+    register char *out;
+    register volatile struct sio *s;
+    unsigned char *in;
+    register unsigned char **inp;
+    int unused;                 /* dead local (frame layout) */
+    char n;
+    char c;
+    register int sel;
+    register int enable;
+    register volatile long *I;
     volatile int t;
-    unsigned char *in, **inp;
-    char *out, **outp;
-    int sel, enable;
-    char n, c;
-
     t = 0;
     inp = &D_000074C8[port];
     enable = 0;
@@ -546,16 +549,21 @@ int func_00004D6C(void)
     D_00007258->ctrl = D_00007258->ctrl | sel | 0x12;
     D_00007514++;
     D_000074A0 = sel;
-    switch ((*D_00007528[D_00007264])()) {
+    switch ((unsigned)(*D_00007528[D_00007264])()) {
+    case 0:                     /* continue */
+        goto cont;
     case 1:                     /* done */
         D_000074A4 = 0;
-        break;
-    case 0:                     /* continue */
+        goto done;
+    case -1:
+    default:                    /* error */
+        goto err;
+    }
+cont:
         D_0000725C[0] = ~0x80;
         D_0000725C[1] |= 0x80;
         return 0;
-    case -1:
-    default:                    /* error */
+err:
         D_0000755A = 0;
         D_00007258->ctrl = 0;
         if (D_00007520 == 0) {
@@ -571,7 +579,7 @@ int func_00004D6C(void)
         D_0000725C[0] = ~0x80;
         D_0000725C[1] &= ~0x80;
         return 0;
-    }
+done:
     D_0000755A = 0;
     D_00007258->ctrl = 0;
     D_00007514 = 0;

@@ -107,6 +107,10 @@ only if its whole remaining diff is one of these and the pattern shows up in sev
 - P-div   divide-by-zero check placed after *all* hi/lo moves of the block, including a later
           redundant div's mflo (doprnt 0x51C: `% base` then `/= base`). The BIOS as1 patch covers
           the single-move case (7 sites); the deferred case is not reproduced.
+- (source lesson) prototype parameter types control constant CSE across calls: declaring
+          DeliverEvent(long, ...) next to UnDeliverEvent(unsigned long, ...) stopped 0xF0000011
+          being hoisted into $s0 (func_00005000 matched). Check prototypes before calling a
+          constant-hoisting difference a compiler pattern.
 - P-const hoisted loop-invariant constants materialised in a different order: body constant
           before loop bound (func_BFC0895C 0x0C, func_BFC089C0 0x138), UnDeliverEvent (16384
           before 8192), doprnt case constants 42/68/50/45.
@@ -135,7 +139,9 @@ only if its whole remaining diff is one of these and the pattern shows up in sev
           func_BFC0D11C (ROM d1/d2/d3 at 52/48/40 with 12 free bytes above, ours 64/60/56;
           baud spill 36 vs 32), CdReadSector (msf 0x50 vs 0x54), dev_card_rename (chan/attr 4
           low), func_00004498 (t/n slots), func_BFC0CD80 (save area 8 bytes higher).
-- P-frame8 ours 8 bytes larger with every used slot at the same offset (unused space at the top
+- P-frame8 (DOWNGRADED: probably source — every declared local takes a stack slot even when
+          register-allocated, so the original likely had fewer named locals; func_00004498 went
+          from 32 to 4 off by reordering/declaring locals) ours 8 bytes larger with every used slot at the same offset (unused space at the top
           of ours, below the incoming-argument homes): dev_card_read, dev_card_write,
           func_BFC09598, func_BFC0B170, func_BFC0B394 (card.c), func_BFC04678, func_BFC0472C
           (cdrom.c). Removing/merging locals doesn't shrink it (tested on dev_card_read and
