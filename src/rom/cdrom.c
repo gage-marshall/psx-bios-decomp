@@ -907,7 +907,7 @@ void func_BFC062CC(void)
     D_A00091B8 = first + 1;
 }
 
-/* NON_MATCHING: the ROM keeps an andi 0xff before the sb; register numbering */
+/* NON_MATCHING: register numbering and the order of two li only */
 void func_BFC063CC(void)
 {
     unsigned char st;
@@ -926,7 +926,7 @@ void func_BFC063CC(void)
         return;
     }
     *CD_INDEX = 0;
-    *CD_REG2 = BIN2BCD(D_A00091B8);
+    *CD_REG2 = BIN2BCD(D_A00091B8) & 0xFF;
     D_A0009154 = 0x14;
     *CD_REG1 = 0x14;
     D_A00091B8++;
