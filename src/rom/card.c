@@ -458,24 +458,21 @@ int func_BFC09540(int port, int sector)
 }
 
 /* allocate a replacement for broken sector `sector`, write buf there, record it */
-/* NON_MATCHING: register allocation / frame layout */
+/* NON_MATCHING: one move (buf to $s6) scheduled earlier in the prologue in the ROM */
 int func_BFC09598(int chan, int sector, unsigned char *buf)
 {
     unsigned char *tmp;
     int i;
 
-    i = 0;
     for (;;) {
-        do {
+        for (i = 0; i < 20; i++)
             if (D_A000B9E8[chan / 16][i] == -1)
                 break;
-        } while (++i != 20);
         if (i >= 20)
             return 0;
         D_A000B9E8[chan / 16][i] = -2;
         if (B__card_write(chan, i + 0x24, buf) == 1 && func_BFC09144() != 0)
             break;
-        i = 0;
     }
     D_A000B9E8[chan / 16][i] = sector;
     tmp = D_A000BE48[chan / 16];
