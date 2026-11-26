@@ -467,8 +467,11 @@ struct DIRENTRY *dev_cd_firstfile(struct FCB *fcb, char *pattern, struct DIRENTR
         while (q < D_A0009E98 + 20)
             *q++ = '?';
     } else {
-        while (*p != '\0' && *p != '*')
+        while (*p != '\0') {
+            if (*p == '*')
+                break;
             *q++ = toupper(*p++);
+        }
         if (*p == '*')
             while (q < D_A0009E98 + 20)
                 *q++ = '?';
