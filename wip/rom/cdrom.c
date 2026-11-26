@@ -548,7 +548,6 @@ void func_BFC05194(void)
 /* INT2: command complete */
 void func_BFC05558(void)
 {
-    unsigned char *p;
     int i;
 
     *CD_REG1;
@@ -580,9 +579,8 @@ void func_BFC05558(void)
         D_A0009154 = 0xFFFF;
         break;
     case 0x1A:
-        p = D_A00091AC;
         for (i = 0; i < 4; i++)
-            *p++ = *CD_REG1;
+            D_A00091AC[i] = *CD_REG1;
         D_A0009154 = 0xFFFF;
         B_DeliverEvent(HwCdRom, EvSpCOMP);
         break;
