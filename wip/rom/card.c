@@ -1,9 +1,9 @@
 /*
  * WIP: replaces asm/rom/text_8720.s (memory card file system; needs -signed) and owns its .data
  * (unreferenced 5-word table, the "bu" DCB, test strings).
- * 26/56. Not yet written: func_BFC0B648 (completion state
- * machine, jump table at 0xDC90). Near-misses mostly hit 2.10-vs-BIOS-compiler differences:
- * per-access index recomputation (func_BFC0BFF0), single-trip loops kept (func_BFC0884C).
+ * 46/56 match (genuine BIOS compiler, -O2 -G 0 -signed). Remaining: func_BFC08B3C, func_BFC08FFC,
+ * func_BFC09598, func_BFC09720 (4 off), dev_card_open, func_BFC0A754 (6 off), dev_card_erase,
+ * dev_card_undelete, func_BFC0B170, func_BFC0B648 (completion state machine, jump table at 0xDC90).
  */
 #include "common.h"
 
@@ -75,7 +75,9 @@ extern struct cardent D_A000BA88[2][15];
 extern struct cardent D_A000BC68[2][15];
 extern unsigned char D_A000BE48[2][128];   /* sector buffers */
 extern long D_A000B9E8[2][20];      /* broken-sector list */
-extern long D_A0009F20[2];         /* async operation state, per port */
+/* file-local in the original: as1 only shares the `lui $at` of adjacent stores for a symbol defined in
+   its own unit (_bu_init, func_BFC088A0). Needs bss.yaml ownership when this file is linked. */
+static long D_A0009F20[2];         /* async operation state, per port */
 extern long D_A0009F90;
 
 void func_BFC0C354(void);
@@ -278,10 +280,10 @@ int func_BFC089C0(int chan)
 /* mount: read and check the header, directory and broken-sector list of a card */
 int func_BFC08B3C(int chan)
 {
-    long refs[15];
     struct cardent *dir;
     int port, i, k;
     int next;
+    long refs[15];
 
     B__new_card();
     port = chan / 16;
@@ -456,30 +458,26 @@ int func_BFC09540(int port, int sector)
 /* allocate a replacement for broken sector `sector`, write buf there, record it */
 int func_BFC09598(int chan, int sector, unsigned char *buf)
 {
-    long *list, *slot;
     unsigned char *tmp;
-    int port, i;
+    int i;
 
     i = 0;
-    port = chan / 16;
-    list = D_A000B9E8[port];
     for (;;) {
         do {
-            if (list[i] == -1)
+            if (D_A000B9E8[chan / 16][i] == -1)
                 break;
         } while (++i != 20);
         if (i >= 20)
             return 0;
-        slot = &list[i];
-        *slot = -2;
+        D_A000B9E8[chan / 16][i] = -2;
         if (B__card_write(chan, i + 0x24, buf) == 1 && func_BFC09144() != 0)
             break;
         i = 0;
     }
-    *slot = sector;
-    tmp = D_A000BE48[port];
+    D_A000B9E8[chan / 16][i] = sector;
+    tmp = D_A000BE48[chan / 16];
     bzero(tmp, 128);
-    memcpy(tmp, slot, 4);
+    memcpy(tmp, &D_A000B9E8[chan / 16][i], 4);
     func_BFC087C4(tmp);
     if (B__card_write(chan, i + 0x10, tmp) != 1)
         return 0;
@@ -490,20 +488,22 @@ int func_BFC09598(int chan, int sector, unsigned char *buf)
 int func_BFC09720(int chan, void *jb, int (*skip)(), long *attr)
 {
     unsigned char *buf;
-    int port, i;
+    int port, i, next;
 
     for (i = 0; i != 15; ) {
         if (skip != NULL && (*skip)(attr[i]) != 0) {
-            i++;
+            next = i + 1;
+            i = next;
             continue;
         }
         port = chan / 16;
         buf = D_A000BE48[port];
         memcpy(buf, &D_A000BA88[port][i], 0x20);
         func_BFC087C4(buf);
-        i++;
-        if (B__card_write(chan, i, buf) != 1 || func_BFC09144() == 0)
+        next = i + 1;
+        if (B__card_write(chan, next, buf) != 1 || func_BFC09144() == 0)
             longjmp(jb, 1);
+        i = next;
     }
     if (_card_info(chan) != 1 || func_BFC09144() == 0)
         longjmp(jb, 1);
@@ -821,22 +821,21 @@ int func_BFC0A43C(char *name, char *pat)
 int func_BFC0A754(int chan, int start, char *name)
 {
     struct cardent *dir, *e;
-    int i;
 
     dir = D_A000BA88[chan / 16];
-    for (i = start; i < 15; i++) {
-        e = &dir[i];
+    for (; start < 15; start++) {
+        e = &dir[start];
         if (C_get_card_find_mode() == 0) {
             if (e->attr == 0x51) {
                 if (strlen(e->name) != 0 && func_BFC0A43C(e->name, name) != 0) {
-                    D_A0009F8C = i;
-                    return i;
+                    D_A0009F8C = start;
+                    return start;
                 }
             }
         } else if (e->attr == 0xA1) {
             if (strlen(e->name) != 0 && func_BFC0A43C(e->name, name) != 0) {
-                D_A0009F8C = i;
-                return i;
+                D_A0009F8C = start;
+                return start;
             }
         }
     }
@@ -954,8 +953,8 @@ int dev_card_erase(struct FCB *f, char *name)
 
 int dev_card_rename(struct FCB *f, char *old, struct FCB *f2, char *new)
 {
-    int n;
     int port;
+    int n;
     long attr[15];
     int chan;
     int i;
@@ -1094,10 +1093,9 @@ int func_BFC0B170(int chan)
 {
     unsigned char *buf;
     struct cardent *e;
-    int port, i;
+    int i;
 
-    port = chan / 16;
-    buf = D_A000BE48[port];
+    buf = D_A000BE48[chan / 16];
     bzero(buf, 128);
     buf[0] = 'M';
     buf[1] = 'C';
@@ -1107,7 +1105,7 @@ int func_BFC0B170(int chan)
         return 0;
     func_BFC09144();
     for (i = 0; i != 15; i++) {
-        e = &D_A000BA88[port][i];
+        e = &D_A000BA88[chan / 16][i];
         bzero(e, 0x20);
         e->attr = 0xA0;
         e->size = 0;
@@ -1119,8 +1117,8 @@ int func_BFC0B170(int chan)
         func_BFC0895C();
     }
     for (i = 0; i != 20; i++) {
-        D_A000B9E8[port][i] = -1;
-        memcpy(buf, &D_A000B9E8[port][i], 4);
+        D_A000B9E8[chan / 16][i] = -1;
+        memcpy(buf, &D_A000B9E8[chan / 16][i], 4);
         func_BFC087C4(buf);
         if (B__card_write(chan, i + 0x10, buf) != 1)
             return 0;
@@ -1205,12 +1203,12 @@ void func_BFC0B5F4(void)
 /* card event: sector transfer finished; advances the async operation of the port */
 void func_BFC0B648(void)
 {
-    long refs[15];
-    struct cardent *e;
-    unsigned char *buf;
-    long *state;
-    int chan, port, r, i, k;
     int next;
+    unsigned char *buf;
+    int chan, port, r, i, k;
+    struct cardent *e;
+    long refs[15];
+    long *state;
 
     chan = B__card_chan();
     port = chan / 16;
