@@ -199,7 +199,8 @@ int func_00004498(int port)
         ;
     c = s->data;
     *in++ = c;
-    if ((n = c & 0xF) == 0)
+    n = c & 0xF;
+    if (n == 0)
         n = 16;
     WAIT_ACK();
     s->data = 0;

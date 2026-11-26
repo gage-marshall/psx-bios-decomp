@@ -218,18 +218,19 @@ int func_BFC0CD80(unsigned int ch)
     volatile unsigned char mr1;
     unsigned char mr2;
     volatile int d1, d2;
-    int code, n;
+    int code, n, sr;
 
     baud = &D_A000A020[ch];
     if ((code = func_BFC0CF84(*baud)) < 0)
         return;
     u = D_A000A028[ch];
+    sr = code | (code << 4);
     if (*baud == 110)
         mr2 = 0x0F;
     else
         mr2 = 0x07;
     mr1 = 0x93;
-    u->sr = code | (code << 4);
+    u->sr = sr;
     func_BFC03990();
     u->cr = 0x10;
     func_BFC03990();
@@ -257,6 +258,7 @@ int func_BFC0CD80(unsigned int ch)
     D_A000BF48[ch].tail = D_A000BF48[ch].head = D_A000BF48[ch].buf;
     func_BFC01A60(0xB);
 }
+
 
 /* CSR code for a baud rate (ACR bit 7 set), -1 if unsupported */
 int func_BFC0CF84(long baud)
@@ -377,15 +379,12 @@ void func_BFC0D34C(char c, unsigned int ch)
     volatile int d1, d2;
 
     q = &D_A000BF48[ch];
+    n = 1000;
     while (q->flags & 2)
         C__cdevscan();
     u = D_A000A028[ch];
-    n = 999;
-    while (!(u->sr & 4)) {
+    while (--n > 0 && !(u->sr & 4))
         C__cdevscan();
-        if (--n <= 0)
-            break;
-    }
     if (n > 0) {
         for (d1 = 30; --d1 > 0; )
             ;

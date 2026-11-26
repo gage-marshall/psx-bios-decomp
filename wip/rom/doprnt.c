@@ -2,10 +2,8 @@
  * WIP: replaces asm/rom/text_0da0.s (printf core) and owns .data 0xDD60..0xDDB0 (digit strings,
  * "(null)"). 4.3BSD-Tahoe _doprnt without floating point. Frame (0x230), spill slots and prologue
  * match; the dead _double/softsign/unused[] locals stand for the compiled-out FP code.
- * Remaining diffs (compiler): (a) hoisted case constants are numbered 68,50,45,42 instead of
- * 42,68,50,45 and the '.' test uses li $1,42 instead of the hoisted register; (b) digit loops
- * copy *fmt into $v0 (move $2,$3) where the ROM keeps using $v1; (c) for (n = x; n < y; n++)
- * loops end in bne instead of slt+bnez; (d) _ulong /= base: break 7 is emitted before mflo/sb.
+ * Matches under the genuine 2.11 compiler (flags = 0 is part of the per-conversion
+ * initialisation block, as in BSD; unused[2] is the frame gap).
  */
 #include "common.h"
 
@@ -56,7 +54,7 @@ int func_BFC00DA0(fd, fmt0, ap)
     char softsign;                      /* dead */
     char *digs;
     char buf[BUF];
-    int unused[3];                      /* dead (frame gap below buf) */
+    int unused[2];                      /* dead (frame gap below buf) */
 
     if (fmt0 == NULL)
         return 0;
@@ -65,11 +63,11 @@ int func_BFC00DA0(fd, fmt0, ap)
     for (cnt = 0;; ++fmt) {
         if ((ch = *fmt) == '\0')
             return cnt;
-        flags = 0;
         if (ch != '%') {
             PUTC(ch);
             continue;
         }
+        flags = 0;
         dprec = 0;
         fpprec = 0;
         width = 0;
