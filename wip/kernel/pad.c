@@ -26,7 +26,7 @@ extern char *func_00002150(void *p, int n);     /* kernel bzero */
 extern void func_00006B80(void);                /* enter critical */
 extern void func_00006B90(void);                /* exit critical */
 long PAD_dr(void);
-extern void func_00005000(void);
+int func_00005000(void);
 
 static volatile long *D_00007220 = (long *)0x1F801070;
 
@@ -56,12 +56,18 @@ extern long D_000074A4;
 static long D_00007500[2];          /* card: channel per port */
 static long D_00007508[2];          /* card: sector */
 extern long D_00007514;
+extern long D_00007520;
+static long D_00007560[2];         /* card: checksum */
+extern void A_bufs_cb_0(void), A_bufs_cb_1(void), A_bufs_cb_2(void);
+extern void DeliverEvent(unsigned long class, long spec);
+extern void UnDeliverEvent(unsigned long class, long spec);
+extern void func_00006390(unsigned char *buf, unsigned char *st, long *chk);
 extern long D_0000751C;             /* card: current port */
 static int (*D_00007528[2])();      /* card: transfer state function */
 static struct INTRQ D_00007540;
 static unsigned char *D_00007550[2];    /* card: buffer */
 extern unsigned char D_0000755A;
-extern unsigned char D_00007264;
+extern volatile unsigned char D_00007264;
 static unsigned char D_00007568[2]; /* card: status (1 idle, 2 read, 4 write, 8 info) */
 static long D_0000756C;
 static unsigned char D_00007570[34];    /* pad 1 reply */
@@ -505,4 +511,96 @@ long PAD_dr(void)
         }
     }
     return *(long *)D_000074C4;
+}
+
+/* card SIO interrupt: run the state function of the current port */
+int func_00004D6C(void)
+{
+    int sel;
+
+    if (D_00007264 == 0)
+        sel = 0;
+    else
+        sel = 0x2000;
+    D_00007258->ctrl |= sel | 0x12;
+    D_00007514++;
+    D_000074A0 = sel;
+    switch ((*D_00007528[D_00007264])()) {
+    case 1:                     /* done */
+        D_000074A4 = 0;
+        D_0000755A = 0;
+        D_00007258->ctrl = 0;
+        D_00007514 = 0;
+        SysDeqIntRP(1, &D_00007540);
+        D_0000725C[0] = ~0x80;
+        D_0000725C[1] &= ~0x80;
+        if (D_00007520 == 0) {
+            D_000074C0 = 0;
+            D_00007568[D_00007264] = 1;
+            D_0000751C = D_00007264;
+            A_bufs_cb_0();
+            DeliverEvent(0xF0000011, 0x0004);
+        }
+        return 0;
+    case 0:                     /* continue */
+        D_0000725C[0] = ~0x80;
+        D_0000725C[1] |= 0x80;
+        return 0;
+    case -1:
+    default:                    /* error */
+        D_0000755A = 0;
+        D_00007258->ctrl = 0;
+        if (D_00007520 == 0) {
+            D_000074C0 = 0;
+            D_00007568[D_00007264] = 0x21;
+            D_0000751C = D_00007264;
+            A_bufs_cb_1();
+            DeliverEvent(0xF0000011, 0x8000);
+        }
+        D_00007514 = 0;
+        D_00007520 = 0;
+        SysDeqIntRP(1, &D_00007540);
+        D_0000725C[0] = ~0x80;
+        D_0000725C[1] &= ~0x80;
+        return 0;
+    }
+}
+
+int func_00005000(void)
+{
+    struct INTRQ *r;
+
+    UnDeliverEvent(0xF0000011, 0x0004);
+    UnDeliverEvent(0xF0000011, 0x8000);
+    UnDeliverEvent(0xF0000011, 0x0100);
+    UnDeliverEvent(0xF0000011, 0x0200);
+    UnDeliverEvent(0xF0000011, 0x2000);
+    if (D_0000755A) {           /* timeout */
+        D_0000755A = 0;
+        D_000074A4 = 0;
+        D_00007514 = 0;
+        D_0000725C[0] = ~0x80;
+        D_0000725C[1] &= ~0x80;
+        D_00007258->ctrl = 0;
+        D_000074C0 = 0;
+        D_00007568[D_00007264] = 0x11;
+        D_0000751C = D_00007264;
+        A_bufs_cb_2();
+        DeliverEvent(0xF0000011, 0x0100);
+        r = SysDeqIntRP(1, &D_00007540);
+        D_00007258->ctrl = 0x40;
+        D_00007258->baud = 0x88;
+        D_00007258->mode = 0x0D;
+        D_00007258->ctrl = 0;
+        return (int)r;
+    }
+    D_00007264 = 1 - D_00007264;
+    if (D_00007568[D_00007264] & 1)
+        return 0;
+    func_00006390(D_00007550[D_00007264], &D_00007568[D_00007264], &D_00007560[D_00007264]);
+    SysDeqIntRP(1, &D_00007540);
+    SysEnqIntRP(1, &D_00007540);
+    D_00007514 = 0;
+    D_00007520 = 0;
+    return func_00004D6C();
 }
