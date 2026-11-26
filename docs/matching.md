@@ -136,11 +136,10 @@ These all look like optimiser (`uopt`) behaviour, and neither release's `uopt` r
   compiler quirk; a ugen branch-flip scan found no such rule.)
 - `p + 1 >= end` stays as is in the ROM; 2.10 rewrites it to `p >= end - 1` (`_circputc`).
 - Divide-by-zero checks: all 7 `break 7` sites in ROM+kernel (0x12CC, 0x28A8, 0x2A88, 0x126FC,
-  0x12738, 0x12868, 0x128A4) read `div[u]; mfhi/mflo [; use]; bnez rt; nop; break 7`, i.e. the
-  result is moved out before the check. Our toolchain emits `div[u]; bnez; nop; break 7; mflo`.
-  The check is compiler-generated, so no source form controls it. It blocks `read`, `write`
-  (otherwise identical to the ROM), `strtol`, and the doprnt/strtoul sites. A toolchain
-  candidate (repeated, cross-function), not yet patched.
+  0x12738, 0x12868, 0x128A4) read `divu $0; mflo/mfhi rd; bnez rt; nop; break 7`: the result
+  move comes before the check. ugen emits the `divu rd, rs, rt` macro and as1 expands it; 2.10's,
+  4.0.1's and 3.10's as1 all put the move after the check, and no as1 option changes it
+  (`-no_div_rem_opts`, `-trapuv`). Fixed in the toolchain: see "Found in as1" below.
 - No uopt switch changes any of this: every option was swept over all WIP files
   (`build/exp/optfn.sh`) without a single new match.
 - IDO 4.1 (MIPS 3.10) emits `or` moves and 48-byte leaf frames, so it isn't the BIOS compiler.
@@ -268,3 +267,15 @@ loops match (func_BFC0D600 -> cdexec.c integrated, func_BFC05C50).
 Work in progress is kept in `wip/` (tracked but not built), with a status header per file.
 
 These are good candidates for a permuter.
+
+## Found in as1: div/rem expansion order
+
+Located by tracing as1 under irix4cc (`IRIX4_COVER`) on two files that differ only by a divide:
+the blocks unique to the divide are the macro expander at 0x412E58. It emits the divide
+(0x413144), then the zero check (`bnez`, `nop`, `break 7`, 0x41319C-0x41322C), then the move
+(`mflo` 0xE / `mfhi` 0xC, 0x41336C-0x4133B0). `tools/recomp/bios_as1.py` reorders it to divide,
+move, check; configure.py builds the patched as1 into build/bios-native. Result: `read` and
+`write` match (WIP 223 -> 225, none lost), the ROM SHA1 is unchanged, and `strtol` loses this
+difference (it still has others). The ROM has no signed divides, so the signed (overflow-check)
+path is untested against the ROM; it emits the move first as well.
+

@@ -37,14 +37,15 @@ ROOTDIR = "ref/irix4-root"  # IRIX 4 sysroot (tools/irix4cc/mksysroot.py)
 # which narrows char/unsigned char once like the ROM. IDO 4.0.1's front end differs from the ROM
 # (it puts char stack locals in the wrong byte), so only its ugen is used.
 ROOTDIR401 = "ref/ido401-root"  # mksysroot.py --ido "IRIS Development Option 4.0.1.iso"
-MIXDIR = "build/bios-native"    # 2.10 tools + 4.0.1 ugen + the BIOS uopt, as symlinks
+MIXDIR = "build/bios-native"    # 2.10 tools + 4.0.1 ugen + the BIOS uopt and as1, as symlinks
 # The BIOS uopt: 2.10's uopt with later optimisations removed (tools/recomp/bios_uopt.py).
+# The BIOS as1: 2.10's as1 with the BIOS div/rem expansion order (tools/recomp/bios_as1.py).
 MIXLINKS = {  # guest path in MIXDIR -> recompiled binary
     "lib/cpp": "build/irix4-native/lib/cpp", "usr/lib/cpp": "build/irix4-native/lib/cpp",
     "usr/lib/driver": "build/irix4-native/usr/lib/driver", "usr/lib/acpp": "build/irix4-native/usr/lib/acpp",
     "usr/lib/accom": "build/irix4-native/usr/lib/accom", "usr/lib/ccom": "build/irix4-native/usr/lib/ccom",
     "usr/lib/uopt": "build/bios-uopt/usr/lib/uopt", "usr/lib/ugen": "build/ido401-native/usr/lib/ugen",
-    "usr/lib/as0": "build/irix4-native/usr/lib/as0", "usr/lib/as1": "build/irix4-native/usr/lib/as1",
+    "usr/lib/as0": "build/irix4-native/usr/lib/as0", "usr/lib/as1": "build/bios-as1/usr/lib/as1",
     "usr/bin/ld": "build/irix4-native/usr/bin/ld",
 }
 
@@ -130,6 +131,13 @@ def main():
           "  description = RECOMPILE the BIOS uopt (2.10 uopt with later optimisations removed)\n"
           "  pool = console\n\n")
         w("build build/bios-uopt/usr/lib/uopt: biosuopt | tools/recomp/bios_uopt.py tools/recomp/build.py "
+          "tools/recomp/recomp.py tools/recomp/runtime.c tools/recomp/runtime.h\n\n")
+        w(f"rule biosas1\n  command = python3 tools/recomp/bios_as1.py {ROOTDIR} build/bios-as1-root && "
+          f"{VENV_PY} tools/recomp/build.py --root build/bios-as1-root --out build/bios-as1 "
+          "--gen build/recomp-bios-as1 /usr/lib/as1\n"
+          "  description = RECOMPILE the BIOS as1 (2.10 as1 with the BIOS div/rem expansion)\n"
+          "  pool = console\n\n")
+        w("build build/bios-as1/usr/lib/as1: biosas1 | tools/recomp/bios_as1.py tools/recomp/build.py "
           "tools/recomp/recomp.py tools/recomp/runtime.c tools/recomp/runtime.h\n\n")
         w(f"rule mixlink\n  command = mkdir -p $$(dirname $out) && ln -sf {ROOT}/$in $out\n"
           "  description = LINK $out\n\n")
@@ -253,7 +261,7 @@ def main():
     json.dump(layout, open(os.path.join(ROOT, B, "layout.json"), "w"), indent=1)
     open(os.path.join(ROOT, ninja_file), "w").write("".join(n))
     print(f"{ninja_file}: {sum(1 for l in n if l.startswith(f'build {B}/obj/'))} objects, "
-          f"{len(layout['segments'])} linked segments, MIPS 2.10 + IDO 4.0.1 ugen + BIOS uopt ({a.toolchain})")
+          f"{len(layout['segments'])} linked segments, MIPS 2.10 + IDO 4.0.1 ugen + BIOS uopt/as1 ({a.toolchain})")
 
 
 if __name__ == "__main__":

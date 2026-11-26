@@ -124,6 +124,13 @@ class Process:
                     ring.pop(0)
                 os.pwrite(fd, (" ".join(f"{a:#x}" for a in ring) + "\n").ljust(256).encode(), 0)
             self.uc.hook_add(UC_HOOK_BLOCK, _blk)
+        cover = os.environ.get("IRIX4_COVER")  # write every executed block address (hex, sorted)
+        if cover and os.path.basename(path) == os.environ.get("IRIX4_COVER_PROG", os.path.basename(path)):
+            import atexit
+            from unicorn import UC_HOOK_BLOCK
+            seen = set()
+            self.uc.hook_add(UC_HOOK_BLOCK, lambda uc, addr, size, _u: seen.add(addr))
+            atexit.register(lambda: open(cover, "w").write("".join(f"{a:x}\n" for a in sorted(seen))))
 
     # -- Unicorn workaround ---------------------------------------------------
     # Unicorn 2.1.x leaks a TCG temporary per translated MIPS instruction, so a
