@@ -219,7 +219,9 @@ int func_BFC0CD80(unsigned int ch)
     volatile unsigned char mr1;
     unsigned char mr2;
     volatile int d1, d2;
-    int code, n, sr;
+    int code;
+    unsigned char stat;         /* status register sample */
+    int n, sr;
 
     baud = &D_A000A020[ch];
     if ((code = func_BFC0CF84(*baud)) < 0)
@@ -245,7 +247,7 @@ int func_BFC0CD80(unsigned int ch)
     for (d1 = 30000; --d1 > 0; )
         ;
     n = 999;
-    while (u->sr & 1) {
+    while ((stat = u->sr) & 1) {
         for (d2 = 300; --d2 > 0; )
             ;
         u->data;
