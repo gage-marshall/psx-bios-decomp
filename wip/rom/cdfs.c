@@ -211,6 +211,7 @@ int func_BFC07700(int id)
     unsigned char *p;
     struct cddir *d;
     int n, len;
+    long lba;
 
     if (id == D_A0009E08)
         return 1;
@@ -219,9 +220,19 @@ int func_BFC07700(int id)
     d = D_A00091F0;
     p = (unsigned char *)D_A000B070;
     n = 0;
-    while (p[0] != 0) {
-        d->lba = (((((p[5] << 8) + p[4]) << 8) + p[3]) << 8) + p[2];
-        d->size = (((((p[13] << 8) + p[12]) << 8) + p[11]) << 8) + p[10];
+    for (;;) {
+        if (p[0] == 0)
+            break;
+        lba = p[5];
+        lba = (lba << 8) + p[4];
+        lba = (lba << 8) + p[3];
+        lba = (lba << 8) + p[2];
+        d->lba = lba;
+        len = p[13];
+        len = (len << 8) + p[12];
+        len = (len << 8) + p[11];
+        len = (len << 8) + p[10];
+        d->size = len;
         len = p[32];
         memcpy(d->name, p + 33, len);
         d->name[len] = '\0';
