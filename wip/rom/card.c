@@ -254,26 +254,26 @@ int func_BFC0895C(void)
 int func_BFC089C0(int chan)
 {
     unsigned char *buf;
-    int port, i, r;
+    int i, r;
 
-    port = chan / 16;
-    buf = D_A000BE48[port];
+    buf = D_A000BE48[chan / 16];
     if (B__card_read(chan, 0, buf) == 1) {
         if ((r = func_BFC0895C()) == 0) {
-            if (buf[0] == 'M' && buf[1] == 'C')
+            if (buf[0] != 'M' || buf[1] != 'C') {
+                if (D_A0009F90 == 1)
+                    return func_BFC0B170(chan);
+            } else
                 return 1;
-            if (D_A0009F90 == 1)
-                return func_BFC0B170(chan);
-        } else if (r == 3) {
-            return func_BFC08B3C(chan);
         } else {
-            return 0;
+            if (r != 3)
+                return 0;
+            return func_BFC08B3C(chan);
         }
     }
     for (i = 0; i < 15; i++)
-        bzero(&D_A000BA88[port][i], 0x20);
+        bzero(&D_A000BA88[chan / 16][i], 0x20);
     for (i = 0; i < 20; i++)
-        D_A000B9E8[port][i] = -1;
+        D_A000B9E8[chan / 16][i] = -1;
     return 0;
 }
 
@@ -846,14 +846,11 @@ int func_BFC0A754(int chan, int start, char *name)
 
 struct DIRENTRY *dev_card_nextfile(struct FCB *f, struct DIRENTRY *d)
 {
-    struct cardent *e;
-    int port;
     int chan;
     int i;
 
     chan = f->unit;
-    port = chan / 16;
-    if (D_A0009F20[port] != 0) {
+    if (D_A0009F20[chan / 16] != 0) {
         f->errno = 16;
         return NULL;
     }
@@ -862,11 +859,10 @@ struct DIRENTRY *dev_card_nextfile(struct FCB *f, struct DIRENTRY *d)
         f->errno = 2;
         return NULL;
     }
-    e = &D_A000BA88[port][i];
-    d->attr = e->attr & 0xF0;
+    d->attr = D_A000BA88[chan / 16][i].attr & 0xF0;
+    d->size = D_A000BA88[chan / 16][i].size;
     d->head = (i << 6) + 64;
-    d->size = e->size;
-    strcpy(d->name, e->name);
+    strcpy(d->name, D_A000BA88[chan / 16][i].name);
     f->errno = 0;
     return d;
 }
@@ -963,12 +959,12 @@ int dev_card_erase(struct FCB *f, char *name)
 
 int dev_card_rename(struct FCB *f, char *old, struct FCB *f2, char *new)
 {
-    char *name;
     int port;
-    int i;
+    int unused[2];
     int n;
     long attr[15];
     int chan;
+    int i;
 
     chan = f->unit;
     f->errno = 16;
@@ -989,11 +985,10 @@ int dev_card_rename(struct FCB *f, char *old, struct FCB *f2, char *new)
     }
     for (i = 0; i < 15; i++)
         attr[i] = 0;
-    name = D_A000BA88[port][n].name;
-    strcpy(name, new);
+    strcpy(D_A000BA88[port][n].name, new);
     attr[n] = 0x51;
     if (func_BFC098A8(chan, attr) != 0) {
-        strcpy(name, old);
+        strcpy(D_A000BA88[port][n].name, old);
         f->errno = 16;
         return 1;
     }
@@ -1390,17 +1385,15 @@ int _card_info(int chan)
 
 int _card_load(int chan)
 {
-    long *state;
     int port;
 
     port = chan / 16;
-    state = &D_A0009F20[port];
-    *state = 4;
+    D_A0009F20[port] = 4;
     if (B__card_read(chan, 0, D_A000BE48[port]) == 0) {
-        *state = 0;
+        D_A0009F20[port] = 0;
         return 0;
     }
-    *state = 4;
+    D_A0009F20[port] = 4;
     D_A0009F28[port] = 1;
     return 1;
 }
@@ -1495,7 +1488,7 @@ void func_BFC0C3AC(void)
     unsigned char rbuf[0x20000];
     unsigned char wbuf[0x20000];
 
-    for (i = 0; i < 0x1E000; i++) {
+    for (i = 0; i < 0x20000; i++) {
         rbuf[i] = 0xFF;
         wbuf[i] = rand();
     }
