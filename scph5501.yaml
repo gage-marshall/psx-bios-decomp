@@ -41,6 +41,7 @@ segments:
       - [0xDA0, asm, rom/text_0da0]
       - [0x18E0, asm, rom/text_18e0]
       - [0x1920, asm, rom/text_1920]
+      - [0x1A60, c, rom/post]
       - [0x1A90, c, rom/bstring]
       - [0x1B80, asm, rom/text_1b80]
       - [0x2200, c, rom/rand]
