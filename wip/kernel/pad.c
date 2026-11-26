@@ -341,14 +341,11 @@ unsigned char _card_wait(int port)
 
 int func_00004F90(void)
 {
-    int r;
-
     if (!(D_0000725C[1] & 0x80) || !(D_0000725C[0] & 0x80))
         return 0;
-    r = 1;
     if (func_000063F8() & 1)
-        r = 0;
-    return r;
+        return 0;
+    return 1;
 }
 
 long PAD_init2(unsigned long type, unsigned short *buf, long a, long b)
