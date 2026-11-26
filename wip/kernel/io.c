@@ -377,13 +377,12 @@ char *func_000031E8(char *path, struct DCB **dcb, int *unit)
     if (*p != '\0') {
         *unit = 0;
         p++;
-        q = &name[i - 1];
-        while (isxdigit(*q)) {
+        i--;
+        while (isxdigit(name[i]))
             i--;
-            q--;
-        }
+        i++;
         end = &name[i];
-        for (q++; *q != '\0'; q++)
+        for (q = end; *q != '\0'; q++)
             *unit = *unit * 16 + A_toupper(*q) - (isdigit(*q) ? '0' : 'A' - 10);
         *end = '\0';
     }
