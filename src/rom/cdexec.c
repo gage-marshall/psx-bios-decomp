@@ -1,9 +1,4 @@
-/*
- * WIP: replaces asm/rom/text_d570.s (CD-ROM reset before Exec) and owns its .data
- * (CD register pointers at 0xE620). 6/7 match.
- * func_BFC0D600: ROM keeps the 4-iteration store loop unrolled x4 (only the last store of
- *   each group survives); this compile folds it away (literal bound) or doesn't unroll.
- */
+/* CD-ROM drive reset before Exec, with its register pointers. */
 #include "common.h"
 
 /* CD-ROM controller registers */
@@ -40,12 +35,11 @@ void func_BFC0D570(int a0, int a1, int a2)
 /* acknowledge all CD interrupts */
 void func_BFC0D600(void)
 {
-    int i, n;
+    int i;
 
     *CD_INDEX = 1;
     *CD_REG3 = 0x1F;
-    n = 4;
-    for (i = 0; i < n; i++)
+    for (i = 0; i < 4; i++)
         *(int *)0 = i;
 }
 

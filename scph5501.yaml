@@ -67,7 +67,7 @@ segments:
       - [0xC580, c, rom/padtest]
       - [0xC830, c, rom/text_c830]
       - [0xC890, asm, rom/text_c890]
-      - [0xD570, asm, rom/text_d570]
+      - [0xD570, c, rom/cdexec]
       - [0xD850, asm, rom/text_d850]
       - [0xD880, asm, rom/text_d880]
       - [0xD890, asm, rom/text_d890]
@@ -141,7 +141,7 @@ segments:
       - [0xE3D0, data, rom/text_8720]
       - [0xE4B0, .data, rom/padtest]
       - [0xE530, data, rom/text_c890]
-      - [0xE620, data, rom/text_d570]
+      - [0xE620, .data, rom/cdexec]
 
   # Copied to 0x00000500 by the boot code (0x8BF0 bytes from 0xBFC10000).
   - name: kernel

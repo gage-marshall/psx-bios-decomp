@@ -699,7 +699,7 @@ void func_BFC05C50(void)
     D_A00091A0[0] = *CD_REG1;
     D_A00091A0[1] = *CD_REG1;
     D_A00091A0[2] = *CD_REG1;
-    for (i = 3; i < 8; i++)
+    for (i = 0; i < 5; i++)
         *CD_REG1;
     if (D_A0009158 != 0xFFFF) {
         D_A0009154 = D_A0009158;

@@ -6,3 +6,4 @@ rom/main: -signed
 kernel/krom: -signed
 rom/loader: -signed
 kernel/tty: -signed
+rom/cdexec: -signed
