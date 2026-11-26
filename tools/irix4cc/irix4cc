@@ -1,0 +1,6 @@
+#!/bin/sh
+# Wrapper: run irix4cc.py with the project venv (needs unicorn).
+HERE=$(cd "$(dirname "$0")" && pwd)
+PY="$HERE/../../.venv/bin/python"
+[ -x "$PY" ] || PY=python3
+exec "$PY" "$HERE/irix4cc.py" "$@"

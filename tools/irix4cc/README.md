@@ -1,0 +1,64 @@
+# irix4cc
+
+Runs the IRIX 4 **MIPS compilers 2.10** (IRIS Development Option 4.0, 1991–92) on a modern
+host. This is the compiler generation that built the PS1 BIOS: its assembler still encodes
+`move` as `addu` (3.x and every later IDO use `or`).
+
+```sh
+tools/irix4cc/irix4cc cc -c -EL -O2 -G 0 -Iinclude -o foo.o foo.c
+tools/irix4cc/irix4cc --trace cc ...           # log every system call and exec
+tools/irix4cc/irix4cc /usr/lib/uopt ...        # run any single IRIX 4 binary
+```
+
+Output is a MIPS ECOFF object: little-endian code, with headers in the host's (big-endian)
+byte order, exactly as the original toolchain wrote it on an SGI. `tools/match.py` reads it directly.
+
+## Setup: build the sysroot from your own discs
+
+Nothing from SGI ships with this project.
+
+```sh
+tools/irix4cc/mksysroot.py --ido  "IRIS Development Option 4.0 812-0017-001.iso" \
+                           --irix "IRIX 4.0.2 (February 1992).iso" \
+                           --out  ref/irix4-root
+```
+
+- **IDO 4.0** provides `cc` (driver), `acpp`/`accom`, `uopt`, `ugen`, `as1`, `ld`, libraries and headers.
+- **IRIX 4.0.x base OS** provides `/lib/libc_s`, the static shared C library that the
+  compiler binaries are linked against.
+
+The script checks the code-generating binaries against a SHA1 manifest. Set
+`IRIX4_ROOT` to use a sysroot somewhere other than `ref/irix4-root`.
+
+## How it works
+
+- `irix4cc.py` loads the big-endian ECOFF executable plus `/lib/libc_s` (at its fixed
+  address, `0x0F801000`) into a Unicorn MIPS32 CPU and implements the ~40 SVR3/IRIX system
+  calls the tools use (`SYS_*` numbers + 1000).
+- **fork + exec:** the `cc` driver forks and execs each stage. The parent is snapshotted
+  at `fork`, the exec'd program runs to completion in a fresh CPU, then the parent resumes
+  with the child's exit status for `wait`. Children run between emulation slices because
+  Unicorn can't nest `emu_start`.
+- **Paths:** `/usr`, `/lib`, `/bin`, `/tmp` map into the sysroot. Every other path (relative
+  or host-absolute) passes through unchanged.
+
+### ABI details that matter
+- The kernel only writes `v1` for two-value calls (fork, wait, getpid…). libc depends on
+  it surviving otherwise; for example, `sbrk` keeps the old break in `v1`.
+- Errors are reported with `a3 = 1` and errno in `v0`.
+- Unicorn reports PC already *past* the `syscall` instruction.
+
+### Unicorn workaround
+Unicorn 2.1.x leaks a TCG temporary per translated MIPS instruction, so a straight-line
+block of about 500 instructions crashes the host process (reproduced on arm64 and x86-64).
+`uopt` has such runs in its table initialisers. The loader finds straight-line runs of 256
+or more instructions and cuts them every 200 with Unicorn "exits". A one-instruction code
+hook records where execution stopped, because PC isn't reliable after an exit.
+
+## Status / roadmap
+- Verified: the full `cc` pipeline (acpp → accom → uopt → ugen → as1) produces objects that
+  match the PS1 BIOS byte-for-byte (`bcopy`, `bzero`, `bcmp`).
+- Next: run IRIX `ld` through the harness to link the BIOS segments.
+- Portability: Unicorn works on macOS/Linux/Windows but is slow to start and carries the
+  workaround above. The long-term plan is a static recompilation of the 2.10 binaries to
+  portable C, in the style of decompals/ido-static-recomp, so that `cc` runs natively anywhere.

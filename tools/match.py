@@ -43,7 +43,52 @@ def parse_elf(path):
     return data, secs, cstr
 
 
+# ECOFF relocation types (MIPS compilers 2.x): REFWORD, JMPADDR, REFHI, REFLO, GPREL
+ECOFF_RELOC_MASK = {1: 0xFFFFFFFF, 2: 0x03FFFFFF, 3: 0x0000FFFF, 4: 0x0000FFFF, 5: 0x0000FFFF}
+
+
+def load_function_ecoff(data, symbol):
+    """MIPS ECOFF object as written by MIPS compilers 2.10 with -EL on a big-endian
+    host: headers/symbols/relocs in host (big-endian) order, section contents LE."""
+    _, nscns, _, symptr, _, opthdr, _ = struct.unpack_from(">HHIIIHH", data, 0)
+    secs = []
+    for i in range(nscns):
+        o = 20 + opthdr + 40 * i
+        name, _, vaddr, size, scnptr, relptr, _, nreloc = struct.unpack_from(">8sIIIIIIH", data, o)
+        secs.append(dict(name=name.split(b"\0")[0].decode(), vaddr=vaddr, size=size,
+                         scnptr=scnptr, relptr=relptr, nreloc=nreloc))
+    text = next(s for s in secs if s["name"] == ".text")
+    hdr = struct.unpack_from(">hh23I", data, symptr)
+    iext_max, cb_ext, cb_ss_ext = hdr[23], hdr[24], hdr[18]
+    syms = {}
+    for i in range(iext_max):
+        iss, value, bits = struct.unpack_from(">III", data, cb_ext + 16 * i + 4)
+        sc = (bits >> 21) & 0x1F
+        if sc == 1:  # scText
+            name = data[cb_ss_ext + iss:data.index(b"\0", cb_ss_ext + iss)].decode()
+            syms[name] = value
+    if symbol not in syms:
+        sys.exit(f"symbol {symbol!r} not found; text symbols: {', '.join(sorted(syms))}")
+    start = syms[symbol] - text["vaddr"]
+    later = sorted(v - text["vaddr"] for v in syms.values() if v - text["vaddr"] > start)
+    end = later[0] if later else text["size"]
+    code = data[text["scnptr"] + start: text["scnptr"] + end]
+    mask = bytearray(b"\xff" * len(code))
+    for i in range(text["nreloc"]):
+        vaddr, info = struct.unpack_from(">II", data, text["relptr"] + 8 * i)
+        rtype = (info >> 1) & 0xF
+        off = vaddr - text["vaddr"] - start
+        if 0 <= off < len(code):
+            m = ECOFF_RELOC_MASK.get(rtype, 0xFFFFFFFF)
+            cur, = struct.unpack_from("<I", mask, off)
+            struct.pack_into("<I", mask, off, cur & ~m & 0xFFFFFFFF)
+    return bytes(code), bytes(mask)
+
+
 def load_function(path, symbol):
+    raw = open(path, "rb").read(2)
+    if raw in (b"\x01\x62", b"\x01\x60"):  # big-endian-header MIPS ECOFF
+        return load_function_ecoff(open(path, "rb").read(), symbol)
     data, secs, cstr = parse_elf(path)
     symtab = next(s for s in secs if s["type"] == 2)
     strtab = secs[symtab["link"]]
