@@ -488,32 +488,25 @@ int func_BFC09598(int chan, int sector, unsigned char *buf)
 }
 
 /* write back the directory frames for which skip(attr[i]) is false */
-/* NON_MATCHING: register allocation / frame layout */
 int func_BFC09720(int chan, void *jb, int (*skip)(), long *attr)
 {
     unsigned char *buf;
-    int port, i, next;
+    int port, i;
 
-    for (i = 0; i != 15; ) {
-        if (skip != NULL && (*skip)(attr[i]) != 0) {
-            next = i + 1;
-            i = next;
+    for (i = 0; i != 15; i++) {
+        if (skip != NULL && (*skip)(attr[i]) != 0)
             continue;
-        }
         port = chan / 16;
         buf = D_A000BE48[port];
         memcpy(buf, &D_A000BA88[port][i], 0x20);
         func_BFC087C4(buf);
-        next = i + 1;
-        if (B__card_write(chan, next, buf) != 1 || func_BFC09144() == 0)
+        if (B__card_write(chan, i + 1, buf) != 1 || func_BFC09144() == 0)
             longjmp(jb, 1);
-        i = next;
     }
     if (_card_info(chan) != 1 || func_BFC09144() == 0)
         longjmp(jb, 1);
     return 1;
 }
-
 int func_BFC09890(int attr)
 {
     return attr != 0x52;
