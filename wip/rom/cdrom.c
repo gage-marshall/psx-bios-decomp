@@ -658,36 +658,28 @@ void func_BFC0593C(void)
 /* INT4: data end */
 void func_BFC05A44(void)
 {
-    long st;
-
-    st = D_A0009154;
-    if (st == 0xF6 || st == 0xFB || D_A0009158 == 0xF6 || D_A0009158 == 0xFB) {
-        if (D_A0009180 > 0) {
+    if (D_A0009154 == 0xF6 || D_A0009154 == 0xFB || D_A0009158 == 0xF6 || D_A0009158 == 0xFB) {
+        if (D_A0009180 > 0)
             B_DeliverEvent(HwCdRom, EvSpDE);
-            st = D_A0009154;
-        }
-        if (st == 0xF6 || st == 0xFB)
-            st = 0xFFFF;
+        if (D_A0009154 == 0xF6 || D_A0009154 == 0xFB)
+            D_A0009154 = 0xFFFF;
         else
             D_A0009158 = 0xFFFF;
     }
-    if (st == 0xE6 || st == 0xEB || D_A0009158 == 0xE6 || D_A0009158 == 0xEB) {
-        D_A0009154 = st;
+    if (D_A0009154 == 0xE6 || D_A0009154 == 0xEB || D_A0009158 == 0xE6 || D_A0009158 == 0xEB) {
         B_DeliverEvent(HwCdRom, EvSpDE);
-        st = D_A0009154;
-        if (st == 0xE6 || st == 0xEB)
-            st = 0xFFFF;
+        if (D_A0009154 == 0xE6 || D_A0009154 == 0xEB)
+            D_A0009154 = 0xFFFF;
         else
             D_A0009158 = 0xFFFF;
     }
-    if (st == 3 || st == 4 || st == 5) {
-        D_A0009154 = st;
+    if (D_A0009154 == 3 || D_A0009154 == 4 || D_A0009154 == 5) {
         B_DeliverEvent(HwCdRom, EvSpDE);
         D_A0009154 = 0xFFFF;
         return;
     }
-    D_A0009154 = st;
-    if (st == 0xFFFF) {
+    /* both arms identical: the other arm is compiled-out code in retail */
+    if (D_A0009154 == 0xFFFF) {
         B_DeliverEvent(HwCdRom, EvSpUNKNOWN);
         return;
     }
