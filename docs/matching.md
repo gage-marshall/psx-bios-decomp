@@ -108,6 +108,13 @@ modern reader wouldn't guess from the C.
 - `char`/`unsigned short` parameters: 2.10 always narrows twice (entry + use), with any flags
   and both front ends; the ROM narrows once and spills the parameter as a byte. Workaround
   when the parameter is never spilled: `int` parameter with explicit narrowing.
+- Same for `unsigned char` arithmetic: `uc ^= *p` gets two `andi` per step in 2.10, one in the ROM.
+  Workaround: `int` accumulator with an explicit mask, `sum = (sum ^ *p++) & 0xFF`.
+- After unrolling, the ROM keeps a loop that runs exactly once (e.g. `func_BFC0884C`,
+  `func_BFC0D600`); 2.10 removes it.
+- The ROM recomputes array index scaling (`i*4`, `i*24`) for each access in a statement
+  sequence (`func_BFC0BFF0`, `dev_cd_nextfile`, `dev_tty_open`); 2.10 shares one computation.
+- `p + 1 >= end` stays as is in the ROM; 2.10 rewrites it to `p >= end - 1` (`_circputc`).
 - IDO 4.1 (MIPS 3.10) narrows once, but emits `or` moves and 48-byte leaf frames, so it isn't
   the BIOS compiler either; the BIOS compiler looks like a release between 2.10 and 3.10.
 

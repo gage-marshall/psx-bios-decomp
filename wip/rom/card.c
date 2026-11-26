@@ -1,3 +1,10 @@
+/*
+ * WIP: replaces asm/rom/text_8720.s (memory card file system; needs -signed) and owns its .data
+ * (unreferenced 5-word table, the "bu" DCB, test strings).
+ * 26/56. Not yet written: func_BFC08B3C (card mount/check), func_BFC0B648 (completion state
+ * machine, jump table at 0xDC90). Near-misses mostly hit 2.10-vs-BIOS-compiler differences:
+ * per-access index recomputation (func_BFC0BFF0), single-trip loops kept (func_BFC0884C).
+ */
 #include "common.h"
 
 /* Memory card file system ("bu" device). */
@@ -54,11 +61,15 @@ extern int func_BFC06FDC();
 
 extern long D_A000B9D0[5];          /* card event flags */
 extern long D_A0009F28[2];
+extern long D_A0009F30[2];
+extern void B_DeliverEvent(unsigned long class, long spec);
 extern long D_A0009F50[2];         /* async: next sector */
 extern long D_A0009F58[2];         /* async: sectors left */
 extern struct FCB *D_A0009F70[2];  /* async: file */
 extern unsigned char *D_A0009F78[2];   /* async: buffer */
 extern short D_A0009F88[2];        /* async: sector being written */
+extern long D_A0009F60[2];         /* async: replacement slot */
+extern long D_A0009F68[2];         /* async: sector being replaced */
 extern long D_A0009F80[2];
 extern struct cardent D_A000BA88[2][15];
 extern struct cardent D_A000BC68[2][15];
@@ -69,7 +80,7 @@ extern long D_A0009F90;
 
 void func_BFC0C354(void);
 int func_BFC0A3D4(int port, int first, int n);
-void func_BFC0BFF0(int port, int ev);
+void func_BFC0BFF0(int port, long spec);
 int func_BFC091CC(int chan, int sector, int n, unsigned char *buf);
 int func_BFC092EC(int chan, int sector, int n, unsigned char *buf);
 int func_BFC09598(int chan, int sector, unsigned char *buf);
@@ -152,10 +163,10 @@ int func_BFC092EC(int chan, int sector, int n, unsigned char *buf)
 int func_BFC09540(int port, int sector);
 int func_BFC09144(void);
 int func_BFC09720(int chan, void *jb, int (*skip)(), long *arg);
-int func_BFC0B394(void);
-int func_BFC0B54C(void);
-int func_BFC0B5A0(void);
-int func_BFC0B5F4(void);
+void func_BFC0B394(void);
+void func_BFC0B54C(void);
+void func_BFC0B5A0(void);
+void func_BFC0B5F4(void);
 int func_BFC0B648(void);
 int _bu_init(void);
 int dev_card_open(), dev_card_close(), dev_card_read(), dev_card_write(), dev_card_erase();
@@ -983,6 +994,134 @@ int dev_card_undelete(struct FCB *f, char *name)
     return 1;
 }
 
+int func_BFC0B0C4(struct FCB *f)
+{
+    f->errno = 0;
+    return 0;
+}
+
+int dev_card_format(struct FCB *f)
+{
+    if ((&D_A0009F20)[f->unit / 16] != 0) {
+        f->errno = 16;
+        return 1;
+    }
+    func_BFC0884C();
+    if (func_BFC0B170(f->unit) == 0) {
+        f->errno = 16;
+        return 1;
+    }
+    f->errno = 0;
+    return 0;
+}
+
+/* format: header frame "MC", 15 free directory frames, empty broken-sector list */
+int func_BFC0B170(int chan)
+{
+    unsigned char *buf;
+    struct cardent *e;
+    long *p;
+    int port, i;
+
+    port = chan / 16;
+    buf = D_A000BE48[port];
+    bzero(buf, 128);
+    buf[0] = 'M';
+    buf[1] = 'C';
+    func_BFC087C4(buf);
+    B__new_card();
+    if (B__card_write(chan, 0, buf) != 1)
+        return 0;
+    func_BFC09144();
+    for (i = 0; i != 15; ) {
+        e = &D_A000BA88[port][i];
+        bzero(e, 0x20);
+        e->attr = 0xA0;
+        e->size = 0;
+        e->next = 0xFFFF;
+        memcpy(buf, e, 0x20);
+        func_BFC087C4(buf);
+        if (B__card_write(chan, ++i, buf) != 1)
+            return 0;
+        func_BFC0895C();
+    }
+    for (i = 0; i != 20; i++) {
+        p = &D_A000B9E8[port][i];
+        *p = -1;
+        memcpy(buf, p, 4);
+        func_BFC087C4(buf);
+        if (B__card_write(chan, i + 0x10, buf) != 1)
+            return 0;
+        func_BFC0895C();
+    }
+    return 1;
+}
+
+/* card event: write error (broken sector) during an async write */
+void func_BFC0B394(void)
+{
+    long *list;
+    int chan, port, state, s, r, i;
+
+    chan = B__card_chan();
+    port = chan / 16;
+    if ((state = (&D_A0009F20)[port]) == 0)
+        return;
+    if (state == 3 || state == 5 || state == 6) {
+        (&D_A0009F20)[port] = 5;
+        s = func_BFC0A3D4(port, D_A0009F70[port]->lba, D_A0009F50[port] - 1);
+        if ((r = func_BFC09540(port, (short)s)) == -1)
+            r = (short)s;
+        list = D_A000B9E8[port];
+        for (i = 0; i < 20 && *list != -1; i++, list++)
+            ;
+        if (i < 20 && B__card_write(chan, i + 0x24, D_A0009F78[port] - 128) == 1) {
+            *list = -2;
+            D_A0009F60[port] = i;
+            D_A0009F68[port] = r;
+            D_A000B9D0[4] = 0;
+            return;
+        }
+    }
+    func_BFC0BFF0(port, 0x8000);
+}
+
+void func_BFC0B54C(void)
+{
+    int port;
+
+    port = B__card_chan() / 16;
+    if ((&D_A0009F20)[port] != 0)
+        func_BFC0BFF0(port, 0x100);
+}
+
+void func_BFC0B5A0(void)
+{
+    int port;
+
+    port = B__card_chan() / 16;
+    if ((&D_A0009F20)[port] != 0)
+        func_BFC0BFF0(port, 0x8000);
+}
+
+void func_BFC0B5F4(void)
+{
+    int port;
+
+    port = B__card_chan() / 16;
+    if ((&D_A0009F20)[port] != 0)
+        func_BFC0BFF0(port, 0x2000);
+}
+
+/* end of an async card operation: clear the port state and deliver the event */
+void func_BFC0BFF0(int port, long spec)
+{
+    (&D_A0009F20)[port] = 0;
+    D_A0009F28[port] = 0;
+    D_A0009F30[port] = 0;
+    B_DeliverEvent(0xF4000001, spec);
+}
+
 int card_write_test(int chan)
 {
     long *state;
@@ -996,6 +1135,21 @@ int card_write_test(int chan)
     if (B__card_write(chan, 0x3F, D_A000BE48[port]) == 0) {
         r = 0;
         *state = 0;
+    }
+    return r;
+}
+
+int _card_info(int chan)
+{
+    long *state;
+    int r;
+
+    state = &(&D_A0009F20)[chan / 16];
+    *state = 1;
+    r = 1;
+    if (B__card_info_subfunc(chan) == 0) {
+        *state = 0;
+        r = 0;
     }
     return r;
 }
