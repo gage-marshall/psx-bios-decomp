@@ -1118,7 +1118,7 @@ int func_BFC0B170(int chan)
     }
     for (i = 0; i != 20; i++) {
         D_A000B9E8[chan / 16][i] = -1;
-        memcpy(buf, &D_A000B9E8[chan / 16][i], 4);
+        memcpy(D_A000BE48[chan / 16], &D_A000B9E8[chan / 16][i], 4);
         func_BFC087C4(buf);
         if (B__card_write(chan, i + 0x10, buf) != 1)
             return 0;
