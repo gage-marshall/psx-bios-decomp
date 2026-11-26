@@ -551,9 +551,9 @@ struct DIRENTRY *nextfile(struct DIRENTRY *dir)
 int rename(char *old, char *new)
 {
     struct FCB *f1, *f2;
+    char *r1, *r2;
     struct DCB *d1, *d2;
     int u1, u2;
-    char *r1, *r2;
     int r;
 
     if ((f1 = func_00003060()) == NULL) {
