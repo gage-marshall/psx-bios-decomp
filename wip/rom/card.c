@@ -167,7 +167,7 @@ void func_BFC0B394(void);
 void func_BFC0B54C(void);
 void func_BFC0B5A0(void);
 void func_BFC0B5F4(void);
-int func_BFC0B648(void);
+void func_BFC0B648(void);
 int _bu_init(void);
 int dev_card_open(), dev_card_close(), dev_card_read(), dev_card_write(), dev_card_erase();
 int dev_card_undelete(), dev_card_format(), dev_card_rename();
@@ -1195,6 +1195,161 @@ void func_BFC0B5F4(void)
     port = B__card_chan() / 16;
     if ((&D_A0009F20)[port] != 0)
         func_BFC0BFF0(port, 0x2000);
+}
+
+#define CARD_ERROR(port)                        \
+    {                                           \
+        D_A000B9D0[0] = 0;                      \
+        D_A000B9D0[1] = 1;                      \
+        func_BFC0BFF0(port, 0x8000);            \
+    }
+
+/* card event: sector transfer finished; advances the async operation of the port */
+void func_BFC0B648(void)
+{
+    long refs[15];
+    struct cardent *dir, *e;
+    unsigned char *buf;
+    long *state;
+    int chan, port, sec, r, i, k;
+    unsigned short next;
+
+    chan = B__card_chan();
+    port = chan / 16;
+    state = &(&D_A0009F20)[port];
+    if (*state == 0)
+        return;
+    switch (*state) {
+    case 2:                     /* async read: next sector */
+        if (--D_A0009F58[port] == 0) {
+            func_BFC0BFF0(port, 4);
+            B_DeliverEvent(D_A0009F70[port]->fileid, 4);
+            return;
+        }
+        D_A0009F78[port] += 128;
+        D_A0009F70[port]->pos += 128;
+        D_A0009F50[port]++;
+        sec = func_BFC0A3D4(port, D_A0009F70[port]->lba, D_A0009F50[port]);
+        if ((r = func_BFC09540(port, sec)) == -1)
+            r = sec;
+        if (B__card_read(chan, r, D_A0009F78[port]) != 1)
+            CARD_ERROR(port);
+        return;
+    case 6:                     /* broken sector replaced: carry on writing */
+        *state = 3;
+    case 3:                     /* async write: next sector */
+        if (--D_A0009F58[port] == 0) {
+            D_A000B9D0[0] = 0;
+            if (_card_info(chan) != 1) {
+                D_A000B9D0[1] = 1;
+                func_BFC0BFF0(port, 0x8000);
+            }
+            (&D_A0009F20)[port] = 7;
+            return;
+        }
+        D_A0009F78[port] += 128;
+        D_A0009F70[port]->pos += 128;
+        D_A0009F50[port]++;
+        sec = func_BFC0A3D4(port, D_A0009F70[port]->lba, D_A0009F50[port]);
+        if ((r = func_BFC09540(port, sec)) == -1)
+            r = sec;
+        D_A0009F88[port] = r;
+        if (B__card_write(chan, r, D_A0009F78[port]) != 1)
+            CARD_ERROR(port);
+        return;
+    case 5:                     /* replacement sector written: record it */
+        (&D_A0009F20)[port] = 6;
+        D_A000B9E8[port][D_A0009F60[port]] = D_A0009F68[port];
+        buf = D_A000BE48[port];
+        bzero(buf, 128);
+        memcpy(buf, &D_A0009F68[port], 4);
+        func_BFC087C4(buf);
+        if (B__card_write(chan, D_A0009F60[port] + 0x10, buf) != 1)
+            CARD_ERROR(port);
+        return;
+    case 7:                     /* write finished */
+        B_DeliverEvent(D_A0009F70[port]->fileid, 4);
+        D_A0009F70[port]->pos += 128;
+    case 1:
+    case 8:
+        func_BFC0BFF0(port, 4);
+        return;
+    case 4:                     /* async mount */
+        switch (D_A0009F28[port]) {
+        case 1:                 /* header */
+            buf = D_A000BE48[port];
+            if (buf[0] != 'M' || buf[1] != 'C') {
+                D_A000B9D0[0] = 0;
+                D_A000B9D0[3] = 1;
+                func_BFC0BFF0(port, 0x2000);
+                return;
+            }
+            for (i = 0, e = D_A000BA88[port]; i != 15; i++, e++) {
+                bzero(e, 0x20);
+                e->size = 0;
+                e->next = 0xFFFF;
+                e->attr = 0xA0;
+            }
+            if (B__card_read(chan, 1, D_A000BE48[port]) != 1) {
+                CARD_ERROR(port);
+                return;
+            }
+            D_A0009F30[port] = 0;
+            D_A0009F28[port] = 2;
+            return;
+        case 2:                 /* directory frames */
+            buf = D_A000BE48[port];
+            if (func_BFC08720(buf))
+                memcpy(&D_A000BA88[port][D_A0009F30[port]], buf, 0x20);
+            if (++D_A0009F30[port] < 15) {
+                if (B__card_read(chan, D_A0009F30[port] + 1, buf) != 1)
+                    CARD_ERROR(port);
+                return;
+            }
+            dir = D_A000BA88[port];
+            for (i = 0; i != 15; i++) {
+                refs[i] = 0;
+                if (func_BFC08FFC(port, i) == 1)
+                    refs[i] = 0x52;
+            }
+            for (i = 0; i < 15; i++)
+                refs[i] = 0;
+            for (i = 0, e = dir; i < 15; i++, e++) {
+                if (e->attr == 0x51) {
+                    refs[i] = 1;
+                    next = e->next;
+                    for (k = e->size / 0x2000 - 1; k > 0 && next != 0xFFFF; k--) {
+                        refs[next]++;
+                        next = dir[next].next;
+                    }
+                }
+            }
+            for (i = 0; i != 15; i++)
+                if (refs[i] == 0)
+                    dir[i].attr = 0xA0;
+            for (i = 0; i < 20; i++)
+                D_A000B9E8[port][i] = -1;
+            if (B__card_read(chan, 0x10, buf) != 1)
+                func_BFC0BFF0(port, 0x8000);
+            D_A0009F30[port] = 0;
+            D_A0009F28[port] = 3;
+            return;
+        case 3:                 /* broken-sector list */
+            buf = D_A000BE48[port];
+            if (func_BFC08720(buf))
+                memcpy(&D_A000B9E8[port][D_A0009F30[port]], buf, 4);
+            if (++D_A0009F30[port] < 20) {
+                if (B__card_read(chan, D_A0009F30[port] + 0x10, buf) != 1)
+                    CARD_ERROR(port);
+                return;
+            }
+            func_BFC0BFF0(port, 4);
+            return;
+        }
+    default:
+        CARD_ERROR(port);
+        return;
+    }
 }
 
 /* end of an async card operation: clear the port state and deliver the event */
