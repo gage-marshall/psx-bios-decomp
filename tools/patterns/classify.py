@@ -11,12 +11,16 @@ ROOT = '/Users/gagemarshall/scph5501'
 native = os.path.join(ROOT, os.environ.get('NATIVE', 'build/bios-native'))
 flags = sys.argv[1:] or []
 env = dict(os.environ, IRIX4_ROOT=ROOT + '/ref/irix4-root', IRIX4_TIME='0', IRIX4_NATIVE=native)
-r = subprocess.run([native + '/usr/lib/driver', '-c', '-EL', '-O2', '-G', '0', '-Wo,-do_opt_saved_regs', *flags,
-                    '-o', 't.o', 't.c'], env=env, capture_output=True, text=True)
+OBJ = os.environ.get('OBJ')   # classify an existing object instead of compiling t.c
+if OBJ:
+    r = subprocess.CompletedProcess([], 0, '', '')
+else:
+    r = subprocess.run([native + '/usr/lib/driver', '-c', '-EL', '-O2', '-G', '0', '-Wo,-do_opt_saved_regs', *flags,
+                        '-o', 't.o', 't.c'], env=env, capture_output=True, text=True)
 if r.returncode:
     print('COMPILE FAIL', ' '.join(flags), r.stderr.strip()[:200]); sys.exit(1)
 def dis(fn):
-    code = load_function('t.o', fn)[0] if isinstance(load_function('t.o', fn), tuple) else load_function('t.o', fn)
+    code = load_function(OBJ or 't.o', fn)[0] if isinstance(load_function(OBJ or 't.o', fn), tuple) else load_function(OBJ or 't.o', fn)
     return [rabbitizer.Instruction(struct.unpack_from('<I', code, o)[0]) for o in range(0, len(code), 4)]
 def names(fn): return [i.getOpcodeName() for i in dis(fn)]
 res = {}

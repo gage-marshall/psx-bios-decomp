@@ -184,6 +184,23 @@ the kept dead copies (a call may read any variable, so a store before it isn't d
 IDO 4.0's release note that older uopt "left redundant code alone". The one-pass unrolled loop
 and `p + 1 >= end` are separate.
 
+## Found in uopt: index-stride factoring (2026-11-26)
+uopt 2.10's `uoptloc.p` has a procedure at 0x41EA68 (156 bytes, 12 call sites) that takes an
+index operation (`ixa`) whose element size (field 0x2C) is 2 or more, moves the multiplication
+into its own expression node (`func_40F438(0x44, ...)`) and leaves a stride of +-1. Local CSE can
+then share `i * 4` across statements. Skipping the procedure (patching its entry to return)
+keeps the scaling inside each `ixa`, so ugen recomputes it per access while a single statement
+still shares it: exactly the ROM's behaviour.
+- Pattern tests: cross-statement scaling and the parameter case become ROM-like.
+- Regression suite: gains `func_BFC0BFF0` and `dev_cd_nextfile`, loses nothing (223 -> 225), and
+  the whole ROM still builds to the right SHA1.
+- `build/exp/killscan.py` (patch each function to return 0/1, run in irix4cc, classify) and
+  `build/exp/buildpatched.sh NAME ADDR[:VAL]...` (native rebuild + mix dir) are the tools.
+Other candidates from the scan (pattern effect only, not yet regression-tested): uoptkill
+0x40B860 / 0x40CDF4 return 1 (expressions recomputed after calls), 0x40C09C / 0x40D3A4 return 1
+(dead copy kept); uoptloc 0x41B2D0 / 0x41B870 (constant test), 0x419A58 (`p + 1`), 0x41B128
+(one-pass loop), 0x41FEDC (same as 0x41EA68 but loses 7 functions).
+
 ## Hand-written asm (leave as asm)
 - `addi`/`addiu` mixed oddly, use of `$sp` as data, `mtc0`/`rfe`/`syscall`, or register
   save/restore sequences (`setjmp`) all mean hand-written assembly.
