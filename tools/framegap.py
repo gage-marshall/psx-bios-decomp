@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""For a function, try `FRAME_GAP;` after each local declaration line; report the best.
+"""For a function, try a dead `int unused[2];` after each local declaration line; report the best.
 
 usage: framegap.py <file.c> <asm.s> <function> [cflags] [--write]
 """
@@ -35,7 +35,7 @@ def score(text):
 base = score(s)
 best = (base, None)
 for i in range(1, n + 1):
-    nl = lines[:i] + ['    FRAME_GAP;'] + lines[i:]
+    nl = lines[:i] + ['    int unused[2];'] + lines[i:]
     t = s[:m.start(1)] + '\n'.join(nl) + s[m.end(1):]
     sc = score(t)
     if sc < best[0]:

@@ -582,7 +582,7 @@ void func_BFC05558(void)
 /* INT5: error */
 void func_BFC057B0(void)
 {
-    FRAME_GAP;
+    int unused[2];
     volatile int i;
 
     D_A00091B4 = *CD_REG1;

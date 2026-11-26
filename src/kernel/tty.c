@@ -70,7 +70,7 @@ char getchar(void)
 char getc(int fd)
 {
     char c;
-    FRAME_GAP;
+    int unused[2];
     int n;
 
     if ((n = read(fd, &c, 1)) <= 0)

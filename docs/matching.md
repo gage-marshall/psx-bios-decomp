@@ -127,11 +127,13 @@ These all look like optimiser (`uopt`) behaviour, and neither release's `uopt` r
   `ch ^ 0`, which confirms the cause; it's a trick, so it isn't used.)
 - The ROM keeps dead copies (`DequeueCdIntr` copies each queue address to `$v0`) and tests on
   propagated constants (`gpu_sync`'s BG2 timeout); 2.10 deletes or folds them.
-- The ROM leaves an 8-byte gap just below a function's first memory-resident local (an
-  address-taken scalar, a volatile, or an array). Write `FRAME_GAP;` (include/common.h) next to
-  that local's declaration to reproduce it: `getc` and `dev_cd_firstfile` match with it,
-  `func_BFC0C3AC` and `func_BFC057B0` get to 2 off. Use it only for this frame difference
-  (`tools/framegap.py` finds where it applies).
+- Some functions have an 8-byte gap in the frame next to a memory-resident local. This is
+  source, not the compiler: most functions with address-taken locals have no gap (`getchar` beside
+  `getc`), and the gap is exactly what a dead `int unused[2];` produces. The original evidently had
+  dead 8-byte locals (perhaps used by #ifdef'd-out code); we write them as `int unused[2];`
+  (`Load`, `test_pad6_quick`, `getc`, `dev_cd_firstfile`, `func_BFC0C3AC`, `func_BFC057B0`).
+  `tools/framegap.py` finds where one fits. (An earlier FRAME_GAP macro modelled this as a
+  compiler quirk; a ugen branch-flip scan found no such rule.)
 - `p + 1 >= end` stays as is in the ROM; 2.10 rewrites it to `p >= end - 1` (`_circputc`).
 - No uopt switch changes any of this: every option was swept over all WIP files
   (`build/exp/optfn.sh`) without a single new match.
@@ -228,7 +230,7 @@ instructions), and size differs (55: structure, or the known patterns: one-pass 
 in `DequeueCdIntr`, the constant test in `gpu_sync`). The stride patch improved 18 more
 functions (e.g. `dev_tty_open` 55 -> 2, `func_BFC08B3C` 293 -> 219); `func_BFC0472C`,
 `dev_card_read` and `dev_card_write` got worse, i.e. their source was shaped around 2.10's
-index sharing and needs revisiting. Declaration order, FRAME_GAP and comparison-order searches
+index sharing and needs revisiting. Declaration order, dead-local and comparison-order searches
 find nothing new under the new toolchain.
 
 ## Found in uopt: complete unrolling of short constant loops (2026-11-26)

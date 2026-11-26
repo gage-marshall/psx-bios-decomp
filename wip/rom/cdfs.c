@@ -475,7 +475,7 @@ struct DIRENTRY *dev_cd_firstfile(struct FCB *fcb, char *pattern, struct DIRENTR
 {
     struct DIRENTRY *r;
     char *p, *q;
-    FRAME_GAP;
+    int unused[2];
 
     if (func_BFC07410() == 0) {
         D_A000B9B4 = 16;
