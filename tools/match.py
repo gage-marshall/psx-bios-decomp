@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Compare a function in a compiled ELF object against the BIOS image.
+
+    tools/match.py <obj.o> <symbol> <rom_addr> [--rom SCPH-5501.BIN]
+
+rom_addr is either a file offset (e.g. 0x1a30) or a KSEG address
+(0xBFC01A30 / 0x9FC01A30 / 0x1FC01A30). Bytes covered by relocations in the
+object are masked out (they are only resolved at link time), so a match here
+means "identical modulo symbol addresses". Exit status 0 on match.
+"""
+import argparse
+import struct
+import sys
+
+R_MIPS_32, R_MIPS_26, R_MIPS_HI16, R_MIPS_LO16, R_MIPS_GPREL16 = 2, 4, 5, 6, 7
+RELOC_MASK = {
+    R_MIPS_32: 0xFFFFFFFF,
+    R_MIPS_26: 0x03FFFFFF,
+    R_MIPS_HI16: 0x0000FFFF,
+    R_MIPS_LO16: 0x0000FFFF,
+    R_MIPS_GPREL16: 0x0000FFFF,
+}
+
+
+def parse_elf(path):
+    data = open(path, "rb").read()
+    if data[:4] != b"\x7fELF" or data[4] != 1 or data[5] != 1:
+        sys.exit(f"{path}: not a 32-bit little-endian ELF")
+    shoff, = struct.unpack_from("<I", data, 0x20)
+    shentsize, shnum, shstrndx = struct.unpack_from("<HHH", data, 0x2E)
+    secs = []
+    for i in range(shnum):
+        f = struct.unpack_from("<IIIIIIIIII", data, shoff + i * shentsize)
+        secs.append(dict(name=f[0], type=f[1], offset=f[4], size=f[5],
+                         link=f[6], info=f[7], entsize=f[9]))
+    shstr = secs[shstrndx]
+
+    def cstr(off):
+        return data[off:data.index(b"\0", off)].decode()
+
+    for s in secs:
+        s["name"] = cstr(shstr["offset"] + s["name"])
+    return data, secs, cstr
+
+
+def load_function(path, symbol):
+    data, secs, cstr = parse_elf(path)
+    symtab = next(s for s in secs if s["type"] == 2)
+    strtab = secs[symtab["link"]]
+    syms = []
+    for off in range(symtab["offset"], symtab["offset"] + symtab["size"], 16):
+        name, value, size, info, other, shndx = struct.unpack_from("<IIIBBH", data, off)
+        syms.append((cstr(strtab["offset"] + name), value, size, info & 0xF, shndx))
+    match = [s for s in syms if s[0] == symbol]
+    if not match:
+        funcs = sorted(s[0] for s in syms if s[3] == 2)
+        sys.exit(f"symbol {symbol!r} not found; functions: {', '.join(funcs)}")
+    _, value, size, _, shndx = match[0]
+    sec = secs[shndx]
+    if size == 0:  # old gcc doesn't always emit .size; run to next symbol
+        later = sorted(s[1] for s in syms if s[4] == shndx and s[1] > value)
+        size = (later[0] if later else sec["size"]) - value
+    code = bytearray(data[sec["offset"] + value: sec["offset"] + value + size])
+    mask = bytearray(b"\xff" * size)
+    for rs in secs:
+        if rs["type"] == 9 and rs["info"] == shndx:  # SHT_REL for this section
+            for off in range(rs["offset"], rs["offset"] + rs["size"], 8):
+                r_off, r_info = struct.unpack_from("<II", data, off)
+                if value <= r_off < value + size:
+                    m = RELOC_MASK.get(r_info & 0xFF, 0xFFFFFFFF)
+                    cur, = struct.unpack_from("<I", mask, r_off - value)
+                    struct.pack_into("<I", mask, r_off - value, cur & ~m & 0xFFFFFFFF)
+    return bytes(code), bytes(mask)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("obj")
+    ap.add_argument("symbol")
+    ap.add_argument("rom_addr", type=lambda x: int(x, 0))
+    ap.add_argument("--rom", default="SCPH-5501.BIN")
+    a = ap.parse_args()
+
+    off = a.rom_addr & 0x1FFFFFFF
+    if off >= 0x1FC00000:
+        off -= 0x1FC00000
+    rom = open(a.rom, "rb").read()
+    code, mask = load_function(a.obj, a.symbol)
+    want = rom[off:off + len(code)]
+
+    bad = []
+    for i in range(0, len(code), 4):
+        c, = struct.unpack_from("<I", code, i)
+        w, = struct.unpack_from("<I", want, i) if i + 4 <= len(want) else (None,)
+        m, = struct.unpack_from("<I", mask, i)
+        if w is None or (c & m) != (w & m):
+            bad.append((i, c, w, m))
+
+    n = len(code) // 4
+    if not bad:
+        print(f"MATCH  {a.symbol}: {n} instructions at ROM+0x{off:05x}")
+        return 0
+    print(f"DIFF   {a.symbol}: {len(bad)}/{n} instructions differ at ROM+0x{off:05x}")
+    for i, c, w, m in bad[:20]:
+        ws = f"{w:08x}" if w is not None else "--------"
+        print(f"  +0x{i:03x}  obj {c:08x}  rom {ws}  mask {m:08x}")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

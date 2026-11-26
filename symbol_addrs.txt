@@ -1,0 +1,6 @@
+// Format: name = 0xVRAM; // type:func  (see splat docs for more attributes)
+
+// rom/bstring.c (A0 table string helpers)
+bcopy = 0xBFC01A90; // type:func
+bzero = 0xBFC01ACC; // type:func
+bcmp = 0xBFC01B08; // type:func

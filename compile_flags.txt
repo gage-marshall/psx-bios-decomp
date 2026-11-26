@@ -1,0 +1,6 @@
+-Iinclude
+-nostdinc
+-fno-builtin
+-std=c89
+-DNON_MATCHING
+-Wno-incompatible-library-redeclaration

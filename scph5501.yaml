@@ -1,0 +1,72 @@
+name: SCPH-5501 BIOS (v3.0 USA)
+sha1: 0555c6fae8906f3f09baf5988f00e55f88e9f30b
+options:
+  basename: scph5501
+  target_path: SCPH-5501.BIN
+  base_path: .
+  platform: psx
+  compiler: IDO
+
+  asm_path: asm
+  src_path: src
+  build_path: build
+  ld_script_path: linker/scph5501.ld
+  symbol_addrs_path: [symbol_addrs.txt]
+  undefined_funcs_auto_path: linker/undefined_funcs_auto.txt
+  undefined_syms_auto_path: linker/undefined_syms_auto.txt
+
+  find_file_boundaries: true
+  use_legacy_include_asm: false
+  create_asm_dependencies: true
+  generate_asm_macros_files: true
+  ld_legacy_generation: false
+  section_order: [".text", ".data", ".rodata", ".bss"]
+  string_encoding: ASCII
+  rodata_string_guesser_level: 2
+  data_string_guesser_level: 2
+  o_as_suffix: true
+
+segments:
+  # Executed in place from ROM (KSEG1).
+  - name: rom
+    type: code
+    start: 0x0
+    vram: 0xBFC00000
+    bss_size: 0
+    subsegments:
+      - [0x0, asm, rom/reset]
+      - [0x80, textbin, rom/header]
+      - [0x150, asm, rom/boot]
+      - [0x1A90, c, rom/bstring]
+      - [0x1B80, asm, rom/text_1b80]
+      # Function-pointer table copied to RAM 0x200 by the routine at 0xBFC042D0.
+      - {start: 0x4300, type: data, name: rom/functable, linker_section_order: .text}
+      - [0x4610, asm, rom/text_4610]
+      - [0xDC60, rodata, rom/rodata]
+
+  # Copied to 0x00000500 by the boot code (0x8BF0 bytes from 0xBFC10000).
+  - name: kernel
+    type: code
+    start: 0x10000
+    vram: 0x00000500
+    bss_size: 0
+    subsegments:
+      - [0x10000, asm, kernel/text]
+      - [0x16760, data, kernel/data]
+
+  # Copied to 0x80030000 and entered there (0x67FF0 bytes from 0xBFC18000).
+  - name: shell
+    type: code
+    start: 0x18000
+    vram: 0x80030000
+    bss_size: 0
+    subsegments:
+      - [0x18000, asm, shell/text]
+      - [0x42C40, data, shell/data]
+
+  # Fonts and other data read directly from ROM.
+  - name: fonts
+    type: bin
+    start: 0x64000
+
+  - [0x80000]
