@@ -189,6 +189,7 @@ void func_BFC00944(char *cnf, long *val, char *key)
 /* key = file argument */
 void func_BFC00B7C(char *cnf, char *boot, char *arg, char *key)
 {
+    int unused;                 /* dead local (frame layout) */
     char c;
     int n;
     char *p;

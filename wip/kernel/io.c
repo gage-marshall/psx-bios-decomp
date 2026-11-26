@@ -141,8 +141,8 @@ int open(char *name, int mode)
         f->status = 0;
         return -1;
     }
-    f->status = mode;
     f->unit = unit;
+    f->status = mode;
     f->dcb = dcb;
     f->flags = dcb->flags;
     if ((*dcb->open)(f, rest, mode) != 0) {
@@ -362,7 +362,7 @@ struct DCB *func_00003108(char *name)
 char *func_000031E8(char *path, struct DCB **dcb, int *unit)
 {
     char name[32];
-    char *p, *q, *end;
+    char *p, *q;
     int i;
 
     while (*path == ' ')
@@ -381,10 +381,9 @@ char *func_000031E8(char *path, struct DCB **dcb, int *unit)
         while (isxdigit(name[i]))
             i--;
         i++;
-        end = &name[i];
-        for (q = end; *q != '\0'; q++)
+        for (q = &name[i]; *q != '\0'; q++)
             *unit = *unit * 16 + A_toupper(*q) - (isdigit(*q) ? '0' : 'A' - 10);
-        *end = '\0';
+        name[i] = '\0';
     }
     if ((*dcb = func_00003108(name)) == NULL)
         return (char *)-1;

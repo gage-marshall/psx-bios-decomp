@@ -1,7 +1,7 @@
 /*
  * WIP: replaces asm/rom/text_2f20.s (qsort). 2/3 match (qsort, swap helper).
- * func_BFC02F20 (recursion): uopt rewrites the inner loop test as lo < hi+1 and hoists
- * invariants; the ROM tests hi < lo. Globals at 0xA0009020/24 are likely statics.
+ * func_BFC02F20: written with two recursive calls (second one is a tail call that uopt turns
+ * into the loop). Matches except $21/$22 (hi/compar) callee-saved numbering swapped. Globals at 0xA0009020/24 are likely statics.
  */
 #include "common.h"
 
@@ -18,7 +18,7 @@ void func_BFC02F20(int lo, int hi, int width, int (*compar)())
 {
     int i, j;
 
-    while (lo < hi) {
+    if (lo < hi) {
         func_BFC03104((lo + hi) / 2, hi, width);
         i = lo - 1;
         j = hi;
@@ -34,7 +34,7 @@ void func_BFC02F20(int lo, int hi, int width, int (*compar)())
         }
         func_BFC03104(hi, i, width);
         func_BFC02F20(lo, i - 1, width, compar);
-        lo = i + 1;
+        func_BFC02F20(i + 1, hi, width, compar);
     }
 }
 

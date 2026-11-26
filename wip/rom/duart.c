@@ -2,7 +2,7 @@
  * WIP: replaces asm/rom/text_c890.s (DTL-H SCN2681 DUART tty; needs -signed); owns its .data
  * (DUART base, baud table {110..19200} at 0xE54C, strings, DCB, GetSystemInfo short table)
  * and the GetSystemInfo jump table in .rdata.
- * 6/11 match. Open: dev_tty_open (ROM keeps ch in $s1 and recomputes ch*4), CD80, D11C, D34C.
+ * 8/11 match. Open: CD80, D11C, D34C.
  */
 #include "common.h"
 
@@ -68,7 +68,7 @@ volatile struct duart *D_BFC0E530 = (struct duart *)0x1F802020;
 int func_BFC0CD80(unsigned int ch);
 int func_BFC0CF84(long baud);
 int func_BFC0D11C(unsigned int ch);
-void func_BFC0D34C(int c, unsigned int ch);
+void func_BFC0D34C(char c, unsigned int ch);
 
 #define DELAY(n) for (d = (n); --d > 0; )
 
@@ -118,6 +118,7 @@ int dev_tty_open(struct FCB *fcb)
 {
     volatile struct duart *u;
     unsigned int ch;
+    int unused;                 /* dead local (frame gap) */
 
     ch = fcb->unit;
     func_BFC01A60(0xC);
@@ -322,7 +323,7 @@ int func_BFC0D11C(unsigned int ch)
 {
     volatile struct duart *u;
     volatile int d1, d2, d3;
-    unsigned char sr;
+    int sr;
     long *baud;
     int n, c;
 
@@ -364,7 +365,7 @@ int func_BFC0D11C(unsigned int ch)
     return c | 0x100;
 }
 
-void func_BFC0D34C(int c, unsigned int ch)
+void func_BFC0D34C(char c, unsigned int ch)
 {
     volatile struct duart *u;
     volatile int d1;
