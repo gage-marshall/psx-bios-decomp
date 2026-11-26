@@ -155,8 +155,15 @@ it and labels each pattern ROM-like or 2.10-like.
   `-unrolllimit` just disable unrolling.
 - **No uopt switch reproduces any of this** (all options, the `-O` level passed to uopt itself,
   `-moremotion` only changes the parameter case). uopt's strings also hold phase names
-  (`zaloc`, `zscm`, `zstor`, `zcomo`, `zcopy`, `zmovc`, `zdbug`, `zvref`, `zmark`) next to its
-  per-phase timing messages; their syntax is unknown (`-zcomo` is "unrecognized").
+  (`zaloc`, `zscm`, `zstor`, `zcomo`, `zcopy`, `zmovc`, `zdbug`, `zvref`, `zmark`). The IRIX 5.3
+  uopt(1) page gives the syntax: `-Wo,-zNAME:n`; `:0` turns a phase off. `-zstor:0` makes the
+  dead-copy and constant-test cases ROM-like, `-zcopy:0` the constant test, `-zcomo:0` crashes
+  uopt (internal error 411). Turning a phase off for a whole file loses many matches (223 -> 163
+  for zstor, 195 for zcopy, no gains), so the BIOS uopt runs these phases, only less eagerly.
+  `-zdbug:n` with `-l file` traces a phase (4 = live ranges of global CSEs).
+- **IDO 4.0 release notes, 5.1.10:** 4.0's uopt "now does a better job eliminating redundant
+  loads and stores"; earlier releases "sometimes left redundant code ... alone". The BIOS uopt
+  probably predates IDO 4.0.
 
 ## Hand-written asm (leave as asm)
 - `addi`/`addiu` mixed oddly, use of `$sp` as data, `mtc0`/`rfe`/`syscall`, or register
