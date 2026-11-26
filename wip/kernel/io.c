@@ -394,13 +394,14 @@ char *func_000031E8(char *path, struct DCB **dcb, int *unit)
 
 int func_000033A4(unsigned int a, unsigned int b)
 {
+    struct FCB *fa, *fb;
+
     if (a >= 16 || b >= 16)
         _ioabort("_is_samedev", "");
-    if (D_8648[b].dcb == D_8648[a].dcb) {
-        if (D_8648[b].unit == D_8648[a].unit)
-            return 1;
-        return 0;
-    }
+    fa = &D_8648[a];
+    fb = &D_8648[b];
+    if (fa->dcb == fb->dcb && fa->unit == fb->unit)
+        return 1;
     return 0;
 }
 
@@ -420,17 +421,14 @@ struct ttybuf {
 
 int _circgetc(struct ttybuf *q)
 {
-    char *p;
+    int c;
 
-    p = q->tail;
-    if (p == q->head) {
+    if (q->head == q->tail)
         _ioabort("_circgetc");
-        p = q->tail;
-    }
-    q->tail = p + 1;
+    c = *q->tail++ & 0xFF;
     if (q->tail >= q->buf + 256)
         q->tail = q->buf;
-    return *p & 0xFF;
+    return c;
 }
 
 void _circputc(int c, struct ttybuf *q)
