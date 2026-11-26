@@ -56,7 +56,7 @@ segments:
       # Function-pointer table copied to RAM 0x200 by the routine at 0xBFC042D0.
       - {start: 0x4300, type: data, name: rom/functable, linker_section_order: .text}
       - [0x4610, asm, rom/text_4610]
-      - [0x6680, asm, rom/text_6680]
+      - [0x6680, c, rom/main]
       - [0x71A0, asm, rom/text_71a0]
       - [0x86E0, c, rom/text_86e0]
       - [0x8720, asm, rom/text_8720]
@@ -130,7 +130,7 @@ segments:
       - [0xDE50, data, rom/text_39b0]
       - [0xDE90, data, rom/text_3d80]
       - [0xDF20, data, rom/text_4610]
-      - [0xDFB0, data, rom/text_6680]
+      - [0xDFB0, .data, rom/main]
       - [0xE2E0, data, rom/text_71a0]
       - [0xE3B0, .data, rom/text_86e0]
       - [0xE3D0, data, rom/text_8720]

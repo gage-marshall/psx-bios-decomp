@@ -2,3 +2,4 @@
 # The original BIOS mixed settings, visible in the code: e.g. the string library uses
 # signed chars (`lb` throughout), while mem*/bstring use unsigned chars.
 rom/string: -signed
+rom/main: -signed
