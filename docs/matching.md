@@ -104,34 +104,40 @@ modern reader wouldn't guess from the C.
 - Results saved in a variable before a status store (`r = op(f); f->status = 0; if (r)`)
   account for several kernel I/O functions.
 
-## Known compiler-version limits (2.10 vs the BIOS compiler)
-- `char`/`unsigned short` parameters: 2.10 always narrows twice (entry + use), with any flags
-  and both front ends; the ROM narrows once and spills the parameter as a byte. Workaround
-  when the parameter is never spilled: `int` parameter with explicit narrowing.
-- Same for `unsigned char` arithmetic: `uc ^= *p` gets two `andi` per step in 2.10, one in the ROM.
-  Workaround: `int` accumulator with an explicit mask, `sum = (sum ^ *p++) & 0xFF`.
+## The compiler: MIPS 2.10 + IDO 4.0.1 ugen
+The build uses MIPS compilers 2.10 (IDO 4.0) with the code generator (`ugen`) from IDO 4.0.1
+(`configure.py` links `build/bios-native`; `tools/check.py` uses it by default). Passes were
+compared one at a time; only `accom` and `ugen` differ between 4.0 and 4.0.1:
+- 4.0.1's `ugen` narrows `char`/`unsigned char` once, like the ROM. Write plain `char` /
+  `unsigned char` parameters and locals (`_cdevinput(struct ttybuf *q, char c)`,
+  `func_00004360(unsigned char c)`, `func_BFC05DB0`, `func_BFC060DC`); no `int` + mask needed.
+  The `& 0xFFFF` on root-counter / event / thread specs in event.c is real source (the specs
+  are `0xF2000000 | n` style values), not a workaround.
+- 4.0.1's `accom` puts `char` stack locals in byte 3 of their slot; the ROM uses byte 0 like
+  4.0's, so 4.0.1's front end is not used.
+
+## Known compiler-version limits (the BIOS compiler vs 2.10 + 4.0.1 ugen)
+These all look like optimiser (`uopt`) behaviour, and neither release's `uopt` reproduces them:
 - After unrolling, the ROM keeps a loop that runs exactly once (e.g. `func_BFC0884C`,
-  `func_BFC0D600`); 2.10 removes it.
+  `func_BFC0D600`, `func_BFC05C50`, `func_BFC06038`); 2.10 removes it.
 - The ROM recomputes array index scaling (`i*4`, `i*24`) for each access in a statement
-  sequence (`func_BFC0BFF0`, `dev_cd_nextfile`, `dev_tty_open`, kernel `_card_read`/`_card_write`/
-  `_card_info_subfunc`); 2.10 shares one computation. `volatile`, pointer arithmetic and -O1
-  don't reproduce it.
-  The permuter matched `dev_tty_open` by indexing with `ch ^ 0`, which blocks 2.10's CSE.
-  That confirms the cause, but it's a trick, so it isn't used in the source.
+  sequence (`func_BFC0BFF0`, `func_BFC0B648`, `dev_cd_nextfile`, `dev_tty_open`, kernel
+  `_card_read`/`_card_write`/`_card_info_subfunc`); 2.10 shares one computation. `volatile`,
+  pointer arithmetic and -O1 don't reproduce it. (The permuter matched `dev_tty_open` with
+  `ch ^ 0`, which confirms the cause; it's a trick, so it isn't used.)
+- The ROM keeps dead copies (`DequeueCdIntr` copies each queue address to `$v0`) and tests on
+  propagated constants (`gpu_sync`'s BG2 timeout); 2.10 deletes or folds them.
 - The ROM leaves an 8-byte gap just below a function's first memory-resident local (an
-  address-taken scalar, a volatile, or an array). 2.10 doesn't. Write `FRAME_GAP;`
-  (include/common.h) next to that local's declaration to reproduce it: `getc` and
-  `dev_cd_firstfile` match with it, `func_BFC0C3AC` and `func_BFC057B0` get to 2 off.
-  Use it only for this frame difference (`tools/framegap.py` finds where it applies).
-- The ROM keeps a test on a propagated constant (`gpu_sync`'s BG2 timeout, `i` never
-  decremented); 2.10 folds it away.
-- The ROM masks a byte before an `sb` (`func_BFC05DB0`); 2.10 drops the `andi` because the
-  store truncates anyway.
+  address-taken scalar, a volatile, or an array). Write `FRAME_GAP;` (include/common.h) next to
+  that local's declaration to reproduce it: `getc` and `dev_cd_firstfile` match with it,
+  `func_BFC0C3AC` and `func_BFC057B0` get to 2 off. Use it only for this frame difference
+  (`tools/framegap.py` finds where it applies).
+- `p + 1 >= end` stays as is in the ROM; 2.10 rewrites it to `p >= end - 1` (`_circputc`).
 - No uopt switch changes any of this: every option was swept over all WIP files
   (`build/exp/optfn.sh`) without a single new match.
-- `p + 1 >= end` stays as is in the ROM; 2.10 rewrites it to `p >= end - 1` (`_circputc`).
-- IDO 4.1 (MIPS 3.10) narrows once, but emits `or` moves and 48-byte leaf frames, so it isn't
-  the BIOS compiler either; the BIOS compiler looks like a release between 2.10 and 3.10.
+- IDO 4.1 (MIPS 3.10) emits `or` moves and 48-byte leaf frames, so it isn't the BIOS compiler.
+  A weaker optimiser than 2.10's (keeping dead copies, not sharing index arithmetic) suggests
+  the BIOS `uopt` may be older than 2.10, not newer.
 
 ## Hand-written asm (leave as asm)
 - `addi`/`addiu` mixed oddly, use of `$sp` as data, `mtc0`/`rfe`/`syscall`, or register
