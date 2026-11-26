@@ -62,7 +62,15 @@ def load_function_ecoff(data, symbol):
     text = next(s for s in secs if s["name"] == ".text")
     hdr = struct.unpack_from(">hh23I", data, symptr)
     iext_max, cb_ext, cb_ss_ext = hdr[23], hdr[24], hdr[18]
+    isym_max, cb_sym, cb_ss = hdr[9], hdr[10], hdr[16]
     syms = {}
+    # local symbols: static functions (stStaticProc=14, stProc=6) in scText
+    for i in range(isym_max):
+        iss, value, bits = struct.unpack_from(">III", data, cb_sym + 12 * i)
+        st, sc = bits >> 26, (bits >> 21) & 0x1F
+        if sc == 1 and st in (6, 14):
+            name = data[cb_ss + iss:data.index(b"\0", cb_ss + iss)].decode()
+            syms[name] = value
     for i in range(iext_max):
         iss, value, bits = struct.unpack_from(">III", data, cb_ext + 16 * i + 4)
         sc = (bits >> 21) & 0x1F

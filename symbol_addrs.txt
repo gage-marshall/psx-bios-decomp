@@ -11,3 +11,11 @@ memset = 0xBFC02B8C; // type:func
 memmove = 0xBFC02BC8; // type:func
 memcmp = 0xBFC02C50; // type:func
 memchr = 0xBFC02CC0; // type:func
+
+// rom/rand.c
+rand = 0xBFC02200; // type:func
+srand = 0xBFC02230; // type:func
+
+// rom/ctype.c
+toupper = 0xBFC02EA0; // type:func
+tolower = 0xBFC02EDC; // type:func
