@@ -226,7 +226,7 @@ long labs(long n)
     return r;
 }
 
-/* NON_MATCHING: the ROM keeps a dead max = -1 in a callee-saved register; frame 8 bytes smaller */
+/* NON_MATCHING: frame 8 bytes larger here (save slots shift), nothing else; see func_BFC0D11C */
 int atoi(char *s)
 {
     unsigned long val, d, base, max, cutoff;
@@ -235,6 +235,7 @@ int atoi(char *s)
     sign = 1;
     base = 10;
     val = 0;
+    max = 0;
     if (s == NULL)
         return 0;
     while (isspace(*s))
@@ -243,6 +244,7 @@ int atoi(char *s)
         s++;
         sign = -sign;
     }
+    cutoff = (unsigned long)-1;    /* the limit; divided by the base below */
     if (*s == '0') {
         s++;
         switch (*s) {
@@ -262,11 +264,14 @@ int atoi(char *s)
         }
     }
     if ((d = todigit(*s++)) < base) {
-        max = -1;
+        max = cutoff;
         cutoff = max / base;
         do {
             if (val > cutoff) {
-                /* overflow: nothing is done about it in this build */
+                /* overflow: the handling is compiled out of this build, but its
+                 * test against max still shapes the code */
+                if (val > max)
+                    ;
             }
             val *= base;
             val += d;

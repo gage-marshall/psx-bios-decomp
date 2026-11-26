@@ -102,6 +102,20 @@ class Runner:
         for n, a in syms.items():
             self.names.setdefault(a, n)
 
+    def rom_value(self, v):
+        """A pointer into ROM: a function by name, a string by its contents (data layout
+        may differ between the images), anything else by name or value."""
+        if not 0xBFC00000 <= v < 0xBFC80000:
+            return v
+        n = self.names.get(v)
+        if n and not n.startswith("D_"):
+            return n
+        o = v - 0xBFC00000
+        end = self.rom.find(b"\0", o, o + 256)
+        if end > o and all(32 <= c < 127 or c in (9, 10) for c in self.rom[o:end]):
+            return "str:" + self.rom[o:end].decode()
+        return n or v
+
     def run(self, ram, args, script, limit=2_000_000):
         uc = Uc(UC_ARCH_MIPS, UC_MODE_MIPS32 + UC_MODE_LITTLE_ENDIAN)
         uc.mem_map(0, RAM_SIZE)
@@ -139,7 +153,7 @@ class Runner:
             regs = [uc.reg_read(r) for r in ARGREGS]
             sp = uc.reg_read(UC_MIPS_REG_SP)
             regs += list(struct.unpack("<2I", uc.mem_read(phys(sp + 16), 8)))
-            regs = [self.names.get(v, v) if 0xBFC00000 <= v < 0xBFC80000 else v for v in regs]
+            regs = [self.rom_value(v) for v in regs]
             regs = regs[:ARITY.get(name, 4)]
             # addresses of stack locals move with the frame layout: compare them by kind only
             regs = ["&stack" if isinstance(v, int) and SP - 0x2000 <= v < SP + 0x100 else v for v in regs]
@@ -207,7 +221,9 @@ def main():
 
     rom_o = open(ROM, "rb").read()
     rom_b = open(os.path.join(ROOT, a.build, "scph5501.bin"), "rb").read()
-    so, sb = orig_symbols(), build_symbols(a.build)
+    so = orig_symbols()
+    so.update(build_symbols("build"))          # the byte-exact build names C-built code too
+    sb = build_symbols(a.build)
     ro, rb = Runner(rom_o, so, a.func), Runner(rom_b, sb, a.func)
     nargs = max(len(a.args), 4)
     fails = 0

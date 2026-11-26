@@ -21,12 +21,13 @@ files:
   rom/card:     {asm: rom/text_8720, dropin: false}        # three functions change size
   rom/cdrom:    {asm: rom/text_4610, dropin: false}        # func_BFC062CC changes size
   rom/gpu:      {asm: rom/text_3d80, dropin: false}        # GPU_dw changes size
-  rom/stdlib:   {asm: rom/text_22c0, dropin: false}        # strtol, atoi change size
+  rom/stdlib:   {asm: rom/text_22c0, dropin: true}
 
 # file statics of drop-in files, merged into bss.yaml's owners for --non-matching builds
 bss:
   rom:
     - [0xA0009000, 0x10, rom/heap]      # heap top/size/end/initialised
+    - [0xA0009150, 0xa0, rom/cdrom]     # CD-ROM driver state
     - [0xA0009F20, 0x8, rom/card]       # async operation state per port
   kernel:
     - [0x00007460, 0xc, kernel/kmem]    # arena top/size/end
