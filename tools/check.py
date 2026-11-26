@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Compile a C file with MIPS 2.10 and compare it, function by function, with the
+splat asm file it replaces.
+
+    tools/check.py src/rom/foo.c asm/rom/text_1b80.s          # summary
+    tools/check.py src/rom/foo.c asm/rom/text_1b80.s -d func   # aligned diff of one function
+    tools/check.py --draft asm/rom/text_1b80.s > src/rom/foo.c # m2c first draft
+
+A file is ready to switch from `asm` to `c` in scph5501.yaml when every function
+MATCHes and the object's .text is exactly the asm file's size.
+"""
+import argparse
+import os
+import re
+import struct
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from match import load_function  # noqa: E402
+
+DRIVER = os.path.join(ROOT, "build/irix4-native/usr/lib/driver")
+SYSROOT = os.path.join(ROOT, "ref/irix4-root")
+ROM = os.path.join(ROOT, "roms/SCPH-5501.BIN")
+
+
+def asm_functions(path):
+    """[(name, rom_offset, size_bytes)] in file order, from splat asm."""
+    funcs, cur = [], None
+    first = re.compile(r"^\s*/\*\s*([0-9A-F]+)\s+[0-9A-F]+\s+[0-9A-F]{8}\s*\*/")
+    for line in open(path):
+        m = re.match(r"^glabel (\S+)", line)
+        if m:
+            cur = [m.group(1), None, 0]
+            funcs.append(cur)
+            continue
+        m = first.match(line)
+        if m and cur is not None:
+            if cur[1] is None:
+                cur[1] = int(m.group(1), 16)
+            cur[2] = int(m.group(1), 16) + 4 - cur[1]
+    return [tuple(f) for f in funcs if f[1] is not None]
+
+
+def compile_c(src, obj, cflags):
+    env = dict(os.environ, IRIX4_ROOT=SYSROOT, IRIX4_TIME="0")
+    r = subprocess.run([DRIVER, "-c", "-EL", *cflags.split(), f"-I{ROOT}/include", "-o", obj, src],
+                       env=env, capture_output=True, text=True)
+    sys.stderr.write(r.stdout + r.stderr)
+    return r.returncode == 0
+
+
+def text_size(obj):
+    d = open(obj, "rb").read()
+    _, nscns, _, _, _, opthdr, _ = struct.unpack_from(">HHIIIHH", d, 0)
+    for i in range(nscns):
+        name, _, _, size = struct.unpack_from(">8sIII", d, 20 + opthdr + 40 * i)
+        if name.split(b"\0")[0] == b".text":
+            return size
+    return 0
+
+
+def compare(code, mask, off):
+    rom = open(ROM, "rb").read()[off:off + len(code)]
+    bad = 0
+    for i in range(0, len(code), 4):
+        c, = struct.unpack_from("<I", code, i)
+        m, = struct.unpack_from("<I", mask, i)
+        w, = struct.unpack_from("<I", rom, i) if i + 4 <= len(rom) else (None,)
+        bad += w is None or (c & m) != (w & m)
+    return bad
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("src", nargs="?")
+    ap.add_argument("asm")
+    ap.add_argument("-d", "--diff", metavar="FUNC")
+    ap.add_argument("--draft", action="store_true", help="print an m2c draft for the asm file")
+    ap.add_argument("--cflags", default="-O2 -G 0")
+    a = ap.parse_args()
+
+    if a.draft:
+        m2c = os.path.join(ROOT, ".venv/bin/m2c")
+        out = subprocess.run([m2c, "-t", "mips-ido-c", "--globals", "used", a.asm],
+                             capture_output=True, text=True)
+        print('#include "common.h"\n')
+        print(out.stdout)
+        sys.stderr.write(out.stderr)
+        return 0
+
+    funcs = asm_functions(a.asm)
+    obj = os.path.join(ROOT, "build/check", os.path.basename(a.src)[:-2] + ".o")
+    os.makedirs(os.path.dirname(obj), exist_ok=True)
+    if os.path.exists(obj):
+        os.unlink(obj)
+    if not compile_c(a.src, obj, a.cflags):
+        return 2
+    if a.diff:
+        off = next(o for n, o, _ in funcs if n == a.diff)
+        return subprocess.call([sys.executable, os.path.join(ROOT, "tools/fdiff.py"), obj, a.diff, hex(off)])
+    total_ok = 0
+    for name, off, size in funcs:
+        try:
+            code, mask = load_function(obj, name)
+        except SystemExit:
+            print(f"  MISSING  {name}")
+            continue
+        bad = compare(code, mask, off)
+        rom = open(ROM, "rb").read()
+        pad_ok = len(code) < size and not any(rom[off + len(code):off + size])  # trailing nop padding
+        size_note = "" if len(code) == size or pad_ok else f" (size {len(code):#x} vs {size:#x})"
+        if bad == 0 and not size_note:
+            total_ok += 1
+            print(f"  MATCH    {name}")
+        else:
+            print(f"  DIFF     {name}: {bad}/{size // 4} instructions{size_note}")
+    want = (sum(s for _, _, s in funcs) + 15) & ~15
+    got = (text_size(obj) + 15) & ~15  # ld pads each object's .text to 16
+    print(f"{total_ok}/{len(funcs)} functions match; .text {got:#x} vs {want:#x}"
+          + ("  -> READY" if total_ok == len(funcs) and got == want else ""))
+    return 0 if total_ok == len(funcs) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

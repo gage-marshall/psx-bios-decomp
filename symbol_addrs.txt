@@ -4,3 +4,10 @@
 bcopy = 0xBFC01A90; // type:func
 bzero = 0xBFC01ACC; // type:func
 bcmp = 0xBFC01B08; // type:func
+
+// rom/mem.c
+memcpy = 0xBFC02B50; // type:func
+memset = 0xBFC02B8C; // type:func
+memmove = 0xBFC02BC8; // type:func
+memcmp = 0xBFC02C50; // type:func
+memchr = 0xBFC02CC0; // type:func

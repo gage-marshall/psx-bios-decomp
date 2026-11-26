@@ -43,8 +43,10 @@ def parse_elf(path):
     return data, secs, cstr
 
 
-# ECOFF relocation types (MIPS compilers 2.x): REFWORD, JMPADDR, REFHI, REFLO, GPREL
-ECOFF_RELOC_MASK = {1: 0xFFFFFFFF, 2: 0x03FFFFFF, 3: 0x0000FFFF, 4: 0x0000FFFF, 5: 0x0000FFFF}
+# MIPS ECOFF relocation types: R_REFHALF=1, R_REFWORD=2, R_JMPADDR=3, R_REFHI=4,
+# R_REFLO=5, R_GPREL=6, R_LITERAL=7
+ECOFF_RELOC_MASK = {1: 0x0000FFFF, 2: 0xFFFFFFFF, 3: 0x03FFFFFF, 4: 0x0000FFFF, 5: 0x0000FFFF,
+                    6: 0x0000FFFF, 7: 0x0000FFFF}
 
 
 def load_function_ecoff(data, symbol):
