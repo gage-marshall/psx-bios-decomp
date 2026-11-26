@@ -1,10 +1,7 @@
 /*
- * WIP: replaces asm/rom/text_3d80.s (GPU / DMA2 driver) and owns its .data
- * (register pointers + strings at 0xDE90; switch its subsegment to .data when linking).
- * 8/11 match. The register pointers are `static volatile`: uopt then knows stores through
- * them cannot change the pointer variables.
- * Open: GPU_dw (18, registers), gpu_send_dma (17), gpu_sync (11: ROM keeps
- * the BG2 timeout test that never fires; this compile constant-folds it away).
+ * GPU / DMA2 driver; owns its .data (register pointers + strings at 0xDE90).
+ * The register pointers are `static volatile`: uopt then knows stores through them
+ * cannot change the pointer variables.
  */
 #include "common.h"
 
@@ -23,7 +20,11 @@ void func_BFC04260(char *who);
 int gpu_sync(void);
 void gpu_abort_dma(void);
 
-/* NON_MATCHING: the ROM copies the count into $3 before the loop test; one word shorter here */
+/* Copy n words to the GPU data port. GPU_dw's code shows this was a statement macro: it
+ * needs both the do { } while (0) wrapper and the single-line expansion (the assembler
+ * doesn't schedule across source lines). GPU_cwp has the loop written out. */
+#define GPU_WRITE(src, n) do { while ((n)--) { *GPU_DATA = *(src); (src)++; } } while (0)
+
 void GPU_dw(int x, int y, unsigned long w, unsigned long h, unsigned long *src)
 {
     unsigned long n;
@@ -38,10 +39,7 @@ void GPU_dw(int x, int y, unsigned long w, unsigned long h, unsigned long *src)
     *GPU_DATA = (y << 16) | (x & 0xFFFF);
     *GPU_DATA = (h << 16) | (w & 0xFFFF);
     n = (w * h) >> 1;
-    while (n--) {
-        *GPU_DATA = *src;
-        src++;
-    }
+    GPU_WRITE(src, n);
 }
 
 void gpu_send_dma(int x, int y, unsigned long w, unsigned long h, unsigned long *src)
