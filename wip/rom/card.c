@@ -871,8 +871,8 @@ struct DIRENTRY *dev_card_nextfile(struct FCB *f, struct DIRENTRY *d)
 
 struct DIRENTRY *dev_card_firstfile(struct FCB *f, char *pattern, struct DIRENTRY *d)
 {
-    char *p, *q;
     int chan;
+    char *p, *q;
 
     chan = f->unit;
     f->errno = 16;
@@ -887,8 +887,11 @@ struct DIRENTRY *dev_card_firstfile(struct FCB *f, char *pattern, struct DIRENTR
         while (q < D_A0009F98 + 20)
             *q++ = '?';
     } else {
-        while (*p != '\0' && *p != '*')
+        while (*p != '\0') {
+            if (*p == '*')
+                break;
             *q++ = *p++;
+        }
         if (*p == '*')
             while (q < D_A0009F98 + 20)
                 *q++ = '?';

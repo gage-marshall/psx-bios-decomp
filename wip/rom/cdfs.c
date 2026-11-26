@@ -456,6 +456,7 @@ struct DIRENTRY *dev_cd_firstfile(struct FCB *fcb, char *pattern, struct DIRENTR
 {
     struct DIRENTRY *r;
     char *p, *q;
+    char buf[8];        /* unused: the ROM frame reserves this space (a leftover local) */
 
     if (func_BFC07410() == 0) {
         D_A000B9B4 = 16;
