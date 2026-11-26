@@ -1,9 +1,4 @@
-/*
- * WIP: replaces asm/kernel/text_13980.s (kernel console I/O; needs -signed). 5/9 match.
- * _cdevinput, gets, func_00004360: the ROM narrows a char parameter (or char call result)
- *   once; MIPS 2.10 always narrows twice. Evidence of a slightly newer compiler release.
- * getc: frame 8 bytes larger in ROM (a temporary not yet identified).
- */
+/* Kernel console I/O: character devices, getchar/putchar/gets/puts. */
 #include "common.h"
 
 /* Kernel console I/O: character devices, getchar/putchar/gets/puts. */
@@ -45,10 +40,8 @@ void _cdevscan(void)
             ioctl(f - D_8648, 0x6602, 0);
 }
 
-void _cdevinput(struct ttybuf *q, int ch)
+void _cdevinput(struct ttybuf *q, char c)
 {
-    char c = ch;
-
     if (c != 0 && !(q->flags & 1)) {
         if ((c & 0xFF) == 3 && (q->flags & 4))
             A_ioabort_raw(1);
@@ -166,10 +159,8 @@ void puts(char *s)
         putchar(c);
 }
 
-void func_00004360(int code)
+void func_00004360(unsigned char c)
 {
-    unsigned char c = code;
-
     *(volatile unsigned char *)0x1F802041 = c;
     func_000027A0(c);
 }

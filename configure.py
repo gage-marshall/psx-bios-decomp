@@ -33,6 +33,19 @@ YAML = "scph5501.yaml"
 SHA1 = "0555c6fae8906f3f09baf5988f00e55f88e9f30b"
 CFLAGS = "-O2 -G 0 -Wo,-do_opt_saved_regs"  # uopt shrink-wraps callee-saved regs, as in the ROM
 ROOTDIR = "ref/irix4-root"  # IRIX 4 sysroot (tools/irix4cc/mksysroot.py)
+# The BIOS compiler: MIPS compilers 2.10 (IDO 4.0) with the code generator (ugen) from IDO 4.0.1,
+# which narrows char/unsigned char once like the ROM. IDO 4.0.1's front end differs from the ROM
+# (it puts char stack locals in the wrong byte), so only its ugen is used.
+ROOTDIR401 = "ref/ido401-root"  # mksysroot.py --ido "IRIS Development Option 4.0.1.iso"
+MIXDIR = "build/bios-native"    # 2.10 tools + 4.0.1 ugen, as symlinks
+MIXLINKS = {  # guest path in MIXDIR -> recompiled binary
+    "lib/cpp": "build/irix4-native/lib/cpp", "usr/lib/cpp": "build/irix4-native/lib/cpp",
+    "usr/lib/driver": "build/irix4-native/usr/lib/driver", "usr/lib/acpp": "build/irix4-native/usr/lib/acpp",
+    "usr/lib/accom": "build/irix4-native/usr/lib/accom", "usr/lib/ccom": "build/irix4-native/usr/lib/ccom",
+    "usr/lib/uopt": "build/irix4-native/usr/lib/uopt", "usr/lib/ugen": "build/ido401-native/usr/lib/ugen",
+    "usr/lib/as0": "build/irix4-native/usr/lib/as0", "usr/lib/as1": "build/irix4-native/usr/lib/as1",
+    "usr/bin/ld": "build/irix4-native/usr/bin/ld",
+}
 
 
 def run_splat():
@@ -71,16 +84,18 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--split", action="store_true", help="re-run splat before generating")
     ap.add_argument("--toolchain", choices=("native", "irix4cc"), default="native",
-                    help="native: statically recompiled 2.10 tools (tools/recomp); "
+                    help="native: statically recompiled 2.10 tools + IDO 4.0.1 ugen (tools/recomp); "
                          "irix4cc: the original binaries in the reference emulator")
     ap.add_argument("--builddir", default="build")
     a = ap.parse_args()
     B = a.builddir
     env = f"env IRIX4_ROOT={os.path.join(ROOT, ROOTDIR)} IRIX4_TIME=0"
     if a.toolchain == "native":
-        CC_CMD = f"{env} build/irix4-native/usr/lib/driver"
-        LD_CMD = f"{env} build/irix4-native/usr/bin/ld"
-        tool_dep = "build/irix4-native/usr/lib/driver build/irix4-native/usr/bin/ld"
+        # IRIX4_NATIVE makes the 2.10 driver exec the stages in MIXDIR (4.0.1's ugen included)
+        env += f" IRIX4_NATIVE={os.path.join(ROOT, MIXDIR)}"
+        CC_CMD = f"{env} {MIXDIR}/usr/lib/driver"
+        LD_CMD = f"{env} {MIXDIR}/usr/bin/ld"
+        tool_dep = " ".join(f"{MIXDIR}/{t}" for t in MIXLINKS)
     else:
         CC_CMD = f"{env} tools/irix4cc/irix4cc cc"
         LD_CMD = f"{env} tools/irix4cc/irix4cc /usr/bin/ld"
@@ -103,6 +118,16 @@ def main():
           "  description = RECOMPILE MIPS compilers 2.10 (one-time, ~1 min)\n  pool = console\n\n")
         w(f"build {' '.join('build/irix4-native/' + t for t in tools)}: recomp | tools/recomp/build.py "
           f"tools/recomp/recomp.py tools/recomp/runtime.c tools/recomp/runtime.h\n\n")
+        w(f"rule recomp401\n  command = {VENV_PY} tools/recomp/build.py --root {ROOTDIR401} "
+          "--out build/ido401-native --gen build/recomp401 /usr/lib/ugen\n"
+          "  description = RECOMPILE IDO 4.0.1 ugen (one-time)\n  pool = console\n\n")
+        w("build build/ido401-native/usr/lib/ugen: recomp401 | tools/recomp/build.py tools/recomp/recomp.py "
+          "tools/recomp/runtime.c tools/recomp/runtime.h\n\n")
+        w(f"rule mixlink\n  command = mkdir -p $$(dirname $out) && ln -sf {ROOT}/$in $out\n"
+          "  description = LINK $out\n\n")
+        for t, src in MIXLINKS.items():
+            w(f"build {MIXDIR}/{t}: mixlink {src}\n")
+        w("\n")
     w(f"rule asm2mips\n  command = python3 tools/asm2mips.py $in $out --syms $syms $flags\n"
       "  description = CONVERT $in\n\n")
     w(f"rule mas\n  command = {CC_CMD} -c -EL -G 0 -o $out $in\n  description = AS $in\n\n")
@@ -220,7 +245,7 @@ def main():
     json.dump(layout, open(os.path.join(ROOT, B, "layout.json"), "w"), indent=1)
     open(os.path.join(ROOT, ninja_file), "w").write("".join(n))
     print(f"{ninja_file}: {sum(1 for l in n if l.startswith(f'build {B}/obj/'))} objects, "
-          f"{len(layout['segments'])} linked segments, MIPS compilers 2.10 ({a.toolchain})")
+          f"{len(layout['segments'])} linked segments, MIPS compilers 2.10 + IDO 4.0.1 ugen ({a.toolchain})")
 
 
 if __name__ == "__main__":

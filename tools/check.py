@@ -20,9 +20,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from match import load_function  # noqa: E402
 
-# CHECK_NATIVE / CHECK_SYSROOT select another recompiled toolchain (e.g. build/ido401-native
-# with ref/ido401-root); the default is the 2.10 build.
-DRIVER = os.path.join(ROOT, os.environ.get("CHECK_NATIVE", "build/irix4-native"), "usr/lib/driver")
+# CHECK_NATIVE / CHECK_SYSROOT select another recompiled toolchain (e.g. build/irix4-native for
+# plain 2.10). The default is the build's: 2.10 with IDO 4.0.1's ugen (configure.py MIXDIR).
+NATIVE = os.path.join(ROOT, os.environ.get("CHECK_NATIVE", "build/bios-native"))
+DRIVER = os.path.join(NATIVE, "usr/lib/driver")
 SYSROOT = os.path.join(ROOT, os.environ.get("CHECK_SYSROOT", "ref/irix4-root"))
 ROM = os.path.join(ROOT, "roms/SCPH-5501.BIN")
 
@@ -46,7 +47,9 @@ def asm_functions(path):
 
 
 def compile_c(src, obj, cflags):
-    env = dict(os.environ, IRIX4_ROOT=SYSROOT, IRIX4_TIME="0")
+    # IRIX4_NATIVE must be explicit: otherwise the runtime follows the driver's symlink and runs
+    # that toolchain's passes instead of the mixed set
+    env = dict(os.environ, IRIX4_ROOT=SYSROOT, IRIX4_TIME="0", IRIX4_NATIVE=NATIVE)
     r = subprocess.run([DRIVER, "-c", "-EL", *cflags.split(), f"-I{ROOT}/include", "-o", obj, src],
                        env=env, capture_output=True, text=True)
     sys.stderr.write(r.stdout + r.stderr)
