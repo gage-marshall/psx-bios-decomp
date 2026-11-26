@@ -1,7 +1,7 @@
 /*
  * WIP: replaces asm/rom/text_8720.s (memory card file system; needs -signed) and owns its .data
  * (unreferenced 5-word table, the "bu" DCB, test strings).
- * 26/56. Not yet written: func_BFC08B3C (card mount/check), func_BFC0B648 (completion state
+ * 26/56. Not yet written: func_BFC0B648 (completion state
  * machine, jump table at 0xDC90). Near-misses mostly hit 2.10-vs-BIOS-compiler differences:
  * per-access index recomputation (func_BFC0BFF0), single-trip loops kept (func_BFC0884C).
  */
@@ -175,6 +175,7 @@ struct DIRENTRY *dev_card_firstfile(), *dev_card_nextfile();
 void func_BFC0994C(void);
 void func_BFC0C1F4(void);
 int func_BFC08B3C(int chan);
+int func_BFC08FFC(int port, int n);
 int func_BFC0B170(int chan);
 
 /* frame checksum: XOR of the first 127 bytes == byte 127 */
@@ -273,6 +274,89 @@ int func_BFC089C0(int chan)
         bzero(&D_A000BA88[port][i], 0x20);
     for (i = 0; i < 20; i++)
         D_A000B9E8[port][i] = -1;
+    return 0;
+}
+
+/* mount: read and check the header, directory and broken-sector list of a card */
+int func_BFC08B3C(int chan)
+{
+    long refs[15];
+    unsigned char *buf;
+    struct cardent *dir, *e;
+    long *bad;
+    int port, i, k;
+    unsigned short next;
+
+    B__new_card();
+    port = chan / 16;
+    buf = D_A000BE48[port];
+    dir = D_A000BA88[port];
+    bad = D_A000B9E8[port];
+    if (B__card_read(chan, 0, buf) != 1 || func_BFC09144() == 0)
+        goto clear;
+    if (buf[0] != 'M' || buf[1] != 'C') {
+        if (D_A0009F90 == 1)
+            return func_BFC0B170(chan);
+        goto clear;
+    }
+    B__new_card();
+    B__card_write(chan, 0x3F, buf);
+    func_BFC09144();
+    for (i = 0; i != 15; i++) {
+        e = &dir[i];
+        bzero(e, 0x20);
+        e->attr = 0xA0;
+        e->size = 0;
+    }
+    for (i = 0; i != 15; ) {
+        if (B__card_read(chan, i + 1, buf) != 1)
+            continue;                       /* retry until the read is accepted */
+        if (func_BFC09144() == 0)
+            goto clear;
+        if (func_BFC08720(buf) == 0)
+            goto clear;
+        memcpy(&dir[i], buf, 0x20);
+        i++;
+    }
+    for (i = 0; i != 15; i++) {
+        refs[i] = 0;
+        if (func_BFC08FFC(port, i) == 1)
+            refs[i] = 0x52;
+    }
+    for (i = 0; i < 15; i++)
+        refs[i] = 0;
+    for (i = 0; i < 15; i++) {
+        e = &dir[i];
+        if (e->attr == 0x51 || e->attr == 0xA1) {
+            refs[i] = 1;
+            next = e->next;
+            for (k = e->size / 0x2000 - 1; k > 0 && next != 0xFFFF; k--) {
+                refs[next]++;
+                next = dir[next].next;
+            }
+        }
+    }
+    for (i = 0; i != 15; i++) {
+        if (refs[i] == 0) {
+            dir[i].size = 0;
+            dir[i].attr = 0xA0;
+            dir[i].next = 0xFFFF;
+        }
+    }
+    for (i = 0; ; ) {
+        if (B__card_read(chan, i + 0x10, buf) != 1 || func_BFC09144() == 0)
+            goto clear;
+        if (func_BFC08720(buf) == 0)
+            goto clear;
+        memcpy(&bad[i], buf, 4);
+        if (++i == 20)
+            return 1;
+    }
+clear:
+    for (i = 0; i != 15; i++)
+        bzero(&dir[i], 0x20);
+    for (i = 0; i < 20; i++)
+        bad[i] = -1;
     return 0;
 }
 
