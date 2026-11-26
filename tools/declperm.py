@@ -27,7 +27,10 @@ for l in lines[:decl_end]:
     ind, typ, names, cmt = mm.groups()
     for n in names.split(','):
         decls.append('%s%s %s;' % (ind, typ, n.strip()))
-if len(decls) < 2 or len(decls) > 6:
+if len(decls) > 6:
+    # too many names: permute whole declaration lines instead
+    decls = [l for l in lines[:decl_end]]
+if len(decls) < 2 or len(decls) > 7:
     sys.exit("%d declarations; nothing to do" % len(decls))
 rest = '\n'.join(lines[decl_end:])
 

@@ -500,9 +500,12 @@ int dev_cd_chdir(struct FCB *fcb, char *path)
 /* look up name (relative to the current directory); index into D_A00091F0 or -1 */
 int func_BFC083CC(int start, char *name)
 {
+    char *p;
+    char *q;
     char elem[20];
-    char *p, *q;
-    int dir, i, n;
+    int dir;
+    int i;
+    int n;
 
     if (*name != '\\') {
         strcpy(D_A0009E18, D_A0009D80);
