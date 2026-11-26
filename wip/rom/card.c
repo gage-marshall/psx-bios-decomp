@@ -77,6 +77,12 @@ int func_BFC0A754(int chan, int start, char *name);
 int func_BFC098A8(int chan, long *attr);
 extern void C_set_card_find_mode(int mode);
 extern char *strncpy(char *dst, char *src, int n);
+extern char *strcpy(char *dst, char *src);
+extern int strlen(char *s);
+extern int C_get_card_find_mode(void);
+extern long D_A0009F8C;             /* last directory index found */
+extern char D_A0009F98[20];         /* firstfile pattern */
+int func_BFC0A43C(char *name, char *pat);
 
 struct FCB {
     unsigned long status;
@@ -718,6 +724,263 @@ int func_BFC0A43C(char *name, char *pat)
     if (*name == *pat || *pat == '?')
         return 1;
     return 0;
+}
+
+/* directory index of the first file from `start` matching name (deleted files if find mode) */
+int func_BFC0A754(int chan, int start, char *name)
+{
+    struct cardent *e;
+    char *n;
+    int i;
+
+    for (i = start; i < 15; i++) {
+        e = &D_A000BA88[chan / 16][i];
+        if (C_get_card_find_mode() == 0) {
+            if (e->attr == 0x51) {
+                n = e->name;
+                if (strlen(n) != 0 && func_BFC0A43C(n, name) != 0) {
+                    D_A0009F8C = i;
+                    return i;
+                }
+            }
+        } else if (e->attr == 0xA1) {
+            n = e->name;
+            if (strlen(n) != 0 && func_BFC0A43C(n, name) != 0) {
+                D_A0009F8C = i;
+                return i;
+            }
+        }
+    }
+    return -1;
+}
+
+struct DIRENTRY *dev_card_nextfile(struct FCB *f, struct DIRENTRY *d)
+{
+    struct cardent *e;
+    int chan, port, i;
+
+    chan = f->unit;
+    port = chan / 16;
+    if ((&D_A0009F20)[port] != 0) {
+        f->errno = 16;
+        return NULL;
+    }
+    func_BFC0884C();
+    if ((i = func_BFC0A754(chan, D_A0009F8C + 1, D_A0009F98)) == -1) {
+        f->errno = 2;
+        return NULL;
+    }
+    e = &D_A000BA88[port][i];
+    d->attr = e->attr & 0xF0;
+    d->head = (i << 6) + 64;
+    d->size = e->size;
+    strcpy(d->name, e->name);
+    f->errno = 0;
+    return d;
+}
+
+struct DIRENTRY *dev_card_firstfile(struct FCB *f, char *pattern, struct DIRENTRY *d)
+{
+    char *p, *q;
+    int chan;
+
+    chan = f->unit;
+    f->errno = 16;
+    if ((&D_A0009F20)[chan / 16] != 0)
+        return NULL;
+    func_BFC0884C();
+    if (func_BFC089C0(chan) == 0)
+        return NULL;
+    p = pattern;
+    q = D_A0009F98;
+    if (strlen(pattern) == 0) {
+        while (q < D_A0009F98 + 20)
+            *q++ = '?';
+    } else {
+        while (*p != '\0' && *p != '*')
+            *q++ = *p++;
+        if (*p == '*')
+            while (q < D_A0009F98 + 20)
+                *q++ = '?';
+    }
+    *q = '\0';
+    D_A0009F8C = -1;
+    return dev_card_nextfile(f, d);
+}
+
+int dev_card_erase(struct FCB *f, char *name)
+{
+    long attr[15];
+    struct cardent *dir, *e;
+    int chan, port, n, k, b, i;
+
+    chan = f->unit;
+    f->errno = 16;
+    port = chan / 16;
+    if ((&D_A0009F20)[port] != 0)
+        return 1;
+    func_BFC0884C();
+    if (func_BFC089C0(chan) == 0)
+        return 1;
+    C_set_card_find_mode(0);
+    if ((n = func_BFC0A754(chan, 0, name)) == -1) {
+        f->errno = 2;
+        return 1;
+    }
+    for (i = 0; i < 15; i++)
+        attr[i] = 0;
+    dir = D_A000BA88[port];
+    e = &dir[n];
+    e->attr = 0xA1;
+    attr[n] = 0x51;
+    k = e->size / 0x2000 - 1;
+    b = e->next;
+    while (k > 0) {
+        e = &dir[b];
+        if (e->next == 0xFFFF || e->attr != 0x52)
+            break;
+        e->attr = 0xA2;
+        k--;
+        attr[b] = 0x52;
+        b = e->next;
+    }
+    if (k > 0) {
+        e = &dir[b];
+        if (e->next == 0xFFFF && e->attr == 0x53) {
+            e->attr = 0xA3;
+            attr[b] = 0x52;
+        }
+    }
+    if (func_BFC098A8(chan, attr) != 0) {
+        for (i = 0; i != 15; i++) {
+            if (attr[i] != 0) {
+                dir[i].size = 0;
+                dir[i].next = 0xFFFF;
+                dir[i].attr = 0xA0;
+            }
+        }
+        f->errno = 16;
+        return 1;
+    }
+    f->errno = 0;
+    return 0;
+}
+
+int dev_card_rename(struct FCB *f, char *old, struct FCB *f2, char *new)
+{
+    long attr[15];
+    char *name;
+    int chan, port, n, i;
+
+    chan = f->unit;
+    f->errno = 16;
+    port = chan / 16;
+    if ((&D_A0009F20)[port] != 0)
+        return 1;
+    func_BFC0884C();
+    if (func_BFC089C0(chan) == 0)
+        return 1;
+    C_set_card_find_mode(0);
+    if (func_BFC0A754(chan, 0, new) != -1) {
+        f->errno = 17;
+        return 1;
+    }
+    if ((n = func_BFC0A754(chan, 0, old)) == -1) {
+        f->errno = 2;
+        return 1;
+    }
+    for (i = 0; i < 15; i++)
+        attr[i] = 0;
+    name = D_A000BA88[port][n].name;
+    strcpy(name, new);
+    attr[n] = 0x51;
+    if (func_BFC098A8(chan, attr) != 0) {
+        strcpy(name, old);
+        f->errno = 16;
+        return 1;
+    }
+    f->errno = 0;
+    return 0;
+}
+
+int dev_card_undelete(struct FCB *f, char *name)
+{
+    long attr[15];
+    struct cardent *dir, *e, *b;
+    int chan, port, n, k, blk, i;
+
+    chan = f->unit;
+    f->errno = 16;
+    port = chan / 16;
+    if ((&D_A0009F20)[port] != 0)
+        return 1;
+    func_BFC0884C();
+    if (func_BFC089C0(chan) == 0)
+        return 1;
+    C_set_card_find_mode(0);
+    if (func_BFC0A754(chan, 0, name) != -1) {
+        f->errno = 17;
+        return 1;
+    }
+    C_set_card_find_mode(1);
+    n = func_BFC0A754(chan, 0, name);
+    C_set_card_find_mode(0);
+    if (n != -1) {
+        dir = D_A000BA88[port];
+        e = &dir[n];
+        if (e->attr == 0xA1) {
+            /* walk to the end of the deleted chain */
+            blk = n;
+            if (e->next != 0xFFFF) {
+                blk = e->next;
+                for (k = e->size / 0x2000 - 1; k > 0; k--) {
+                    b = &dir[blk];
+                    if (b->next == 0xFFFF || b->attr != 0xA2)
+                        break;
+                    blk = b->next;
+                }
+            }
+            if (dir[blk].attr == 0xA1 || dir[blk].attr == 0xA3) {
+                k = e->size / 0x2000 - 1;
+                for (i = 0; i < 15; i++)
+                    attr[i] = 0;
+                e->attr = 0x51;
+                attr[n] = 0x51;
+                blk = e->next;
+                while (k > 0 && blk != 0xFFFF) {
+                    b = &dir[blk];
+                    if (b->attr != 0xA2)
+                        break;
+                    b->attr = 0x52;
+                    attr[blk] = 0x52;
+                    blk = b->next;
+                    k--;
+                }
+                if (k > 0 && blk != 0xFFFF) {
+                    b = &dir[blk];
+                    if (b->attr == 0xA3) {
+                        b->attr = 0x53;
+                        attr[blk] = 0x52;
+                    }
+                }
+                if (func_BFC098A8(chan, attr) != 0) {
+                    for (i = 0; i != 15; i++) {
+                        if (attr[i] != 0) {
+                            dir[i].size = 0;
+                            dir[i].next = 0xFFFF;
+                            dir[i].attr = 0xA0;
+                        }
+                    }
+                    f->errno = 16;
+                    return 1;
+                }
+                f->errno = 0;
+                return 0;
+            }
+        }
+    }
+    f->errno = 2;
+    return 1;
 }
 
 int card_write_test(int chan)
