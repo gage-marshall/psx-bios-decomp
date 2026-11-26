@@ -1,8 +1,7 @@
 /*
  * WIP: replaces asm/kernel/text_10f20.s (interrupt queues, root counters, events, threads,
  * syscall + default IRQ handlers; -signed) and owns kernel .data 0x6D40..0x6DC0.
- * 34/39. Open: EnqueueTimerAndVblankIrqs (s-register order), init_timer (2 off: the flags copy is scheduled before the branch, not in its delay slot; the ROM tests counters with an unparenthesised RCNT macro), UnDeliverEvent,
- * the two default IRQ handlers.
+ * 39/39 match with the 2.11 compiler (init_timer: unsigned short params, signed test of n).
  * Lessons: file-only data must be static (uopt then keeps it in a variable register);
  * $v0/$v1 in the ROM usually means a local variable, $t6+ an expression temp.
  */
@@ -163,14 +162,12 @@ long ChangeClearRCnt(int n, long flag)
  */
 #define RCNT(i) 0xF2000000 | (i)
 
-int init_timer(int n, int target, long flags)
+int init_timer(unsigned short n, unsigned short target, long flags)
 {
     volatile struct rcnt *t;
     int mode;
 
-    n &= 0xFFFF;
-    target &= 0xFFFF;
-    if (n >= 3)
+    if ((int)n >= 3)            /* unsigned short promotes to unsigned here: the ROM compares signed */
         return 0;
     t = &D_00006D44[n];
     t->mode = 0;

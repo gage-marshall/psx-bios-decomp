@@ -68,8 +68,8 @@ double strtod(char *s, char **endp)
         c = *++s;
     }
     if (c == 'e' || c == 'E') {
-        c = *++s;
         e = 0;
+        c = *++s;
         if (c == '+') {
             c = *++s;
         } else if (c == '-') {
