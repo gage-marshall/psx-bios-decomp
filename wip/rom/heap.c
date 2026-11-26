@@ -2,7 +2,7 @@
  * WIP: replaces asm/rom/text_1b80.s (heap: InitHeap/malloc/free/realloc/calloc).
  * 4/7 match (InitHeap, free, realloc, calloc). Heap globals at 0xA0009000-0xA000900C are
  * file-statics (uopt keeps them in registers); 0xA000B060/64 are separate globals.
- * func_BFC01B80 (grow): 18 instructions off, tail scheduling. 01C8C/01E5C: rough drafts.
+ * func_BFC01B80 (grow): 18 instructions off, tail scheduling. 01C8C: control flow follows the ROM (83 off: the ROM materialises hdr before loading through it). 01E5C: rough draft. Both round sizes with WORDALIGN (three increments).
  */
 #include "common.h"
 
@@ -47,37 +47,40 @@ int func_BFC01B80(unsigned long size)
     return 0;
 }
 
+/*
+ * Round up to a whole word. The original spells this as three increments: each one
+ * survives as its own addiu in both this function and malloc.
+ */
+#define WORDALIGN(n) ((n)++, (n)++, (n)++, (n) &= ~3)
+
 void *func_BFC01C8C(void *ptr, unsigned long size)
 {
     unsigned long *hdr, *p;
-    unsigned long have, total, h, need;
+    unsigned long have, total, need;
 
-    size = (size + 3) & ~3;
-    if (((unsigned long *)ptr)[-1] == (unsigned long)-2)
+    WORDALIGN(size);
+    if (((long *)ptr)[-1] == -2)
         return 0;
     hdr = (unsigned long *)ptr - 1;
     have = *hdr & ~1;
     if (have < size) {
         p = hdr;
         total = have;
-        for (;;) {
-            p = p + (*p >> 2) + 1;
-            h = *p;
-            if (h != (unsigned long)-2 && !(h & 1))
+        do {
+            p += (*p >> 2) + 1;
+            if (*p != (unsigned long)-2 && !(*p & 1))
                 break;
-            if (h == (unsigned long)-2) {
+            if (*p == (unsigned long)-2) {
+                /* ROM bug: compares a word count with a byte count */
                 need = size - total;
-                if ((unsigned long)((D_A0009008 - p) - 4) < need)
+                if ((D_A0009008 - p) - 4 < need)
                     break;
                 p[need >> 2] = -2;
                 *p = need | 1;
-                h = *p;
             }
-            *hdr += h & ~1;
+            *hdr += *p & ~1;
             total += *p & ~1;
-            if (total >= size)
-                break;
-        }
+        } while (total < size);
         have = *hdr & ~1;
     }
     if (size < (*hdr & ~3)) {
@@ -85,10 +88,8 @@ void *func_BFC01C8C(void *ptr, unsigned long size)
         p[1] = have - size - 4;
         p[1] |= 1;
         *hdr = size | (*hdr & 1);
-        return ptr;
-    }
-    if (have < size)
-        return 0;
+    } else if (have < size)
+        ptr = 0;
     return ptr;
 }
 
