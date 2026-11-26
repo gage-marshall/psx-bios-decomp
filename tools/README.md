@@ -15,6 +15,8 @@ Target: `SCPH-5501.BIN` (SHA1 `0555c6fae8906f3f09baf5988f00e55f88e9f30b`), PS1 B
 | `irix4cc/` | **MIPS compilers 2.10 (IDO 4.0): the BIOS compiler**, run in an IRIX 4 user-mode emulator | `irix4cc/irix4cc cc ...`; sysroot from your discs (`irix4cc/mksysroot.py`) |
 | `sgi/efs.py`, `sgi/inst.py` | read SGI EFS disc images and IRIX 4 `inst` packages | python3 |
 | `ido/5.3`, `ido/7.1` | decompals/ido-static-recomp v1.4 (macOS) | native; same family, but `move`→`or` (doesn't match) |
+| `asm2mips.py` | splat (GNU syntax) asm → MIPS 2.10 `as` syntax; byte-exact `.word` encoding | build step |
+| `mkexterns.py`, `ecoff2bin.py` | per-segment absolute symbols for IRIX ld; linked ECOFF → raw segment image | build steps |
 | `asm/gnu-compat.inc` | encodes `move` as `addu` like the period assemblers (GNU-as path for gcc experiments only) | prepended in the GNU-as path |
 | `asm-processor/` | simonlindholm/asm-processor @ f3b2f85 (`GLOBAL_ASM` in IDO C files) | python3, via cc.sh |
 | `match.py`, `fdiff.py` | compare a function in an object against the ROM: raw match / aligned diff | python3 |

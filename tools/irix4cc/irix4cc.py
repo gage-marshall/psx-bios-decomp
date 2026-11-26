@@ -311,8 +311,8 @@ class Process:
     def _on_intr(self, uc, intno, _user):
         pc = uc.reg_read(UC_MIPS_REG_PC)
         if intno != 17:  # EXCP_SYSCALL
-            insn = self.rd32(pc - 4)
-            raise SystemExit(f"{self.exe_path}: unexpected exception {intno} at {pc:#x} ({insn:08x})")
+            ctx = " ".join(f"{a:#x}:{self.rd32(a):08x}" for a in range(pc - 12, pc + 8, 4))
+            raise SystemExit(f"{self.exe_path}: unexpected exception {intno} at {pc:#x}\n  {ctx}\n{self.dump_regs()}")
         num = uc.reg_read(UC_MIPS_REG_V0) - SYS
         args = [uc.reg_read(r) for r in (UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3)]
         sp = uc.reg_read(UC_MIPS_REG_SP)
@@ -587,11 +587,21 @@ SYSCALLS = {1: "exit", 2: "fork", 3: "read", 4: "write", 5: "open", 6: "close", 
 
 class Runtime:
     def __init__(self, root, trace=False):
+        import atexit
+        import shutil
+        import tempfile
         self.root = os.path.abspath(root)
         self.verbose = trace
+        # Private /tmp per invocation: the driver names temp files after its pid, and
+        # every invocation's pids start from the same number, so parallel builds would
+        # collide in a shared directory.
+        self.tmp = tempfile.mkdtemp(prefix="irix4cc-")
+        atexit.register(shutil.rmtree, self.tmp, True)
 
     def host_path(self, p):
-        if p.startswith("/") and p.split("/")[1] in ("usr", "lib", "bin", "tmp"):
+        if p == "/tmp" or p.startswith("/tmp/"):
+            return self.tmp + p[4:]
+        if p.startswith("/") and p.split("/")[1] in ("usr", "lib", "bin"):
             return self.root + p
         return p
 
@@ -617,7 +627,6 @@ def main():
     prog, argv0 = a.prog, a.prog
     if prog == "cc":
         prog, argv0 = "/usr/lib/driver", "cc"
-    os.makedirs(os.path.join(rt.root, "tmp"), exist_ok=True)
     env = ["PATH=/usr/bin:/bin", "TMPDIR=/tmp"]
     sys.exit(Process(rt, prog, [argv0] + a.args, env, FDTable()).run())
 

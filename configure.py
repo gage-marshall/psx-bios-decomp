@@ -1,128 +1,155 @@
 #!/usr/bin/env python3
 """Generate build.ninja for the SCPH-5501 matching decompilation.
 
-    ./configure.py            # (re)generate build.ninja from the current split
-    ./configure.py --split    # re-run splat first (regenerates asm/ and linker/)
+    ./configure.py            # (re)generate build.ninja from scph5501.yaml
+    ./configure.py --split    # re-run splat first (regenerates asm/ and assets/)
     ninja                     # build build/scph5501.bin and verify its SHA1
 
-The object list comes from splat's linker script (linker/scph5501.ld), so
-changing a subsegment in scph5501.yaml from `asm` to `c` (and re-splitting)
-is all it takes to move a file over to C.
+Toolchain: MIPS compilers 2.10 (IDO 4.0, the compiler that built the BIOS), run
+through tools/irix4cc. Each segment is linked with IRIX 4 `ld`:
+  C   src/*.c  --cc (acpp/accom/uopt/ugen/as1)-->  ECOFF .o
+  asm asm/*.s  --tools/asm2mips.py--> 2.10 syntax --cc (as0/as1)--> ECOFF .o
+  per segment: IRIX ld -N -T <text vram> -D <data vram>  -> tools/ecoff2bin.py
+  segments + assets concatenated in ROM order -> SHA1 check
+Needs the sysroot: see tools/irix4cc/README.md.
 """
 import argparse
-import re
+import json
+import os
 import shutil
 import subprocess
 import sys
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = os.path.dirname(os.path.abspath(__file__))
+VENV_PY = os.path.join(ROOT, ".venv", "bin", "python")
+try:
+    import yaml
+except ImportError:  # PyYAML lives in the project venv (installed with splat)
+    if os.path.exists(VENV_PY) and os.path.abspath(sys.prefix) != os.path.join(ROOT, ".venv"):
+        os.execv(VENV_PY, [VENV_PY, os.path.abspath(__file__)] + sys.argv[1:])
+    sys.exit("PyYAML missing: python3 -m venv .venv && .venv/bin/pip install 'splat64[mips]'")
+
 YAML = "scph5501.yaml"
-LD_SCRIPT = "linker/scph5501.ld"
-TARGET = "roms/SCPH-5501.BIN"
 SHA1 = "0555c6fae8906f3f09baf5988f00e55f88e9f30b"
-COMPILER = "ido5.3"
-
-CROSS = "mipsel-linux-gnu-"
-ASFLAGS = "-EL -march=r3000 -mtune=r3000 -no-pad-sections -G0 -Iinclude -I."
-LDFLAGS = (f"-EL -nostdlib --no-check-sections -T {LD_SCRIPT} "
-           "-T linker/undefined_syms_auto.txt -T linker/undefined_funcs_auto.txt "
-           "-T linker/symbols.ld")
+CFLAGS = "-O2 -G 0"
+IRIX = "tools/irix4cc/irix4cc"
 
 
 def run_splat():
-    py = ROOT / ".venv/bin/python"
-    if not py.exists():
-        sys.exit("missing .venv: python3 -m venv .venv && .venv/bin/pip install 'splat64[mips]'")
-    subprocess.run([str(py), "-m", "splat", "split", YAML], cwd=ROOT, check=True)
+    shutil.rmtree(os.path.join(ROOT, "asm"), ignore_errors=True)
+    shutil.rmtree(os.path.join(ROOT, "assets"), ignore_errors=True)
+    subprocess.run([VENV_PY, "-m", "splat", "split", YAML], cwd=ROOT, check=True)
 
 
-def objects_from_ld():
-    text = (ROOT / LD_SCRIPT).read_text()
-    seen, objs = set(), []
-    for m in re.finditer(r"^\s*(build/\S+?\.o)\(", text, re.M):
-        o = m.group(1)
-        if o not in seen:
-            seen.add(o)
-            objs.append(o)
-    return objs
+def subsegments(seg):
+    for sub in seg.get("subsegments", []):
+        if isinstance(sub, dict):
+            yield sub["start"], sub["type"], sub["name"], sub.get("linker_section_order")
+        else:
+            yield sub[0], sub[1], sub[2], None
 
 
-def source_for(obj):
-    stem = obj[len("build/"):-len(".o")]
-    if Path(stem).suffix in (".s", ".c", ".bin"):  # o_as_suffix style: foo.c.o
-        cands = [stem]
-    else:
-        cands = [stem + ext for ext in (".c", ".s", ".bin")]
-    for c in cands:
-        if (ROOT / c).exists():
-            return c
-    sys.exit(f"no source for {obj} (tried {', '.join(cands)}); run ./configure.py --split")
+def asm_path(kind, name):
+    return {"asm": f"asm/{name}.s", "textbin": f"asm/data/{name}.s", "data": f"asm/data/{name}.data.s",
+            "rodata": f"asm/data/{name}.rodata.s"}[kind]
+
+
+def read_symbol_addrs():
+    import re
+    out = {}
+    for line in open(os.path.join(ROOT, "symbol_addrs.txt")):
+        m = re.match(r"\s*([A-Za-z_]\w*)\s*=\s*(0x[0-9A-Fa-f]+)\s*;", line)
+        if m:
+            out[m.group(1)] = int(m.group(2), 16)
+    return out
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--split", action="store_true", help="re-run splat before generating")
-    ap.add_argument("--compiler", default=COMPILER, help=f"default {COMPILER}")
-    args = ap.parse_args()
-
-    if args.split or not (ROOT / LD_SCRIPT).exists():
-        if args.split:
-            shutil.rmtree(ROOT / "asm", ignore_errors=True)
-            shutil.rmtree(ROOT / "assets", ignore_errors=True)
+    a = ap.parse_args()
+    if a.split or not os.path.isdir(os.path.join(ROOT, "asm")):
         run_splat()
-    sym = ROOT / "linker/symbols.ld"
-    if not sym.exists():
-        sym.write_text("/* hand-written symbol overrides (NAME = 0xADDR;) */\n")
 
-    objs = objects_from_ld()
-    headers = " ".join(str(p.relative_to(ROOT)) for p in sorted((ROOT / "include").glob("*.h")))
+    cfg = yaml.safe_load(open(os.path.join(ROOT, YAML)))
+    segs = [s for s in cfg["segments"] if isinstance(s, dict)]
+    rom_end = next(s[0] for s in cfg["segments"] if isinstance(s, list))
+    symaddrs = read_symbol_addrs()
 
     n = []
     w = n.append
-    w("# Generated by configure.py -- do not edit.\n")
-    w("ninja_required_version = 1.10\n")
-    w(f"cross = {CROSS}\n")
-    w(f"asflags = {ASFLAGS}\n")
-    w(f"ldflags = {LDFLAGS}\n\n")
-
-    w("rule as\n  command = ${cross}as $asflags --MD $out.d -o $out $in\n"
-      "  depfile = $out.d\n  deps = gcc\n  description = AS $in\n\n")
-    w(f"rule cc\n  command = tools/cc.sh {args.compiler} $in $out\n"
-      "  description = CC $in\n\n")
-    w("rule bin\n  command = ${cross}objcopy -I binary -O elf32-tradlittlemips -B mips "
-      "--rename-section .data=.data,alloc,load,data,contents $in $out\n"
-      "  description = BIN $in\n\n")
-    w("rule ld\n  command = ${cross}ld $ldflags -Map $map -o $out $in\n"
+    w("# Generated by configure.py -- do not edit.\nninja_required_version = 1.10\n\n")
+    w(f"rule asm2mips\n  command = python3 tools/asm2mips.py $in $out --syms $syms $flags\n"
+      "  description = CONVERT $in\n\n")
+    w(f"rule mas\n  command = {IRIX} cc -c -EL -G 0 -o $out $in\n  description = AS $in\n\n")
+    w(f"rule mcc\n  command = {IRIX} cc -c -EL {CFLAGS} -Iinclude -o $out $in\n  description = CC $in\n\n")
+    w("rule externs\n  command = python3 tools/mkexterns.py $seg $out build/layout.json\n"
+      "  description = EXTERNS $seg\n\n")
+    w(f"rule mld\n  command = {IRIX} /usr/bin/ld -N -T $text -D $data -e $entry -o $out $in\n"
       "  description = LD $out\n\n")
-    w("rule elf2bin\n  command = ${cross}objcopy -O binary --gap-fill=0x00 $in $out\n"
-      "  description = OBJCOPY $out\n\n")
+    w("rule ecoff2bin\n  command = python3 tools/ecoff2bin.py $in $out --base $base --size $size\n"
+      "  description = BIN $out\n\n")
+    w("rule cat\n  command = cat $in > $out\n  description = ROM $out\n\n")
     w(f"rule sha1\n  command = echo '{SHA1}  $in' | shasum -a 1 -c - && touch $out\n"
       "  description = SHA1 $in\n\n")
-    w(f"rule configure\n  command = ./configure.py --compiler {args.compiler}\n"
-      "  generator = 1\n  description = CONFIGURE\n\n")
+    w("rule configure\n  command = ./configure.py\n  generator = 1\n  description = CONFIGURE\n\n")
+    w(f"build build.ninja: configure | configure.py {YAML} symbol_addrs.txt\n\n")
 
-    w(f"build build.ninja: configure | configure.py {LD_SCRIPT} {YAML}\n\n")
+    layout = {"segments": [], "extra_symbol_files": ["linker/undefined_syms_auto.txt",
+                                                    "linker/undefined_funcs_auto.txt", "symbol_addrs.txt"]}
+    all_syms, rom_parts = [], []
+    for i, seg in enumerate(segs):
+        start = seg["start"]
+        end = segs[i + 1]["start"] if i + 1 < len(segs) else rom_end
+        if seg["type"] == "bin":
+            rom_parts.append(f"assets/{seg['name']}.bin")
+            continue
+        vram = seg["vram"]
+        objs, syms, c_syms = [], [], {}
+        data_start = None
+        subs = list(subsegments(seg))
+        for j, (sub_start, kind, name, order) in enumerate(subs):
+            sub_end = subs[j + 1][0] if j + 1 < len(subs) else end
+            if kind in ("data", "rodata") and order != ".text" and data_start is None:
+                data_start = sub_start
+            if kind == "c":
+                obj = f"build/obj/{name}.o"
+                w(f"build {obj}: mcc src/{name}.c | tools/irix4cc/irix4cc.py\n")
+                lo, hi = vram + sub_start - start, vram + sub_end - start
+                c_syms.update({k: v for k, v in symaddrs.items() if lo <= v < hi})
+            else:
+                src = asm_path(kind, name)
+                conv = f"build/sgi/{src}"
+                sy = conv[:-2] + ".syms"
+                flags = "--section text" if order == ".text" else ""
+                w(f"build {conv} | {sy}: asm2mips {src} | tools/asm2mips.py\n  syms = {sy}\n  flags = {flags}\n")
+                obj = f"build/obj/{src[:-2]}.o"
+                w(f"build {obj}: mas {conv}\n")
+                syms.append(sy)
+            objs.append(obj)
+        all_syms += syms
+        ext_s, ext_o = f"build/sgi/{seg['name']}_externs.s", f"build/obj/{seg['name']}_externs.o"
+        w(f"build {ext_s}: externs | build/layout.json tools/mkexterns.py ALLSYMS\n  seg = {seg['name']}\n")
+        w(f"build {ext_o}: mas {ext_s}\n")
+        data_vram = vram + ((data_start if data_start is not None else end) - start)
+        entry = open(os.path.join(ROOT, asm_path(subs[0][1], subs[0][2]))).read().split("glabel ")[1].split()[0]
+        out, bin_ = f"build/{seg['name']}.out", f"build/{seg['name']}.bin"
+        w(f"build {out}: mld {' '.join(objs)} {ext_o}\n  text = {vram:x}\n  data = {data_vram:x}\n  entry = {entry}\n")
+        w(f"build {bin_}: ecoff2bin {out}\n  base = {vram:#x}\n  size = {end - start:#x}\n\n")
+        rom_parts.append(bin_)
+        layout["segments"].append({"name": seg["name"], "vram": vram, "rom": start, "syms": syms,
+                                   "c_syms": c_syms})
 
-    for o in objs:
-        src = source_for(o)
-        if src.endswith(".s"):
-            w(f"build {o}: as {src}\n")
-        elif src.endswith(".c"):
-            w(f"build {o}: cc {src} | tools/cc.sh {headers}\n")
-        else:
-            w(f"build {o}: bin {src}\n")
-    w("\n")
-    w(f"build build/scph5501.elf: ld {' '.join(objs)} | {LD_SCRIPT} "
-      "linker/undefined_syms_auto.txt linker/undefined_funcs_auto.txt linker/symbols.ld\n"
-      "  map = build/scph5501.map\n")
-    w("build build/scph5501.bin: elf2bin build/scph5501.elf\n")
+    w(f"build ALLSYMS: phony {' '.join(all_syms)}\n")
+    w(f"build build/scph5501.bin: cat {' '.join(rom_parts)}\n")
     w("build build/scph5501.ok: sha1 build/scph5501.bin\n")
     w("default build/scph5501.ok\n")
 
-    (ROOT / "build.ninja").write_text("".join(n))
-    print(f"build.ninja: {len(objs)} objects, compiler {args.compiler}")
+    os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
+    json.dump(layout, open(os.path.join(ROOT, "build/layout.json"), "w"), indent=1)
+    open(os.path.join(ROOT, "build.ninja"), "w").write("".join(n))
+    print(f"build.ninja: {sum(1 for l in n if l.startswith('build build/obj/'))} objects, "
+          f"{len(layout['segments'])} linked segments, MIPS compilers 2.10")
 
 
 if __name__ == "__main__":

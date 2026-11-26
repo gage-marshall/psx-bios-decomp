@@ -58,7 +58,10 @@ hook records where execution stopped, because PC isn't reliable after an exit.
 ## Status / roadmap
 - Verified: the full `cc` pipeline (acpp → accom → uopt → ugen → as1) produces objects that
   match the PS1 BIOS byte-for-byte (`bcopy`, `bzero`, `bcmp`).
-- Next: run IRIX `ld` through the harness to link the BIOS segments.
+- The whole BIOS builds with it: 2.10 `cc` for C, `as0`/`as1` for converted asm and IRIX 4 `ld`
+  for each segment reproduce the ROM's SHA1 (about 6 s on 8 cores).
+- `as1` limits found along the way (all are 256-entry tables): procedures per file, labels per
+  procedure, and `.word`s following a real instruction. `tools/asm2mips.py` stays under all three.
 - Portability: Unicorn works on macOS/Linux/Windows but is slow to start and carries the
   workaround above. The long-term plan is a static recompilation of the 2.10 binaries to
   portable C, in the style of decompals/ido-static-recomp, so that `cc` runs natively anywhere.

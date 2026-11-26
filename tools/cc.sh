@@ -45,7 +45,7 @@ case "$COMPILER" in
         # asm-processor splices `#pragma GLOBAL_ASM("file.s")` blocks into the
         # IDO object; it is a pass-through for files without them.
         python3 "$TOOLS/asm-processor/build.py" \
-            --asm-prelude "$ROOT/include/prelude.inc" --convert-statics no --drop-mdebug-gptab \
+            --convert-statics no --drop-mdebug-gptab \
             "$TOOLS/ido/${COMPILER#ido}/cc" -- \
             $AS -EL -march=r3000 -mtune=r3000 -no-pad-sections -G0 -I"$ROOT/include" -- \
             -c -EL -mips1 -non_shared $IDOFLAGS -I"$ROOT/include" $CPPFLAGS "$@" -o "$OUT" "$IN"

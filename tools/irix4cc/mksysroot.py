@@ -80,6 +80,8 @@ def main():
         shutil.copytree(os.path.join(ido_x, "usr/bin"), os.path.join(out, "usr/bin"), dirs_exist_ok=True)
         for f in ("libc_s", "cpp"):
             shutil.copy2(os.path.join(irix_x, "lib", f), os.path.join(out, "lib", f))
+        # As on IRIX (eoe1): /usr/lib/cpp -> ../../lib/cpp; the driver uses it for .s files.
+        os.symlink("../../lib/cpp", os.path.join(out, "usr/lib/cpp"))
 
     bad = 0
     for rel, want in MANIFEST.items():
