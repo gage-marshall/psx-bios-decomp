@@ -128,18 +128,15 @@ struct INTRQ *SysDeqIntRP(int prio, struct INTRQ *q)
 
 void EnqueueTimerAndVblankIrqs(int prio)
 {
-    struct INTRQ *q;
-    long *ack;
     volatile struct rcnt *t;
     int i;
 
     t = D_00006D44;
     D_00006D40[1] &= ~0x71;
     func_000027A0();
-    i = 0;
-    for (q = D_00006D58, ack = D_8600; q != &D_00006D58[4]; q++, ack++) {
-        *ack = 1;
-        SysEnqIntRP(prio, q);
+    for (i = 0; i < 4; i++) {
+        D_8600[i] = 1;
+        SysEnqIntRP(prio, &D_00006D58[i]);
     }
     for (i = 0; i != 3; i++, t++) {
         t->mode = 0;
