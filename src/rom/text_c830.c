@@ -1,15 +1,16 @@
 #include "common.h"
 
-extern int func_BFC0D8A0(int fd);   /* B(0x36) close */
-extern void func_BFC0DBA0();        /* C(0x1B) */
-extern void func_BFC0D8D0(int);
+extern int B_close(int fd);
+extern void C_KernelRedirect(int ttyflag);
+extern void _exit(int code);
 
-void func_BFC0C830(int arg)
+/* ROM-side exit(): close every file, reset the tty redirection, then _exit(). */
+void func_BFC0C830(int code)
 {
     int fd;
 
     for (fd = 0; fd < 16; fd++)
-        func_BFC0D8A0(fd);
-    func_BFC0DBA0(0);
-    func_BFC0D8D0(arg);
+        B_close(fd);
+    C_KernelRedirect(0);
+    _exit(code);
 }

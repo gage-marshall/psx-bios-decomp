@@ -1,6 +1,6 @@
 #include "common.h"
 
-extern int func_BFC018E0();
+extern int printf();
 
 int func_BFC086E0(void)
 {
@@ -9,5 +9,5 @@ int func_BFC086E0(void)
 
 void func_BFC086EC(int arg)
 {
-    func_BFC018E0("DIP SWITCH : %02X\n", *(unsigned char *)0);
+    printf("DIP SWITCH : %02X\n", *(unsigned char *)0);
 }
