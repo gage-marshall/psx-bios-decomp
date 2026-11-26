@@ -23,7 +23,7 @@ import time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sgi"))
 from ecoff import ECOFF  # noqa: E402
 
-from unicorn import (UC_ARCH_MIPS, UC_HOOK_CODE, UC_HOOK_INTR, UC_MODE_BIG_ENDIAN, UC_MODE_MIPS32,
+from unicorn import (UC_ARCH_MIPS, UC_HOOK_CODE, UC_HOOK_INTR, UC_MODE_BIG_ENDIAN, UC_MODE_LITTLE_ENDIAN, UC_MODE_MIPS32,
                      UC_PROT_ALL, Uc, UcError)
 from unicorn.mips_const import (UC_CPU_MIPS32_24KF, UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2,
                                 UC_MIPS_REG_A3, UC_MIPS_REG_PC, UC_MIPS_REG_SP,
@@ -44,7 +44,10 @@ ACC = {0: os.O_RDONLY, 1: os.O_WRONLY, 2: os.O_RDWR}
 
 # IRIX4_OS=newsos: run Sony NEWS-OS 4.x (4.3BSD) binaries, e.g. its MIPS compilers 2.11.
 NEWSOS = os.environ.get("IRIX4_OS") == "newsos"
-if NEWSOS:
+# IRIX4_OS=osf1: DEC OSF/1 1.x MIPS binaries (little-endian ECOFF, BSD/Mach numbering without +1000)
+OSF1 = os.environ.get("IRIX4_OS") == "osf1"
+E = "<" if OSF1 else ">"
+if NEWSOS or OSF1:
     O_MAP = [(0x08, os.O_APPEND), (0x200, os.O_CREAT), (0x400, os.O_TRUNC), (0x800, os.O_EXCL)]
 
 
@@ -92,7 +95,7 @@ class Process:
         Process.next_pid += 1
         self.pid = Process.next_pid
         self.exe_path = path
-        self.uc = Uc(UC_ARCH_MIPS, UC_MODE_MIPS32 | UC_MODE_BIG_ENDIAN)
+        self.uc = Uc(UC_ARCH_MIPS, UC_MODE_MIPS32 | (UC_MODE_LITTLE_ENDIAN if OSF1 else UC_MODE_BIG_ENDIAN))
         # Default is a 1 GiB JIT buffer per instance; a few live at once (driver + stage)
         # exhaust the host's JIT mapping on macOS and crash the translator.
         self.uc.ctl_set_tcg_buffer_size(64 << 20)
@@ -155,7 +158,7 @@ class Process:
     def _install_splits(self):
         for base, data in self.texts:
             n = len(data) // 4
-            words = struct.unpack(f">{n}I", data[:n * 4])
+            words = struct.unpack(f"{E}{n}I", data[:n * 4])
             start = 0
             for i in range(n + 1):
                 if i == n or self._is_cti(words[i]):
@@ -213,7 +216,7 @@ class Process:
         return bytes(self.uc.mem_read(addr, n))
 
     def rd32(self, addr):
-        return struct.unpack(">I", self.rd(addr, 4))[0]
+        return struct.unpack(E + "I", self.rd(addr, 4))[0]
 
     def rdstr(self, addr):
         out = bytearray()
@@ -243,7 +246,7 @@ class Process:
         self.uc.mem_write(base, bytes(strs))
         vec = [len(self.argv)] + ptrs[:len(self.argv)] + [0] + ptrs[len(self.argv):] + [0]
         sp = (base - 4 * len(vec) - 64) & ~15
-        self.uc.mem_write(sp, struct.pack(f">{len(vec)}I", *vec))
+        self.uc.mem_write(sp, struct.pack(f"{E}{len(vec)}I", *vec))
         return sp
 
     # -- execution ----------------------------------------------------------
@@ -293,11 +296,11 @@ class Process:
         if intno != 17:  # EXCP_SYSCALL
             ctx = " ".join(f"{a:#x}:{self.rd32(a):08x}" for a in range(pc - 12, pc + 8, 4))
             raise SystemExit(f"{self.exe_path}: unexpected exception {intno} at {pc:#x}\n  {ctx}\n{self.dump_regs()}")
-        num = uc.reg_read(UC_MIPS_REG_V0) - SYS
+        num = uc.reg_read(UC_MIPS_REG_V0) - (0 if OSF1 else SYS)
         args = [uc.reg_read(r) for r in (UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3)]
         sp = uc.reg_read(UC_MIPS_REG_SP)
         args += [self.rd32(sp + 16 + 4 * i) for i in range(2)]
-        table = BSD_SYSCALLS if NEWSOS else SYSCALLS
+        table = OSF1_SYSCALLS if OSF1 else BSD_SYSCALLS if NEWSOS else SYSCALLS
         handler = getattr(self, f"sys_{table.get(num, num)}", None)
         # Unicorn reports PC already past the syscall instruction; nothing to skip.
         if handler is None:
@@ -558,6 +561,27 @@ class Process:
     def sys_sigprocmask(self, *_):
         return 0
 
+    def sys_riscos_wait3(self, statp=0, *_):
+        # MIPS RISC/os BSD-compatible wait3(&status, options, rusage)
+        pid, status = self.sys_wait()
+        if statp:
+            self.uc.mem_write(statp, struct.pack(E + "I", status))
+        return pid, status
+
+    def sys_riscos_indirect(self, num, a, b, *_):
+        # RISC/os syscall(2), used by its libc for BSD-compatible calls (2000 + 4.3BSD number)
+        if num == 2089:  # getdtablesize
+            return 64
+        raise GuestError(EINVAL)
+
+    def sys_riscos169(self, *_):
+        return 0  # RISC/os signal-mask style call made by its driver
+
+    def sys_riscos158(self, *args):
+        # MIPS RISC/os extension used by its libc at startup (only for running RISC/os tools)
+        self.rt.trace(f"[{self.pid}] riscos158{tuple(hex(a) for a in args[:4])}")
+        return 4096
+
     # -- NEWS-OS (4.3BSD) ------------------------------------------------------
     def _bsd_stat(self, st, buf):
         # 4.3BSD MIPS struct stat (64 bytes)
@@ -598,12 +622,15 @@ class Process:
         self.fds.fds[fd2] = h
         return fd2
 
+    def sys_osf1_nostat(self, *_):
+        raise GuestError(EINVAL)  # OSF/1 stat layout not modelled: stdio falls back to BUFSIZ
+
     def sys_bsd_zero(self, *_):
         return 0
 
     def sys_gettimeofday(self, tv, *_):
         if tv:
-            self.uc.mem_write(tv, struct.pack(">ii", self.sys_time(), 0))
+            self.uc.mem_write(tv, struct.pack(E + "ii", self.sys_time(), 0))
         return 0
 
     def sys_getrusage(self, who, buf, *_):
@@ -614,7 +641,7 @@ class Process:
     def sys_writev(self, fd, iov, n, *_):
         total = 0
         for i in range(n):
-            base, ln = struct.unpack(">II", self.rd(iov + 8 * i, 8))
+            base, ln = struct.unpack(E + "II", self.rd(iov + 8 * i, 8))
             total += self.sys_write(fd, base, ln)
         return total
 
@@ -623,7 +650,7 @@ class Process:
         pid, status = self.sys_wait()
         if statp:
             try:
-                self.uc.mem_write(statp, struct.pack(">I", status))
+                self.uc.mem_write(statp, struct.pack(E + "I", status))
             except Exception:
                 pass
         return pid, status
@@ -634,7 +661,14 @@ SYSCALLS = {1: "exit", 2: "fork", 3: "read", 4: "write", 5: "open", 6: "close", 
             18: "stat", 19: "lseek", 20: "getpid", 24: "getuid", 28: "fstat", 30: "utime",
             33: "access", 37: "kill", 40: "syssgi", 41: "dup", 43: "times", 47: "getgid",
             48: "signal", 50: "sysmips", 54: "ioctl", 59: "execve", 60: "umask", 62: "fcntl",
-            63: "ulimit", 82: "sginap", 114: "rename", 117: "lstat"}
+            63: "ulimit", 82: "sginap", 114: "rename", 117: "lstat", 0: "riscos_indirect", 154: "riscos_wait3", 158: "riscos158", 169: "riscos169"}
+
+OSF1_SYSCALLS = {1: "exit", 2: "fork", 3: "read", 4: "write", 6: "close", 7: "bsd_wait", 10: "unlink",
+                 17: "brk", 19: "lseek", 20: "getpid", 24: "getuid", 33: "access", 37: "kill", 41: "dup",
+                 45: "open", 46: "bsd_zero", 47: "getgid", 48: "bsd_zero", 54: "ioctl", 59: "execve",
+                 63: "bsd_zero", 64: "getpagesize", 66: "vfork", 67: "osf1_nostat", 89: "getdtablesize",
+                 90: "dup2", 91: "osf1_nostat", 92: "bsd_fcntl", 103: "bsd_zero", 116: "gettimeofday",
+                 117: "getrusage"}
 
 BSD_SYSCALLS = {1: "exit", 2: "fork", 3: "read", 4: "write", 5: "open", 6: "close", 7: "bsd_wait",
                 8: "bsd_creat", 10: "unlink", 11: "execv", 15: "chmod", 17: "brk", 19: "lseek",

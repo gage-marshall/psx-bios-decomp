@@ -61,9 +61,10 @@ def compile_c(src, obj, cflags):
 
 def text_size(obj):
     d = open(obj, "rb").read()
-    _, nscns, _, _, _, opthdr, _ = struct.unpack_from(">HHIIIHH", d, 0)
+    E = "<" if d[:2] in (b"\x60\x01", b"\x62\x01") else ">"   # little-endian-host ECOFF (DEC)
+    _, nscns, _, _, _, opthdr, _ = struct.unpack_from(E + "HHIIIHH", d, 0)
     for i in range(nscns):
-        name, _, _, size = struct.unpack_from(">8sIII", d, 20 + opthdr + 40 * i)
+        name, _, _, size = struct.unpack_from(E + "8sIII", d, 20 + opthdr + 40 * i)
         if name.split(b"\0")[0] == b".text":
             return size
     return 0

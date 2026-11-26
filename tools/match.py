@@ -51,29 +51,32 @@ ECOFF_RELOC_MASK = {1: 0x0000FFFF, 2: 0xFFFFFFFF, 3: 0x03FFFFFF, 4: 0x0000FFFF, 
 
 def load_function_ecoff(data, symbol):
     """MIPS ECOFF object as written by MIPS compilers 2.10 with -EL on a big-endian
-    host: headers/symbols/relocs in host (big-endian) order, section contents LE."""
-    _, nscns, _, symptr, _, opthdr, _ = struct.unpack_from(">HHIIIHH", data, 0)
+    host: headers/symbols/relocs in host (big-endian) order, section contents LE. Objects
+    from little-endian hosts (DEC ULTRIX/OSF/1) have little-endian headers and reversed
+    bitfield layouts; both are handled."""
+    E = "<" if data[:2] in (b"\x60\x01", b"\x62\x01") else ">"
+    _, nscns, _, symptr, _, opthdr, _ = struct.unpack_from(E + "HHIIIHH", data, 0)
     secs = []
     for i in range(nscns):
         o = 20 + opthdr + 40 * i
-        name, _, vaddr, size, scnptr, relptr, _, nreloc = struct.unpack_from(">8sIIIIIIH", data, o)
+        name, _, vaddr, size, scnptr, relptr, _, nreloc = struct.unpack_from(E + "8sIIIIIIH", data, o)
         secs.append(dict(name=name.split(b"\0")[0].decode(), vaddr=vaddr, size=size,
                          scnptr=scnptr, relptr=relptr, nreloc=nreloc))
     text = next(s for s in secs if s["name"] == ".text")
-    hdr = struct.unpack_from(">hh23I", data, symptr)
+    hdr = struct.unpack_from(E + "hh23I", data, symptr)
     iext_max, cb_ext, cb_ss_ext = hdr[23], hdr[24], hdr[18]
     isym_max, cb_sym, cb_ss = hdr[9], hdr[10], hdr[16]
     syms = {}
     # local symbols: static functions (stStaticProc=14, stProc=6) in scText
     for i in range(isym_max):
-        iss, value, bits = struct.unpack_from(">III", data, cb_sym + 12 * i)
-        st, sc = bits >> 26, (bits >> 21) & 0x1F
+        iss, value, bits = struct.unpack_from(E + "III", data, cb_sym + 12 * i)
+        st, sc = (bits >> 26, (bits >> 21) & 0x1F) if E == ">" else (bits & 0x3F, (bits >> 6) & 0x1F)
         if sc == 1 and st in (6, 14):
             name = data[cb_ss + iss:data.index(b"\0", cb_ss + iss)].decode()
             syms[name] = value
     for i in range(iext_max):
-        iss, value, bits = struct.unpack_from(">III", data, cb_ext + 16 * i + 4)
-        sc = (bits >> 21) & 0x1F
+        iss, value, bits = struct.unpack_from(E + "III", data, cb_ext + 16 * i + 4)
+        sc = (bits >> 21) & 0x1F if E == ">" else (bits >> 6) & 0x1F
         if sc == 1:  # scText
             name = data[cb_ss_ext + iss:data.index(b"\0", cb_ss_ext + iss)].decode()
             syms[name] = value
@@ -85,8 +88,8 @@ def load_function_ecoff(data, symbol):
     code = data[text["scnptr"] + start: text["scnptr"] + end]
     mask = bytearray(b"\xff" * len(code))
     for i in range(text["nreloc"]):
-        vaddr, info = struct.unpack_from(">II", data, text["relptr"] + 8 * i)
-        rtype = (info >> 1) & 0xF
+        vaddr, info = struct.unpack_from(E + "II", data, text["relptr"] + 8 * i)
+        rtype = (info >> 1) & 0xF if E == ">" else (info >> 27) & 0xF
         off = vaddr - text["vaddr"] - start
         if 0 <= off < len(code):
             m = ECOFF_RELOC_MASK.get(rtype, 0xFFFFFFFF)
@@ -97,7 +100,7 @@ def load_function_ecoff(data, symbol):
 
 def load_function(path, symbol):
     raw = open(path, "rb").read(2)
-    if raw in (b"\x01\x62", b"\x01\x60"):  # big-endian-header MIPS ECOFF
+    if raw in (b"\x01\x62", b"\x01\x60", b"\x62\x01", b"\x60\x01"):  # MIPS ECOFF, either header order
         return load_function_ecoff(open(path, "rb").read(), symbol)
     data, secs, cstr = parse_elf(path)
     symtab = next(s for s in secs if s["type"] == 2)

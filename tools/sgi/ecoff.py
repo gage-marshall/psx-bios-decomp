@@ -11,16 +11,18 @@ class ECOFF:
 
     def __init__(self, path):
         d = open(path, "rb").read()
-        magic, nscns, _, _, _, opthdr, _ = struct.unpack_from(">HHIIIHH", d, 0)
+        # big-endian (IRIX, NEWS-OS, RISC/os) or little-endian (DEC ULTRIX/OSF/1) ECOFF
+        self.E = E = "<" if d[:2] in (b"\x60\x01", b"\x62\x01") else ">"
+        magic, nscns, _, _, _, opthdr, _ = struct.unpack_from(E + "HHIIIHH", d, 0)
         if magic not in (0x160, 0x162):
             raise ValueError(f"{path}: not a big-endian MIPS ECOFF (magic {magic:#x})")
         (_, _, self.tsize, self.dsize, self.bsize, self.entry, self.text_start,
-         self.data_start, self.bss_start) = struct.unpack_from(">HHIIIIIII", d, 20)
-        self.gp, = struct.unpack_from(">I", d, 20 + 52)
+         self.data_start, self.bss_start) = struct.unpack_from(E + "HHIIIIIII", d, 20)
+        self.gp, = struct.unpack_from(E + "I", d, 20 + 52)
         self.sections, self.libs = [], []  # sections: (name, vaddr, size, data); data b"" for bss
         o = 20 + opthdr
         for i in range(nscns):
-            name, _, vaddr, size, scnptr = struct.unpack_from(">8sIIII", d, o + 40 * i)
+            name, _, vaddr, size, scnptr = struct.unpack_from(E + "8sIIII", d, o + 40 * i)
             name = name.split(b"\0")[0].decode()
             if name == ".lib":
                 self.libs = self._parse_lib(d[scnptr:scnptr + size])
