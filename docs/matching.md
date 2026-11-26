@@ -165,6 +165,25 @@ it and labels each pattern ROM-like or 2.10-like.
   loads and stores"; earlier releases "sometimes left redundant code ... alone". The BIOS uopt
   probably predates IDO 4.0.
 
+## Alias model: the main optimiser difference (from uopt traces, 2026-11-26)
+`-Wo,-zdbug:1 -Wo,-l,trace.txt` dumps uopt's local hash table. For `A[i] = 0; B[i] = 0; C[i] = 0;`
+2.10 builds one `umpy(i, 4)` node used by all three `uixa` (index) operations: the function is
+one basic block, and 2.10's local CSE shares the scaled index across the three indirect stores
+(`uistr`). It does so even when `i`'s address is taken, because it knows a store into a named
+global array can't reach a stack variable.
+
+The ROM recomputes the index after every indirect store or call, and shares it only within a
+statement. Every repeated index computation in 0x0-0x18000 follows a store or a call in source
+order (the scheduler sometimes hoists the second `sll` above the first store; `func_BFC0DC50`'s
+hits are data). Working model: **the BIOS uopt treats an indirect store or a call as possibly
+changing every variable**, so expressions built from variables are dropped and recomputed;
+register allocation still keeps the variable itself in a register (`func_BFC0BFF0` keeps `port`
+in `$v1` and redoes the `sll`). This one rule covers the cross-statement index scaling,
+recomputed expressions across calls (`n * 28`), parameter-derived values after calls, and plausibly
+the kept dead copies (a call may read any variable, so a store before it isn't dead). It matches
+IDO 4.0's release note that older uopt "left redundant code alone". The one-pass unrolled loop
+and `p + 1 >= end` are separate.
+
 ## Hand-written asm (leave as asm)
 - `addi`/`addiu` mixed oddly, use of `$sp` as data, `mtc0`/`rfe`/`syscall`, or register
   save/restore sequences (`setjmp`) all mean hand-written assembly.
