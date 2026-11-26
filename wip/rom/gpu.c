@@ -132,12 +132,12 @@ int gpu_sync(void)
         }
     }
     i = 0x100000;
-    while (!(*GPU_STAT & 0x04000000)) {
-        /* note: i is never decremented here, so this timeout can't fire */
-        if (i == 0) {
-            func_BFC04260("GPU_sync(BG2)");
-            return -1;
-        }
+    while (!(*GPU_STAT & 0x04000000))
+        ;
+    /* sic: the timeout test sits after the wait loop, so it never fires */
+    if (i-- == 0) {
+        func_BFC04260("GPU_sync(BG2)");
+        return -1;
     }
     *GPU_STAT = 0x04000000;
     return 0;

@@ -909,12 +909,12 @@ void func_BFC062CC(void)
 void func_BFC063CC(void)
 {
     unsigned char st;
-    unsigned cur;
 
-    cur = D_A00091B8;
-    D_A00091A4[cur * 3 - 3] = *CD_REG1;
-    D_A00091A4[cur * 3 - 2] = *CD_REG1;
-    if (D_A00091B7 < cur) {
+    /* D_A00091B8 is used directly (no local copy): uopt keeps it in a register and
+     * writes it back last */
+    D_A00091A4[D_A00091B8 * 3 - 3] = *CD_REG1;
+    D_A00091A4[D_A00091B8 * 3 - 2] = *CD_REG1;
+    if (D_A00091B7 < D_A00091B8) {
         D_A0009154 = 0xFFFF;
         B_DeliverEvent(HwCdRom, EvSpCOMP);
         return;
@@ -924,10 +924,10 @@ void func_BFC063CC(void)
         return;
     }
     *CD_INDEX = 0;
-    *CD_REG2 = BIN2BCD(cur);
+    *CD_REG2 = BIN2BCD(D_A00091B8);
     D_A0009154 = 0x14;
     *CD_REG1 = 0x14;
-    D_A00091B8 = cur + 1;
+    D_A00091B8++;
 }
 
 void func_BFC064D8(void)

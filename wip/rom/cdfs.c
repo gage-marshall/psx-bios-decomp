@@ -151,21 +151,21 @@ int func_BFC07410(void)
     long *w;
     int id, len;
     long v;
-    int unused[3];
+    unsigned short par;
+    int unused[2];
 
     if (CdReadSector(1, 16, D_A000B070) != 1)
         return 0;
     if (strncmp(D_A000B070 + 1, "CD001", 5) != 0)
         return 0;
     D_A0009D70 = *(long *)(D_A000B070 + 0x84);
-    v = ((unsigned char *)D_A000B070)[0xA1];
-    v <<= 8;
-    v += ((unsigned char *)D_A000B070)[0xA0];
-    v <<= 8;
-    v += ((unsigned char *)D_A000B070)[0x9F];
-    v <<= 8;
-    v += ((unsigned char *)D_A000B070)[0x9E];
-    D_A0009D78 = v;
+    D_A0009D78 = ((unsigned char *)D_A000B070)[0xA1];
+    D_A0009D78 <<= 8;
+    D_A0009D78 += ((unsigned char *)D_A000B070)[0xA0];
+    D_A0009D78 <<= 8;
+    D_A0009D78 += ((unsigned char *)D_A000B070)[0x9F];
+    D_A0009D78 <<= 8;
+    D_A0009D78 += ((unsigned char *)D_A000B070)[0x9E];
     D_A0009D7C = *(long *)(D_A000B070 + 0x50);
     D_A0009D74 = *(long *)(D_A000B070 + 0x8C);
     if (CdReadSector(1, D_A0009D74, D_A000B070) != 1)
@@ -186,7 +186,9 @@ int func_BFC07410(void)
         v <<= 8;
         v += p[2];
         pt->lba = v;
-        pt->parent = (p[7] + p[6]) & 0xFFFF;   /* sic: should be p[6] + (p[7] << 8) */
+        par = p[6];
+        par += p[7];   /* sic: should be << 8 */
+        pt->parent = par;
         pt->id = id;
         len = p[0];
         id++;
