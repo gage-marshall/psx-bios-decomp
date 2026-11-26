@@ -84,6 +84,33 @@ modern reader wouldn't guess from the C.
   DMA). With `static`, uopt knows a store through one can't change the pointer variables, so it
   doesn't reload them.
 
+## Variables vs temporaries (register choice)
+- uopt's register-allocated *variables* get `$v0`, `$v1`, `$a*` (and `$s*` across calls); ugen's
+  expression temporaries get `$t6`, `$t7`, ... So `$v0`/`$v1` holding a pointer in the ROM
+  usually means the source had a local variable (or a promoted file static) there.
+- Data used by one file only should be `static`: uopt then promotes the static itself into a
+  variable register (e.g. the kernel's I_STAT pointer, the CD driver state). An `extern`
+  stays an expression, so you get a temp register and extra reloads.
+- An assigned local can still get a frame slot even if it ends up in a register. A frame that
+  is 4–8 bytes larger than ours usually means a temporary the original had and we don't (e.g.
+  CdGetStatus's `unsigned char r` for the results of the calls).
+
+## Control-flow shapes
+- `switch` with few cases: the case tests go at the *end* of the switch, and bodies are laid
+  out in source order. Code after the `switch` comes after the test, so a 1-case `switch` plus
+  code after it is not the same as `switch` with `default:`.
+- Retry loops in the CD code are `while (call() == 0) if (--i <= 0) break;`.
+- Store order sometimes only shows through scheduling: permute the statements (try.py).
+- Results saved in a variable before a status store (`r = op(f); f->status = 0; if (r)`)
+  account for several kernel I/O functions.
+
+## Known compiler-version limits (2.10 vs the BIOS compiler)
+- `char`/`unsigned short` parameters: 2.10 always narrows twice (entry + use), with any flags
+  and both front ends; the ROM narrows once and spills the parameter as a byte. Workaround
+  when the parameter is never spilled: `int` parameter with explicit narrowing.
+- IDO 4.1 (MIPS 3.10) narrows once, but emits `or` moves and 48-byte leaf frames, so it isn't
+  the BIOS compiler either; the BIOS compiler looks like a release between 2.10 and 3.10.
+
 ## Hand-written asm (leave as asm)
 - `addi`/`addiu` mixed oddly, use of `$sp` as data, `mtc0`/`rfe`/`syscall`, or register
   save/restore sequences (`setjmp`) all mean hand-written assembly.
