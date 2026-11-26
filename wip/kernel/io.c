@@ -491,18 +491,20 @@ PATHOP(testdevice, testdevice, f->status = 0;)
 PATHOP(erase, erase, f->status = 0;)
 PATHOP(undelete, undelete, )
 
+/* written like PATHOP: it parses the path the same way and ignores the rest */
 int format(char *path)
 {
     struct FCB *f;
+    char *rest;
     int r;
-    int unit;
     struct DCB *dcb;
+    int unit;
 
     if ((f = func_00003060()) == NULL) {
         D_8640 = 24;
         return 0;
     }
-    if (func_000031E8(path, &dcb, &unit) == (char *)-1) {
+    if ((rest = func_000031E8(path, &dcb, &unit)) == (char *)-1) {
         D_8640 = 19;
         f->status = 0;
         return 0;
