@@ -798,14 +798,12 @@ void func_BFC06010(void)
 
 void func_BFC06038(int c)
 {
-    unsigned char *p;
+    int i;
 
+    c &= 0xFF;
     D_A000B930[0] = c;
-    D_A000B930[1] = *CD_REG1;
-    D_A000B930[2] = *CD_REG1;
-    D_A000B930[3] = *CD_REG1;
-    for (p = &D_A000B930[4]; p != &D_A000B930[8]; )
-        *p++ = *CD_REG1;
+    for (i = 1; i < 8; i++)
+        D_A000B930[i] = *CD_REG1;
     B_DeliverEvent(HwCdRom, EvSpDR);
 }
 
