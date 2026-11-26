@@ -159,9 +159,12 @@ int func_BFC07410(void)
         return 0;
     D_A0009D70 = *(long *)(D_A000B070 + 0x84);
     v = ((unsigned char *)D_A000B070)[0xA1];
-    v = (v << 8) + ((unsigned char *)D_A000B070)[0xA0];
-    v = (v << 8) + ((unsigned char *)D_A000B070)[0x9F];
-    v = (v << 8) + ((unsigned char *)D_A000B070)[0x9E];
+    v <<= 8;
+    v += ((unsigned char *)D_A000B070)[0xA0];
+    v <<= 8;
+    v += ((unsigned char *)D_A000B070)[0x9F];
+    v <<= 8;
+    v += ((unsigned char *)D_A000B070)[0x9E];
     D_A0009D78 = v;
     D_A0009D7C = *(long *)(D_A000B070 + 0x50);
     D_A0009D74 = *(long *)(D_A000B070 + 0x8C);
@@ -176,9 +179,12 @@ int func_BFC07410(void)
         if (p[0] == 0)
             break;
         v = p[5];
-        v = (v << 8) + p[4];
-        v = (v << 8) + p[3];
-        v = (v << 8) + p[2];
+        v <<= 8;
+        v += p[4];
+        v <<= 8;
+        v += p[3];
+        v <<= 8;
+        v += p[2];
         pt->lba = v;
         pt->id = id;
         pt->parent = (p[6] + p[7]) & 0xFFFF;   /* sic: should be p[6] + (p[7] << 8) */
@@ -219,6 +225,7 @@ int func_BFC07700(int id)
     struct cddir *d;
     int n, len;
     long lba;
+    int unused;
 
     if (id == D_A0009E08)
         return 1;
@@ -231,14 +238,20 @@ int func_BFC07700(int id)
         if (p[0] == 0)
             break;
         lba = p[5];
-        lba = (lba << 8) + p[4];
-        lba = (lba << 8) + p[3];
-        lba = (lba << 8) + p[2];
+        lba <<= 8;
+        lba += p[4];
+        lba <<= 8;
+        lba += p[3];
+        lba <<= 8;
+        lba += p[2];
         d->lba = lba;
         len = p[13];
-        len = (len << 8) + p[12];
-        len = (len << 8) + p[11];
-        len = (len << 8) + p[10];
+        len <<= 8;
+        len += p[12];
+        len <<= 8;
+        len += p[11];
+        len <<= 8;
+        len += p[10];
         d->size = len;
         len = p[32];
         memcpy(d->name, p + 33, len);
@@ -524,7 +537,8 @@ int func_BFC083CC(int start, char *name)
 {
     char *p;
     char *q;
-    int unused[4];
+    struct cddir *e;
+    int unused[3];
     char elem[20];
     int dir;
     int i;
@@ -562,7 +576,8 @@ int func_BFC083CC(int start, char *name)
         return -1;
     n = D_A0009E04;
     for (i = start; i < n; i++) {
-        if (func_BFC08020(D_A00091F0[i].name, elem)) {
+        e = &D_A00091F0[i];
+        if (func_BFC08020(e->name, elem)) {
             D_A0009E10 = i;
             return i;
         }

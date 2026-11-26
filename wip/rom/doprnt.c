@@ -1,7 +1,11 @@
 /*
  * WIP: replaces asm/rom/text_0da0.s (printf core) and owns .data 0xDD60..0xDDB0 (digit strings,
- * "(null)"). 4.3BSD-Tahoe _doprnt without floating point; size within 2 instructions and the
- * literal order matches, but the ROM frame is 32 bytes bigger (spill slots).
+ * "(null)"). 4.3BSD-Tahoe _doprnt without floating point. Frame (0x230), spill slots and prologue
+ * match; the dead _double/softsign/unused[] locals stand for the compiled-out FP code.
+ * Remaining diffs (compiler): (a) hoisted case constants are numbered 68,50,45,42 instead of
+ * 42,68,50,45 and the '.' test uses li $1,42 instead of the hoisted register; (b) digit loops
+ * copy *fmt into $v0 (move $2,$3) where the ROM keeps using $v1; (c) for (n = x; n < y; n++)
+ * loops end in bne instead of slt+bnez; (d) _ulong /= base: break 7 is emitted before mflo/sb.
  */
 #include "common.h"
 
@@ -36,19 +40,28 @@ extern char D_BFC0DDB0[];           /* ctype */
     _ulong = flags & LONGINT ? *ap++ :                          \
              flags & SHORTINT ? (long)(short)*ap++ : (long)*ap++
 
-int func_BFC00DA0(int fd, unsigned char *fmt, long *ap)
+int func_BFC00DA0(fd, fmt0, ap)
+    int fd;
+    unsigned char *fmt0;
+    long *ap;
 {
-    int ch, cnt, n;
+    register unsigned char *fmt;
+    int ch;
+    int cnt, n;
     char *t;
+    double _double;                     /* dead: floating point compiled out */
     unsigned long _ulong;
     int base, dprec, fieldsz, flags, fpprec, prec, realsz, size, width;
     char sign;
+    char softsign;                      /* dead */
     char *digs;
     char buf[BUF];
+    int unused[3];                      /* dead (frame gap below buf) */
 
-    if (fmt == NULL)
+    if (fmt0 == NULL)
         return 0;
     digs = "0123456789abcdef";
+    fmt = fmt0;
     for (cnt = 0;; ++fmt) {
         if ((ch = *fmt) == '\0')
             return cnt;

@@ -2,7 +2,7 @@
  * WIP: replaces asm/rom/text_1b80.s (heap: InitHeap/malloc/free/realloc/calloc).
  * 4/7 match (InitHeap, free, realloc, calloc). Heap globals at 0xA0009000-0xA000900C are
  * file-statics (uopt keeps them in registers); 0xA000B060/64 are separate globals.
- * func_BFC01B80 (grow): 18 instructions off, tail scheduling. 01C8C: control flow follows the ROM (83 off: the ROM materialises hdr before loading through it). 01E5C: rough draft. Both round sizes with WORDALIGN (three increments).
+ * func_BFC01B80 (grow): 18 instructions off, tail scheduling. 01C8C: size now matches (61/102 off, register numbering + -4 constant hoisting; the three exits each reload *hdr, hence the gotos). 01E5C: rough draft. Both round sizes with WORDALIGN (three increments).
  */
 #include "common.h"
 
@@ -57,40 +57,51 @@ void *func_BFC01C8C(void *ptr, unsigned long size)
 {
     unsigned long *hdr, *p;
     unsigned long have, total, need;
+    void *ret;
 
     WORDALIGN(size);
-    if (((long *)ptr)[-1] == -2)
+    if (((unsigned long *)ptr)[-1] == (unsigned long)-2)
         return 0;
+    ret = ptr;
     hdr = (unsigned long *)ptr - 1;
-    have = *hdr & ~1;
+    total = *hdr;
+    have = total & ~1;
     if (have < size) {
         p = hdr;
         total = have;
         do {
             p += (*p >> 2) + 1;
-            if (*p != (unsigned long)-2 && !(*p & 1))
-                break;
+            if (*p != (unsigned long)-2 && !(*p & 1)) {
+                total = *hdr;
+                have = total & ~1;
+                goto done;
+            }
             if (*p == (unsigned long)-2) {
                 /* ROM bug: compares a word count with a byte count */
                 need = size - total;
-                if ((D_A0009008 - p) - 4 < need)
-                    break;
+                if ((D_A0009008 - p) - 4 < need) {
+                    total = *hdr;
+                    have = total & ~1;
+                    goto done;
+                }
                 p[need >> 2] = -2;
                 *p = need | 1;
             }
             *hdr += *p & ~1;
             total += *p & ~1;
         } while (total < size);
-        have = *hdr & ~1;
+        total = *hdr;
+        have = total & ~1;
     }
-    if (size < (*hdr & ~3)) {
+done:   /* every exit above re-reads the header (the ROM duplicates this tail) */
+    if (size < (total & ~3)) {
         p = hdr + (int)size / 4;
         p[1] = have - size - 4;
-        p[1] |= 1;
+        ((long *)p)[1] |= 1;    /* header seen as signed: the ROM reloads it here */
         *hdr = size | (*hdr & 1);
     } else if (have < size)
-        ptr = 0;
-    return ptr;
+        ret = 0;
+    return ret;
 }
 
 void InitHeap(unsigned long *head, unsigned long size)

@@ -140,8 +140,10 @@ unsigned long strtoul(char *s, char **endp, int base)
         s++;
         base = 8;
     }
-    while ((d = todigit(*s++)) < base)
-        val = base * val + d;
+    while ((d = todigit(*s++)) < base) {
+        val *= base;
+        val += d;
+    }
     *endp = --s;
     return val;
 }
@@ -190,7 +192,8 @@ long strtol(char *s, char **endp, unsigned int base)
             if (val > cutoff) {
                 /* overflow: nothing is done about it in this build */
             }
-            val = val * base + d;
+            val *= base;
+            val += d;
         } while ((d = todigit(*s++)) < base);
     }
     *endp = --s;
@@ -260,7 +263,8 @@ int atoi(char *s)
             if (val > cutoff) {
                 /* overflow: nothing is done about it in this build */
             }
-            val = val * base + d;
+            val *= base;
+            val += d;
         } while ((d = todigit(*s++)) < base);
     }
     return val * sign;
