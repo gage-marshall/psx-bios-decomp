@@ -107,7 +107,6 @@ void *malloc(unsigned long size)
     int tries = 2;
     unsigned long h, next;
     unsigned long *p;
-    int r;
 
     WORDALIGN(size);
     if (D_A000900C == 0) {
@@ -137,22 +136,25 @@ void *malloc(unsigned long size)
                 p = D_A000B064 + (h >> 2) + 1;
                 next = *p;
                 if (next == (unsigned long)-2) {
-                    if (--tries > 0)
+                    if (--tries <= 0) {
+                        if (func_BFC01B80(size) != 0)
+                            return 0;
+                    } else
                         D_A000B064 = D_A000B060;
-                    else if (func_BFC01B80(size) != 0)
-                        return 0;
                 } else if (next & 1)
                     *D_A000B064 = h + (next & ~1) + 4;
                 else
                     D_A000B064 = p;
             }
-        } else if (h == (unsigned long)-2) {   /* end of the arena */
-            if (--tries > 0)
-                D_A000B064 = D_A000B060;
-            else if ((r = func_BFC01B80(size)) != 0)
-                return (void *)r;
-        } else
+        } else if (h != (unsigned long)-2)
             D_A000B064 += (h >> 2) + 1;
+        else {                          /* end of the arena */
+            if (--tries <= 0) {
+                if ((p = (unsigned long *)func_BFC01B80(size)) != 0)
+                    return p;
+            } else
+                D_A000B064 = D_A000B060;
+        }
     }
     return D_A000B064 + 1;
 }
