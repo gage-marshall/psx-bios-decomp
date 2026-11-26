@@ -15,8 +15,8 @@ static unsigned long *D_A0009000; /* heap_top: current end-of-arena sentinel */
 static unsigned long D_A0009004;  /* heap_size */
 static unsigned long *D_A0009008; /* heap_end */
 static int D_A000900C;            /* heap_initialized */
-static unsigned long *D_A000B060; /* heap_first */
-static unsigned long *D_A000B064; /* heap_rover */
+unsigned long *D_A000B060; /* heap_first */
+unsigned long *D_A000B064; /* heap_rover */
 
 extern char *bcopy(char *src, char *dst, int n);
 extern char *bzero(char *p, int n);
@@ -105,10 +105,11 @@ void InitHeap(unsigned long *head, unsigned long size)
 void *malloc(unsigned long size)
 {
     int tries = 2;
-    unsigned long h, want;
+    unsigned long h, next;
     unsigned long *p;
+    int r;
 
-    size = (size + 3) & ~3;
+    WORDALIGN(size);
     if (D_A000900C == 0) {
         if (D_A0009000 >= D_A0009008)
             return 0;
@@ -120,47 +121,40 @@ void *malloc(unsigned long size)
         D_A000B060 = D_A000B064;
         D_A000900C = 1;
     }
-    h = *D_A000B064;
     for (;;) {
-        if (h & 1) {
-            want = size | 1;
-            if (want == h) {
+        h = *D_A000B064;
+        if (h & 1) {                    /* free block */
+            if ((size | 1) == h) {
                 *D_A000B064 = h & ~1;
-                return D_A000B064 + 1;
+                break;
             }
-            if (want < h) {
+            if ((size | 1) < h) {       /* split */
                 D_A000B064[(int)size / 4 + 1] = h - size - 4;
                 *D_A000B064 = size;
-                return D_A000B064 + 1;
+                break;
             }
-            if (h < size) {
-                p = D_A000B064 + (h >> 2);
-                if (p[1] == (unsigned long)-2) {
-                    if (--tries <= 0) {
-                        if (func_BFC01B80(size) != 0)
-                            return 0;
-                    } else {
+            if (h < size) {             /* too small: merge with the next block or move on */
+                p = D_A000B064 + (h >> 2) + 1;
+                next = *p;
+                if (next == (unsigned long)-2) {
+                    if (--tries > 0)
                         D_A000B064 = D_A000B060;
-                    }
-                } else if (p[1] & 1) {
-                    *D_A000B064 = h + (p[1] & ~1) + 4;
-                } else {
-                    D_A000B064 = p + 1;
-                }
-                h = *D_A000B064;
+                    else if (func_BFC01B80(size) != 0)
+                        return 0;
+                } else if (next & 1)
+                    *D_A000B064 = h + (next & ~1) + 4;
+                else
+                    D_A000B064 = p;
             }
-            continue;
-        }
-        if (h != (unsigned long)-2) {
-            D_A000B064 = D_A000B064 + (h >> 2) + 1;
-        } else if (--tries <= 0) {
-            if ((p = (unsigned long *)func_BFC01B80(size)) != 0)
-                return p;
-        } else {
-            D_A000B064 = D_A000B060;
-        }
-        h = *D_A000B064;
+        } else if (h == (unsigned long)-2) {   /* end of the arena */
+            if (--tries > 0)
+                D_A000B064 = D_A000B060;
+            else if ((r = func_BFC01B80(size)) != 0)
+                return (void *)r;
+        } else
+            D_A000B064 += (h >> 2) + 1;
     }
+    return D_A000B064 + 1;
 }
 
 void free(void *ptr)
