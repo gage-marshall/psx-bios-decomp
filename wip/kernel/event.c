@@ -539,17 +539,15 @@ char *func_00002150(char *p, int n)
 }
 
 #define IRQ_EVENT(bit, class) \
-    if (I[1] & I[0] & (bit)) \
+    if (D_00006D40[1] & D_00006D40[0] & (bit)) \
         DeliverEvent((class), 0x1000)
 
 /* default interrupt handler (unused copy) */
 int func_0000218C(void)
 {
-    volatile long *I;
     long *p;
     int i, mask;
 
-    I = D_00006D40;
     IRQ_EVENT(0x004, 0xF0000003);
     IRQ_EVENT(0x200, 0xF0000009);
     IRQ_EVENT(0x002, 0xF0000002);
@@ -565,17 +563,15 @@ int func_0000218C(void)
     for (i = 0, p = D_8610; i != 11; i++, p++)
         if (*p)
             mask |= 1 << i;
-    I[0] = ~mask;
+    D_00006D40[0] = ~mask;
     return 0;
 }
 
 int func_00002458(void)
 {
-    volatile long *I;
     long *p;
     int i, mask;
 
-    I = D_00006D40;
     IRQ_EVENT(0x004, 0xF0000003);
     IRQ_EVENT(0x200, 0xF0000009);
     IRQ_EVENT(0x002, 0xF0000002);
@@ -591,7 +587,7 @@ int func_00002458(void)
     for (i = 0, p = D_8610; i != 11; i++, p++)
         if (*p)
             mask |= 1 << i;
-    I[0] = ~mask;
+    D_00006D40[0] = ~mask;
     return 0;
 }
 
