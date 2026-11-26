@@ -59,7 +59,7 @@ extern int rand(void);
 extern int setjmp(void *buf);
 extern int func_BFC06FDC();
 
-extern long D_A000B9D0[5];          /* card event flags */
+extern volatile long D_A000B9D0[5];          /* card event flags */
 extern long D_A0009F28[2];
 extern long D_A0009F30[2];
 extern void B_DeliverEvent(unsigned long class, long spec);
