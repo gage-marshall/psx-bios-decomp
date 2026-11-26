@@ -5,10 +5,6 @@
  * host descriptors and fork/exec/wait are the real host calls, so the cc driver
  * runs the other (recompiled) stages as ordinary processes.
  *
- * Built with -DGUEST_NEWSOS it runs Sony NEWS-OS 4.x binaries instead (4.3BSD system
- * calls: wait4, BSD stat and open flags, getpagesize, dup2, writev, ...), e.g. the
- * NEWS-OS MIPS compilers 2.11. The environment variables keep their IRIX4_ names.
- *
  * Environment:
  *   IRIX4_ROOT    sysroot for guest /usr, /lib, /bin (headers, libs...)
  *   IRIX4_NATIVE  directory holding the recompiled tools at their guest paths
@@ -169,15 +165,9 @@ static void sys_open(uint32_t path, uint32_t flags, uint32_t mode) {
     char *g = gstr(path), *p = host_path(g);
     int hf = (flags & 3) == 1 ? O_WRONLY : (flags & 3) == 2 ? O_RDWR : O_RDONLY;
     if (flags & 0x08) hf |= O_APPEND;
-#ifdef GUEST_NEWSOS
-    if (flags & 0x200) hf |= O_CREAT;
-    if (flags & 0x400) hf |= O_TRUNC;
-    if (flags & 0x800) hf |= O_EXCL;
-#else
     if (flags & 0x100) hf |= O_CREAT;
     if (flags & 0x200) hf |= O_TRUNC;
     if (flags & 0x400) hf |= O_EXCL;
-#endif
     int fd = open(p, hf, mode & 0777);
     if (fd < 0) herr(); else ok((uint32_t)fd);
     free(g); free(p);
@@ -203,108 +193,6 @@ static void sys_exec(uint32_t path, uint32_t argv, uint32_t envp) {
     herr();
 }
 
-static uint32_t guest_time(void) {
-    const char *t = getenv("IRIX4_TIME");
-    return t ? (uint32_t)strtoul(t, NULL, 0) : (uint32_t)time(NULL);
-}
-
-#ifdef GUEST_NEWSOS
-/* 4.3BSD MIPS struct stat (64 bytes) */
-static void put_bsd_stat(uint32_t buf, const struct stat *st) {
-    for (int i = 0; i < 64; i += 4) MEM32(buf + i) = 0;
-    MEM16(buf + 0) = (uint16_t)(st->st_dev & 0x7FFF);
-    MEM32(buf + 4) = (uint32_t)st->st_ino;
-    MEM16(buf + 8) = (uint16_t)st->st_mode;
-    MEM16(buf + 10) = (uint16_t)(st->st_nlink > 0x7FFF ? 0x7FFF : st->st_nlink);
-    MEM32(buf + 20) = (uint32_t)(st->st_size > 0x7FFFFFFF ? 0x7FFFFFFF : st->st_size);
-    MEM32(buf + 24) = (uint32_t)st->st_atime;
-    MEM32(buf + 32) = (uint32_t)st->st_mtime;
-    MEM32(buf + 40) = (uint32_t)st->st_ctime;
-    MEM32(buf + 48) = 4096;
-    MEM32(buf + 52) = (uint32_t)((st->st_size + 511) / 512);
-}
-
-void do_syscall(void) {
-    uint32_t num = gr[2] - SYS;
-    switch (num) {
-    case 1: fflush(NULL); exit((int)(A(0) & 0xFF));
-    case 2: case 66: { /* fork, vfork */
-        fflush(NULL);
-        pid_t pid = fork();
-        if (pid < 0) herr();
-        else if (pid == 0) ok2((uint32_t)getppid(), 1);
-        else ok2((uint32_t)pid, 0);
-        return;
-    }
-    case 3: { uint32_t n = A(2); uint8_t *b = malloc(n ? n : 1);
-        ssize_t r = read((int)A(0), b, n);
-        if (r < 0) herr(); else { to_guest(A(1), b, (size_t)r); ok((uint32_t)r); }
-        free(b); return; }
-    case 4: { uint32_t n = A(2); uint8_t *b = malloc(n ? n : 1);
-        from_guest(b, A(1), n);
-        ssize_t r = write((int)A(0), b, n);
-        if (r < 0) herr(); else ok((uint32_t)r);
-        free(b); return; }
-    case 5: sys_open(A(0), A(1), A(2)); return;
-    case 6: if (close((int)A(0)) < 0) herr(); else ok(0); return;
-    case 7: case 84: { /* wait4(pid, &status, options, rusage) */
-        int st; pid_t p = wait(&st);
-        if (p < 0) { herr(); return; }
-        uint32_t s = WIFEXITED(st) ? (uint32_t)(WEXITSTATUS(st) & 0xFF) << 8 : (uint32_t)(WTERMSIG(st) & 0x7F);
-        if (A(1)) MEM32(A(1)) = s;
-        ok2((uint32_t)p, s); return;
-    }
-    case 8: sys_open(A(0), 0x1 | 0x200 | 0x400, A(1)); return; /* creat */
-    case 10: { char *g = gstr(A(0)), *p = host_path(g); if (unlink(p) < 0) herr(); else ok(0); free(g); free(p); return; }
-    case 11: sys_exec(A(0), A(1), 0); return;
-    case 59: sys_exec(A(0), A(1), A(2)); return;
-    case 15: { char *g = gstr(A(0)), *p = host_path(g); if (chmod(p, A(1) & 07777) < 0) herr(); else ok(0); free(g); free(p); return; }
-    case 17: if (A(0) > cur_brk) cur_brk = A(0); ok(0); return; /* obreak */
-    case 19: { off_t r = lseek((int)A(0), (off_t)(int32_t)A(1), (int)A(2)); if (r < 0) herr(); else ok((uint32_t)r); return; }
-    case 20: ok2((uint32_t)getpid(), (uint32_t)getppid()); return;
-    case 24: case 47: ok2(0, 0); return; /* getuid, getgid */
-    case 33: { char *g = gstr(A(0)), *p = host_path(g); int m = (int)(A(1) & 7);
-        if (access(p, m ? m : F_OK) < 0) herr(); else ok(0); free(g); free(p); return; }
-    case 37: ok(0); return; /* kill */
-    case 38: case 40: { /* stat, lstat */
-        char *g = gstr(A(0)), *p = host_path(g); struct stat st;
-        if (stat(p, &st) < 0) herr(); else { put_bsd_stat(A(1), &st); ok(0); }
-        free(g); free(p); return; }
-    case 41: { int r = dup((int)A(0)); if (r < 0) herr(); else ok((uint32_t)r); return; }
-    case 54: err(G_ENOTTY); return; /* ioctl */
-    case 60: ok((uint32_t)umask((mode_t)A(0))); return;
-    case 62: { struct stat st; if (fstat((int)A(0), &st) < 0) herr(); else { put_bsd_stat(A(1), &st); ok(0); } return; }
-    case 64: ok(4096); return; /* getpagesize */
-    case 89: ok(64); return; /* getdtablesize */
-    case 90: { int r = dup2((int)A(0), (int)A(1)); if (r < 0) herr(); else ok((uint32_t)r); return; }
-    case 92: { int r; /* fcntl */
-        if (A(1) == 0) r = fcntl((int)A(0), F_DUPFD, (int)A(2));
-        else if (A(1) == 3) r = 2;
-        else r = 0;
-        if (r < 0) herr(); else ok((uint32_t)r); return; }
-    case 103: case 108: case 109: case 110: case 112: ok(0); return; /* sigreturn sigvec sigblock sigsetmask sigstack */
-    case 116: /* gettimeofday */
-        if (A(0)) { MEM32(A(0)) = guest_time(); MEM32(A(0) + 4) = 0; }
-        ok(0); return;
-    case 117: if (A(1)) for (int i = 0; i < 72; i += 4) MEM32(A(1) + i) = 0; ok(0); return; /* getrusage */
-    case 121: { uint32_t total = 0; /* writev */
-        for (uint32_t i = 0; i < A(2); i++) {
-            uint32_t base = MEM32(A(1) + 8 * i), n = MEM32(A(1) + 8 * i + 4);
-            uint8_t *b = malloc(n ? n : 1); from_guest(b, base, n);
-            ssize_t r = write((int)A(0), b, n); free(b);
-            if (r < 0) { herr(); return; }
-            total += (uint32_t)r;
-        }
-        ok(total); return; }
-    case 128: { char *a = gstr(A(0)), *b = gstr(A(1)), *pa = host_path(a), *pb = host_path(b);
-        if (rename(pa, pb) < 0) herr(); else ok(0);
-        free(a); free(b); free(pa); free(pb); return; }
-    default:
-        err(G_EINVAL); /* e.g. 152, a NEWS-OS call the driver tolerates failing */
-    }
-    (void)arg;
-}
-#else
 void do_syscall(void) {
     uint32_t num = gr[2] - SYS;
     switch (num) {
@@ -342,7 +230,10 @@ void do_syscall(void) {
     case 10: { char *g = gstr(A(0)), *p = host_path(g); if (unlink(p) < 0) herr(); else ok(0); free(g); free(p); return; }
     case 11: sys_exec(A(0), A(1), 0); return; /* execv */
     case 59: sys_exec(A(0), A(1), A(2)); return; /* execve */
-    case 13: ok(guest_time()); return; /* time */
+    case 13: { /* time */
+        const char *t = getenv("IRIX4_TIME");
+        ok(t ? (uint32_t)strtoul(t, NULL, 0) : (uint32_t)time(NULL)); return;
+    }
     case 15: { char *g = gstr(A(0)), *p = host_path(g); if (chmod(p, A(1) & 07777) < 0) herr(); else ok(0); free(g); free(p); return; }
     case 17: /* brk: memory is pre-reserved, just track it */
         if (A(0) > cur_brk) cur_brk = A(0);
@@ -392,7 +283,6 @@ void do_syscall(void) {
     }
     (void)arg;
 }
-#endif
 
 /* ---- startup ------------------------------------------------------------ */
 static void cleanup_tmp(void) {
@@ -425,7 +315,7 @@ int main(int argc, char **argv) {
         native = dir_up(argv[0], depth);
         setenv("IRIX4_NATIVE", native, 1);
     }
-    if (!root) { fprintf(stderr, "%s (recompiled): set IRIX4_ROOT to the compiler sysroot\n", guest_name); return 127; }
+    if (!root) { fprintf(stderr, "%s (recompiled): set IRIX4_ROOT to the IRIX 4 sysroot\n", guest_name); return 127; }
     tmpdir = getenv("IRIX4_TMP");
     if (!tmpdir) {
         char tmpl[] = "/tmp/irix4cc-XXXXXX";

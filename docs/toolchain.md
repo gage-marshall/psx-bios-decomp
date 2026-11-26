@@ -30,7 +30,7 @@ all three linked segments.
 
 ## Using it
 - `tools/news/README.md`: extracting the compiler tree from the disc image.
-- `tools/recomp/build.py --os newsos`: static recompilation (4.3BSD system-call layer in
-  `tools/recomp/runtime.c` under `-DGUEST_NEWSOS`). `ninja` does this automatically.
+- `newscc/`: the self-contained native recompilation of the whole CC.211 package (plus the
+  tools' manual pages from MAN). `ninja` builds it into build/newscc.
 - `tools/irix4cc` with `IRIX4_OS=newsos`: the reference emulator for NEWS-OS binaries.
 - `tools/news/cc211`: a `cc` front door (native when built, emulated otherwise).

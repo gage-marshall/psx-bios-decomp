@@ -12,8 +12,8 @@ ninja                     # -> build/scph5501.bin, verified against the SHA1 (~1
 
 The whole ROM is built with the toolchain Sony built it with: **MIPS compilers 2.11 as shipped
 on Sony NEWS-OS 4.2.1R** (1993), Sony's own MIPS workstations. Its binaries are statically
-recompiled to native executables (`tools/recomp --os newsos`, built once by `ninja` in about a
-minute); `tools/irix4cc` with `IRIX4_OS=newsos` runs the originals as a reference. Unpatched, they
+recompiled to native executables by **newscc** (`newscc/`, a self-contained project built once by
+`ninja` in about 30 s); `tools/irix4cc` with `IRIX4_OS=newsos` runs the originals as a reference. Unpatched, they
 reproduce the ROM byte for byte. See `docs/toolchain.md`.
 
 | Step | Tool |
@@ -87,7 +87,8 @@ the layout has to stay fixed while code is still asm. That's fine for matching, 
 ## Distribution plan
 
 This tree is the working copy. When it's time to publish, it splits into two projects:
-1. **The Sony NEWS-OS MIPS compilers 2.11 (and IRIX's 2.10), natively recompiled**: `tools/recomp`
-   + `tools/irix4cc` (reference) + `tools/sgi`, shipped with prebuilt native binaries.
+1. **newscc**: Sony NEWS-OS's MIPS compilers 2.11 natively recompiled (`newscc/`, already
+   self-contained), shipped as prebuilt binaries with NEWS-OS's headers, libraries and manual pages.
+   The IRIX 2.10 stand-in (`tools/recomp`, `tools/irix4cc`, `tools/sgi`) stays separate.
 2. **The BIOS decompilation**, built with (1), aiming to cover every ROM that shares this code.
 

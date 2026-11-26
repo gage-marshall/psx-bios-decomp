@@ -7,11 +7,13 @@ Setup (the disc image is not in the repo):
 
     mkdir -p ref/newsos && 7zz x -oref/newsos "ref/Sony NEWS-OS 4.2.1R.7z"
     7zz e -oref/newsos "ref/newsos/Sony NEWS-OS 4.2.1R/newsos4.2.1Rad.iso" CC.211
+    7zz e -oref/newsos "ref/newsos/Sony NEWS-OS 4.2.1R/newsos4.2.1Rad.iso" MAN
+    # only for the emulator fallback (tools/irix4cc):
     mkdir -p ref/newsos/cc211 && uncompress -c < ref/newsos/CC.211 | tar -xf - -C ref/newsos/cc211
 
-`ninja` statically recompiles the driver, cpp, ccom, uopt, ugen, as0, as1 and ld 2.11 into
-build/news-native (tools/recomp/build.py --os newsos) and builds the ROM with them (default
-`--toolchain news`, linking with ld 2.11 too). `tools/news/cc211` is a cc front door: native
+`ninja` builds newscc (`newscc/`, the native recompilation of the whole CC.211 package) into
+build/newscc from ref/newsos/CC.211 and ref/newsos/MAN, and builds the ROM with its cc and ld
+(default `--toolchain news`). `tools/news/cc211` is a cc front door: native
 tools when built, else the originals in tools/irix4cc with `IRIX4_OS=newsos` (4.3BSD system
 calls: wait4 on 7, BSD stat/open flags, getpagesize, dup2, ...).
 
