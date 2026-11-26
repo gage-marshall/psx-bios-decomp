@@ -448,7 +448,7 @@ void func_BFC05120(void)
 /* INT3: command acknowledged */
 void func_BFC05194(void)
 {
-    unsigned char c;
+    int c;
 
     if (D_A0009154 == 0x10) {
         func_BFC05C50();
@@ -510,6 +510,17 @@ void func_BFC05194(void)
         break;
     case 0x19:
         func_BFC060DC(c);
+        break;
+    case 0x08:
+    case 0x12:
+    case 0x16:
+    case 0xDDD:
+    case 0xFFF:
+    case 0x07:
+    case 0x09:
+    case 0x15:
+    case 0x1A:
+    case 0xCCC:
         break;
     case 0xFFFF:
         B_DeliverEvent(HwCdRom, EvSpUNKNOWN);
