@@ -1,7 +1,7 @@
 /*
  * WIP: replaces asm/kernel/text_10f20.s (interrupt queues, root counters, events, threads,
  * syscall + default IRQ handlers; -signed) and owns kernel .data 0x6D40..0x6DC0.
- * 34/39. Open: EnqueueTimerAndVblankIrqs (s-register order), init_timer, UnDeliverEvent,
+ * 34/39. Open: EnqueueTimerAndVblankIrqs (s-register order), init_timer (2 off: the flags copy is scheduled before the branch, not in its delay slot; the ROM tests counters with an unparenthesised RCNT macro), UnDeliverEvent,
  * the two default IRQ handlers.
  * Lessons: file-only data must be static (uopt then keeps it in a variable register);
  * $v0/$v1 in the ROM usually means a local variable, $t6+ an expression temp.
@@ -159,23 +159,32 @@ long ChangeClearRCnt(int n, long flag)
     return old;
 }
 
-int init_timer(unsigned short n, unsigned short target, long flags)
+/*
+ * Root counter specs (libapi RCntCnt0..2). The original macro is unparenthesised,
+ * so `n == RCNT(1)` parses as `(n == 0xF2000000) | 1` and is always true: counters
+ * 0, 1 and 2 all take the first branch. Kept as found.
+ */
+#define RCNT(i) 0xF2000000 | (i)
+
+int init_timer(int n, int target, long flags)
 {
     volatile struct rcnt *t;
-    unsigned short mode;
+    int mode;
 
+    n &= 0xFFFF;
+    target &= 0xFFFF;
     if (n >= 3)
         return 0;
     t = &D_00006D44[n];
     t->mode = 0;
     t->target = target;
     mode = 0x48;
-    if (n == 0 || n == 1) {
+    if (n == RCNT(0) || n == RCNT(1)) {
         if (flags & 0x10)
             mode = 0x49;
         if (!(flags & 1))
             mode |= 0x100;
-    } else if (n == 2) {
+    } else if (n == RCNT(2)) {
         if (!(flags & 1))
             mode = 0x248;
     }
