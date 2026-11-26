@@ -29,7 +29,7 @@ and the toolchains under `tools/` (see `tools/README.md`).
   from the compiler itself. If a function can't match with the compiler we have, it stays
   as `GLOBAL_ASM` with the C kept under `#ifdef NON_MATCHING` and a note on the gap.
   Matching C must stay readable; source-level tricks are fine only if a human can still follow it.
-- **No ROM data in the repo.** `SCPH-5501.BIN`, the splat output (`asm/`, `assets/`) and the
+- **No ROM data in the repo.** `roms/` (any BIOS images), the splat output (`asm/`, `assets/`) and the
   generated linker files are ignored and rebuilt locally with `./configure.py --split`.
 
 ## Compiler

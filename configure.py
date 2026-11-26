@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 YAML = "scph5501.yaml"
 LD_SCRIPT = "linker/scph5501.ld"
-TARGET = "SCPH-5501.BIN"
+TARGET = "roms/SCPH-5501.BIN"
 SHA1 = "0555c6fae8906f3f09baf5988f00e55f88e9f30b"
 COMPILER = "ido5.3"
 

@@ -1,5 +1,7 @@
 # target ROM (copyrighted; supply your own)
+/roms/
 *.BIN
+*.bin
 
 # build outputs
 /build/
@@ -25,3 +27,5 @@ tools/maspsx/
 tools/asm-processor/
 __pycache__/
 .claude/settings.local.json
+
+.DS_Store

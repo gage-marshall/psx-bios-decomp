@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare a function in a compiled ELF object against the BIOS image.
 
-    tools/match.py <obj.o> <symbol> <rom_addr> [--rom SCPH-5501.BIN]
+    tools/match.py <obj.o> <symbol> <rom_addr> [--rom roms/SCPH-5501.BIN]
 
 rom_addr is either a file offset (e.g. 0x1a30) or a KSEG address
 (0xBFC01A30 / 0x9FC01A30 / 0x1FC01A30). Bytes covered by relocations in the
@@ -79,7 +79,7 @@ def main():
     ap.add_argument("obj")
     ap.add_argument("symbol")
     ap.add_argument("rom_addr", type=lambda x: int(x, 0))
-    ap.add_argument("--rom", default="SCPH-5501.BIN")
+    ap.add_argument("--rom", default="roms/SCPH-5501.BIN")
     a = ap.parse_args()
 
     off = a.rom_addr & 0x1FFFFFFF
