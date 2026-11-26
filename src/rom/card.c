@@ -990,13 +990,12 @@ int dev_card_rename(struct FCB *f, char *old, struct FCB *f2, char *new)
 /* NON_MATCHING: register allocation / frame layout */
 int dev_card_undelete(struct FCB *f, char *name)
 {
-    int i;
     int blk;
-    int n;
     unsigned next;
     long attr[15];
     int port;
     int chan;
+    int n;
     int k;
 
     chan = f->unit;
@@ -1029,8 +1028,8 @@ int dev_card_undelete(struct FCB *f, char *name)
             }
             if (D_A000BA88[port][blk].attr == 0xA1 || D_A000BA88[port][blk].attr == 0xA3) {
                 k = D_A000BA88[port][n].size / 0x2000 - 1;
-                for (i = 0; i < 15; i++)
-                    attr[i] = 0;
+                for (blk = 0; blk < 15; blk++)
+                    attr[blk] = 0;
                 D_A000BA88[port][n].attr = 0x51;
                 attr[n] = 0x51;
                 blk = D_A000BA88[port][n].next;
@@ -1047,11 +1046,11 @@ int dev_card_undelete(struct FCB *f, char *name)
                     }
                 }
                 if (func_BFC098A8(chan, attr) != 0) {
-                    for (i = 0; i != 15; i++) {
-                        if (attr[i] != 0) {
-                            D_A000BA88[port][i].size = 0;
-                            D_A000BA88[port][i].next = 0xFFFF;
-                            D_A000BA88[port][i].attr = 0xA0;
+                    for (blk = 0; blk != 15; blk++) {
+                        if (attr[blk] != 0) {
+                            D_A000BA88[port][blk].size = 0;
+                            D_A000BA88[port][blk].next = 0xFFFF;
+                            D_A000BA88[port][blk].attr = 0xA0;
                         }
                     }
                     f->errno = 16;
