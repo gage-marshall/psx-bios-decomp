@@ -422,8 +422,8 @@ int func_BFC08020(char *name, char *pat)
 
 struct DIRENTRY *dev_cd_nextfile(struct FCB *fcb, struct DIRENTRY *d)
 {
-    long id;
     int i;
+    long id;
 
     if (CdGetStatus() & 0x10) {
         id = D_A0009D7C;

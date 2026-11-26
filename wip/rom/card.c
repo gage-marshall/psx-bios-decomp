@@ -847,7 +847,9 @@ int func_BFC0A754(int chan, int start, char *name)
 struct DIRENTRY *dev_card_nextfile(struct FCB *f, struct DIRENTRY *d)
 {
     struct cardent *e;
-    int chan, port, i;
+    int port;
+    int chan;
+    int i;
 
     chan = f->unit;
     port = chan / 16;
@@ -961,9 +963,12 @@ int dev_card_erase(struct FCB *f, char *name)
 
 int dev_card_rename(struct FCB *f, char *old, struct FCB *f2, char *new)
 {
-    long attr[15];
     char *name;
-    int chan, port, n, i;
+    int port;
+    int i;
+    int n;
+    long attr[15];
+    int chan;
 
     chan = f->unit;
     f->errno = 16;

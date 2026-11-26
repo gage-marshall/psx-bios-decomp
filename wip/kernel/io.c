@@ -495,8 +495,8 @@ int format(char *path)
 {
     struct FCB *f;
     int r;
-    struct DCB *dcb;
     int unit;
+    struct DCB *dcb;
 
     if ((f = func_00003060()) == NULL) {
         D_8640 = 24;
@@ -520,9 +520,9 @@ int format(char *path)
 
 struct DIRENTRY *firstfile2(char *path, struct DIRENTRY *dir)
 {
+    char *rest;
     struct DCB *dcb;
     int unit;
-    char *rest;
 
     if (D_00007480 == NULL && (D_00007480 = func_00003060()) == NULL) {
         D_8640 = 24;

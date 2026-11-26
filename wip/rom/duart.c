@@ -367,9 +367,10 @@ int func_BFC0D11C(unsigned int ch)
 void func_BFC0D34C(int c, unsigned int ch)
 {
     volatile struct duart *u;
-    volatile int d1, d2;
+    volatile int d1;
     struct ttybuf *q;
     int n;
+    volatile int d2;
 
     q = &D_A000BF48[ch];
     while (q->flags & 2)
