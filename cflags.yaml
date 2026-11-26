@@ -3,3 +3,4 @@
 # signed chars (`lb` throughout), while mem*/bstring use unsigned chars.
 rom/string: -signed
 rom/main: -signed
+kernel/krom: -signed

@@ -156,6 +156,7 @@ segments:
       - [0x13980, asm, kernel/text_13980]
       - [0x13E90, asm, kernel/text_13e90]
       - [0x15E80, asm, kernel/text_15e80]
+      - [0x160E0, c, kernel/krom]
       - [0x16550, asm, kernel/text_16550]
       - [0x16570, asm, kernel/text_16570]
       - [0x16580, asm, kernel/text_16580]
@@ -175,7 +176,11 @@ segments:
       - [0x16660, asm, kernel/text_16660]
       - [0x16670, asm, kernel/text_16670]
       - [0x16680, asm, kernel/text_16680]
-      - [0x16760, data, kernel/data]
+      # .rdata of each object, in link order
+      - [0x16760, rodata, kernel/text_10f20]
+      - [0x16770, rodata, kernel/text_13e90]
+      - [0x167E0, .rodata, kernel/krom]
+      - [0x167F0, data, kernel/data]
 
   # Copied to 0x80030000 and entered there (0x67FF0 bytes from 0xBFC18000).
   - name: shell
