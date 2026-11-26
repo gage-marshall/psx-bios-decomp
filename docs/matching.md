@@ -231,6 +231,16 @@ functions (e.g. `dev_tty_open` 55 -> 2, `func_BFC08B3C` 293 -> 219); `func_BFC04
 index sharing and needs revisiting. Declaration order, FRAME_GAP and comparison-order searches
 find nothing new under the new toolchain.
 
+## Found in uopt: complete unrolling of short constant loops (2026-11-26)
+In uoptroll.p (around 0x45D6F4), when a loop's trip count is a known constant (flag at +0x27)
+2.10 computes it as (end - start) / step; below twice the unroll factor it takes a path that
+unrolls the loop away completely, otherwise it calls the general unroller (func_45B1B0), which
+keeps the loop. The BIOS optimiser always used the general unroller. Making the branch at
+0x45D750 never taken reproduces the ROM's one-pass loops exactly (found by flipping every
+conditional branch in uoptroll.p, tools/patterns/branchscan.py). It's the second patch in
+tools/recomp/bios_uopt.py: +func_BFC0884C, func_BFC05D04, func_BFC06038, nothing lost; then plain
+loops match (func_BFC0D600 -> cdexec.c integrated, func_BFC05C50).
+
 ## Hand-written asm (leave as asm)
 - `addi`/`addiu` mixed oddly, use of `$sp` as data, `mtc0`/`rfe`/`syscall`, or register
   save/restore sequences (`setjmp`) all mean hand-written assembly.
