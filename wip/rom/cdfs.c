@@ -294,9 +294,9 @@ int dev_cd_open(struct FCB *fcb, char *name, int mode)
     }
     fcb->lba = D_A00091F0[i].lba;
     fcb->size = D_A00091F0[i].size;
+    fcb->diskid = D_A0009D7C;
     fcb->pos = 0;
     fcb->errno = 0;
-    fcb->diskid = D_A0009D7C;
     return 0;
 }
 
