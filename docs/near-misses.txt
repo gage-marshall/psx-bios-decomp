@@ -127,8 +127,9 @@ only if its whole remaining diff is one of these and the pattern shows up in sev
           func_BFC07410, func_BFC0CD80, func_BFC00944, func_BFC00B7C. (Under investigation:
           uoptreg1/2 branch-flip scan.) Many are partly source: the in-place idiom
           (`val *= base; val += d;`) fixed strtoul and func_BFC07700.
-- P-slt   for (n = x; n < y; n++) exit test kept as slt+bnez in the ROM, bne in ours (doprnt,
-          5 loops; single function so far).
+- P-slt   counted-loop exit test kept as slt(i)+bnez in the ROM, turned into bne against a hoisted
+          bound in ours: doprnt (5 padding loops, ~20 source spellings incl. BSD count-down forms)
+          and func_BFC0A754 (slti i,15 at the loop bottom). Plain 2.10, 4.0.1 and 4.1 all emit bne.
 - P-cmp   two-register compare operands in the other order (`beq $4,$x` vs ours `beq $x,$4`);
           source order is normalised by uopt, so swapping operands in C does nothing:
           func_00005688 (0x338, 0x3B0, 0x468: c != X with c loaded earlier), strtod (0x60, 0xE8),
@@ -147,3 +148,10 @@ only if its whole remaining diff is one of these and the pattern shows up in sev
           (cdrom.c). Removing/merging locals doesn't shrink it (tested on dev_card_read and
           func_BFC04678); it travels with a parameter-register choice difference (n in $a2 in the
           ROM, $a1 in ours, func_BFC04678).
+
+Shape residue (tools/shape.py: ROM instructions left unaligned when registers and immediates are
+ignored) separates register/offset-only leftovers from real structural differences. 2026-11-26:
+residue 0-3 in 45 of 58 non-matching functions; real structure left in func_BFC0B648 (63),
+EnqueueCdIntr (18), doprnt (17), func_BFC062CC, func_BFC0B394 (10), dev_card_undelete,
+gpu_send_dma, gpu_sync (9; P-fold), func_BFC08B3C, func_BFC091CC, func_BFC07410 (8),
+func_BFC08FFC (7), dev_card_open (6).
