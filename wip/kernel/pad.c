@@ -1,8 +1,9 @@
 /*
  * WIP: replaces asm/kernel/text_13e90.s (kernel PAD + memory-card SIO driver; -signed).
- * 23/34. Not yet written: func_000051F4 (card write steps), func_00005688 (card read steps).
- * Statics live in the kernel BSS (0x74A0..0x75C0) and still need laying out.
- * Near-misses: constants rematerialised per call in the ROM (func_00005000), index CSE.
+ * All 34 functions drafted, 23 match. Statics live in the kernel BSS (0x74A0..0x75C0)
+ * and still need laying out. Near-misses: the card SIO step machines (51F4, 5688, 5B64,
+ * 4D6C, 5000), where the ROM rematerialises constants per call; index CSE; PAD_init2
+ * (store order in an unrolled loop).
  */
 #include "common.h"
 
@@ -64,6 +65,10 @@ static long D_00007508[2];          /* card: sector */
 extern long D_00007514;
 extern long D_00007520;
 static long D_00007560[2];         /* card: checksum */
+static long D_000074F8[2];
+static unsigned char D_00007558[2];      /* card read: byte to send */         /* card: status byte from the card */
+extern void A_bufs_cb_4(void);
+extern void func_00006380(void);
 extern void A_bufs_cb_0(void), A_bufs_cb_1(void), A_bufs_cb_2(void), A_bufs_cb_3(void);
 extern void DeliverEvent(unsigned long class, long spec);
 extern void UnDeliverEvent(unsigned long class, long spec);
@@ -675,6 +680,296 @@ int func_00005B64(void)
         s->ctrl |= 0x10;
         *D_0000725C = ~0x80;
         if (c == 0x5A)
+            return 1;
+        return -1;
+    default:
+        return -1;
+    }
+}
+
+/* card write, one step per SIO interrupt: 1 if done, 0 to continue, -1 on error */
+int func_000051F4(void)
+{
+    volatile struct sio *s;
+    int port, sel;
+    unsigned short sector;
+    unsigned char c, v;
+
+    port = D_00007264;
+    sector = D_00007508[port];
+    switch (D_00007514) {
+    case 1:
+        if (port == 0)
+            sel = 0;
+        else
+            sel = 0x2000;
+        s = D_00007258;
+        s->ctrl = sel | 0x1003;
+        s->data;
+        D_0000755A = 1;
+        s->data = (char)(D_00007500[port] & 0xF) + 0x81;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        D_000074A0 = sel;
+        return 0;
+    case 2:
+        s = D_00007258;
+        s->data;
+        s->data = 'W';
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        return 0;
+    case 3:
+        s = D_00007258;
+        c = s->data;
+        s->data = 0;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        D_000074F8[port] = c;
+        if (D_000074C0)
+            return 0;
+        if (c & 8) {
+            D_000074C0 = 0;
+            D_00007568[port] = 1;
+            D_0000751C = D_00007264;
+            A_bufs_cb_3();
+            DeliverEvent(0xF0000011, 0x2000);
+            D_00007520 = 1;
+            return -1;
+        }
+        return 0;
+    case 4:
+        s = D_00007258;
+        c = s->data;
+        s->data = 0;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        if (c == 0x5A)
+            return 0;
+        return -1;
+    case 5:
+        s = D_00007258;
+        c = s->data;
+        v = sector >> 8;
+        s->data = v;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        if (c != 0x5D)
+            return -1;
+        D_00007560[port] = v;
+        return 0;
+    case 6:
+        s = D_00007258;
+        s->data;
+        v = sector;
+        s->data = v;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        D_00007560[port] ^= v;
+        func_00006380();        /* the 128 data bytes go out from the IRQ handler */
+        return 0;
+    case 7:
+        s = D_00007258;
+        s->data;
+        s->data;
+        s->data = D_00007560[port];
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        return 0;
+    case 8:
+        s = D_00007258;
+        s->data;
+        s->data = 0;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        return 0;
+    case 9:
+        s = D_00007258;
+        c = s->data;
+        s->data = 0;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        if (c == 0x5C)
+            return 0;
+        return -1;
+    case 10:
+        s = D_00007258;
+        c = s->data;
+        s->data = 0;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        if (c != 0x5D)
+            return -1;
+        while (!(s->stat & 2))
+            ;
+        c = s->data;
+        if (!D_000074C0 && ((unsigned char)D_000074F8[port] & 4)) {
+            D_000074C0 = 0;
+            D_0000751C = D_00007264;
+            D_00007568[D_00007264] = 1;
+            A_bufs_cb_4();
+            DeliverEvent(0xF0000011, 0x8001);
+            D_00007520 = 1;
+        }
+        switch (c) {
+        case 'G':
+            return 1;
+        case 'N':
+            return -1;
+        case 0xFF:
+            return -1;
+        default:
+            return -1;
+        }
+    default:
+        return -1;
+    }
+}
+
+/* card read, one step per SIO interrupt: 1 if done, 0 to continue, -1 on error */
+int func_00005688(void)
+{
+    volatile struct sio *s;
+    int port, sel;
+    unsigned short sector;
+    unsigned char *buf;
+    unsigned char c, hi;
+
+    port = D_00007264;
+    sector = D_00007508[port];
+    buf = D_00007550[port];
+    switch (D_00007514) {
+    case 1:
+        if (port == 0)
+            sel = 0;
+        else
+            sel = 0x2000;
+        s = D_00007258;
+        s->ctrl = sel | 0x1003;
+        s->data;
+        s->data = (char)(D_00007500[port] & 0xF) + 0x81;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        D_0000755A = 1;
+        D_000074A0 = sel;
+        return 0;
+    case 2:
+        s = D_00007258;
+        s->data;
+        s->data = 'R';
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        return 0;
+    case 3:
+        s = D_00007258;
+        c = s->data;
+        s->data = 0;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        if (D_000074C0)
+            return 0;
+        if (c & 8) {
+            D_000074C0 = 0;
+            D_00007568[port] = 1;
+            D_0000751C = D_00007264;
+            A_bufs_cb_3();
+            DeliverEvent(0xF0000011, 0x2000);
+            D_00007520 = 1;
+            return -1;
+        }
+        return 0;
+    case 4:
+        s = D_00007258;
+        c = s->data;
+        s->data = 0;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        if (c == 0x5A)
+            return 0;
+        return -1;
+    case 5:
+        s = D_00007258;
+        c = s->data;
+        s->data = sector >> 8;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        if (c == 0x5D)
+            return 0;
+        return -1;
+    case 6:
+        s = D_00007258;
+        s->data;
+        s->data = sector;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        return 0;
+    case 7:
+        s = D_00007258;
+        s->data;
+        s->data = 0;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        return 0;
+    case 8:
+        s = D_00007258;
+        c = s->data;
+        s->data = 0;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        if (c == 0x5C)
+            return 0;
+        return -1;
+    case 9:
+        s = D_00007258;
+        c = s->data;
+        s->data = 0;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        if (c == 0x5D)
+            return 0;
+        return -1;
+    case 10:
+        s = D_00007258;
+        c = s->data;
+        s->data = 0;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        hi = sector >> 8;
+        if (c != hi)
+            return -1;
+        D_00007560[port] = (unsigned char)sector ^ hi;
+        D_00007558[port] = 0;
+        return 0;
+    case 11:
+        s = D_00007258;
+        c = s->data;
+        s->data = D_00007558[port];
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        if (c != (unsigned char)sector)
+            return -1;
+        func_00006380();        /* the 128 data bytes come in from the IRQ handler */
+        return 0;
+    case 12:
+        s = D_00007258;
+        c = s->data;
+        s->data = 0;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        buf[127] = c;
+        D_00007560[port] ^= buf[127];
+        return 0;
+    case 13:
+        s = D_00007258;
+        c = s->data;
+        s->data = 0;
+        s->ctrl |= 0x10;
+        *D_0000725C = ~0x80;
+        if (c != D_00007560[port])
+            return -1;
+        while (!(s->stat & 2))
+            ;
+        if (s->data == 'G')
             return 1;
         return -1;
     default:
