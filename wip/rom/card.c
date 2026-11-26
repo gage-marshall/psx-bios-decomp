@@ -646,7 +646,13 @@ int dev_card_close(struct FCB *f)
 
 int dev_card_read(struct FCB *f, unsigned char *buf, int n)
 {
-    int port, sector, done, k, s, r, total;
+    int port;
+    int sector;
+    int done;
+    int k;
+    int s;
+    int total;
+    int r;
 
     f->errno = 16;
     port = f->unit / 16;
@@ -713,7 +719,13 @@ int dev_card_read(struct FCB *f, unsigned char *buf, int n)
 
 int dev_card_write(struct FCB *f, unsigned char *buf, int n)
 {
-    int port, sector, done, k, s, r, total;
+    int port;
+    int sector;
+    int done;
+    int k;
+    int s;
+    int total;
+    int r;
 
     f->errno = 16;
     port = f->unit / 16;
@@ -942,9 +954,8 @@ int dev_card_erase(struct FCB *f, char *name)
 
 int dev_card_rename(struct FCB *f, char *old, struct FCB *f2, char *new)
 {
-    int port;
-    int unused[2];
     int n;
+    int port;
     long attr[15];
     int chan;
     int i;
@@ -1121,8 +1132,12 @@ int func_BFC0B170(int chan)
 /* card event: write error (broken sector) during an async write */
 void func_BFC0B394(void)
 {
+    int chan;
+    int port;
+    int r;
+    int i;
+    int state;
     long *list;
-    int chan, port, state, s, r, i;
 
     chan = B__card_chan();
     port = chan / 16;
@@ -1130,15 +1145,17 @@ void func_BFC0B394(void)
         return;
     if (state == 3 || state == 5 || state == 6) {
         D_A0009F20[port] = 5;
-        s = func_BFC0A3D4(port, D_A0009F70[port]->lba, D_A0009F50[port] - 1);
-        if ((r = func_BFC09540(port, s)) == -1)
-            r = s;
+        i = func_BFC0A3D4(port, D_A0009F70[port]->lba, D_A0009F50[port] - 1);
+        if ((r = func_BFC09540(port, i)) == -1)
+            r = i;
         list = D_A000B9E8[port];
         i = 0;
-        while (*list != -1) {
-            if (++i == 20)
+        for (;;) {
+            if (*list == -1)
                 break;
             list++;
+            if (++i == 20)
+                break;
         }
         if (i < 20 && B__card_write(chan, i + 0x24, D_A0009F78[port] - 128) == 1) {
             *list = -2;
