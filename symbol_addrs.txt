@@ -34,6 +34,8 @@ exp_preboot_present = 0xBFC0703C; // type:func
 exp_shell_present = 0xBFC070AC; // type:func
 exp_preboot = 0xBFC0711C; // type:func
 exp_shell = 0xBFC07148; // type:func
+func_BFC00460 = 0xBFC00460; // type:func
+func_BFC06540 = 0xBFC06540; // type:func  empty function after func_BFC064D8
 test_pad6_quick = 0xBFC0C580; // type:func  unreferenced 6-button pad bench test
 test_pad6_new = 0xBFC0C720; // type:func  unreferenced 6-button pad bench test
 
