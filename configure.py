@@ -104,13 +104,13 @@ def main():
         LD_CMD = f"{env} {MIXDIR}/usr/bin/ld"
         tool_dep = " ".join(f"{MIXDIR}/{t}" for t in MIXLINKS)
     elif a.toolchain == "news":
-        # Sony NEWS-OS 4.2.1R MIPS compilers 2.11, statically recompiled (tools/recomp --os newsos);
-        # 2.10's ld links
+        # Sony NEWS-OS 4.2.1R MIPS compilers 2.11 (cc and ld), statically recompiled
+        # (tools/recomp/build.py --os newsos)
         CC_CMD = (f"env IRIX4_ROOT={os.path.join(ROOT, NEWSROOT)} IRIX4_NATIVE={os.path.join(ROOT, NEWSDIR)} "
                   f"IRIX4_TIME=0 {NEWSDIR}/usr/bin/cc2.11")
-        env += f" IRIX4_NATIVE={os.path.join(ROOT, MIXDIR)}"
-        LD_CMD = f"{env} {MIXDIR}/usr/bin/ld"
-        tool_dep = " ".join(NEWS_TOOLS) + " " + " ".join(f"{MIXDIR}/{t}" for t in MIXLINKS)
+        LD_CMD = (f"env IRIX4_ROOT={os.path.join(ROOT, NEWSROOT)} IRIX4_NATIVE={os.path.join(ROOT, NEWSDIR)} "
+                  f"IRIX4_TIME=0 {NEWSDIR}/usr/lib/cmplrs/cc2.11/ld2.11")
+        tool_dep = " ".join(NEWS_TOOLS)
     else:
         CC_CMD = f"{env} tools/irix4cc/irix4cc cc"
         LD_CMD = f"{env} tools/irix4cc/irix4cc /usr/bin/ld"
@@ -132,7 +132,7 @@ def main():
           "  description = RECOMPILE NEWS-OS MIPS compilers 2.11 (one-time, ~1 min)\n  pool = console\n\n")
         w(f"build {' '.join(NEWS_TOOLS)}: newsrecomp | tools/recomp/build.py tools/recomp/recomp.py "
           "tools/recomp/runtime.c tools/recomp/runtime.h\n\n")
-    if a.toolchain in ("native", "news"):
+    if a.toolchain == "native":
         tools = ["lib/cpp", "usr/lib/driver", "usr/lib/acpp", "usr/lib/accom", "usr/lib/ccom", "usr/lib/uopt",
                  "usr/lib/ugen", "usr/lib/as0", "usr/lib/as1", "usr/bin/ld"]
         w(f"rule recomp\n  command = {VENV_PY} tools/recomp/build.py --root {ROOTDIR} --out build/irix4-native\n"

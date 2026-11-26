@@ -10,25 +10,29 @@ SHA1 `0555c6fae8906f3f09baf5988f00e55f88e9f30b`.
 ninja                     # -> build/scph5501.bin, verified against the SHA1 (~1.3 s)
 ```
 
-The whole ROM is built with the original 1991–92 toolchain, **MIPS compilers 2.10**
-(IRIS Development Option 4.0). By default its binaries are statically recompiled to native
-executables (`tools/recomp`, built once by `ninja` in about 40 s). `./configure.py --toolchain irix4cc`
-runs the original binaries in the reference emulator (`tools/irix4cc`) instead; both produce
-byte-identical output.
+The whole ROM is built with the toolchain Sony built it with: **MIPS compilers 2.11 as shipped
+on Sony NEWS-OS 4.2.1R** (1993), Sony's own MIPS workstations. Its binaries are statically
+recompiled to native executables (`tools/recomp --os newsos`, built once by `ninja` in about a
+minute); `tools/irix4cc` with `IRIX4_OS=newsos` runs the originals as a reference. Unpatched, they
+reproduce the ROM byte for byte. See `docs/toolchain.md`.
 
 | Step | Tool |
 |---|---|
-| C → object | 2.10 `cc` (acpp → accom → uopt → ugen → as1) |
-| asm → object | `tools/asm2mips.py` (splat syntax → 2.10 syntax), then 2.10 `as0`/`as1` |
-| link | IRIX 4 `ld -N -T <text> -D <data>`, one link per segment (ROM, kernel, shell) |
+| C → object | 2.11 `cc` (cpp → ccom → uopt → ugen → as1), `-O2 -G 0 [-signed\|-unsigned]` |
+| asm → object | `tools/asm2mips.py` (splat syntax → MIPS assembler syntax), then 2.11 `as0`/`as1` |
+| link | 2.11 `ld -N -T <text> -D <data>`, one link per segment (ROM, kernel, shell) |
 | image | `tools/ecoff2bin.py` per segment, then concatenate with the font data |
+
+`--toolchain native` still builds with the earlier stand-in (IRIX's MIPS 2.10 with patched
+uopt/as1 and IDO 4.0.1's ugen), which also reproduces the ROM.
 
 Requirements:
 - `ninja`
 - a C compiler (clang or GCC) on macOS/Linux
 - Python 3 with `.venv` (`python3 -m venv .venv && .venv/bin/pip install 'splat64[mips]'`).
   Add `unicorn` only if you want the reference emulator (`--toolchain irix4cc`).
-- the IRIX 4 sysroot built from your own discs: `tools/irix4cc/mksysroot.py` (see `tools/irix4cc/README.md`)
+- the NEWS-OS 4.2.1R compiler tree from your own disc image: see `tools/news/README.md`
+  (the IRIX 4 sysroot, `tools/irix4cc/mksysroot.py`, is only needed for `--toolchain native`)
 
 ## ROM layout
 
@@ -50,23 +54,23 @@ Requirements:
 
 ## Compiler
 
-The BIOS was built with **MIPS compilers 2.10**. The ROM code and kernel (`0x0`–`0x18000`) are
-byte-identical in BIOS v2.2 (1995), v3.0 (1996) and v4.1 (1997), so they were compiled once,
-around 1994–95. MIPS 2.x is the last generation whose assembler encodes `move` as `addu`, as
-the BIOS does; 3.x and every later IDO release use `or`.
+The BIOS was built with **MIPS compilers 2.11 on Sony NEWS-OS** (`docs/toolchain.md`). The ROM
+code and kernel (`0x0`–`0x18000`) are identical from v1.0 (1994) on, apart from a few functions
+changed for v2.1, and byte-identical from v2.1 (1995) to v4.5 (2000): they were compiled once
+and never rebuilt.
 
 ## Workflow
 
 Not-yet-decompiled code is splat asm, one file per original object file. IDO pads each
 object's `.text` to 16 bytes, which gives the boundaries; `scph5501.yaml` is split along them.
-MIPS 2.10 has no inline asm, so a C file can't mix C and asm functions: a file moves to C
+The MIPS compilers have no inline asm, so a C file can't mix C and asm functions: a file moves to C
 once every function in it matches.
 
 1. Pick an asm file (`asm/<segment>/text_<offset>.s`) and write its functions in C.
 2. Check each function as you go:
    ```sh
-   IRIX4_ROOT=$PWD/ref/irix4-root build/irix4-native/usr/lib/driver -c -EL -O2 -G 0 -Iinclude -o build/try.o try.c
-   python3 tools/match.py build/try.o func 0xBFC0xxxx     # or tools/fdiff.py for a diff
+   python3 tools/check.py src/rom/foo.c asm/rom/text_xxxx.s [-d func]   # NEWS-OS 2.11 by default
+   tools/news/cc211 -c -EL -O2 -G 0 -signed -Iinclude -o build/try.o try.c
    ```
 3. When all of a file's functions match: change its subsegment in `scph5501.yaml` from `asm` to
    `c`, name the functions in `symbol_addrs.txt`, put the C in `src/<segment>/<name>.c`, run
@@ -83,7 +87,7 @@ the layout has to stay fixed while code is still asm. That's fine for matching, 
 ## Distribution plan
 
 This tree is the working copy. When it's time to publish, it splits into two projects:
-1. **MIPS compilers 2.10, natively recompiled**: `tools/recomp` + `tools/irix4cc` (reference)
-   + `tools/sgi`, shipped with prebuilt native binaries and a minimal sysroot.
+1. **The Sony NEWS-OS MIPS compilers 2.11 (and IRIX's 2.10), natively recompiled**: `tools/recomp`
+   + `tools/irix4cc` (reference) + `tools/sgi`, shipped with prebuilt native binaries.
 2. **The BIOS decompilation**, built with (1), aiming to cover every ROM that shares this code.
 

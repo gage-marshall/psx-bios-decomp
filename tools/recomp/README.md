@@ -1,11 +1,16 @@
-# recomp: MIPS compilers 2.10, statically recompiled to native code
+# recomp: MIPS compilers, statically recompiled to native code
 
-Translates the IRIX 4 binaries of the MIPS compilers 2.10 (IDO 4.0): `cc` driver, `cpp`,
-`acpp`, `accom`, `uopt`, `ugen`, `as0`, `as1` and `ld`. Each becomes portable C that the host
+Translates big-endian MIPS ECOFF binaries of the MIPS compilers to portable C:
+- **Sony NEWS-OS 4.2.1R, MIPS compilers 2.11** (`--os newsos`, the PlayStation BIOS compiler):
+  `driver`, `cpp`, `ccom`, `uopt`, `ugen`, `as0`, `as1`, `ld`, plus `usr/bin/cc2.11`.
+- **IRIX 4, MIPS compilers 2.10** (IDO 4.0, default): `cc` driver, `cpp`, `acpp`, `accom`,
+  `uopt`, `ugen`, `as0`, `as1` and `ld`. Each becomes portable C that the host
 compiler builds into a native executable. `tools/irix4cc` (the emulator) is the reference: the
 native tools must produce byte-identical output.
 
 ```sh
+tools/recomp/build.py --os newsos --root ref/newsos/cc211 --out build/news-native   # ~50 s
+IRIX4_ROOT=$PWD/ref/newsos/cc211 build/news-native/usr/bin/cc2.11 -c -EL -O2 -G 0 foo.c
 tools/recomp/build.py --root ref/irix4-root --out build/irix4-native   # ~40 s, 8 cores
 IRIX4_ROOT=$PWD/ref/irix4-root build/irix4-native/usr/lib/driver -c -EL -O2 -G 0 foo.c
 ```
@@ -13,6 +18,10 @@ IRIX4_ROOT=$PWD/ref/irix4-root build/irix4-native/usr/lib/driver -c -EL -O2 -G 0
 `./configure.py` (default `--toolchain native`) does this automatically as part of `ninja`.
 
 ## Verification
+- **NEWS-OS 2.11:** the native tools build the whole BIOS byte-exact (clean build 1.4 s) and
+  agree with the originals run in tools/irix4cc (`IRIX4_OS=newsos`) on every WIP file checked.
+- NEWS-OS binaries are statically linked; their libc keeps tables in `.text`, which the
+  recompiler turns into `do_break` traps (none is ever reached).
 - **Whole BIOS build:** all 215 outputs (every object, all three linked segments and their
   images) are byte-identical between the native tools and irix4cc. Both reproduce the ROM's SHA1.
 - **Hosts:** macOS arm64 (clang) and Linux x86-64 (GCC 13, musl) produce identical objects.
