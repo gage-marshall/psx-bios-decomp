@@ -1,7 +1,8 @@
 /*
  * WIP: replaces asm/rom/text_0460.s up to 0xDA0 (boot helpers; -signed) and owns .data
  * 0xDD10..0xDD60. The formatter at 0xDA0 is a separate object (its data starts at 0xDD60).
- * 7/9. Open: func_BFC00944 / func_BFC00B7C (SYSTEM.CNF key parsers).
+ * 7/9. Open: func_BFC00B7C (22 off: compare operand canonicalisation), func_BFC00944
+ * (the ROM keeps `x = c` register copies that 2.10 copy-propagates away).
  */
 #include "common.h"
 
@@ -137,18 +138,18 @@ void func_BFC00944(char *cnf, long *val, char *key)
     char *p;
     long v;
     char c;
+    int x, t;
 
     p = cnf;
-
     if (*cnf != '\0' && strncmp(cnf, key, strlen(key)) != 0) {
         for (;;) {
-            while (*p != '\n') {
-                if (*p == '\0')
+            c = *p;
+            while (c != '\n') {
+                if (c == '\0')
                     return;
-                p++;
+                c = *++p;
             }
-            p++;
-            if (*p == '\0' || strncmp(p, key, strlen(key)) == 0)
+            if (*++p == '\0' || strncmp(p, key, strlen(key)) == 0)
                 break;
         }
     }
@@ -161,18 +162,24 @@ void func_BFC00944(char *cnf, long *val, char *key)
     }
     if (c == '=' && c != '\n' && c != '\0') {
         c = *++p;
-        while (isspace(c)) {
+        x = c;
+        t = (D_BFC0DDB0 + 1)[(unsigned char)x];
+        while (t & 8) {
             if (c == '\n' || c == '\0')
                 return;
             c = *++p;
+            x = c;
+            t = (D_BFC0DDB0 + 1)[(unsigned char)x];
         }
         v = 0;
-        while (isxdigit(c)) {
-            if (isdigit(c))
-                v = v * 16 + c - '0';
+        while (t & 0x44) {
+            if (t & 4)
+                v = v * 16 + x - '0';
             else
                 v = v * 16 + toupper(c) - 'A' + 10;
             c = *++p;
+            x = c;
+            t = (D_BFC0DDB0 + 1)[(unsigned char)x];
         }
         *val = v;
         printf("%s\t%08x\n", key, v);
@@ -180,14 +187,17 @@ void func_BFC00944(char *cnf, long *val, char *key)
 }
 
 /* key = file argument */
-void func_BFC00B7C(char *p, char *boot, char *arg, char *key)
+void func_BFC00B7C(char *cnf, char *boot, char *arg, char *key)
 {
-    char *q, *r;
     char c;
     int n;
+    char *p;
+    char *q;
+    char *r;
 
+    p = cnf;
     n = strlen(key);
-    if (*p == '\0')
+    if (*cnf == '\0')
         return;
     for (;;) {
         if (strncmp(p, key, n) == 0) {
@@ -206,8 +216,8 @@ void func_BFC00B7C(char *p, char *boot, char *arg, char *key)
                     c = *++p;
                 }
                 q = p;
-                while (*p != '\n')
-                    p++;
+                while (c != '\n')
+                    c = *++p;
                 *p = '\0';
                 for (r = q; !isspace(*r); r++)
                     ;
@@ -219,10 +229,11 @@ void func_BFC00B7C(char *p, char *boot, char *arg, char *key)
             }
             return;
         }
-        while (*p != '\n') {
-            if (*p == '\0')
+        c = *p;
+        while (c != '\n') {
+            if (c == '\0')
                 return;
-            p++;
+            c = *++p;
         }
         if (*++p == '\0')
             return;
