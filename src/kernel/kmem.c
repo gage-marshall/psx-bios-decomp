@@ -58,6 +58,7 @@ void SysInitMemory(unsigned long *head, unsigned long size)
 
 #define WORDALIGN(n) ((n)++, (n)++, (n)++, (n) &= ~3)   /* see the ROM heap */
 
+/* NON_MATCHING: register numbering only (same source as the ROM heap's malloc) */
 void *alloc_kernel_memory(unsigned long size)
 {
     int tries = 2;

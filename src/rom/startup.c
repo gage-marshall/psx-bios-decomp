@@ -133,6 +133,7 @@ void func_BFC008A0(char *cnf, long *conf, char *boot)
 }
 
 /* key = hex value */
+/* NON_MATCHING: register allocation: the ROM keeps v in $s1 (no spill around toupper, 40-byte frame vs 48) */
 void func_BFC00944(char *cnf, long *val, char *key)
 {
     char *p;
@@ -188,6 +189,7 @@ void func_BFC00944(char *cnf, long *val, char *key)
 }
 
 /* key = file argument */
+/* NON_MATCHING: compare operand order only (beq $17,$x in the ROM) */
 void func_BFC00B7C(char *cnf, char *boot, char *arg, char *key)
 {
     int unused;                 /* dead local (frame layout) */

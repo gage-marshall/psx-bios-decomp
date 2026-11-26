@@ -210,6 +210,7 @@ int dev_tty_ioctl(struct FCB *fcb, int cmd, int arg)
 }
 
 /* program the baud rate of channel ch */
+/* NON_MATCHING: save/spill area 8 bytes higher in the ROM; code kept in $4 */
 int func_BFC0CD80(unsigned int ch)
 {
     int unused[2];
@@ -323,6 +324,7 @@ long func_BFC0D0CC(long baud)
 }
 
 /* read a character from channel ch: 0x100 | c, or 0 */
+/* NON_MATCHING: one spill slot (baud at sp+36 in the ROM, 32 here) */
 int func_BFC0D11C(unsigned int ch)
 {
     volatile struct duart *u;

@@ -878,6 +878,7 @@ void func_BFC06288(void)
 #define BCD2BIN(x) ((unsigned char)(((x) >> 4) * 10) + ((x) & 0xF))
 #define BIN2BCD(x) ((unsigned char)(((x) / 10) * 16) + (x) % 10)
 
+/* NON_MATCHING: BCD conversion register use; ours 3 words shorter */
 void func_BFC062CC(void)
 {
     unsigned c, st;
@@ -906,6 +907,7 @@ void func_BFC062CC(void)
     D_A00091B8 = first + 1;
 }
 
+/* NON_MATCHING: the ROM keeps an andi 0xff before the sb; register numbering */
 void func_BFC063CC(void)
 {
     unsigned char st;

@@ -11,3 +11,14 @@ kernel/event: -signed
 rom/doprnt: -signed
 kernel/io: -signed
 kernel/devtab: -signed
+kernel/kmem: -signed
+rom/startup: -signed
+rom/heap: -signed
+rom/printf: -signed
+rom/qsort: -signed
+rom/cdfs: -signed
+kernel/pad: -signed
+rom/duart: -signed
+rom/card: -signed
+rom/gpu: -signed
+rom/stdlib: -signed

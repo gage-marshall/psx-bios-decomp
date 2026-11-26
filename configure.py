@@ -62,12 +62,20 @@ def run_splat():
     subprocess.run([VENV_PY, "-m", "splat", "split", YAML], cwd=ROOT, check=True)
 
 
+NM_RENAME = {}  # --non-matching: asm object name -> C file that replaces it (nonmatching.yaml)
+NM_OWNED = {"asm": "c", "data": ".data", "rodata": ".rodata"}
+
+
 def subsegments(seg):
     for sub in seg.get("subsegments", []):
         if isinstance(sub, dict):
-            yield sub["start"], sub["type"], sub["name"], sub.get("linker_section_order")
+            item = (sub["start"], sub["type"], sub["name"], sub.get("linker_section_order"))
         else:
-            yield sub[0], sub[1], sub[2], None
+            item = (sub[0], sub[1], sub[2], None)
+        start, kind, name, order = item
+        if name in NM_RENAME and kind in NM_OWNED and order is None:
+            item = (start, NM_OWNED[kind], NM_RENAME[name], order)
+        yield item
 
 
 C_OWNED = (".data", ".rodata", ".rdata", ".bss")  # emitted by the C file itself: no asm piece
@@ -95,9 +103,14 @@ def main():
                     help="news (default): Sony NEWS-OS 4.2.1R MIPS compilers 2.11, the BIOS compiler (tools/news); "
                          "native: statically recompiled 2.10 tools + IDO 4.0.1 ugen + patched uopt/as1 (tools/recomp); "
                          "irix4cc: the original binaries in the reference emulator")
-    ap.add_argument("--builddir", default="build")
+    ap.add_argument("--builddir", default=None, help="default: build (build-nonmatching with --non-matching)")
+    ap.add_argument("--non-matching", action="store_true",
+                    help="build the drop-in files listed in nonmatching.yaml from their C (not byte-exact)")
     a = ap.parse_args()
-    B = a.builddir
+    B = a.builddir or ("build-nonmatching" if a.non_matching else "build")
+    nm_cfg = yaml.safe_load(open(os.path.join(ROOT, "nonmatching.yaml"))) or {}
+    if a.non_matching:
+        NM_RENAME.update({v["asm"]: c for c, v in nm_cfg.get("files", {}).items() if v.get("dropin")})
     env = f"env IRIX4_ROOT={os.path.join(ROOT, ROOTDIR)} IRIX4_TIME=0"
     if a.toolchain == "native":
         # IRIX4_NATIVE makes the 2.10 driver exec the stages in MIXDIR (4.0.1's ugen included)
@@ -175,12 +188,18 @@ def main():
       "  description = BIN $out\n\n")
     w("rule cat\n  command = cat $in > $out\n  description = ROM $out\n\n")
     w("rule bssholder\n  command = printf '\\t.lcomm $sym, $size\\n' > $out\n  description = BSS $out\n\n")
-    w(f"rule sha1\n  command = echo '{SHA1}  $in' | shasum -a 1 -c - && touch $out\n"
-      "  description = SHA1 $in\n\n")
-    w(f"rule configure\n  command = ./configure.py --toolchain {a.toolchain} --builddir {B}\n"
+    if a.non_matching:
+        w("rule sha1\n  command = echo 'NON_MATCHING build: $in (SHA1 not checked)' && touch $out\n"
+          "  description = NON_MATCHING $in\n\n")
+    else:
+        w(f"rule sha1\n  command = echo '{SHA1}  $in' | shasum -a 1 -c - && touch $out\n"
+          "  description = SHA1 $in\n\n")
+    w(f"rule configure\n  command = ./configure.py --toolchain {a.toolchain} --builddir {B}"
+      f"{' --non-matching' if a.non_matching else ''}\n"
       "  generator = 1\n  description = CONFIGURE\n\n")
     ninja_file = "build.ninja" if B == "build" else os.path.join(B, "build.ninja")
-    w(f"build {ninja_file}: configure | configure.py {YAML} symbol_addrs.txt bss.yaml cflags.yaml\n\n")
+    w(f"build {ninja_file}: configure | configure.py {YAML} symbol_addrs.txt bss.yaml cflags.yaml "
+      "nonmatching.yaml\n\n")
 
     layout = {"segments": [], "extra_symbol_files": ["linker/undefined_syms_auto.txt",
                                                     "linker/undefined_funcs_auto.txt", "symbol_addrs.txt"]}
@@ -196,6 +215,9 @@ def main():
         vram = seg["vram"]
         objs, syms, c_syms = [], [], {}
         bss = bss_cfg.get(seg["name"])
+        if a.non_matching and nm_cfg.get("bss", {}).get(seg["name"]):
+            extra = [o for o in nm_cfg["bss"][seg["name"]] if o[2] in NM_RENAME.values()]
+            bss = dict(bss, owners=sorted(bss.get("owners", []) + extra))
         holders = {}  # owner C file name -> placeholder object to put before it (None key = trailing)
         if bss:
             cur, idx = bss["vram"], 0

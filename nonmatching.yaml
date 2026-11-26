@@ -1,0 +1,33 @@
+# C sources of files that don't match byte for byte yet (they live in src/ like matching ones).
+#
+# The default build assembles their splat asm, so the ROM stays byte-exact. With
+#   ./configure.py --non-matching        (-> build-nonmatching/scph5501.bin, SHA1 not checked)
+# the "dropin" files are built from C instead: every function keeps its size and address
+# (only registers/scheduling differ) and the file's data matches its asm data pieces, so the
+# rest of the ROM, still partly asm with absolute call addresses, keeps working. Files whose
+# functions change size can't be dropped in until asm calls are relocatable.
+#
+# Each residual function is marked in its source with a NON_MATCHING comment saying why.
+
+files:
+  kernel/kmem:  {asm: kernel/text_10b30, dropin: true}
+  rom/startup:  {asm: rom/text_0460, dropin: true}
+  rom/heap:     {asm: rom/text_1b80, dropin: true}
+  rom/printf:   {asm: rom/text_18e0, dropin: true}
+  rom/qsort:    {asm: rom/text_2f20, dropin: true}
+  rom/string:   {asm: rom/text_3190, dropin: false}       # strpbrk is one word longer
+  rom/cdfs:     {asm: rom/text_71a0, dropin: false}       # .data strings in a different order
+  kernel/pad:   {asm: kernel/text_13e90, dropin: false}   # data/statics not split out yet
+  rom/duart:    {asm: rom/text_c890, dropin: false}        # .rdata piece shared with another object
+  rom/card:     {asm: rom/text_8720, dropin: false}        # three functions change size
+  rom/cdrom:    {asm: rom/text_4610, dropin: false}        # func_BFC062CC changes size
+  rom/gpu:      {asm: rom/text_3d80, dropin: false}        # GPU_dw changes size
+  rom/stdlib:   {asm: rom/text_22c0, dropin: false}        # strtol, atoi change size
+
+# file statics of drop-in files, merged into bss.yaml's owners for --non-matching builds
+bss:
+  rom:
+    - [0xA0009000, 0x10, rom/heap]      # heap top/size/end/initialised
+    - [0xA0009030, 0x104, rom/string]   # strtok buffer + next pointer
+  kernel:
+    - [0x00007460, 0xc, kernel/kmem]    # arena top/size/end

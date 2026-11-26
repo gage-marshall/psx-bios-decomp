@@ -278,6 +278,7 @@ int func_BFC089C0(int chan)
 }
 
 /* mount: read and check the header, directory and broken-sector list of a card */
+/* NON_MATCHING: the ROM keeps chan in its stack home (6 saved registers); one word longer here */
 int func_BFC08B3C(int chan)
 {
     struct cardent *dir;
@@ -353,6 +354,7 @@ clear:
 
 /* check the block chain of directory entry n; if it runs into another file's first block,
    free the whole chain and return 1 */
+/* NON_MATCHING: register allocation / frame layout */
 int func_BFC08FFC(int port, int n)
 {
     struct cardent *dir, *e, *b;
@@ -456,6 +458,7 @@ int func_BFC09540(int port, int sector)
 }
 
 /* allocate a replacement for broken sector `sector`, write buf there, record it */
+/* NON_MATCHING: register allocation / frame layout */
 int func_BFC09598(int chan, int sector, unsigned char *buf)
 {
     unsigned char *tmp;
@@ -485,6 +488,7 @@ int func_BFC09598(int chan, int sector, unsigned char *buf)
 }
 
 /* write back the directory frames for which skip(attr[i]) is false */
+/* NON_MATCHING: register allocation / frame layout */
 int func_BFC09720(int chan, void *jb, int (*skip)(), long *attr)
 {
     unsigned char *buf;
@@ -547,6 +551,7 @@ void func_BFC0994C(void)
     func_BFC0884C();
 }
 
+/* NON_MATCHING: register numbering; three words longer here */
 int dev_card_open(struct FCB *f, char *name, int mode)
 {
     int blocks, used, prev, n, first;
@@ -818,6 +823,7 @@ int func_BFC0A43C(char *name, char *pat)
 }
 
 /* directory index of the first file from `start` matching name (deleted files if find mode) */
+/* NON_MATCHING: register allocation / frame layout */
 int func_BFC0A754(int chan, int start, char *name)
 {
     struct cardent *dir, *e;
@@ -897,6 +903,7 @@ struct DIRENTRY *dev_card_firstfile(struct FCB *f, char *pattern, struct DIRENTR
     return dev_card_nextfile(f, d);
 }
 
+/* NON_MATCHING: register allocation / frame layout */
 int dev_card_erase(struct FCB *f, char *name)
 {
     int n;
@@ -989,6 +996,7 @@ int dev_card_rename(struct FCB *f, char *old, struct FCB *f2, char *new)
     return 0;
 }
 
+/* NON_MATCHING: register allocation / frame layout */
 int dev_card_undelete(struct FCB *f, char *name)
 {
     int i;
@@ -1089,6 +1097,7 @@ int dev_card_format(struct FCB *f)
 }
 
 /* format: header frame "MC", 15 free directory frames, empty broken-sector list */
+/* NON_MATCHING: register allocation / frame layout */
 int func_BFC0B170(int chan)
 {
     unsigned char *buf;
@@ -1201,6 +1210,7 @@ void func_BFC0B5F4(void)
     }
 
 /* card event: sector transfer finished; advances the async operation of the port */
+/* NON_MATCHING: structure mostly right; register allocation and a frame 8 bytes larger; three words shorter */
 void func_BFC0B648(void)
 {
     int next;

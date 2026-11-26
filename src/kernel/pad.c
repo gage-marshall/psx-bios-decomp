@@ -147,6 +147,7 @@ void func_0000445C(volatile int n)
     t = 0
 
 /* poll the pad on port: returns 0, or 0xFFFF if nothing answered */
+/* NON_MATCHING: frame 120 bytes vs 104 (two addiu $sp); slot offsets match */
 int func_00004498(int port)
 {
     register char **outp;

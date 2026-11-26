@@ -53,6 +53,7 @@ int func_BFC01B80(unsigned long size)
  */
 #define WORDALIGN(n) ((n)++, (n)++, (n)++, (n) &= ~3)
 
+/* NON_MATCHING: the ROM loads ptr[-1] twice and hoists only -2; we CSE the load and hoist -4 too */
 void *func_BFC01C8C(void *ptr, unsigned long size)
 {
     unsigned long *hdr, *p;
@@ -113,6 +114,7 @@ void InitHeap(unsigned long *head, unsigned long size)
     D_A000900C = 0;
 }
 
+/* NON_MATCHING: register numbering only (h&1 / size|1 temps in $2/$3 in the ROM) */
 void *malloc(unsigned long size)
 {
     int tries = 2;

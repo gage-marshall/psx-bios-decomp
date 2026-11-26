@@ -23,6 +23,7 @@ void func_BFC04260(char *who);
 int gpu_sync(void);
 void gpu_abort_dma(void);
 
+/* NON_MATCHING: the ROM copies the count into $3 before the loop test; one word shorter here */
 void GPU_dw(int x, int y, unsigned long w, unsigned long h, unsigned long *src)
 {
     unsigned long n;

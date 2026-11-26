@@ -12,7 +12,7 @@ def norm(x):
 files = sys.argv[1:] or glob.glob('wip/*/*.c')
 for f in sorted(files):
     asm = re.search(r'asm/[a-z]+/text_[0-9a-f]+\.s', open(f).read()).group(0)
-    flags = "-O2 -G 0 -Wo,-do_opt_saved_regs" + ("" if f.endswith('cdrom.c') else " -signed")
+    flags = os.environ.get("SHAPE_FLAGS") or ("-O2 -G 0 -Wo,-do_opt_saved_regs" + ("" if f.endswith("cdrom.c") else " -signed"))
     obj = 'build/check/shape_' + os.path.basename(f)[:-2] + '.o'
     if os.path.exists(obj): os.unlink(obj)
     if not check.compile_c(f, obj, flags): print(f, 'compile failed'); continue

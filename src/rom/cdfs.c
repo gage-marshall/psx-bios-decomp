@@ -144,6 +144,7 @@ void _96_init(void)
 }
 
 /* read the primary volume descriptor and the path table */
+/* NON_MATCHING: prologue store/load scheduling of the D_A0009D7x globals */
 int func_BFC07410(void)
 {
     unsigned char *p;
@@ -536,6 +537,7 @@ int dev_cd_chdir(struct FCB *fcb, char *path)
 }
 
 /* look up name (relative to the current directory); index into D_A00091F0 or -1 */
+/* NON_MATCHING: n = D_A0009E04 loads via $v0 + move instead of straight into $s1 */
 int func_BFC083CC(int start, char *name)
 {
     char *p;

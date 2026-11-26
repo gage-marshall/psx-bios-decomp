@@ -5,6 +5,7 @@
  */
 extern int func_BFC00DA0();
 
+/* NON_MATCHING: argument homing order (the ROM copies a1/a2 through $3/$8, a3 store in the jal delay slot) */
 void printf(fmt, a, b, c)
     char *fmt;
     long a, b, c;

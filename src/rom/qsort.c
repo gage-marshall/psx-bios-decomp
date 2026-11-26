@@ -14,6 +14,7 @@ extern char *memcpy(char *dst, char *src, int n);
 
 void func_BFC03104(int a, int b, int width);
 
+/* NON_MATCHING: hi and compar swap callee-saved registers ($21/$22) */
 void func_BFC02F20(int lo, int hi, int width, int (*compar)())
 {
     int i, j;

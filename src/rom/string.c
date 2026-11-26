@@ -176,6 +176,7 @@ char *strrchr(char *s, int c)
     return NULL;
 }
 
+/* NON_MATCHING: start/current char in $v0/$v1 swapped; one extra move (one word longer) */
 char *strpbrk(char *s, char *set)
 {
     char *start = s;

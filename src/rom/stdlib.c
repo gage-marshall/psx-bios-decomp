@@ -37,6 +37,7 @@ unsigned long todigit(int c)
     return d;
 }
 
+/* NON_MATCHING: compare operand order only */
 double strtod(char *s, char **endp)
 {
     double val, scale;
@@ -148,6 +149,7 @@ unsigned long strtoul(char *s, char **endp, int base)
     return val;
 }
 
+/* NON_MATCHING: s/d registers swapped; the ROM spills cutoff inside the loop; one word shorter */
 long strtol(char *s, char **endp, unsigned int base)
 {
     unsigned long val, d;
@@ -222,6 +224,7 @@ long labs(long n)
     return r;
 }
 
+/* NON_MATCHING: the ROM keeps a dead max = -1 in a callee-saved register; frame 8 bytes smaller */
 int atoi(char *s)
 {
     unsigned long val, d, base, max, cutoff;

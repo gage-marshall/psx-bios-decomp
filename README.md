@@ -46,8 +46,10 @@ Requirements:
 ## Rules
 
 - **No post-processing of compiler output.** Every byte of a C-built object must come
-  from the compiler itself. If a function can't match with the compiler we have, it stays
-  as `GLOBAL_ASM` with the C kept under `#ifdef NON_MATCHING` and a note on the gap.
+  from the compiler itself. The compiler has no inline asm, so a file builds either all from C
+  or all from asm. A file whose functions don't all match yet still lives in `src/` as C, with
+  each residual function marked `/* NON_MATCHING: <why> */` and listed in `nonmatching.yaml`;
+  the default build assembles its splat asm instead.
   Matching C must stay readable; source-level tricks are fine only if a human can still follow it.
 - **No ROM data in the repo.** `roms/` (any BIOS images), the splat output (`asm/`, `assets/`) and the
   generated linker files are ignored and rebuilt locally with `./configure.py --split`.
@@ -79,7 +81,18 @@ once every function in it matches.
    the file). Once the C file emits them itself, change their type to `.data`/`.rodata`.
    File-statics the C file defines go in `bss.yaml`. See `docs/matching.md`.
 
-Progress: `src/rom/bstring.c` (`bcopy`, `bzero`, `bcmp`) is linked as C.
+Progress: every ROM and kernel object that isn't hand-written assembly has C in `src/`. Files
+that match completely are built from C (the ROM is still byte-exact); the 13 that don't yet are
+listed in `nonmatching.yaml`.
+
+### Non-matching build
+
+    ./configure.py --non-matching && ninja -f build-nonmatching/build.ninja
+
+builds `build-nonmatching/scph5501.bin` with the "drop-in" non-matching files compiled from C:
+their functions keep their sizes and addresses (only register allocation and scheduling
+differ), so the rest of the ROM is unaffected. The SHA1 isn't checked. Files whose functions
+change size stay asm in this build until calls from asm become relocatable.
 
 Known limitation: calls *from* asm files are emitted as raw words (see `tools/asm2mips.py`), so
 the layout has to stay fixed while code is still asm. That's fine for matching, but not shiftable yet.
