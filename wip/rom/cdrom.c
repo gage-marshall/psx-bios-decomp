@@ -204,9 +204,10 @@ void EnqueueCdIntr(void)
     C_SysEnqIntRP(0, q);
 }
 
-void DequeueCdIntr(q)
-    struct INTRQ *q;
+void DequeueCdIntr(void)
 {
+    struct INTRQ *q;
+
     q = &D_A00091D0;
     C_SysDeqIntRP(0, q);
     q = &D_A00091E0;
