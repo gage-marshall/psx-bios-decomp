@@ -88,3 +88,56 @@
    pad.c        func_00005688                 306 off   34 opcode-diff blocks
    card.c       func_BFC0B648                 550 off   60 opcode-diff blocks
    doprnt.c     func_BFC00DA0                 682 off   32 opcode-diff blocks
+
+Notes 2026-11-26 (heap.c / kmem.c, same allocator twice):
+- malloc / alloc_kernel_memory (64 off): control flow and instruction count already match; every
+  diff is a register number. The ROM coalesces p = base + (h>>2) into one register (h $4, p $3,
+  next $2) so the short temps h&1 and size|1 reuse $2/$3; we keep an extra base+idx temp and
+  spill the temps to $9. 24 declaration orders, loop shapes, *++p / p[1]; p++ forms: no change.
+- func_BFC01C8C (83 off): (1) the first test written unsigned,
+  `((unsigned long *)ptr)[-1] == (unsigned long)-2`, hoists -2 like the ROM; (2) the ROM keeps
+  `p[1] = X; p[1] |= 1;` as store/load/or/store, which we forward; accessing the header word
+  through two pointer types (e.g. a struct field vs unsigned long) stops it. Probably the original
+  used a header struct. Not yet better overall.
+- Register-allocation differences also dominate strtol/strtoul/atoi (callee-saved order) — a
+  possible cross-function pattern to examine once more functions are in.
+
+Compiler-side patterns (cross-function evidence), 2026-11-26. A leftover counts as compiler-side
+only if its whole remaining diff is one of these and the pattern shows up in several functions:
+- P-div   divide-by-zero check placed after *all* hi/lo moves of the block, including a later
+          redundant div's mflo (doprnt 0x51C: `% base` then `/= base`). The BIOS as1 patch covers
+          the single-move case (7 sites); the deferred case is not reproduced.
+- P-const hoisted loop-invariant constants materialised in a different order: body constant
+          before loop bound (func_BFC0895C 0x0C, func_BFC089C0 0x138), UnDeliverEvent (16384
+          before 8192), doprnt case constants 42/68/50/45.
+- P-bgez  constants/addresses hoisted above the bgez of a signed-divide fix-up (chan / 16):
+          _card_info 0x10, card_write_test 0x18, _card_load 0x10, and the heap grow function
+          (func_BFC01B80 and its kmem twin func_00001030: n+4, -2, n|1 and the return 0 all
+          sit above the (int)n / 4 fix-up in the ROM; every statement order tried leaves them below).
+- P-fold  constant-valued tests left unfolded / dead copies kept (the "second rule"): gpu_sync,
+          DequeueCdIntr, func_BFC0D34C (li $16,1000 dead, then li 999 + blez).
+- P-sched prologue store hoisted above `sw $ra` with a second lui (_bu_init, func_BFC088A0);
+          delay-slot choice (init_timer); hoisting in gpu_send_dma.
+- P-regs  register numbering/assignment differs with identical shape: qsort (hi/compar $21/$22),
+          strpbrk ($v0/$v1), strtol, malloc + alloc_kernel_memory, func_000031E8, GPU_dw,
+          func_BFC07410, func_BFC0CD80, func_BFC00944, func_BFC00B7C. (Under investigation:
+          uoptreg1/2 branch-flip scan.) Many are partly source: the in-place idiom
+          (`val *= base; val += d;`) fixed strtoul and func_BFC07700.
+- P-slt   for (n = x; n < y; n++) exit test kept as slt+bnez in the ROM, bne in ours (doprnt,
+          5 loops; single function so far).
+- P-cmp   two-register compare operands in the other order (`beq $4,$x` vs ours `beq $x,$4`);
+          source order is normalised by uopt, so swapping operands in C does nothing:
+          func_00005688 (0x338, 0x3B0, 0x468: c != X with c loaded earlier), strtod (0x60, 0xE8),
+          func_BFC00B7C (0x88, 0xC4, 0xF8, 0x12C, 0x1DC, 0x1F4). Matched functions show both
+          orders, so it follows some internal ordering, not the C text.
+- P-frame same frame size, different placement of locals vs spill/save slots that no
+          declaration order or dead local reproduces (dead locals only grow the frame):
+          func_BFC0D11C (ROM d1/d2/d3 at 52/48/40 with 12 free bytes above, ours 64/60/56;
+          baud spill 36 vs 32), CdReadSector (msf 0x50 vs 0x54), dev_card_rename (chan/attr 4
+          low), func_00004498 (t/n slots), func_BFC0CD80 (save area 8 bytes higher).
+- P-frame8 ours 8 bytes larger with every used slot at the same offset (unused space at the top
+          of ours, below the incoming-argument homes): dev_card_read, dev_card_write,
+          func_BFC09598, func_BFC0B170, func_BFC0B394 (card.c), func_BFC04678, func_BFC0472C
+          (cdrom.c). Removing/merging locals doesn't shrink it (tested on dev_card_read and
+          func_BFC04678); it travels with a parameter-register choice difference (n in $a2 in the
+          ROM, $a1 in ours, func_BFC04678).

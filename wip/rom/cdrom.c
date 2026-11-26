@@ -156,17 +156,18 @@ int func_BFC04610(int n)
 int func_BFC04678(int n)
 {
     long *p, *q;
-    int size;
+    int cnt;
 
     printf(D_BFC0DF20, n);
-    size = n * 28;
-    if ((p = B_alloc_kernel_memory(size)) == NULL)
+    cnt = n;
+    n *= 28;
+    if ((p = B_alloc_kernel_memory(n)) == NULL)
         return 0;
-    D_A0000124 = size;
+    D_A0000124 = n;
     D_A0000120 = p;
-    for (q = p; q < (long *)((char *)p + n * 28); q = (long *)((char *)q + 28))
+    for (q = p; q < (long *)((char *)p + cnt * 28); q = (long *)((char *)q + 28))
         q[1] = 0;
-    return size;
+    return n;
 }
 
 /* PCB and TCB tables */
