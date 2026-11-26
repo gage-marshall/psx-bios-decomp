@@ -61,6 +61,21 @@ extern long D_A0009F20, D_A0009F24;
 extern long D_A0009F90;
 
 void func_BFC0C354(void);
+int func_BFC0A754(int chan, int start, char *name);
+int func_BFC098A8(int chan, long *attr);
+extern void C_set_card_find_mode(int mode);
+extern char *strncpy(char *dst, char *src, int n);
+
+struct FCB {
+    unsigned long status;
+    long unit;
+    char *taddr;
+    unsigned long tlen, pos, flags, errno;
+    void *dcb;
+    unsigned long size, lba, fileid;
+};
+int _card_info(int chan);
+extern void longjmp(void *jb, int v);
 int func_BFC09540(int port, int sector);
 int func_BFC09144(void);
 int func_BFC09720(int chan, void *jb, int (*skip)(), long *arg);
@@ -225,15 +240,15 @@ int func_BFC08FFC(int port, int n)
 /* wait for card event 0 (done: 1) or 1..4 (error: 0) */
 int func_BFC09144(void)
 {
-    long *p;
+    int i;
 
     for (;;) {
         if (D_A000B9D0[0] == 1) {
             func_BFC0884C();
             return 1;
         }
-        for (p = &D_A000B9D0[1]; p != &D_A000B9D0[5]; p++) {
-            if (*p == 1) {
+        for (i = 1; i < 5; i++) {
+            if (D_A000B9D0[i] == 1) {
                 func_BFC0884C();
                 return 0;
             }
@@ -276,11 +291,67 @@ int func_BFC09540(int port, int sector)
     long *p;
     int i;
 
+    sector = (short)sector;
     p = D_A000B9E8[port];
     for (i = 0; i < 20; i++, p++)
         if (sector == *p)
             return i + 0x24;
     return -1;
+}
+
+/* allocate a replacement for broken sector `sector`, write buf there, record it */
+int func_BFC09598(int chan, int sector, unsigned char *buf)
+{
+    long *list, *slot;
+    unsigned char *tmp;
+    int port, i;
+
+    i = 0;
+    port = chan / 16;
+    list = D_A000B9E8[port];
+    for (;;) {
+        while (list[i] != -1 && ++i != 20)
+            ;
+        if (i >= 20)
+            return 0;
+        slot = &list[i];
+        *slot = -2;
+        if (B__card_write(chan, i + 0x24, buf) == 1 && func_BFC09144() != 0)
+            break;
+        i = 0;
+    }
+    *slot = sector;
+    tmp = D_A000BE48[port];
+    bzero(tmp, 128);
+    memcpy(tmp, slot, 4);
+    func_BFC087C4(tmp);
+    if (B__card_write(chan, i + 0x10, tmp) != 1)
+        return 0;
+    return func_BFC09144();
+}
+
+/* write back the directory frames for which skip(attr[i]) is false */
+int func_BFC09720(int chan, void *jb, int (*skip)(), long *attr)
+{
+    unsigned char *buf;
+    int port, i;
+
+    for (i = 0; i != 15; ) {
+        if (skip != NULL && (*skip)(attr[i]) != 0) {
+            i++;
+            continue;
+        }
+        port = chan / 16;
+        buf = D_A000BE48[port];
+        memcpy(buf, &D_A000BA88[port][i], 0x20);
+        func_BFC087C4(buf);
+        i++;
+        if (B__card_write(chan, i, buf) != 1 || func_BFC09144() == 0)
+            longjmp(jb, 1);
+    }
+    if (_card_info(chan) != 1 || func_BFC09144() == 0)
+        longjmp(jb, 1);
+    return 1;
 }
 
 int func_BFC09890(int attr)
@@ -320,6 +391,104 @@ int _bu_init(void)
 void func_BFC0994C(void)
 {
     func_BFC0884C();
+}
+
+int dev_card_open(struct FCB *f, char *name, int mode)
+{
+    long attr[15];
+    struct cardent *dir, *e;
+    int port, n, nfree, blocks, i, used, first, prev;
+
+    port = f->unit / 16;
+    f->errno = 16;
+    if ((&D_A0009F20)[port] != 0)
+        return 1;
+    func_BFC0884C();
+    if ((mode & 0x8000) != 0x8000 && func_BFC089C0(f->unit) == 0)
+        return 1;
+    if ((mode & 0x200) == 0x200) {          /* create */
+        C_set_card_find_mode(0);
+        if ((n = func_BFC0A754(f->unit, 0, name)) != -1) {
+            f->errno = 17;
+            return 1;
+        }
+        dir = D_A000BA88[port];
+        nfree = 0;
+        for (i = 0, e = dir; i < 15; i++, e++) {
+            attr[i] = 0;
+            if ((e->attr & 0xF0) == 0xA0)
+                nfree++;
+        }
+        f->size = ((mode >> 16) & 0xFFFF) << 13;
+        if ((nfree << 13) < f->size) {
+            f->errno = 28;
+            return 1;
+        }
+        blocks = f->size >> 13;
+        if (f->size & 0x1FFF)
+            blocks++;
+        used = 0;
+        for (i = 0, e = dir; i != 15; e++) {
+            if ((e->attr & 0xF0) == 0xA0) {
+                if (used == 0) {
+                    e->attr = 0x51;
+                    prev = i;
+                    e->size = f->size;
+                    first = i;
+                    strncpy(e->name, name, 20);
+                    n = i;
+                    attr[i] = 0x51;
+                } else {
+                    dir[prev].next = i;
+                    prev = i;
+                    e->attr = 0x52;
+                    if (attr[i] != 0x51)
+                        attr[i] = 0x52;
+                }
+                used++;
+                i++;
+                if (used >= blocks) {
+                    e->next = 0xFFFF;
+                    if (used >= 2)
+                        e->attr = 0x53;
+                    if (func_BFC098A8(f->unit, attr) != 0) {
+                        do {                /* sic: reads back the 0xFFFF it just wrote */
+                            e = &dir[first];
+                            e->next = 0xFFFF;
+                            first = e->next;
+                            e->attr = 0xA0;
+                            e->size = 0;
+                        } while (first != 0);
+                        f->errno = 16;
+                        return 1;
+                    }
+                    break;
+                }
+            } else {
+                i++;
+            }
+        }
+    } else {
+        C_set_card_find_mode(0);
+        if ((n = func_BFC0A754(f->unit, 0, name)) == -1) {
+            f->errno = 2;
+            return 1;
+        }
+        dir = D_A000BA88[port];
+    }
+    f->lba = n;
+    f->pos = 0;
+    f->errno = 0;
+    f->size = dir[n].size;
+    return 0;
+}
+
+int dev_card_close(struct FCB *f)
+{
+    if ((&D_A0009F20)[f->unit / 16] != 0)
+        return 1;
+    func_BFC0884C();
+    return 0;
 }
 
 int card_write_test(int chan)
