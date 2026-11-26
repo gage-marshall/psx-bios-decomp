@@ -26,6 +26,11 @@ struct INTRQ {
     int pad;
 };
 
+struct TCBS {
+    long status;
+    long pad[47];
+};
+
 extern int printf();
 extern void bzero(void *p, int n);
 extern void *B_alloc_kernel_memory(int size);
@@ -167,25 +172,28 @@ int func_BFC04678(int n)
 /* PCB and TCB tables */
 int func_BFC0472C(int npcb, int ntcb)
 {
-    long *pcb, *tcb, *q;
-    int pcbsize, tcbsize;
+    long *pcb, *q;
+    struct TCBS *tcb, *t;
+    int cpcb, ctcb;
 
     printf(D_BFC0DF40, ntcb);
-    D_A000010C = pcbsize = npcb * 4;
-    D_A0000114 = tcbsize = ntcb * 0xC0;
-    if ((pcb = B_alloc_kernel_memory(pcbsize)) == NULL)
+    cpcb = npcb;
+    D_A000010C = npcb *= 4;
+    ctcb = ntcb;
+    D_A0000114 = ntcb *= sizeof(struct TCBS);
+    if ((pcb = B_alloc_kernel_memory(npcb)) == NULL)
         return 0;
-    if ((tcb = B_alloc_kernel_memory(tcbsize)) == NULL)
+    if ((tcb = B_alloc_kernel_memory(ntcb)) == NULL)
         return 0;
-    for (q = pcb; q < pcb + npcb; q++)
+    for (q = pcb; q < pcb + cpcb; q++)
         *q = 0;
-    for (q = tcb; q < tcb + ntcb * 0x30; q += 0x30)
-        *q = 0x1000;
-    *tcb = 0x4000;
+    for (t = tcb; t < tcb + ctcb; t++)
+        t->status = 0x1000;
+    tcb->status = 0x4000;
     *pcb = (long)tcb;
     D_A0000108 = pcb;
     D_A0000110 = tcb;
-    return pcbsize + tcbsize;
+    return npcb + ntcb;
 }
 
 void EnqueueCdIntr(void)
@@ -879,31 +887,41 @@ void func_BFC06288(void)
 
 void func_BFC062CC(void)
 {
-    unsigned char c, st;
+    unsigned c, st;
+    unsigned char first, last;
 
+    /* BCD to binary; the ROM compiler promotes unsigned char to unsigned (srl, divu) */
     c = *CD_REG1;
-    D_A00091B6 = BCD2BIN(c);
+    first = c >> 4;
+    first *= 10;
+    first += c & 0xF;
+    D_A00091B6 = first;
     c = *CD_REG1;
-    D_A00091B7 = BCD2BIN(c);
+    last = c >> 4;
+    last *= 10;
+    last += c & 0xF;
+    D_A00091B7 = last;
     if (((st = *CD_INDEX) & 0x10) != 0x10) {
-        D_A00091B8 = D_A00091B6;
+        D_A00091B8 = first;
         func_BFC0661C();
         return;
     }
     *CD_INDEX = 0;
-    *CD_REG2 = BIN2BCD(D_A00091B6);
+    *CD_REG2 = BIN2BCD(first);
     D_A0009154 = 0x14;
     *CD_REG1 = 0x14;
-    D_A00091B8 = D_A00091B6 + 1;
+    D_A00091B8 = first + 1;
 }
 
 void func_BFC063CC(void)
 {
     unsigned char st;
+    unsigned cur;
 
-    D_A00091A4[D_A00091B8 * 3 - 3] = *CD_REG1;
-    D_A00091A4[D_A00091B8 * 3 - 2] = *CD_REG1;
-    if (D_A00091B7 < D_A00091B8) {
+    cur = D_A00091B8;
+    D_A00091A4[cur * 3 - 3] = *CD_REG1;
+    D_A00091A4[cur * 3 - 2] = *CD_REG1;
+    if (D_A00091B7 < cur) {
         D_A0009154 = 0xFFFF;
         B_DeliverEvent(HwCdRom, EvSpCOMP);
         return;
@@ -913,10 +931,10 @@ void func_BFC063CC(void)
         return;
     }
     *CD_INDEX = 0;
-    *CD_REG2 = BIN2BCD(D_A00091B8);
+    *CD_REG2 = BIN2BCD(cur);
     D_A0009154 = 0x14;
     *CD_REG1 = 0x14;
-    D_A00091B8++;
+    D_A00091B8 = cur + 1;
 }
 
 void func_BFC064D8(void)
