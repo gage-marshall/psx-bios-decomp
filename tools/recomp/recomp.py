@@ -146,6 +146,7 @@ def analyse(p):
 class Emitter:
     def __init__(self, p, ops, resume, fn_of):
         self.p, self.ops, self.resume, self.fn_of = p, ops, resume, fn_of
+        self.data_words = 0
 
     @staticmethod
     def R(n):
@@ -259,7 +260,10 @@ class Emitter:
             return f"fcc = {rel};"
         if op in fp:
             return fp[op]
-        raise SystemExit(f"unhandled instruction {op} ({w:08x}) at {a:#x}")
+        # Not a MIPS I instruction the tools can execute: data in .text (NEWS-OS libc keeps
+        # tables there). Trap if control ever really gets here.
+        self.data_words += 1
+        return f"do_break(0xDA7A, {a:#x}u);"
 
     def cond(self, a):
         w, op = self.p.code[a], self.ops[a]
@@ -381,7 +385,7 @@ def generate(p, outdir, chunks):
         f.write(f"const uint32_t guest_entry = 0x{p.entry:08x}u;\n")
         f.write(f"const uint32_t guest_image_end = 0x{p.image_end:08x}u;\n")
         f.write(f"const char guest_name[] = \"{p.guest_path}\";\n")
-    return len(funcs), len(resume)
+    return len(funcs), len(resume), em.data_words
 
 
 def main():
@@ -392,8 +396,9 @@ def main():
     ap.add_argument("--chunks", type=int, default=8)
     a = ap.parse_args()
     p = Program(os.path.abspath(a.root), a.guest_path)
-    nf, nr = generate(p, a.outdir, a.chunks)
-    print(f"{a.guest_path}: {len(p.code)} instructions, {nf} functions, {nr} resume points -> {a.outdir}")
+    nf, nr, dw = generate(p, a.outdir, a.chunks)
+    print(f"{a.guest_path}: {len(p.code)} instructions, {nf} functions, {nr} resume points"
+          + (f", {dw} data words in .text" if dw else "") + f" -> {a.outdir}")
 
 
 if __name__ == "__main__":
