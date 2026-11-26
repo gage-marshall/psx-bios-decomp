@@ -225,7 +225,7 @@ int func_BFC089C0(int chan)
 }
 
 /* mount: read and check the header, directory and broken-sector list of a card */
-/* NON_MATCHING: the ROM keeps chan in its stack home (6 saved registers); one word longer here */
+/* NON_MATCHING: stack slot assignment only (a call-spanning spill at sp+72 in the ROM, sp+64 here) */
 int func_BFC08B3C(int chan)
 {
     struct cardent *dir;
@@ -256,14 +256,14 @@ int func_BFC08B3C(int chan)
             goto clear;
         if (func_BFC08720(D_A000BE48[port]) == 0)
             goto clear;
-        memcpy(&dir[i], D_A000BE48[port], 0x20);
+        memcpy(&D_A000BA88[port][i], D_A000BE48[port], 0x20);
     }
     for (i = 0; i != 15; i++) {
         refs[i] = 0;
         if (func_BFC08FFC(port, i) == 1)
             refs[i] = 0x52;
     }
-    for (i = 0; i < 15; i++)
+    for (i = 0; i < 15; i++)    /* BIOS quirk: clears what the loop above just set */
         refs[i] = 0;
     for (i = 0; i < 15; i++) {
         if (dir[i].attr == 0x51 || dir[i].attr == 0xA1) {
@@ -282,15 +282,14 @@ int func_BFC08B3C(int chan)
             dir[i].next = 0xFFFF;
         }
     }
-    for (i = 0; ; ) {
+    for (i = 0; i != 20; i++) {
         if (B__card_read(chan, i + 0x10, D_A000BE48[port]) != 1 || func_BFC09144() == 0)
             goto clear;
         if (func_BFC08720(D_A000BE48[port]) == 0)
             goto clear;
         memcpy(&D_A000B9E8[port][i], D_A000BE48[port], 4);
-        if (++i == 20)
-            return 1;
     }
+    return 1;
 clear:
     for (i = 0; i != 15; i++)
         bzero(&dir[i], 0x20);
@@ -458,19 +457,21 @@ int func_BFC09540(int port, int sector)
 }
 
 /* allocate a replacement for broken sector `sector`, write buf there, record it */
-/* NON_MATCHING: one move (buf to $s6) scheduled earlier in the prologue in the ROM */
+/* NON_MATCHING: stack slot assignment only (the port spill at sp+76 in the ROM, sp+72 here) */
 int func_BFC09598(int chan, int sector, unsigned char *buf)
 {
     unsigned char *tmp;
     int i;
+    int port;
 
+    port = chan / 16;
     for (;;) {
         for (i = 0; i < 20; i++)
             if (D_A000B9E8[chan / 16][i] == -1)
                 break;
         if (i >= 20)
             return 0;
-        D_A000B9E8[chan / 16][i] = -2;
+        D_A000B9E8[port][i] = -2;
         if (B__card_write(chan, i + 0x24, buf) == 1 && func_BFC09144() != 0)
             break;
     }
