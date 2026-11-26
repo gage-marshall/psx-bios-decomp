@@ -19,9 +19,8 @@ typedef unsigned int u32;
 #define FRAME_GAP char frame_gap_[8]
 
 /*
- * Non-decompiled functions inside a C file are spliced in by asm-processor:
- *     #pragma GLOBAL_ASM("asm/nonmatchings/rom/boot/func_BFC01A90.s")
- * (IDO's preprocessor can't emit #pragma from a macro, so write it out.)
+ * MIPS 2.10 has no inline asm, so asm-processor's GLOBAL_ASM can't be used: a C file goes
+ * into the build only once every function in it matches (unfinished files live in wip/).
  */
 
 #endif
