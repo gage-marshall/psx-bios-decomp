@@ -110,7 +110,11 @@ def main():
                          "irix4cc: the original binaries in the reference emulator")
     ap.add_argument("--builddir", default=None, help="default: build (build-nonmatching with --non-matching)")
     ap.add_argument("--non-matching", action="store_true",
-                    help="build the drop-in files listed in nonmatching.yaml from their C (not byte-exact)")
+                    help="compile the NON_MATCHING functions' C drafts instead of splicing in the ROM's code "
+                         "(not byte-exact; for testing the C, e.g. tools/bootcheck.py)")
+    ap.add_argument("--drafts", help="with --non-matching: compile the drafts only in these pieces, or only "
+                    "these functions (comma-separated: shell/libgpu/sys or shell/libgpu/sys:_addque); the rest "
+                    "keep the ROM's code")
     ap.add_argument("--nm-files", default="",
                     help="with --non-matching: comma-separated C files to build from C even if not drop-in "
                          "(for tools/difftest.py; calls from asm into them break)")
@@ -119,7 +123,7 @@ def main():
     nm_cfg = yaml.safe_load(open(os.path.join(ROOT, "nonmatching.yaml"))) or {}
     if a.non_matching:
         forced = set(filter(None, a.nm_files.split(",")))
-        NM_RENAME.update({v["asm"]: c for c, v in nm_cfg.get("files", {}).items() if v.get("dropin") or c in forced})
+        NM_RENAME.update({v["asm"]: c for c, v in (nm_cfg.get("files") or {}).items() if v.get("dropin") or c in forced})
     env = f"env IRIX4_ROOT={os.path.join(ROOT, ROOTDIR)} IRIX4_TIME=0"
     if a.toolchain == "native":
         # IRIX4_NATIVE makes the 2.10 driver exec the stages in MIXDIR (4.0.1's ugen included)
@@ -228,7 +232,7 @@ def main():
         vram = seg["vram"]
         objs, syms, c_syms = [], [], {}
         bss = bss_cfg.get(seg["name"])
-        if a.non_matching and nm_cfg.get("bss", {}).get(seg["name"]):
+        if a.non_matching and (nm_cfg.get("bss") or {}).get(seg["name"]):
             extra = [o for o in nm_cfg["bss"][seg["name"]] if o[2] in NM_RENAME.values()]
             bss = dict(bss, owners=sorted(bss.get("owners", []) + extra))
         holders = {}  # owner C file name -> placeholder object to put before it (None key = trailing)
@@ -282,11 +286,17 @@ def main():
                 extra = file_cflags.get(name, '') or ("-unsigned" if a.toolchain == "news" else "")
                 lo, hi = vram + sub_start - start, vram + sub_end - start
                 ctext = open(os.path.join(ROOT, f"src/{name}.c")).read()
-                if splicecc.marked(ctext) or splicecc.hand_written(ctext):
+                # (--non-matching: compile the C drafts of the NON_MATCHING functions instead,
+                # to test them; hand-written asm functions are always the ROM's)
+                want = a.drafts.split(",") if a.drafts else []
+                drafts = a.non_matching and (not a.drafts or name in want)
+                funcs = ",".join(d.split(":")[1] for d in want if d.startswith(name + ":"))
+                if splicecc.hand_written(ctext) or (splicecc.marked(ctext) and not drafts):
                     ro = rodata_of.get(name)
                     ro = f"--rodata {ro[0]:#x}:{ro[1]:#x}:{ro[2]:#x}" if ro else ""
                     w(f"build {obj}: scc src/{name}.c | {tool_dep} cflags.yaml tools/splicecc.py symbol_addrs.txt\n"
-                      f"  extra = {extra}\n  base = {lo:#x}:{sub_start:#x}\n  end = {hi:#x}\n  rodata = {ro}\n")
+                      f"  extra = {extra}\n  base = {lo:#x}:{sub_start:#x}\n  end = {hi:#x}\n"
+                      f"  rodata = {ro}{' --drafts ' + funcs if funcs and a.non_matching else ''}\n")
                 else:
                     w(f"build {obj}: mcc src/{name}.c | {tool_dep} cflags.yaml\n  extra = {extra}\n")
                 c_syms.update({k: v for k, v in symaddrs.items() if lo <= v < hi})

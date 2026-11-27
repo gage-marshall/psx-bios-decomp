@@ -425,7 +425,6 @@ void SetDrawEnv(dr, env)
     len++;
     *p++ = 0xE6000000;
     len++;
-    len++;
     if (env->isbg) {
         r.x = env->clip.x;
         r.y = env->clip.y;
@@ -448,10 +447,9 @@ void SetDrawEnv(dr, env)
             *p++ = *(unsigned long *)&r.x;
             len++;
             *p++ = *(unsigned long *)&r.w;
+            len++;
             r.x += env->ofs[0];
-            len++;
             r.y += env->ofs[1];
-            len++;
         }
     }
     setlen(dr, len - 1);

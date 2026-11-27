@@ -25,6 +25,7 @@ symbol_addrs.txt) and runs to the next function of the file, or to --end for the
 The words carry their absolute addresses (the file is linked at its original place).
 """
 import argparse
+import glob
 import os
 import re
 import subprocess
@@ -83,10 +84,68 @@ def hand_written(src_text):
     return out
 
 
-def rom_block(name, rom, base_vram, base_rom, lo, hi, glob):
+def function_addresses():
+    """address -> name of every function: symbol_addrs.txt (type:func), plus the labels of the
+    hand-written assembly (the splat listings under asm/: e.g. the shell's own libapi call
+    stubs, whose names - printf, strcmp, ... - symbol_addrs.txt gives the ROM's addresses)."""
+    out = {}
+    for line in open(os.path.join(ROOT, "symbol_addrs.txt")):
+        m = re.match(r"\s*([A-Za-z_]\w*)\s*=\s*(0x[0-9A-Fa-f]+)\s*;.*type:func", line)
+        if m:
+            out.setdefault(int(m.group(2), 16), m.group(1))
+    lab = re.compile(r"^glabel (\w+)\n(?:[^\n]*\n)*?\s*/\*\s*[0-9A-Fa-f]+\s+([0-9A-Fa-f]{8})\s", re.M)
+    for f in glob.glob(os.path.join(ROOT, "asm/**/*.s"), recursive=True):
+        if "/data/" in f:
+            continue
+        for m in lab.finditer(open(f, errors="replace").read()):
+            out[int(m.group(2), 16)] = m.group(1)
+    return out
+
+
+def rom_block(name, rom, base_vram, base_rom, lo, hi, glob, labels=(), fmap=None):
+    """The ROM's words for one function, made relocatable where the ROM's code depends on its
+    own position or on other functions' addresses, so it still works when the code around it
+    moves (a draft of another size, a --non-matching build): `jal`/`j` to known functions by
+    name, jumps to its own code and its jump-table targets (`labels`) through local labels
+    L<addr>, and an adjacent lui/addiu pair that loads a function's address as `la`. Branches
+    are PC-relative and data addresses are fixed, so the rest stays as .words. Assembled
+    `.set noreorder`, so nothing moves."""
+    fmap = fmap or {}
     data = rom[base_rom + lo - base_vram:base_rom + hi - base_vram]
-    body = "".join(f"\t.word\t0x{int.from_bytes(data[k:k + 4], 'little'):08X}\n" for k in range(0, len(data), 4))
-    return (f"\t.globl\t{name}\n" if glob else "") + f"\t.ent\t{name} 2\n{name}:\n\t.frame\t$sp, 0, $31\n{body}\t.end\t{name}\n"
+    words = [int.from_bytes(data[k:k + 4], "little") for k in range(0, len(data), 4)]
+    labels = {t for t in labels if lo <= t < hi}
+    for k, w in enumerate(words):
+        if w >> 26 == 2:
+            t = ((lo + 4 * k) & 0xF0000000) | ((w & 0x3FFFFFF) << 2)
+            if lo <= t < hi:
+                labels.add(t)
+    body, k = [], 0
+    while k < len(words):
+        a, w = lo + 4 * k, words[k]
+        if a in labels:
+            body.append(f"L{a:08X}:")
+        op = w >> 26
+        t = (a & 0xF0000000) | ((w & 0x3FFFFFF) << 2)
+        if op == 3 and t in fmap:
+            body.append(f"\tjal\t{fmap[t]}")
+        elif op == 2 and lo <= t < hi:
+            body.append(f"\tj\tL{t:08X}")
+        elif op == 2 and t in fmap:
+            body.append(f"\tj\t{fmap[t]}")
+        elif (op == 0x0F and (w >> 21) & 31 == 0 and k + 1 < len(words) and lo + 4 * (k + 1) not in labels
+              and words[k + 1] >> 26 == 9 and (words[k + 1] >> 21) & 31 == (w >> 16) & 31
+              and (words[k + 1] >> 16) & 31 == (w >> 16) & 31):
+            v = ((w & 0xFFFF) << 16) + ((words[k + 1] & 0xFFFF) ^ 0x8000) - 0x8000
+            if v & 0xFFFFFFFF in fmap:
+                body.append(f"\tla\t${(w >> 16) & 31}, {fmap[v & 0xFFFFFFFF]}")
+                k += 2
+                continue
+            body.append(f"\t.word\t0x{w:08X}")
+        else:
+            body.append(f"\t.word\t0x{w:08X}")
+        k += 1
+    return ((f"\t.globl\t{name}\n" if glob else "") + f"\t.set\tnoreorder\n\t.ent\t{name} 2\n{name}:\n"
+            f"\t.frame\t$sp, 0, $31\n" + "\n".join(body) + f"\n\t.end\t{name}\n\t.set\treorder\n")
 
 
 def jump_tables(rom, rodata, lo, hi):
@@ -136,6 +195,7 @@ def pad_rdata(s, rom, rodata):
 
 def splice(s, rom, base_vram, base_rom, end_vram, funcs, hand=(), rodata=None):
     syms = addresses()
+    fmap = function_addresses()
     names = re.findall(r"(?m)^\t\.ent\t(\w+) \d+$", s) + [h for h, _ in hand]
     order = sorted(names, key=lambda n: addr(n, syms))
     extent = {}
@@ -151,16 +211,18 @@ def splice(s, rom, base_vram, base_rom, end_vram, funcs, hand=(), rodata=None):
         m = re.search(rf"(?m)^\t\.ent\t{re.escape(f)} \d+\n.*?^\t\.end\t{re.escape(f)}\n", s, re.S)
         if not m:
             sys.exit(f"splicecc: {f}: no .ent/.end block in the compiler output")
-        block = rom_block(f, rom, base_vram, base_rom, *extent[f], False)
+        tables = jump_tables(rom, rodata, *extent[f])
+        block = rom_block(f, rom, base_vram, base_rom, *extent[f], False,
+                          {w for t in tables for w in t}, fmap)
         # the draft's own jump tables went away with it (the compiler emits them inside the
         # function's block); put the ROM's tables for this function in their place
-        for t in jump_tables(rom, rodata, *extent[f]):
-            block += "\t.rdata\n\t.align\t2\n" + "".join(f"\t.word\t0x{w:08X}\n" for w in t) + "\t.text\n"
+        for t in tables:
+            block += "\t.rdata\n\t.align\t2\n" + "".join(f"\t.word\tL{w:08X}\n" for w in t) + "\t.text\n"
         s = s[:m.start()] + block + s[m.end():]
     if rodata:
         s = pad_rdata(s, rom, rodata)
     for h, nxt in hand:
-        block = "\t.text\n\t.align\t2\n" + rom_block(h, rom, base_vram, base_rom, *extent[h], True)
+        block = "\t.text\n\t.align\t2\n" + rom_block(h, rom, base_vram, base_rom, *extent[h], True, (), fmap)
         if nxt is None:
             s = s + block
             continue
@@ -178,6 +240,8 @@ def main():
     ap.add_argument("--base", required=True, help="VRAM:ROMOFFSET of the file's first byte")
     ap.add_argument("--end", required=True, help="VRAM just past the file's code")
     ap.add_argument("--rodata", help="VRAM:ROMOFFSET:ENDVRAM of the file's rodata (its jump tables)")
+    ap.add_argument("--drafts", default="", help="NON_MATCHING functions to compile from their C draft "
+                    "anyway (comma-separated; for testing a draft in an otherwise exact build)")
     ap.add_argument("-o", dest="out", required=True)
     a, rest = ap.parse_known_args()
     src = os.path.abspath(rest[-1])
@@ -186,6 +250,7 @@ def main():
     bv, br = (int(x, 0) for x in a.base.split(":"))
     text = open(src).read()
     funcs, hand = marked(text), hand_written(text)
+    funcs = [f for f in funcs if f not in a.drafts.split(",")]
     os.makedirs(os.path.join(ROOT, "build/tmp"), exist_ok=True)
     with tempfile.TemporaryDirectory(dir=os.path.join(ROOT, "build/tmp")) as tmp:
         base = os.path.splitext(os.path.basename(src))[0]
