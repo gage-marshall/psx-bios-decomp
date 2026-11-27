@@ -468,6 +468,12 @@ it to a fresh agent with minimal context; record what it finds here.
   block reuse the registers. Where the boundary goes matters: copy the ROM's register-sharing
   groups. Found: font renderer func_80042510 (bold branch as two `BOLD_BYTE` macro uses: +40 -> 0).
 
+### Stores in index order; a short counter local forces a re-extension
+- `col[0] = ..; col[1] = ..; col[2] = ..;` in index order gives the ROM's `li` register order;
+  reversed source order flips the temps (func_80030D20).
+- A global counter copied into a `short` local, incremented and compared, gets an extra
+  sign-extended copy (+2 instructions): `g++` and compare the global directly (func_800411F4).
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list

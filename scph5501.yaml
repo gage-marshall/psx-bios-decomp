@@ -203,7 +203,7 @@ segments:
     bss_size: 0
     subsegments:
       - [0x18000, c, shell/text_18000]
-      - [0x18900, asm, shell/text_18900]
+      - [0x18900, c, shell/text_18900]
       - [0x193D0, c, shell/text_193d0]
       - [0x19640, asm, shell/text_19640]
       - [0x21510, asm, shell/text_21510]

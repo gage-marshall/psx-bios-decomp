@@ -121,13 +121,11 @@ typedef struct {
     char poly[0x2C0];   /* background POLY_F4 and sprite */
 } BUF;
 
-/* NON_MATCHING: 308/373; ROM frame is 0x60 (the two colour triples sit at sp54/sp58 right above the three saved pointers, mine land 12 bytes higher), and the constant 1 for the stores lives in $a1 */
+/* Frame: the spilled buf+0x1420 / +0x5C / +0x147C temps are uopt's, not named locals; the dead int fixes the spill parity. */
 void func_80030D20(buf)
     char *buf;
 {
-    char *b2;
-    char *d1;
-    char *d2;
+    int unused;
     char col[3];
     char col2[3];
 
@@ -137,12 +135,9 @@ void func_80030D20(buf)
     func_8004BF50(0x80, 0x80, 0xFF);
     func_80043F40(1);
     func_8005157C(buf, 0, 0, 0x280, 0x1E0);
-    b2 = buf + 0x1420;
-    func_8005157C(b2, 0, 0, 0x280, 0x1E0);
-    d1 = buf + 0x5C;
-    func_8005161C(d1, 0, 2, 0x280, 0x1DE);
-    d2 = buf + 0x147C;
-    func_8005161C(d2, 0, 2, 0x280, 0x1DE);
+    func_8005157C(buf + 0x1420, 0, 0, 0x280, 0x1E0);
+    func_8005161C(buf + 0x5C, 0, 2, 0x280, 0x1DE);
+    func_8005161C(buf + 0x147C, 0, 2, 0x280, 0x1DE);
     if (D_80079E20 != 0) {
         *(short *)(buf + 0x1488) = 0;
         *(short *)(buf + 0x68) = 0;
@@ -157,10 +152,10 @@ void func_80030D20(buf)
     *(short *)(buf + 0x148A) = 0xEF;
     *(short *)(buf + 0x6A) = 0xEF;
     *(char *)(buf + 0x17) = 1;
-    func_8004F464(buf, 1);
-    func_8004F464(b2);
-    func_8004F51C(d1);
-    func_8004F51C(d2);
+    func_8004F464(buf);
+    func_8004F464(buf + 0x1420);
+    func_8004F51C(buf + 0x5C);
+    func_8004F51C(buf + 0x147C);
     func_80048E20(0x801A8800, 0x6C, 0x23, 0xEC);
     func_80048E20(0x801AA800, 0x6C, 0x23, 0xEC);
     func_80048E20(0x801AC800, 0x6C, 0x23, 0xEC);
@@ -171,7 +166,7 @@ void func_80030D20(buf)
     col[0] = 1; col[1] = 0x1A; col[2] = 0xD;
     col2[0] = 2; col2[1] = 0xFF; col2[2] = 0x8F;
     func_800491C4(0x801BE800, 0x100, 0x38, 0x38, 0x1C, 0x1C, 0x1A, -0xA, -0xA, col, col2);
-    col[1] = 1; col[2] = 0x8C; col[0] = 1;
+    col[0] = 1; col[1] = 1; col[2] = 0x8C;
     col2[0] = 1; col2[1] = 1; col2[2] = 0xFF;
     func_800491C4(0x801C0800, 0x100, 0x38, 0x38, 0x1C, 0x1C, 0x1A, -0xA, -0xA, D_8005AF10, D_8005AF14);
     col[0] = 0x2D; col[1] = 1; col[2] = 1;
@@ -186,18 +181,18 @@ void func_80030D20(buf)
     col[0] = 0x17; col[1] = 5; col[2] = 0x2D;
     col2[0] = 0x99; col2[1] = 0x25; col2[2] = 0xFF;
     func_800491C4(0x801C8800, 0x80, 0x58, 0x58, 0x2C, 0x2C, 0x2B, -0xC, -0xC, col, col2);
-    col[2] = 0x8C; col[1] = 0x3E; col[0] = 0x3E;
+    col[0] = 0x3E; col[1] = 0x3E; col[2] = 0x8C;
     func_80048990(0x801CCA00, 0x8C, 0x1C, col);
     func_800312F4(buf);
-    func_800312F4(b2);
+    func_800312F4(buf + 0x1420);
     func_8004F464(buf);
     func_8004F398(buf + 0x1070);
-    func_8004F464(b2);
+    func_8004F464(buf + 0x1420);
     func_8004F398(buf + 0x2490);
     *(char *)(buf + 0x1437) = 0;
     *(char *)(buf + 0x17) = 0;
     func_8004F464(buf);
-    func_8004F464(b2);
+    func_8004F464(buf + 0x1420);
 }
 
 typedef struct {
