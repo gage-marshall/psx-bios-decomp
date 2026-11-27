@@ -1,9 +1,8 @@
 /*
- * shell: Sony libgte (geometry transformation engine library), first part. The first
- * 35 functions are one- to few-instruction wrappers around GTE (cop2) register moves and
- * are hand-written assembly; the rest is plain C: matrix transpose, rotation matrices
- * built from SVECTOR angles (4096 = 360 degrees), rsin/rcos from a lookup table,
- * and a few fog/depth-cue helpers.
+ * shell: Sony libgte (geometry transformation engine library), the C part: matrix transpose,
+ * rotation matrices built from SVECTOR angles (4096 = 360 degrees), rsin/rcos from a lookup
+ * table, and a few fog/depth-cue helpers. The GTE register wrappers before it are
+ * hand-written assembly, libgte/regs.s.
  */
 #include "common.h"
 
@@ -34,41 +33,6 @@ extern int rcos(int a);
 extern void fx_vec32_normalize();
 extern void OuterProduct12();
 
-/* hand-written asm: gte_ldv0 (lwc2: load vector V0 (SVECTOR) into GTE data regs 0,1) */
-/* hand-written asm: gte_ldv1 (lwc2: load vector V1 into GTE data regs 2,3) */
-/* hand-written asm: gte_ldv2 (lwc2: load vector V2 into GTE data regs 4,5) */
-/* hand-written asm: gte_ldv3 (lwc2: load vectors V0,V1,V2 into GTE data regs 0-5) */
-/* hand-written asm: gte_ldrgbc (lwc2: load GTE data reg 6 (RGBC)) */
-/* hand-written asm: gte_ldrgb3 (lwc2: load GTE screen Z FIFO regs 20-22) */
-/* hand-written asm: gte_ldir3 (mtc2: write GTE IR1-IR3) */
-/* hand-written asm: gte_ldir0 (mtc2: write GTE IR0) */
-/* hand-written asm: SetBackColor (ctc2: write GTE rotation-translation TR regs 13-15 (shifted)) */
-/* hand-written asm: SetFarColor (ctc2: write GTE control regs 21-23 (shifted)) */
-/* hand-written asm: gte_ldsz3 (mtc2: write GTE MAC1-MAC3) */
-/* hand-written asm: gte_ldsz4 (mtc2: write GTE data regs 16-19 (SZ FIFO)) */
-/* hand-written asm: gte_ldsxy3 (mtc2: write GTE RGB FIFO regs 12-14) */
-/* hand-written asm: gte_ldrtdiag (ctc2: write GTE control regs 0,2,4) */
-/* hand-written asm: gte_ldmac3 (mtc2: write GTE IR/MAC regs 25-27) */
-/* hand-written asm: gte_ldlzcs (mtc2: write GTE LZCS (reg 30)) */
-/* hand-written asm: SetGeomOffset (ctc2: write GTE OFX/OFY (control 24,25)) */
-/* hand-written asm: SetGeomScreen (ctc2: write GTE H (control 26)) */
-/* hand-written asm: gte_lddqa (ctc2: write GTE DQA (control 27)) */
-/* hand-written asm: gte_lddqb (ctc2: write GTE DQB (control 28)) */
-/* hand-written asm: gte_rdotz (mfc2: read GTE SZ (data reg 7)) */
-/* hand-written asm: gte_rdir0 (mfc2: read GTE IR0 (data reg 8)) */
-/* hand-written asm: gte_stir3 (swc2: store GTE IR1-IR3) */
-/* hand-written asm: gte_stsz (swc2: store GTE data reg 19) */
-/* hand-written asm: gte_stsz3 (swc2: store GTE MAC regs 17-19) */
-/* hand-written asm: gte_stsz4 (swc2: store GTE data regs 16-19) */
-/* hand-written asm: gte_stsxy3 (swc2: store GTE RGB FIFO regs 12-14) */
-/* hand-written asm: gte_strgb3 (swc2: store GTE regs 20-22) */
-/* hand-written asm: gte_rdmac0 (mfc2: read GTE control/data reg 24) */
-/* hand-written asm: gte_stmac3 (swc2: store GTE regs 25-27) */
-/* hand-written asm: gte_storgb (mfc2: read GTE color reg, split 5:5:5 into three words) */
-/* hand-written asm: gte_rdlzcr (mfc2: read GTE data reg 31 (LZCR)) */
-/* hand-written asm: gte_rdflag (cfc2: read GTE FLAG (control 31)) */
-/* hand-written asm: ReadGeomOffset (cfc2: read GTE OFX/OFY (control 24,25)) */
-/* hand-written asm: ReadGeomScreen (cfc2: read GTE control reg) */
 
 /* TransposeMatrix */
 MATRIX *TransposeMatrix(m0, m1)

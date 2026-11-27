@@ -28,7 +28,7 @@ BLOCK = "// ---- names given with tools/rename.py ----"
 KEYWORDS = set("auto break case char const continue default do double else enum extern float for goto if "
                "int long register return short signed sizeof static struct switch typedef union unsigned "
                "void volatile while".split())
-TREES = ["src/**/*.c", "src/**/*.h", "include/**/*.h", "docs/*.md", "asm/**/*.s", "linker/*_auto.txt"]
+TREES = ["src/**/*.c", "src/**/*.h", "src/**/*.s", "include/**/*.h", "docs/*.md", "asm/**/*.s", "linker/*_auto.txt"]
 
 
 def files():

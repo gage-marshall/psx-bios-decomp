@@ -187,6 +187,7 @@ def main():
     w(f"rule asm2mips\n  command = python3 tools/asm2mips.py $in $out --syms $syms $flags\n"
       "  description = CONVERT $in\n\n")
     w(f"rule mas\n  command = {CC_CMD} -c -EL -G 0 -o $out $in\n  description = AS $in\n\n")
+    w(f"rule sas\n  command = {CC_CMD} -c -EL -G 0 -Iinclude -o $out $in\n  description = AS $in\n\n")
     cflags = "-O2 -G 0" if a.toolchain == "news" else CFLAGS
     w(f"rule mcc\n  command = {CC_CMD} -c -EL {cflags} $extra -Iinclude -o $out $in\n  description = CC $in\n\n")
     rom_file = yaml.safe_load(open(os.path.join(ROOT, YAML)))["options"]["target_path"]
@@ -295,8 +296,15 @@ def main():
                 sy = conv[:-2] + ".syms"
                 flags = "--section text" if order == ".text" else ""
                 w(f"build {conv} | {sy}: asm2mips {src} | tools/asm2mips.py\n  syms = {sy}\n  flags = {flags}\n")
-                obj = f"{B}/obj/{src[:-2]}.o"
-                w(f"build {obj}: mas {conv} | {tool_dep}\n")
+                hand = f"src/{name}.s"
+                if kind == "asm" and os.path.exists(os.path.join(ROOT, hand)):
+                    # hand-written assembly source (tools/asm2src.py made the first version); the
+                    # splat listing still gives the symbol list for the other segments' equates
+                    obj = f"{B}/obj/{name}.o"
+                    w(f"build {obj}: sas {hand} | {tool_dep} include/regdef.h\n")
+                else:
+                    obj = f"{B}/obj/{src[:-2]}.o"
+                    w(f"build {obj}: mas {conv} | {tool_dep}\n")
                 syms.append(sy)
             if kind in ("data", "rodata") and order != ".text" and name in text_names:
                 pending.setdefault(name, []).append(obj)
