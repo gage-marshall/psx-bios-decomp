@@ -283,9 +283,11 @@ void func_8004CB20(a, b)
  * two rows of d are kept (u, v); w = u x v, and the three columns of out are re-derived
  * with cross products + normalisation (func_8004E300, func_8004BA20).
  *
- * NON_MATCHING: 205/218 instructions differ, size 0x358 vs 0x368. Frame (0x100) and stack
- * layout match. ROM reloads d.m[1][2] from its stack slot (lh after the sh) for the two
- * multiplies using it, and ours keeps it in a register; cause not found.
+ * NON_MATCHING: size and frame now match (0x368, 0x100); 71/218 instructions differ, all
+ * register naming. The ROM narrows d22 (lh/addiu/sll/sra) in one register ($31); ours uses a
+ * temp ($3) plus a narrowed copy. The temp t2 (d.m[2][2] through a local) is what makes the
+ * ROM's store/reload of d.m[1][1], d.m[1][2] appear; no temp -> 209 differ. The switch arms
+ * are in ROM order (6-8, 3-5, 0-2).
  */
 void func_8004CB88(m, out)
     MATRIX *m;
@@ -293,9 +295,8 @@ void func_8004CB88(m, out)
 {
     MATRIX d;
     int cof[9];
-    int unused[2];
     VECTOR v, u, w, r0, r2, r1;
-    int i, j, max, idx;
+    int i, j, max, idx, t2;
 
     d.m[0][0] = m->m[0][0] - 0x1000;
     d.m[0][1] = m->m[0][1];
@@ -305,7 +306,8 @@ void func_8004CB88(m, out)
     d.m[1][2] = m->m[1][2];
     d.m[2][0] = m->m[2][0];
     d.m[2][1] = m->m[2][1];
-    d.m[2][2] = m->m[2][2] - 0x1000;
+    t2 = m->m[2][2] - 0x1000;
+    d.m[2][2] = t2;
     cof[0] = d.m[1][1] * d.m[2][2] - d.m[1][2] * d.m[2][1];
     cof[1] = d.m[1][0] * d.m[2][2] - d.m[0][2] * d.m[2][0];
     cof[2] = d.m[1][0] * d.m[2][1] - d.m[1][1] * d.m[2][0];
@@ -332,11 +334,11 @@ void func_8004CB88(m, out)
         }
     }
     switch (idx) {
-    case 0:
-    case 1:
-    case 2:
-        u.vx = d.m[1][0]; u.vy = d.m[1][1]; u.vz = d.m[1][2];
-        v.vx = d.m[2][0]; v.vy = d.m[2][1]; v.vz = d.m[2][2];
+    case 6:
+    case 7:
+    case 8:
+        u.vx = d.m[0][0]; u.vy = d.m[0][1]; u.vz = d.m[0][2];
+        v.vx = d.m[1][0]; v.vy = d.m[1][1]; v.vz = d.m[1][2];
         break;
     case 3:
     case 4:
@@ -344,11 +346,11 @@ void func_8004CB88(m, out)
         u.vx = d.m[0][0]; u.vy = d.m[0][1]; u.vz = d.m[0][2];
         v.vx = d.m[2][0]; v.vy = d.m[2][1]; v.vz = d.m[2][2];
         break;
-    case 6:
-    case 7:
-    case 8:
-        u.vx = d.m[0][0]; u.vy = d.m[0][1]; u.vz = d.m[0][2];
-        v.vx = d.m[1][0]; v.vy = d.m[1][1]; v.vz = d.m[1][2];
+    case 0:
+    case 1:
+    case 2:
+        u.vx = d.m[1][0]; u.vy = d.m[1][1]; u.vz = d.m[1][2];
+        v.vx = d.m[2][0]; v.vy = d.m[2][1]; v.vz = d.m[2][2];
         break;
     }
     func_8004E300(&u, &v, &w);

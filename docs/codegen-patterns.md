@@ -693,6 +693,15 @@ it to a fresh agent with minimal context; record what it finds here.
 - Unsolved (heap compaction func_800563C0/56664/569B0): the ROM gives hoisted constants and
   loop pointers the low temps ($a0/$a2) and the scalars the high ones ($t0-$t5); ours reverses.
 
+### Switch arms in source order; one field through a temp
+- Jump-table switch arms are laid out in source order, not case order: if the arm bodies
+  differ only in position, reorder the cases (func_8004CB88 had 6-8, 3-5, 0-2).
+- In a function with a scalarised local struct, routing one field through an `int` temp
+  (`t = m->f - 0x1000; d.f = t;`) changes which fields uopt keeps in registers vs stores and
+  reloads (`sh X; ... lh X`). Try each field in turn; only one of nine worked in func_8004CB88.
+- Unsolved: libgte RotMatrixX/Y/Z-style func_8004C4D4/C624/C778 sign-extend each `>> 12`
+  result (sll/sra) before its short store in the ROM; ~25 forms don't produce it.
+
 ### Arguments already in place; dead K&R parameters
 - When the ROM sets only `$a0` before a call, the other arguments may already sit in
   `$a1..$a3` and cost nothing. Each call's arity decides whether uopt keeps values in argument
