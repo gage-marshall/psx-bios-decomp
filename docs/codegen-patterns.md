@@ -670,6 +670,18 @@ it to a fresh agent with minimal context; record what it finds here.
   declaration-order permutation (6! orders take ~2 minutes). Check register numbers before
   keeping a merge: merging `i` into `k` fixed the frame but not the registers.
 
+### Result written back into its operand; doubled masks
+- `l = l*l/N; ... = l;` makes the product reuse the operand's register; `x*x/N` inside a
+  store gets a fresh temp (func_80052668 62 -> 8). Try it wherever the ROM's `mflo` lands in an
+  operand's register.
+- `& 0xFFFF` / `& 0xFF` before assigning to an `unsigned short` / `unsigned char` doubles the
+  `andi`: drop the mask when the ROM has one.
+- A sign extension the ROM recomputes after a call: `(x << 24) >> 24` is not CSE'd with an
+  earlier `(signed char)x` (func_80053AA4); a stored signed-char field is forwarded and doesn't
+  help.
+- With a static struct, `if (X.f == 0) ...; s.f = X.f;` keeps the register; store-then-test
+  reloads.
+
 ### Arguments already in place; dead K&R parameters
 - When the ROM sets only `$a0` before a call, the other arguments may already sit in
   `$a1..$a3` and cost nothing. Each call's arity decides whether uopt keeps values in argument
