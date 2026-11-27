@@ -1,6 +1,6 @@
 # SCPH-5501 BIOS decompilation
 
-Matching decompilation of the PlayStation BIOS v3.0 (USA), `SCPH-5501.BIN`,
+Matching decompilation of the PlayStation BIOS v3.0 (USA), SCPH-5501, placed at `roms/3.0a_SCPH-5501.bin`,
 SHA1 `0555c6fae8906f3f09baf5988f00e55f88e9f30b`.
 
 ## Build
@@ -53,6 +53,8 @@ Requirements:
   Matching C must stay readable; source-level tricks are fine only if a human can still follow it.
 - **No ROM data in the repo.** `roms/` (any BIOS images), the splat output (`asm/`, `assets/`) and the
   generated linker files are ignored and rebuilt locally with `./configure.py --split`.
+  BIOS images in `roms/` are named `<version><region>_<model>.bin` after the BIOS they contain
+  (version and region letter as in psx-spx, e.g. `2.1e_SCPH-1002.bin`, `2.2v_SCPH-5903.bin`).
 
 ## Compiler
 

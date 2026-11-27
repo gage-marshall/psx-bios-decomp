@@ -28,7 +28,7 @@ NATIVE = os.path.join(ROOT, os.environ.get("CHECK_NATIVE", "build/bios-native"))
 _cd = os.environ.get("CHECK_DRIVER", "news")
 DRIVER = os.path.join(ROOT, "tools/news/cc211") if _cd == "news" else os.path.join(NATIVE, "usr/lib/driver") if _cd == "native" else _cd
 SYSROOT = os.path.join(ROOT, os.environ.get("CHECK_SYSROOT", "ref/irix4-root"))
-ROM = os.path.join(ROOT, "roms/SCPH-5501.BIN")
+ROM = os.path.join(ROOT, "roms/3.0a_SCPH-5501.bin")
 
 
 def asm_functions(path):

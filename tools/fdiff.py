@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Instruction-level diff of an object's function vs the ROM (sequence-aligned).
 
-    tools/fdiff.py <obj.o> <symbol> <rom_addr> [--rom roms/SCPH-5501.BIN]
+    tools/fdiff.py <obj.o> <symbol> <rom_addr> [--rom roms/3.0a_SCPH-5501.bin]
 
 Branch targets are shown relative to the function start so that shifts don't
 cascade. Lines: '  ' same, '- ' ROM only, '+ ' object only, '~ ' changed.
@@ -51,7 +51,7 @@ def main():
     ap.add_argument("obj")
     ap.add_argument("symbol")
     ap.add_argument("rom_addr", type=lambda x: int(x, 0))
-    ap.add_argument("--rom", default="roms/SCPH-5501.BIN")
+    ap.add_argument("--rom", default="roms/3.0a_SCPH-5501.bin")
     ap.add_argument("--extra", type=int, default=0, help="extra ROM words to show")
     a = ap.parse_args()
     off = a.rom_addr & 0x1FFFFFFF

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compile a C file whose remaining non-matching functions are taken from the ROM.
 
-    tools/splicecc.py --cc "CC..." --rom roms/SCPH-5501.BIN --base VRAM:ROMOFF --end VRAM \\
+    tools/splicecc.py --cc "CC..." --rom roms/3.0a_SCPH-5501.bin --base VRAM:ROMOFF --end VRAM \\
         -o out.o [cflags...] src.c
 
 The asm-processor idea (GLOBAL_ASM/INCLUDE_ASM: build a file from C while its unfinished

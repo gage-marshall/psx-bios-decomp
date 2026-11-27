@@ -6,7 +6,7 @@ sys.path.insert(0, 'tools')
 import check
 from fdiff import disasm
 from match import load_function
-rom = open('roms/SCPH-5501.BIN', 'rb').read()
+rom = open('roms/3.0a_SCPH-5501.bin', 'rb').read()
 def norm(x):
     x = re.sub(r'\$\d+', 'R', x); x = re.sub(r'[-+]?0x[0-9a-f]+|[-+]?\b\d+\b', 'N', x); return x
 files = sys.argv[1:] or glob.glob('wip/*/*.c')

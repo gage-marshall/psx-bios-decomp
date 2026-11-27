@@ -71,7 +71,7 @@ def preview(rom, t, path):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("rom", nargs="?", default="roms/SCPH-5501.BIN")
+    ap.add_argument("rom", nargs="?", default="roms/3.0a_SCPH-5501.bin")
     ap.add_argument("--out", default="assets/shell")
     a = ap.parse_args()
     rom = open(a.rom, "rb").read()

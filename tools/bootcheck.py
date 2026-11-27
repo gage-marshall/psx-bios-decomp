@@ -27,7 +27,7 @@ import sys
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ORIG = os.path.join(ROOT, "roms/SCPH-5501.BIN")
+ORIG = os.path.join(ROOT, "roms/3.0a_SCPH-5501.bin")
 WORK = os.path.join(ROOT, "build/duckstation")
 
 

@@ -1,6 +1,6 @@
 # Toolchain
 
-Target: `SCPH-5501.BIN` (SHA1 `0555c6fae8906f3f09baf5988f00e55f88e9f30b`), PS1 BIOS v3.0 (USA).
+Target: `roms/3.0a_SCPH-5501.bin` (SHA1 `0555c6fae8906f3f09baf5988f00e55f88e9f30b`), PS1 BIOS v3.0 (USA).
 
 ## Components
 

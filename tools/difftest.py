@@ -32,7 +32,7 @@ from unicorn import (Uc, UC_ARCH_MIPS, UC_MODE_MIPS32, UC_MODE_LITTLE_ENDIAN, UC
 from unicorn.mips_const import *
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROM = os.path.join(ROOT, "roms/SCPH-5501.BIN")
+ROM = os.path.join(ROOT, "roms/3.0a_SCPH-5501.bin")
 RAM_SIZE = 0x200000
 STOP = 0x1FC7FFF0          # return address sentinel (inside ROM space, never code)
 SP = 0x801FFF00

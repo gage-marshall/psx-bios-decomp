@@ -2,7 +2,7 @@ name: SCPH-5501 BIOS (v3.0 USA)
 sha1: 0555c6fae8906f3f09baf5988f00e55f88e9f30b
 options:
   basename: scph5501
-  target_path: roms/SCPH-5501.BIN
+  target_path: roms/3.0a_SCPH-5501.bin
   base_path: .
   platform: psx
   compiler: IDO
