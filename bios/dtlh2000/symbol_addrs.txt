@@ -83,6 +83,7 @@ A_AddPCDevice = 0x00005380; // type:func  stub A(9Bh)
 A_add_mwin_driver = 0x00005390; // type:func  stub A(9Ah)
 // kernel io.c variables
 kerrno = 0x00006E2C;
+kctype = 0x00005B40; // the kernel's ctype table (kctype_1 = +1)
 find_dcb = 0x0000354C; // type:func
 split_path = 0x00003640; // type:func
 _is_samedev = 0x0000381C; // type:func

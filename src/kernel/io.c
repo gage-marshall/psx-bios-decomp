@@ -447,10 +447,11 @@ int ioctl(int fd, int cmd, int arg)
 void _ioabort(a, b)
     char *a, *b;
 {
-    A_printf("ioabort exit:%s %s\n", a, b);
 #ifdef BIOS_DTLH2000
+    A_printf("EXIT:%s %s\n", a, b);
     A_longjmp(tty_abort_jmpbuf, 1);
 #else
+    A_printf("ioabort exit:%s %s\n", a, b);
     A_ioabort_raw(1);
 #endif
 }
@@ -629,6 +630,7 @@ int fn(char *path)                                              \
 {                                                               \
     struct FCB *f;                                              \
     char *rest;                                                 \
+    int r;                                                      \
     struct DCB *dcb;                                            \
     int unit;                                                   \
                                                                 \
@@ -651,6 +653,7 @@ int fn(char *path)                                              \
 {                                                               \
     struct FCB *f;                                              \
     char *rest;                                                 \
+    int r;                                                      \
     struct DCB *dcb;                                            \
     int unit;                                                   \
                                                                 \
@@ -755,6 +758,11 @@ struct DIRENTRY *firstfile2(char *path, struct DIRENTRY *dir)
     struct DCB *dcb;
     int unit;
 
+#ifdef BIOS_DTLH2000
+    if (ff_fcb == NULL && (ff_fcb = alloc_fcb()) == NULL)
+        return 0;
+    rest = split_path(path, &dcb, &unit);
+#else
     if (ff_fcb == NULL && (ff_fcb = alloc_fcb()) == NULL) {
         kerrno = 24;
         return 0;
@@ -764,6 +772,7 @@ struct DIRENTRY *firstfile2(char *path, struct DIRENTRY *dir)
         ff_fcb->status = 0;
         return 0;
     }
+#endif
     ff_fcb->unit = unit;
     ff_fcb->dcb = dcb;
     return (*dcb->firstfile)(ff_fcb, rest, dir);
@@ -783,8 +792,25 @@ int rename(char *old, char *new)
     char *r1, *r2;
     struct DCB *d1, *d2;
     int u1, u2;
+#ifndef BIOS_DTLH2000
     int r;
+#endif
 
+#ifdef BIOS_DTLH2000
+    if ((f1 = alloc_fcb()) == NULL)
+        return -1;
+    if ((f2 = alloc_fcb()) == NULL)
+        return -1;
+    if ((r1 = split_path(old, &d1, &u1)) == (char *)-1)
+        return -1;
+    if ((r2 = split_path(old, &d2, &u2)) == (char *)-1)     /* (sic) old, not new */
+        return -1;
+    f1->unit = u1;
+    f1->dcb = d1;
+    f2->unit = u2;
+    f2->dcb = d2;
+    return (*(int (*)())d1->firstfile)(f1, r1, f2, r2);   /* (sic) firstfile, not rename */
+#else
     if ((f1 = alloc_fcb()) == NULL) {
         kerrno = 24;
         return 0;
@@ -823,6 +849,7 @@ fail:
     f2->status = 0;
     f1->status = 0;
     return 0;
+#endif
 }
 
 int AddDrv(struct DCB *dcb)
