@@ -40,6 +40,10 @@ segments:
       # the header (0x100-0x13C) is followed directly by code, so it's part of the first object
       # SCPH-5501's files where they reappear whole (tools/xmap.py dtlh2000 --yaml / --data)
       - [0x0, asm, dtlh2000/rom/text]
+      - [0xE20, c, dtlh2000/rom/monitor]      # ROM monitor: command parser, line editor, commands
+      - [0x23C0, c, dtlh2000/rom/memreg]      # ROM monitor: register and memory commands
+      - [0x39F0, asm, dtlh2000/rom/moncall]   # ROM monitor: call/resume with stored registers (hand-written)
+      - [0x3C70, asm, dtlh2000/rom/text_3c70]
       - [0x5980, c, rom/doprnt]
       - [0x64C0, c, rom/printf]
       - [0x6500, asm, dtlh2000/rom/text_6500]
@@ -120,11 +124,17 @@ segments:
       - [0x11FB0, asm, rom/stub/C__ioabort]
       - [0x11FC0, asm, rom/stub/A_85]
       # .rodata in object order: each jump-table run is named after the code piece it belongs to
-      - [0x11FD0, rodata, dtlh2000/rom/text]
+      - [0x11FD0, .rodata, dtlh2000/rom/monitor]
+      - [0x12050, rodata, dtlh2000/rom/text_3c70]
       - [0x122F0, .rodata, rom/stdlib]
       - [0x12300, rodata, dtlh2000/rom/text_8c20]
       - [0x12340, rodata, dtlh2000/rom/text_ad90]
-      - [0x12370, rodata, dtlh2000/rom/rodata_12370]
+      # .data of the objects in 0x0-0x5980 (string literals and tables), in object order
+      - [0x12370, data, dtlh2000/rom/text]
+      - [0x123E0, .data, dtlh2000/rom/monitor]
+      - [0x12F90, .data, dtlh2000/rom/memreg]
+      - [0x137A0, data, dtlh2000/rom/data_137a0]   # the monitor's command table (names, handlers)
+      - [0x13C00, data, dtlh2000/rom/text_3c70]
       - [0x14DC0, .data, rom/doprnt]
       - [0x14E10, data, dtlh2000/rom/data_14e10]
       - [0x14EA0, data, rom/ctype]

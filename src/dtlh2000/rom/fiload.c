@@ -25,8 +25,8 @@ extern int B_read(int fd, char *buf, int n);
 extern void func_BFC00DD0(char *line);         /* the monitor: run a command line */
 extern unsigned long func_BFC06AAC(char *s, int n);     /* n hex digits to a number */
 extern unsigned long func_BFC06A4C(unsigned long x);    /* swap the bytes of a word */
-extern long D_A000B2A0[];                       /* the monitor's command jmp_buf */
-extern unsigned long D_A000B2D0[];              /* the monitor's register image */
+extern long mon_jmpbuf[];                       /* the monitor's command jmp_buf */
+extern unsigned long mon_regs[];              /* the monitor's register image */
 extern char cd_sector_buf[];                    /* reused as the line buffer */
 
 #define line cd_sector_buf
@@ -262,14 +262,14 @@ int ccs_register(unsigned char *pkt)
 
     r = (((int)pkt[6] % 256) << 8) + (int)pkt[7] % 256;
     if (pkt[9] & 0x80) {
-        p = &D_A000B2D0[r];
+        p = &mon_regs[r];
         pkt[2] = (*p >> 24) & 0xFF;
         pkt[3] = (*p >> 16) & 0xFF;
         pkt[4] = (*p >> 8) & 0xFF;
         pkt[5] = *p & 0xFF;
         return send(&pkt[2], 4) == 4 ? 0 : -1;
     }
-    p = &D_A000B2D0[r];
+    p = &mon_regs[r];
     *p = ((pkt[2] & 0xFF) << 24) + ((pkt[3] & 0xFF) << 16) + ((pkt[4] & 0xFF) << 8) + (pkt[5] & 0xFF);
     if (ccs_verbose)
         printf("reg[%d]=%08x\n", r, *p);
@@ -315,10 +315,10 @@ int ccs_srec_load(unsigned char *pkt)
         }
         switch (line[1]) {
         case '0':
-            D_A000B2D0[28] = func_BFC06AAC(&line[4], 8);
+            mon_regs[28] = func_BFC06AAC(&line[4], 8);
             break;
         case '7':
-            D_A000B2D0[32] = func_BFC06AAC(&line[4], 8);
+            mon_regs[32] = func_BFC06AAC(&line[4], 8);
             break;
         case '3':
             cnt = ((func_BFC06AAC(&line[2], 2) - 9) >> 2) + 1, i = 0;
@@ -567,7 +567,7 @@ int rec(char *addr, int len)
 
 void ccs_error(char *msg)
 {
-    setjmp(D_A000B2A0);
+    setjmp(mon_jmpbuf);
 }
 
 void ccs_reset_link(void)

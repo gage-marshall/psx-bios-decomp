@@ -73,3 +73,5 @@ shell/libsnd/voice: -signed
 rom/nullcon: -signed
 dtlh2000/rom/atcons: -signed
 dtlh2000/rom/fiload: -signed
+dtlh2000/rom/monitor: -signed
+dtlh2000/rom/memreg: -signed
