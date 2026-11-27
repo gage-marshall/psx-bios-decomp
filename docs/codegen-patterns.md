@@ -355,6 +355,10 @@ it to a fresh agent with minimal context; record what it finds here.
   for (i = 0; i < 100; i++) { q[i*3] = 0; q[i*3+1] = 0; q[i*3+2] = 0; }
   ```
 - **Found:** libcd func_80057E90, func_80057F70 (0x1A8 -> 0xE0; size-gap agents).
+- **A dead `li $a0, 4` before a loop of 4-store groups is the compiler's own unrolled start
+  index:** the source is a plain `for (i = 1; i < 8; i++)` copy (uopt peels i = 1..3); a
+  hand-unrolled version moves the dead value to another register. Found: libcd func_800596A0
+  (card dead-li).
 - **But a 3x unroll without a remainder was written by hand:** the compiler's own unroll is 4x
   with a peeled remainder. Three offset induction registers stepping 3x the stride mean
   `for (k = 1; k < 16; k += 3) { e[k]...; e[k+1]...; e[k+2]...; }` (memory card
@@ -586,6 +590,11 @@ it to a fresh agent with minimal context; record what it finds here.
 - A `volatile` local reproduces a stack store immediately reloaded at each use (func_80056664).
 - Sizes compare signed (`slt`) while addresses compare unsigned (`sltu`): a struct can mix
   `unsigned long addr` with `long size` (SPU allocator BLK).
+
+### Memory-mapped register struct fields are volatile
+- A DMA channel struct's fields (MADR, BCR, CHCR) declared `volatile`: their stores keep source
+  order, so a constant's `lui` lands after the preceding volatile store as in the ROM (all three
+  fields needed). Found: libcd func_80059BD8 (card lui-early).
 
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.

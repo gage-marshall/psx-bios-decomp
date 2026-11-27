@@ -16,10 +16,10 @@ struct IntrRegs {
     volatile int mask;
 };
 
-struct DmaChan {
-    int madr;
-    int bcr;
-    int chcr;
+struct DmaChan {            /* DMA channel registers (memory-mapped) */
+    volatile int madr;
+    volatile int bcr;
+    volatile int chcr;
 };
 
 extern void func_8005A950();
@@ -1317,21 +1317,16 @@ void func_80059678()
     func_8005ABD0(0xF0000003, 0x40);
 }
 
-/* NON_MATCHING: 3/38 words differ: ROM has a dead `li $a0,4` (loop variable in the parameter register) before the loop */
+/* r, then the next seven bytes from the CD-ROM register, into the result buffer (a plain loop:
+ * uopt unrolls it by 4, peeling i = 1..3, and its dead unrolled start index survives as li $a0,4) */
 void func_800596A0(r)
     unsigned char r;
 {
-    int i = 4;
+    int i;
 
     D_800DEEF8[0] = r;
-    D_800DEEF8[1] = *D_80079C6C;
-    D_800DEEF8[2] = *D_80079C6C;
-    D_800DEEF8[3] = *D_80079C6C;
-    for (; i < 8; i += 4) {
+    for (i = 1; i < 8; i++) {
         D_800DEEF8[i] = *D_80079C6C;
-        D_800DEEF8[i + 1] = *D_80079C6C;
-        D_800DEEF8[i + 2] = *D_80079C6C;
-        D_800DEEF8[i + 3] = *D_80079C6C;
     }
     func_8005ABD0(0xF0000003, 0x40);
 }

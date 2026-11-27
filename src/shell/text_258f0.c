@@ -374,7 +374,7 @@ void func_8003DCF0(mode, arg)
     }
 }
 
-/* NON_MATCHING: 9/53. Loop is `for (i = 0; i < 4; i++)` over the arrays (the ROM's dead `move $2,$0` is the strength-reduced i = 0). Remaining: the ROM shares neither the constant 1 with the func_80044B10 argument/compare (only the s->flag store uses the hoisted register, so it and the end pointer swap saved registers) and the end pointer relocates against D_80066F1C instead of D_80066F18+16 */
+/* NON_MATCHING: 8/53. Loop is `for (i = 0; i < 1; i++)` (the ROM's end pointer is D_80066F1C = D_80066F18 + 4: one iteration; the dead `move $2,$0` is the strength-reduced i = 0). Remaining: the ROM shares neither the constant 1 with the func_80044B10 argument/compare (only the s->flag store uses the hoisted register, so it and the end pointer swap saved registers) */
 int func_8003DDBC()
 {
     int i;
@@ -383,7 +383,7 @@ int func_8003DDBC()
     func_8003DCAC();
     func_8003DCC4();
     func_8003DCA4();
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < 1; i++) {
         func_80044320(&D_80083E00[i], D_80066F18[i], 0);
         func_80044824(&D_80083E00[i], 200, 100);
         func_80044ACC(&D_80083E00[i], 0);
@@ -425,7 +425,7 @@ int func_8003DEBC()
  * scroll arrow (*result = pad word), -2 when a pad press selected a "hot" handler, 0 for
  * nothing, -1 when a button handler was hit.
  */
-/* NON_MATCHING: 203/269. Structure matches; the ROM keeps D_80079E64 (and D_80110F44) in registers across the hit loop and spills spr, which we cannot induce */
+/* NON_MATCHING: 156/269 (size 0x43c vs 0x434; the old pointer-walker version scored 203 but was 0x444 and reloaded D_80079E64). Index loops (D_80110F08[i].f, no walker) promote D_80079E64 to a register as in the ROM; what remains is register naming (ROM: walker $9, i $10, bx $5, 0x60/0x3FE in $12/$13, table in $31; ours i $5, bx $10, table $13, 0x60 in $31), the ROM's i++ on the hit path and 8 extra bytes of spill */
 int func_8003DF28(x, y, hit, pad, result)
     int x;
     int y;
@@ -433,22 +433,22 @@ int func_8003DF28(x, y, hit, pad, result)
     int pad;
     int *result;
 {
-    struct Button *b;
     struct Sprite *cur;
     struct Sprite *spr;
     int id;
     int type;
     int i;
-    int bx, by;
+    int bx;
+    int by;
 
     if (D_80066F14 != 0) {
         D_80066F14 = 0;
         func_8003DCE0(0);
     }
     id = func_80046500();
-    for (b = D_80110F08;; b++) {
-        if (b->id != 0 && id == b->id) {
-            type = b->type;
+    for (i = 0;; i++) {
+        if (D_80110F08[i].id != 0 && id == D_80110F08[i].id) {
+            type = D_80110F08[i].type;
             break;
         }
     }
@@ -465,48 +465,37 @@ int func_8003DF28(x, y, hit, pad, result)
     cur = &D_80083E00[D_80066F20];
     x += cur->h / 2;
     y += cur->w / 2;
-    for (b = D_80110F08, i = 0;; b++) {
-        if (b->id != 0 && b->func != 0 && b->spr[D_80079E64].flag != 0x3FE) {
+    for (i = 0; i != 0x60; i++) {
+        if (D_80110F08[i].id != 0 && D_80110F08[i].func != 0 && D_80110F08[i].spr[D_80079E64].flag != 0x3FE) {
             spr = &D_80110F44[i].spr[D_80079E64];
-            bx = spr->cx - b->w / 2;
-            by = spr->cy - b->h / 2;
-            if (bx < x && x < bx + b->w && by < y) {
-                i++;
-                if (y < by + b->h) {
-                    if (id != b->id && !(b->flags & 0x20)) {
-                        if (D_80079E6C == 3 && b->id == 0x16) {
-                            func_8004647C(10, bx, b->h, by);
-                        } else {
-                            func_8004647C(b->id, bx, b->h, by);
-                        }
+            bx = spr->cx - D_80110F08[i].w / 2;
+            by = spr->cy - D_80110F08[i].h / 2;
+            if (bx < x && x < bx + D_80110F08[i].w && by < y && y < by + D_80110F08[i].h) {
+                if (id != D_80110F08[i].id && !(D_80110F08[i].flags & 0x20)) {
+                    if (D_80079E6C == 3 && D_80110F08[i].id == 0x16) {
+                        func_8004647C(10, bx, D_80110F08[i].h, by);
+                    } else {
+                        func_8004647C(D_80110F08[i].id, bx, D_80110F08[i].h, by);
                     }
-                    *hit = spr;
-                    if (b->func == func_8003ABE0) {
-                        if (!(b->flags & 0x20)) {
-                            func_8003B560(1);
-                            func_8003B584(b->id);
-                        }
-                        return -1;
-                    }
-                    if (D_80066F40 != 0) {
-                        if (b->func == func_8003992C && (pad & 0xF000F0)) {
-                            func_8003E6A0();
-                            return -2;
-                        }
-                        if (b->func == func_800348FC && (pad & 0xF000F0)) {
-                            func_8003E6A0();
-                            return -2;
-                        }
-                    }
-                    return -1;
                 }
-                goto next;
+                *hit = spr;
+                if (D_80110F08[i].func == func_8003ABE0) {
+                    if (!(D_80110F08[i].flags & 0x20)) {
+                        func_8003B560(1);
+                        func_8003B584(D_80110F08[i].id);
+                    }
+                } else if (D_80066F40 != 0) {
+                    if (D_80110F08[i].func == func_8003992C && (pad & 0xF000F0)) {
+                        func_8003E6A0();
+                        return -2;
+                    }
+                    if (D_80110F08[i].func == func_800348FC && (pad & 0xF000F0)) {
+                        func_8003E6A0();
+                        return -2;
+                    }
+                }
+                return -1;
             }
-        }
-        i++;
-next:
-        if (i == 0x60) {
-            break;
         }
     }
     if (D_80079E6C == 1) {
@@ -522,12 +511,13 @@ next:
 }
 
 /* pad-only version of the hit test: returns -2 when a "hot" handler was triggered by a press */
-/* NON_MATCHING: 54/72 (was 58). `t = b->id` copy in both loops gets the size right (0x120); the ROM's first (dead) search loop ends each exit with `move $3,$0` and reloads the table address for the second loop, which we do not reproduce */
+/* NON_MATCHING: 56/72 (was 54). `t = b->id` copy in both loops gets the size right (0x120); the ROM's first (dead) search loop ends each exit with `move $3,$0` and reloads the table address for the second loop, which we do not reproduce */
 int func_8003E35C(pad)
     int pad;
 {
-    struct Button *b;
     int id;
+    int i;
+    struct Button *b;
     int t;
 
     if (D_80066F14 != 0) {
@@ -535,24 +525,20 @@ int func_8003E35C(pad)
         func_8003DCE0(0);
     }
     id = func_80046500();
-    b = D_80110F08;
-    while ((t = b->id) != 0 && id != t) {
-        b++;
+    for (b = D_80110F08, i = 0; (t = b->id) != 0 && id != t; b++) {
     }
-    b = D_80110F08;
-    while ((t = b->id) != 0) {
+    for (b = D_80110F08, i = 0; (t = b->id) != 0; b++) {
         if (id == t) {
             t = (int)b->func;
             if (t == (int)func_8003992C && (pad & 0xF000F0)) {
-                func_8003E6A0(b, 0xF000F0, func_8003992C, func_800348FC);
+                func_8003E6A0();
                 return -2;
             }
             if (t == (int)func_800348FC && (pad & 0xF000F0)) {
-                func_8003E6A0(b, 0xF000F0, func_8003992C, func_800348FC);
+                func_8003E6A0();
                 return -2;
             }
         }
-        b++;
     }
     return 0;
 }
