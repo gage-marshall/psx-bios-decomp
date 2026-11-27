@@ -281,11 +281,12 @@ void func_8003999C(slot)
     D_8007FFA0[slot] = n;
 }
 
-/* NON_MATCHING: first draft, whole body differs (406/434): the ROM repeats the entry-shift loop with different sub-expressions */
+/* NON_MATCHING: 442/434 diffs, 21 instructions too long: ROM keeps `blk` and the sprite base as stack temps (we promote blk to $s4, cs lands in $s5 instead of $s4), and homes `slot` at the first call rather than at entry */
 /* per-frame handler while loading the file headers of card `slot` */
 int func_80039AFC(slot)
     int slot;
 {
+    int unused[12];   /* dead: the ROM's frame has 0x30 bytes above path */
     char path[0x10];
     int period;
     int last;
@@ -294,6 +295,7 @@ int func_80039AFC(slot)
     int *count;
     int i;
     int nspr;
+    char *spr;
 
     if (D_80066BF0 == 0)
         return;
@@ -303,7 +305,7 @@ int func_80039AFC(slot)
         return;
     }
     if (func_8003CF10() == -2)
-        return;
+        return -1;
     cs->f0C = 0;
     if (D_800F0ED0 == -1 && D_800F0EE4 == -1) {
         func_8003A1C4(0);
@@ -316,26 +318,26 @@ int func_80039AFC(slot)
     count = &D_8007FFA0[slot];
     if (*count >= cs->f10) {
         if (slot == 0) {
-            func_8005AA60(path, D_80066A40, slot);
+            func_8005AA60(path, D_80066A40);
             period = 0x1E;
         } else {
-            func_8005AA60(path, D_80066A48, slot);
+            func_8005AA60(path, D_80066A48);
             period = 0x3C;
         }
         last = cs->f04 - 1;
-        func_8005AA90(path, D_800EDBE0[slot][0].name + cs->f10 * 0x5C);
-        blk = (CardBlock *)(D_8007FFA8 + slot * 0x1E00 + (last << 9));
+        func_8005AA90(path, D_800EDBE0[slot][cs->f10].name);
+        blk = HDR(slot, last);
         if (func_8003AE7C(path, blk) != 0) {
             for (i = cs->f10; i < *count; i++)
                 func_8005AA60(D_800EDBE0[slot][i].name, D_800EDBE0[slot][i + 1].name);
-            func_8005AA60(D_800EDBE0[slot][0].name + i * 0x5C, D_80066A50);
+            func_8005AA60(D_800EDBE0[slot][i].name, D_80066A50);
             *count -= 1;
             return;
         }
         if (blk->nblk < 0x11 || blk->nblk >= 0x14) {
             for (i = cs->f10; i < *count; i++)
                 func_8005AA60(D_800EDBE0[slot][i].name, D_800EDBE0[slot][i + 1].name);
-            func_8005AA60(D_800EDBE0[slot][0].name + i * 0x5C, D_80066A54);
+            func_8005AA60(D_800EDBE0[slot][i].name, D_80066A54);
             *count -= 1;
             return;
         }
@@ -343,16 +345,16 @@ int func_80039AFC(slot)
         if (blk->icons <= 0 || blk->icons >= 0x10) {
             for (i = cs->f10; i < *count; i++)
                 func_8005AA60(D_800EDBE0[slot][i].name, D_800EDBE0[slot][i + 1].name);
-            func_8005AA60(D_800EDBE0[slot][0].name + i * 0x5C, D_80066A58);
+            func_8005AA60(D_800EDBE0[slot][i].name, D_80066A58);
             *count -= 1;
             return;
         }
         D_800EDBE0[slot][cs->f10].blocks = blk->icons;
         D_8007A1B8[slot] += blk->icons;
         nspr = blk->nblk - 0x10;
-        for (i = 0; i < nspr; i++) {
-            char *spr = D_800EE760 + slot * 0x13B0 + (cs->f08 + i) * 0x70;
-            func_80047CF4(0x80020000, 4, 0x10, 0, blk->data + i * 0x80 - 0x20, (char *)blk + 0x60);
+        spr = D_800EE760 + slot * 0x13B0 + cs->f08 * 0x70;
+        for (i = 0; i < nspr; i++, spr += 0x70) {
+            func_80047CF4(0x80020000, 4, 0x10, 0, (char *)blk + 0x80 + i * 0x80, blk->data);
             func_80044320(spr, 0x80020000, 1);
             func_800449B8(spr, 0x20, 0x20);
             func_80044A80(spr, 0x203);
