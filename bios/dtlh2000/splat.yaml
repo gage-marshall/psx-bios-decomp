@@ -52,7 +52,7 @@ segments:
       - [0x4980, c, dtlh2000/rom/bp]          # ROM monitor: breakpoints and single-stepping
       - [0x5980, c, rom/doprnt]
       - [0x64C0, c, rom/printf]
-      - [0x6500, asm, dtlh2000/rom/text_6500]
+      - [0x6500, c, dtlh2000/rom/srec]
       - [0x6B50, asm, rom/flushcache]
       - [0x6C90, c, rom/post]
       - [0x6CC0, c, rom/bstring]
@@ -152,7 +152,7 @@ segments:
       - [0x13C00, .data, dtlh2000/rom/dis]
       - [0x14C20, .data, dtlh2000/rom/bp]
       - [0x14DC0, .data, rom/doprnt]
-      - [0x14E10, data, dtlh2000/rom/data_14e10]
+      - [0x14E10, .data, dtlh2000/rom/srec]
       - [0x14EA0, data, rom/ctype]
       - [0x14F30, .data, rom/vsync]
       - [0x14F40, .data, rom/bootmode]

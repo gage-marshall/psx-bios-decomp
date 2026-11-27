@@ -23,8 +23,8 @@ extern void FlushCache(void);
 extern void delay4_rom();
 extern int B_read(int fd, char *buf, int n);
 extern void mon_exec(char *line);              /* the monitor: run a command line (monloop.c) */
-extern unsigned long func_BFC06AAC(char *s, int n);     /* n hex digits to a number */
-extern unsigned long func_BFC06A4C(unsigned long x);    /* swap the bytes of a word */
+extern unsigned long srec_hex(char *s, int n);          /* n hex digits to a number (srec.c) */
+extern unsigned long srec_swap(unsigned long x);        /* swap the bytes of a word (srec.c) */
 extern long mon_jmpbuf[];                       /* the monitor's command jmp_buf */
 extern unsigned long mon_regs[];              /* the monitor's register image */
 extern char cd_sector_buf[];                    /* reused as the line buffer */
@@ -315,15 +315,15 @@ int ccs_srec_load(unsigned char *pkt)
         }
         switch (line[1]) {
         case '0':
-            mon_regs[28] = func_BFC06AAC(&line[4], 8);
+            mon_regs[28] = srec_hex(&line[4], 8);
             break;
         case '7':
-            mon_regs[32] = func_BFC06AAC(&line[4], 8);
+            mon_regs[32] = srec_hex(&line[4], 8);
             break;
         case '3':
-            cnt = ((func_BFC06AAC(&line[2], 2) - 9) >> 2) + 1, i = 0;
+            cnt = ((srec_hex(&line[2], 2) - 9) >> 2) + 1, i = 0;
             q = (unsigned char *)&line[12];
-            p = (unsigned char *)func_BFC06AAC(&line[4], 8);
+            p = (unsigned char *)srec_hex(&line[4], 8);
             for (; i < cnt; i++) {
                 p[3] = (hexval[q[0]] << 4) + hexval[q[1]];
                 p[2] = (hexval[q[2]] << 4) + hexval[q[3]];
@@ -393,28 +393,28 @@ int ccs_srec_line(unsigned char *pkt)
             why = "0";
             goto bad;
         }
-        ccs_srec_head = func_BFC06AAC(&line[4], 8);
+        ccs_srec_head = srec_hex(&line[4], 8);
         break;
     case '7':
         if (strlen(line) != 14) {
             why = "7";
             goto bad;
         }
-        ccs_srec_entry = func_BFC06AAC(&line[4], 8);
+        ccs_srec_entry = srec_hex(&line[4], 8);
         break;
     case '3':
-        c = func_BFC06AAC(cp, 2);
+        c = srec_hex(cp, 2);
         if (strlen(line) != c * 2 + 4) {
             why = "3";
             goto bad;
         }
-        cp = (char *)func_BFC06AAC(&line[4], 8);
+        cp = (char *)srec_hex(&line[4], 8);
         n = (c - 9) / 4 + 1;
         c = 0;
         if (n > 0) {
             bp = &line[12];
             do {
-            *(unsigned long *)cp = func_BFC06A4C(func_BFC06AAC(bp, 8));
+            *(unsigned long *)cp = srec_swap(srec_hex(bp, 8));
             cp += 4;
             bp += 8;
             } while (++c != n);
@@ -442,7 +442,7 @@ int srec_sum_ok(char *p)
 
     sum = 0;
     while (*p != '\n' && *p != 0) {
-        sum += func_BFC06AAC(p, 2) & 0xFF;
+        sum += srec_hex(p, 2) & 0xFF;
         p += 2;
     }
     return (sum & 0xFF) == 0xFF;
