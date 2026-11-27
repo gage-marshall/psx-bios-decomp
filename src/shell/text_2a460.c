@@ -55,6 +55,15 @@ int func_80042460(u8 *str)
 
 #define BIT(v, n) (((v) >> (n)) & 1)
 
+/* one byte of a bold glyph row: two halfwords; each macro use is its own block */
+#define BOLD_BYTE(k, t, n) \
+    do { \
+        buf[j + (k)] = BIT(v, t) | BIT(v, n) | BIT(v, (t) - 1) << 4 | BIT(v, t) << 4 \
+            | BIT(v, (t) - 2) << 8 | BIT(v, (t) - 1) << 8 | BIT(v, (t) - 3) << 12 | BIT(v, (t) - 2) << 12; \
+        buf[j + (k) + 1] = BIT(v, (t) - 4) | BIT(v, (t) - 3) | BIT(v, (t) - 5) << 4 | BIT(v, (t) - 4) << 4 \
+            | BIT(v, (t) - 6) << 8 | BIT(v, (t) - 5) << 8 | BIT(v, (t) - 7) << 12 | BIT(v, (t) - 6) << 12; \
+    } while (0)
+
 /*
  * Render str into a TIM at out. (x, y) is the image position in VRAM, (cx, cy) the CLUT
  * position, c1/c0 the two CLUT colours. With bold set every pixel is ORed with its
@@ -74,6 +83,7 @@ int func_80042510(str, out, x, y, cx, cy, c1, c0, bold)
     int nblk, words, size;
     u16 code;
     u16 v;
+
 
     n = 0;
     j = 0;
@@ -117,14 +127,9 @@ int func_80042510(str, out, x, y, cx, cy, c1, c0, bold)
                 if (idx < n) {
                     v = raw[idx * 16 + row];
                     if (bold) {
-                        buf[j] = BIT(v, 7) | BIT(v, 8) | BIT(v, 6) << 4 | BIT(v, 7) << 4
-                            | BIT(v, 5) << 8 | BIT(v, 6) << 8 | BIT(v, 4) << 12 | BIT(v, 5) << 12;
-                        buf[j + 1] = BIT(v, 3) | BIT(v, 4) | BIT(v, 2) << 4 | BIT(v, 3) << 4
-                            | BIT(v, 1) << 8 | BIT(v, 2) << 8 | BIT(v, 0) << 12 | BIT(v, 1) << 12;
-                        buf[j + 2] = BIT(v, 15) | BIT(v, 0) | BIT(v, 14) << 4 | BIT(v, 15) << 4
-                            | BIT(v, 13) << 8 | BIT(v, 14) << 8 | BIT(v, 12) << 12 | BIT(v, 13) << 12;
-                        buf[j + 3] = BIT(v, 11) | BIT(v, 12) | BIT(v, 10) << 4 | BIT(v, 11) << 4
-                            | BIT(v, 9) << 8 | BIT(v, 10) << 8 | BIT(v, 8) << 12 | BIT(v, 9) << 12;
+                        BOLD_BYTE(0, 7, 8);
+                        BOLD_BYTE(2, 15, 0);
+
                     } else {
                         buf[j] = BIT(v, 7) | BIT(v, 6) << 4 | BIT(v, 5) << 8 | BIT(v, 4) << 12;
                         buf[j + 1] = BIT(v, 3) | BIT(v, 2) << 4 | BIT(v, 1) << 8 | BIT(v, 0) << 12;

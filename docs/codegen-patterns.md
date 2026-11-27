@@ -449,6 +449,14 @@ it to a fresh agent with minimal context; record what it finds here.
   pointer spilled to a low temp slot means an indexed array in the source. Found: card_ev_done
   (355 -> 0 differing; also one common return after an if/else, and local order `chan` first).
 
+### Temps never share a register within a basic block: split it with a block macro
+- uopt promotes CSE'd temps per basic block and never lets one block's temps share a register;
+  they only share across blocks. A long run of bit extractions in one block exhausts the temp
+  pool, spills into `$s` registers and pushes long-lived variables onto the stack. A code-free
+  block boundary (a `do { ... } while (0)` macro per unit of work, `if (1) ;`) lets the next
+  block reuse the registers. Where the boundary goes matters: copy the ROM's register-sharing
+  groups. Found: font renderer func_80042510 (bold branch as two `BOLD_BYTE` macro uses: +40 -> 0).
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list
