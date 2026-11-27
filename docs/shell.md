@@ -52,6 +52,18 @@ Fully matching shell files linked into the byte-exact build (cflags `-signed`): 
 text_2ffa0 (owns its `.rdata` jump table), text_193d0, text_3dfc0, text_3d8a0, text_3df50,
 text_3bec0, text_3df00. First pass overall: 359/604 C functions match (agents, 2026-11-26).
 
+## Objects that own their data and .bss (2026-11-27)
+
+libetc's interrupt code was three original files, not one: intr.c (0x8005A090, data at
+0x80079D40 incl. its RCS id "intr.c,v 1.1 1995/02/15 shima", .bss 0x800DEF20..0x800DFF80: a
+1024-int handler stack, 11 IRQ callbacks, the mask and a jmp_buf whose sp is &stack[1004]),
+the VSync hook (0x8005A570, data 0x80079DD0 incl. the VSync counter, .bss 0x800DFF80) and the
+DMA dispatcher (0x8005A670, data 0x80079DE0, .bss 0x800DFF90). Each is now its own C file and
+owns its .data and .bss (bss.yaml lists the owners; .lcomm placeholders fill the rest). The data
+at 0x80079D00 is pad.c's (two unused words + "pad.c,v 1.1 1995/02/15 shima") and is emitted by
+text_80059e60.c with the SIO data before it. String literals of these files are in .data, in
+source order, among the variables. Commons start at 0x800DFFB0, right after the DMA .bss.
+
 ## Data split per object (2026-11-26)
 
 The data region is cut into per-object pieces named after the code object that owns them, as in

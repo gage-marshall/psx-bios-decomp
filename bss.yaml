@@ -21,3 +21,11 @@ kernel:
   end: 0x00008500
   owners:
     - [0x00007480, 0x4, kernel/io]    # ff_fcb: firstfile/nextfile FCB
+
+shell:
+  vram: 0x8007C000   # after the shell image (the zero tail at 0x80079E20 is assembled as data)
+  end: 0x800DFFB0    # commons follow
+  owners:
+    - [0x800DEF20, 0x1060, shell/libetc/text_8005a090]  # intr.c: stack, IRQ callbacks, mask, jmp_buf
+    - [0x800DFF80, 0x4, shell/libetc/text_8005a570]     # VSync callback
+    - [0x800DFF90, 0x20, shell/libetc/text_8005a670]    # DMA channel callbacks

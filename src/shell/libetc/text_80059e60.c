@@ -29,6 +29,10 @@ extern void func_8005AC00();
 static struct SioRegs *D_80079CF0 = (struct SioRegs *)0x1F801070;
 static struct Port *D_80079CF4 = (struct Port *)0x1F801100;
 static int D_80079CF8[2] = { 0x10, 0x20 };
+
+/* pad.c's data (ROM 0x61D00): two words nothing in the BIOS reads, and its RCS id */
+int D_80079D00[4] = { 0x40, 1, 0, 0 };
+static char rcsid[] = "pad.c,v 1.1 1995/02/15 04:57:45 shima Exp";
 extern int D_80079F70;
 extern int D_800DEF10;
 extern int D_800DEF14;

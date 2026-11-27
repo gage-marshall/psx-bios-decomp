@@ -1,14 +1,11 @@
 /*
- * shell/libetc: interrupt layer of Sony's libetc (intr.c): ResetCallback-style setup of the
- * I_STAT/I_MASK handler (D_80079D90/D_80079D94), the 11-entry IRQ callback table at
- * D_800DFF20, the root-counter (vsync) hook func_8005A570, and the DMA interrupt
- * dispatcher func_8005A73C with its 7-entry callback table D_800DFF90 ("Too many interrupts"
- * and "DMA Bus Error" are reported through func_8005A950).
+ * shell/libetc intr.c: the interrupt layer (ResetCallback-style setup, the 11 IRQ callbacks,
+ * I_STAT/I_MASK). Owns its .data (ROM 0x61D40) and .bss (0x800DEF20).
  */
 #include "common.h"
 
 struct IntrVec {
-    int pad0;
+    char *rcsid;
     void (*f4)();
     void *(*f8)();
     void (*fC)();
@@ -35,30 +32,29 @@ extern void func_8005A70C();
 extern void func_8005A73C();
 extern int func_8005A874();
 
-extern struct IntrVec *D_80079D84;
-extern int D_80079D88;
-extern int D_80079D8C;
-static volatile unsigned short *D_80079D90;
-static volatile unsigned short *D_80079D94;
-extern char D_80079D98[];
-extern char D_80079DB0[];
-extern int *D_80079DD4;
-extern int *D_80079DD8;
-extern int D_80079DDC;
-static volatile unsigned *D_80079DE0;
-extern char D_80079DE4[];
-extern char D_80079E00[];
-extern char D_800DFED0[];
-static void (*D_800DFF20[11])();
-extern volatile int D_800DFF4C;    /* interrupt-mask word, changed from interrupt context */
-extern char D_800DFF50[];
-extern char *D_800DFF54;
-static void (*D_800DFF80)();
-static void (*D_800DFF90[7])();
-extern int D_800DFF94;
-extern int D_800DFF98;
-extern int D_800DFF9C;
-extern void (*D_800DFFAC)();
+
+
+void (*func_8005A3B0())();
+void func_8005A190();
+void func_8005A454();
+
+/* module descriptor (its first word points at the RCS id) */
+struct IntrVec D_80079D40 = {
+    "intr.c,v 1.1 1995/02/15 04:57:35 shima Exp", 0, (void *(*)())func_8005A3B0, func_8005A190,
+    func_8005A454, 0
+};
+struct IntrVec *D_80079D84 = &D_80079D40;
+int D_80079D88 = 0;                 /* initialised once */
+int D_80079D8C = 0;                 /* inside the dispatcher */
+static volatile unsigned short *D_80079D90 = (volatile unsigned short *)0x1F801070;  /* I_STAT */
+static volatile unsigned short *D_80079D94 = (volatile unsigned short *)0x1F801074;  /* I_MASK */
+
+static int D_800DEF20[1024];        /* the handler's private stack */
+static void (*D_800DFF20[11])();    /* IRQ callbacks */
+static volatile int D_800DFF4C;     /* enabled-interrupt mask, changed from interrupt context */
+static int D_800DFF50[12];          /* jmp_buf for the handler */
+#define D_800DFED0 (&D_800DEF20[1004])
+#define D_800DFF54 D_800DFF50[1]    /* the jmp_buf's stack pointer */
 
 void func_8005A090()
 {
@@ -91,7 +87,6 @@ int func_8005A180()
 }
 
 /* install the interrupt handler and callback tables (once) */
-/* NON_MATCHING: 10/136 words: the ROM loads D_800DFF4C (and D_80079D94) above the D_80079D8C = 1 store and before saving s4; only scheduling differs */
 void func_8005A190()
 {
     int i;
@@ -111,7 +106,7 @@ void func_8005A190()
             n = 0x100;
             while (D_800DFF4C & *D_80079D90 & *D_80079D94) {
                 if (n-- == 0) {
-                    func_8005A950(D_80079D98);
+                    func_8005A950("Too many interrupts\n");
                     break;
                 }
                 for (i = 0, bit = 1; i != 11; i++, bit *= 2) {
@@ -128,7 +123,7 @@ void func_8005A190()
             D_80079D8C = 0;
             func_8005ABE0();
         }
-        D_800DFF54 = D_800DFED0;
+        D_800DFF54 = (int)D_800DFED0;
         func_8005AC20(D_800DFF50);
         D_80079D88 = 1;
         D_80079D84->f14 = func_8005A570();
@@ -180,108 +175,8 @@ void func_8005A4D8()
     *(volatile int *)0x1F801810 = (*(volatile int *)0x1F801814 & 0x3FFF) | 0xE1001000;
     *(volatile int *)0x1F801810 = (*(volatile int *)0x1F801814 & 0x3FFF) | 0xE1001000;
     if (!(*(volatile int *)0x1F801814 & 0x1000)) {
-        func_8005A950(D_80079DB0);
+        func_8005A950("ResetCallback: _96_remove ..\n");
         func_8005A900(D_80079D84);
     }
 }
 
-void *func_8005A570()
-{
-    if (func_8005A0C0(0, func_8005A5EC) != (void *)func_8005A5EC) {
-        *D_80079DD8 = -1;
-        *D_80079DD4 = 0x148;
-        func_8005A9C0(0, func_8005A5EC);
-        func_8005AC30(3, 0);
-        D_800DFF80 = 0;
-    }
-    return func_8005A62C;
-}
-
-/* root counter 0 interrupt: vsync tick */
-void func_8005A5EC()
-{
-    D_80079DDC++;
-    if (D_800DFF80 != 0) {
-        D_800DFF80();
-    }
-}
-
-/* set the vsync callback; returns the previous one */
-void *func_8005A62C(cb)
-    void (*cb)();
-{
-    void (*old)();
-
-    func_8005A570();
-    old = D_800DFF80;
-    if (cb != old) {
-        D_800DFF80 = cb;
-    }
-    return (void *)old;
-}
-
-void *func_8005A670()
-{
-    int i;
-
-    if (func_8005A0C0(3, func_8005A73C) != (void *)func_8005A73C) {
-        *D_80079DE0 = 0;
-        for (i = 0; i < 7; i++) {
-            D_800DFF90[i] = 0;
-        }
-        D_800DFFAC = func_8005A70C;
-    }
-    return func_8005A874;
-}
-
-void func_8005A70C()
-{
-    func_8005A950(D_80079DE4, *D_80079DE0);
-}
-
-/* DMA interrupt: dispatch pending channel flags to their callbacks */
-void func_8005A73C()
-{
-    int unused;
-    int i;
-    unsigned bit;
-    void (*cb)();
-
-    if (*D_80079DE0 & 0x7F000000) {
-        do {
-            for (i = 0, bit = 0x01000000; i != 7; i++, bit *= 2) {
-                if (*D_80079DE0 & bit) {
-                    *D_80079DE0 &= bit | 0xFFFFFF;
-                    cb = D_800DFF90[i];
-                    *D_80079DE0;
-                    if (cb != 0) {
-                        cb();
-                    }
-                }
-            }
-        } while (*D_80079DE0 & 0x7F000000);
-    }
-    if ((*D_80079DE0 & 0xFF000000) == 0x80000000 || (*D_80079DE0 & 0x8000)) {
-        func_8005A950(D_80079E00, *D_80079DE0);
-    }
-}
-
-/* set DMA channel callback; returns the previous one */
-int func_8005A874(ch, cb)
-    int ch;
-    int cb;
-{
-    int old;
-
-    old = (int)D_800DFF90[ch];
-    if (cb != old) {
-        D_800DFF90[ch] = 0;
-        if (cb != 0) {
-            D_800DFF90[ch] = (void (*)())cb;
-            *D_80079DE0 |= (0x01010000 << ch) | 0x800000;
-        } else {
-            *D_80079DE0 &= ~((0x10000 << ch) | 0xFF000000);
-        }
-    }
-    return old;
-}
