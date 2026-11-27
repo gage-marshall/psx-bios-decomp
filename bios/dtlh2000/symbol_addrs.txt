@@ -83,6 +83,14 @@ A_AddPCDevice = 0x00005380; // type:func  stub A(9Bh)
 A_add_mwin_driver = 0x00005390; // type:func  stub A(9Ah)
 // kernel io.c variables
 kerrno = 0x00006E2C;
+// the serial console device (siocons.c)
+sio_set_baud = 0x000023E0; // type:func
+sio_getc = 0x00002AB8; // type:func
+sio_putc = 0x00002B58; // type:func
+add_siocons_driver = 0x00002BF8; // type:func
+siocons_dcb = 0x000055BC;
+siocons_ttybuf = 0x00006D20; // size:0x10C
+C_0F = 0x00005440; // type:func  stub C(0Fh)
 kctype = 0x00005B40; // the kernel's ctype table (kctype_1 = +1)
 find_dcb = 0x0000354C; // type:func
 split_path = 0x00003640; // type:func
