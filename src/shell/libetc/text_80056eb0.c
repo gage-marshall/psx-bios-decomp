@@ -1,13 +1,13 @@
 /*
- * shell/libetc: CD-ROM driver of Sony's libcd (cdrom.c/intr.c), plus VSync (vsync.c) at the end.
+ * shell/libetc: CD-ROM driver of Sony's libcd (cdrom.c/intr.c); VSync (vsync.c) follows
+ * in its own object, text_80059cb0.c.
  * D_80079C50..C5C are the four CD controller registers (index/status, command/response,
  * parameter/irq-enable, request/irq-flag...), D_800DEE94 is the command in progress
  * (0xFFFF = idle), D_800DEE98 the command to resume after a nested one, D_800DEE9C the
  * "ready" flag. The command senders (func_800574xx..func_800583xx) start a CD command and
  * the interrupt handlers func_800587E8 / func_80058B98 / func_80058E18 / func_80058F64 /
  * func_8005905C (dispatched from func_800584B4, the CD IRQ) finish it and post the event
- * through func_8005ABD0 (DeliverEvent). func_80059CB0 / func_80059DD4 are VSync / v_wait
- * ("VSync: timeout" is reported through func_8005A950).
+ * through func_8005ABD0 (DeliverEvent).
  */
 #include "common.h"
 
@@ -48,7 +48,6 @@ extern void func_80059A74();
 extern void func_80059BD8();
 extern void func_80059C34();
 extern void func_80059C3C();
-extern void func_80059DD4();
 extern void func_80058F64();
 extern void func_80058B98();
 extern void func_800587E8();
@@ -57,41 +56,37 @@ extern void func_80058E18();
 
 /* The register pointers and the driver state are file-local (static) in the original: the
  * compiler then keeps them in registers across stores through other pointers. */
-static volatile unsigned char *D_80079C50;
-static volatile unsigned char *D_80079C54;
-static volatile unsigned char *D_80079C58;
-static volatile unsigned char *D_80079C5C;
-static int *D_80079C60;
-static int *D_80079C64;
-static volatile unsigned char *D_80079C68;
-static volatile unsigned char *D_80079C6C;
-static volatile unsigned char *D_80079C70;
-static volatile unsigned char *D_80079C74;
-static int *D_80079C78;
-static int *D_80079C7C;
-static struct DmaChan *D_80079C80;
-static struct IntrRegs *D_80079C84;
-static volatile int *D_80079CBC;
-extern volatile int *D_80079CC0;
-extern int D_80079CC4;
-extern int D_80079CC8;
-extern char D_80079CCC[];
+static volatile unsigned char *D_80079C50 = (volatile unsigned char *)0x1F801800;  /* CD index */
+static volatile unsigned char *D_80079C54 = (volatile unsigned char *)0x1F801801;
+static volatile unsigned char *D_80079C58 = (volatile unsigned char *)0x1F801802;
+static volatile unsigned char *D_80079C5C = (volatile unsigned char *)0x1F801803;
+static int *D_80079C60 = (int *)0x1F801018;     /* CD delay */
+static int *D_80079C64 = (int *)0x1F801020;     /* common delay */
+static volatile unsigned char *D_80079C68 = (volatile unsigned char *)0x1F801800;
+static volatile unsigned char *D_80079C6C = (volatile unsigned char *)0x1F801801;
+static volatile unsigned char *D_80079C70 = (volatile unsigned char *)0x1F801802;
+static volatile unsigned char *D_80079C74 = (volatile unsigned char *)0x1F801803;
+static int *D_80079C78 = (int *)0x1F8010F0;     /* DMA control */
+static int *D_80079C7C = (int *)0x1F8010F4;     /* DMA interrupt */
+static struct DmaChan *D_80079C80 = (struct DmaChan *)0x1F8010B0;   /* DMA channel 3 (CD) */
+static struct IntrRegs *D_80079C84 = (struct IntrRegs *)0x1F801070;
 extern volatile int D_80079DDC;    /* VSync counter, incremented by the vblank interrupt */
 static int D_800DEE90;
 static int D_800DEE94;
 static int D_800DEE98;
 static int D_800DEE9C;
 static int D_800DEEA0;
-extern unsigned char *D_800DEEA4;
-extern unsigned char *D_800DEEA8;
+static unsigned char *D_800DEEA4;
+static unsigned char *D_800DEEA8;
 static unsigned char *D_800DEEAC;
-extern unsigned char *D_800DEEB0;
+static unsigned char *D_800DEEB0;
 static int D_800DEEB4;
 static int D_800DEEB8;
 static int D_800DEEBC;
 static int D_800DEEC0;
 static int D_800DEEC4;
 static int D_800DEEC8;
+static int D_800DEECC;            /* unreferenced */
 static unsigned char *D_800DEED0;
 static unsigned char *D_800DEED4;
 static unsigned char *D_800DEED8;
@@ -104,9 +99,10 @@ static unsigned char D_800DEEE4;
 static int D_800DEEE8;
 static int D_800DEEEC;
 static int D_800DEEF0;
+static int D_800DEEF4;            /* unreferenced */
 static unsigned char D_800DEEF8[8];
-extern unsigned char D_800DEF00;
-extern unsigned char *D_800DEF04;
+static unsigned char D_800DEF00;
+static unsigned char *D_800DEF04;
 
 void func_80056EB0()
 {
@@ -1468,52 +1464,5 @@ void func_80059C3C()
     *D_80079C74 = 0x40;
     for (i = 0; i < 4; i++) {
         *(volatile int *)0 = i;
-    }
-}
-
-/* VSync(mode): <0 = frame count, 1 = hblank count since last call, else wait n frames */
-int func_80059CB0(mode)
-    int mode;
-{
-    int stat;
-    int hblank;
-
-    *D_80079CBC;
-    hblank = (*D_80079CC0 - D_80079CC4) & 0xFFFF;
-    if (mode < 0) {
-        return D_80079DDC;
-    }
-    if (mode == 1) {
-        return hblank;
-    }
-    func_80059DD4(D_80079CC8 + mode - 1, D_80079CBC, hblank);
-    stat = *D_80079CBC;
-    func_80059DD4(D_80079DDC + 1, D_80079CBC, hblank);
-    if ((stat & 0x80000) && !((stat ^ *D_80079CBC) & 0x80000000)) {
-        do {
-        } while (!((stat ^ *D_80079CBC) & 0x80000000));
-    }
-    D_80079CC8 = D_80079DDC;
-    D_80079CC4 = *D_80079CC0;
-    return hblank;
-}
-
-/* wait until the frame counter reaches `target` ("VSync: timeout") */
-void func_80059DD4(target)
-    int target;
-{
-    volatile int timeout;
-
-    timeout = 0x8000;
-    if (D_80079DDC < target) {
-        while (1) {
-            if (timeout-- == 0) {
-                func_8005A950(D_80079CCC, target, D_80079DDC);
-                return;
-            }
-            if (D_80079DDC >= target) {
-                break;
-            }
-        }
     }
 }

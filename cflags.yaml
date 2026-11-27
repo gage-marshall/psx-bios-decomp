@@ -38,6 +38,8 @@ shell/text_18000: -signed
 shell/text_331d0: -signed
 shell/text_2f240: -signed
 shell/text_3bf40: -signed
+shell/libetc/text_80056eb0: -signed
+shell/libetc/text_80059cb0: -signed
 shell/libetc/text_80059e60: -signed
 shell/libetc/text_8005a090: -signed
 shell/libetc/text_8005a570: -signed

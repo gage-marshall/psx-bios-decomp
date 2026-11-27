@@ -8,6 +8,8 @@
 Toolchain: MIPS compilers 2.10 (IDO 4.0, the compiler that built the BIOS), run
 through tools/irix4cc. Each segment is linked with IRIX 4 `ld`:
   C   src/*.c  --cc (acpp/accom/uopt/ugen/as1)-->  ECOFF .o
+      (a C file with NON_MATCHING functions: tools/splicecc.py compiles it with -S, puts the
+       ROM's words in place of those functions, and assembles the result)
   asm asm/*.s  --tools/asm2mips.py--> 2.10 syntax --cc (as0/as1)--> ECOFF .o
   per segment: IRIX ld -N -T <text vram> -D <data vram>  -> tools/ecoff2bin.py
   segments + assets concatenated in ROM order -> SHA1 check
@@ -28,6 +30,9 @@ except ImportError:  # PyYAML lives in the project venv (installed with splat)
     if os.path.exists(VENV_PY) and os.path.abspath(sys.prefix) != os.path.join(ROOT, ".venv"):
         os.execv(VENV_PY, [VENV_PY, os.path.abspath(__file__)] + sys.argv[1:])
     sys.exit("PyYAML missing: python3 -m venv .venv && .venv/bin/pip install 'splat64[mips]'")
+
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import splicecc  # noqa: E402  (which functions of a C file are spliced from the ROM)
 
 YAML = "scph5501.yaml"
 SHA1 = "0555c6fae8906f3f09baf5988f00e55f88e9f30b"
@@ -184,6 +189,9 @@ def main():
     w(f"rule mas\n  command = {CC_CMD} -c -EL -G 0 -o $out $in\n  description = AS $in\n\n")
     cflags = "-O2 -G 0" if a.toolchain == "news" else CFLAGS
     w(f"rule mcc\n  command = {CC_CMD} -c -EL {cflags} $extra -Iinclude -o $out $in\n  description = CC $in\n\n")
+    rom_file = yaml.safe_load(open(os.path.join(ROOT, YAML)))["options"]["target_path"]
+    w(f"rule scc\n  command = python3 tools/splicecc.py --cc '{CC_CMD}' --rom {rom_file} --base $base --end $end "
+      f"-o $out -EL {cflags} $extra -Iinclude $in\n  description = CC $in (NON_MATCHING functions from the ROM)\n\n")
     w(f"rule externs\n  command = python3 tools/mkexterns.py $seg $out {B}/layout.json\n"
       "  description = EXTERNS $seg\n\n")
     w(f"rule mld\n  command = {LD_CMD} -N -T $text -D $data -e $entry -o $out $in\n"
@@ -265,8 +273,12 @@ def main():
                     objs.append(holders.pop(name))
                 obj = f"{B}/obj/{name}.o"
                 extra = file_cflags.get(name, '') or ("-unsigned" if a.toolchain == "news" else "")
-                w(f"build {obj}: mcc src/{name}.c | {tool_dep} cflags.yaml\n  extra = {extra}\n")
                 lo, hi = vram + sub_start - start, vram + sub_end - start
+                if splicecc.marked(open(os.path.join(ROOT, f"src/{name}.c")).read()):
+                    w(f"build {obj}: scc src/{name}.c | {tool_dep} cflags.yaml tools/splicecc.py symbol_addrs.txt\n"
+                      f"  extra = {extra}\n  base = {lo:#x}:{sub_start:#x}\n  end = {hi:#x}\n")
+                else:
+                    w(f"build {obj}: mcc src/{name}.c | {tool_dep} cflags.yaml\n  extra = {extra}\n")
                 c_syms.update({k: v for k, v in symaddrs.items() if lo <= v < hi})
             else:
                 src = asm_path(kind, name)
