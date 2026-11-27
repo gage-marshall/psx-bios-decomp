@@ -83,7 +83,7 @@ MATRIX *func_8004C140(m0, m1)
 }
 
 /* RotMatrix: rotation matrix from angles r (Z * Y * X) */
-/* NON_MATCHING: 54/105; one extra negu scheduled earlier, size differs by 1 instruction */
+/* NON_MATCHING: the independent store m[0][2] = -sy is hoisted into a mult delay slot (negu + sh), the ROM leaves it in source order with a nop; tried moving the statement */
 MATRIX *func_8004C190(r, m)
     SVECTOR *r;
     MATRIX *m;
@@ -112,7 +112,7 @@ MATRIX *func_8004C190(r, m)
 }
 
 /* RotMatrixYXZ: rotation matrix from angles r (Y * X * Z) */
-/* NON_MATCHING: 44/104; same scheduling difference as func_8004C190 */
+/* NON_MATCHING: same hoisted independent store (m[1][2] = -sx) as func_8004C190 */
 MATRIX *func_8004C334(r, m)
     SVECTOR *r;
     MATRIX *m;
@@ -141,7 +141,7 @@ MATRIX *func_8004C334(r, m)
 }
 
 /* RotMatrixX: rotate m about the X axis by angle r */
-/* NON_MATCHING: the ROM sign-normalises (sll/sra) the three subtraction results before storing; no source spelling found */
+/* NON_MATCHING: the ROM sign-normalises (sll/sra) the three subtraction results before storing (not the sums); tried short temps, (short) casts, long/int/register/unsigned temps */
 MATRIX *func_8004C4D4(r, m)
     short r;
     MATRIX *m;
@@ -167,7 +167,7 @@ MATRIX *func_8004C4D4(r, m)
 }
 
 /* RotMatrixY: rotate m about the Y axis by angle r */
-/* NON_MATCHING: the ROM sign-normalises (sll/sra) the three subtraction results before storing; no source spelling found */
+/* NON_MATCHING: the ROM sign-normalises (sll/sra) the three subtraction results before storing (not the sums); tried short temps, (short) casts, long/int/register/unsigned temps */
 MATRIX *func_8004C624(r, m)
     short r;
     MATRIX *m;
@@ -193,7 +193,7 @@ MATRIX *func_8004C624(r, m)
 }
 
 /* RotMatrixZ: rotate m about the Z axis by angle r */
-/* NON_MATCHING: the ROM sign-normalises (sll/sra) the three subtraction results before storing; no source spelling found */
+/* NON_MATCHING: the ROM sign-normalises (sll/sra) the three subtraction results before storing (not the sums); tried short temps, (short) casts, long/int/register/unsigned temps */
 MATRIX *func_8004C778(r, m)
     short r;
     MATRIX *m;
@@ -219,7 +219,7 @@ MATRIX *func_8004C778(r, m)
 }
 
 /* rsin: sine of a 4096-unit angle, result scaled by 4096 */
-/* NON_MATCHING: register allocation ($v1 vs $a0 for the reduced angle), 10 instructions */
+/* NON_MATCHING: the ROM does -x and x % 4096 in place in $v1 (negu $v1,$v1; andi $v1,$v1); here the result goes to $a0/$v0. tried x = -x, x %= 4096 forms and -1 * x */
 int func_8004C8C8(int a)
 {
     int x;
@@ -231,7 +231,6 @@ int func_8004C8C8(int a)
 }
 
 /* sine table lookup for an angle already reduced to one turn */
-/* NON_MATCHING: 7 instructions, temp register numbering of the table index */
 int func_8004C92C(int a)
 {
     if (a >= 0 && a < 0x400)
@@ -245,7 +244,6 @@ int func_8004C92C(int a)
 }
 
 /* rcos: cosine of a 4096-unit angle, result scaled by 4096 */
-/* NON_MATCHING: 9 instructions, temp register numbering of the table index */
 int func_8004C9E8(int a)
 {
     if (a < 0)
@@ -271,7 +269,6 @@ void func_8004CAC0(a, b)
 }
 
 /* SetFogNear: DQA = -a * 320 / b, DQB = 0x01400000 */
-/* NON_MATCHING: 3 instructions, temp register numbering */
 void func_8004CB20(a, b)
     int a;
     int b;

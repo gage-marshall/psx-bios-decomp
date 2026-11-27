@@ -195,10 +195,9 @@ void func_8004768C()
 }
 
 /* swap the current buffer; returns 1 if the new current buffer is the second one */
-/* NON_MATCHING: ROM sign-extends the 0/1 result (sll/sra) and loads the buffer address into $3; we fold the extension away (12/30) */
 short func_800476D0()
 {
-    short v;
+    int v;
 
     if (D_8005AE5C == (char *)&D_800EA8A8) {
         D_8005AE5C = (char *)&D_800EBCC8;
@@ -206,9 +205,10 @@ short func_800476D0()
         D_8005AE5C = (char *)&D_800EA8A8;
     }
     func_8004F364(D_8005AE5C + 0x70, 0x400);
-    v = 1;
     if (D_8005AE5C == (char *)&D_800EA8A8) {
         v = 0;
+    } else {
+        v = 1;
     }
     return v;
 }
@@ -259,24 +259,20 @@ void func_8004788C()
 }
 
 /* fade from the current brightness to the target over n frames */
-/* NON_MATCHING: same short-arithmetic residue as func_80047AA8 (ROM keeps r,g,b as ints and narrows at the call; 104/115) */
 void func_800478DC(n)
     short n;
 {
     short r, g, b;
     int i;
-    int tr = D_80078394;
-    int tg = D_80078398;
-    int tb = D_8007839C;
-    short sr = tr / n;
-    short sg = tg / n;
-    short sb = tb / n;
+    short sr = D_80078394 / n;
+    short sg = D_80078398 / n;
+    short sb = D_8007839C / n;
 
     for (i = 0; i <= n; i++) {
         if (i == n) {
-            r = tr;
-            g = tg;
-            b = tb;
+            r = D_80078394;
+            g = D_80078398;
+            b = D_8007839C;
         } else {
             r = sr * i;
             g = sg * i;
@@ -289,30 +285,23 @@ void func_800478DC(n)
     }
 }
 
-/* NON_MATCHING: ROM narrows r,g,b to short only at the call to func_80047C40 and multiplies the pre-extended quotients; we re-extend (63/102) */
 void func_80047AA8(n)
     short n;
 {
-    int r, g, b;
     short sr = D_80078394 / n;
     short sg = D_80078398 / n;
     short sb = D_8007839C / n;
-    int i = n;
+    short r, g, b;
+    int i;
 
-    if (n > 0) {
+    for (i = n; i > 0; i--) {
         r = sr * i;
         g = sg * i;
         b = sb * i;
-        do {
-            func_800476D0();
-            func_80047C40(r, g, b);
-            func_800477CC();
-            func_80047748();
-            i--;
-            r -= sr;
-            g -= sg;
-            b -= sb;
-        } while (i > 0);
+        func_800476D0();
+        func_80047C40(r, g, b);
+        func_800477CC();
+        func_80047748();
     }
     func_8004788C();
 }
@@ -400,7 +389,6 @@ void func_80047CF4(tim, w, h, mode, pix, clut)
 }
 
 /* upload an image row-pair by row-pair (every other line, for the interlaced field) */
-/* NON_MATCHING: statement scheduling of the RECT init differs (18/50) */
 void func_80047E9C(r, buf)
     short *r;
     char *buf;
@@ -416,8 +404,8 @@ void func_80047E9C(r, buf)
     }
     while (rc[1] < r[1] + r[3]) {
         func_8004F124(rc, buf);
-        rc[1] += 2;
         buf += r[2] * 4;
+        rc[1] += 2;
     }
 }
 

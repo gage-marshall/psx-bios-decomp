@@ -141,6 +141,53 @@ it to a fresh agent with minimal context; record what it finds here.
 - A local whose address is taken gets the lowest slot when it's declared first (sp+0x18 rather
   than sp+0x1C). Found: libspu func_80054090, func_80055840.
 
+### Global kept in a register across stores: `static`
+- **Symptom:** a global pointer or state word is loaded once and kept in a register across
+  stores through other pointers (reloaded only after calls); our build reloads it before each
+  statement.
+- **Cause:** the global is `static` (file-local, address never taken), so uopt knows no pointer
+  store can alias it. An `extern` global may be aliased by any store. (This is a different
+  symptom from "global loaded before a store", where storage class doesn't matter.) Not every
+  state word is static: check each against the ROM's reloads.
+  ```c
+  static struct IntrRegs *regs;
+  regs->mask = regs->mask & ~4; regs->stat = -5;   /* one pointer register */
+  ```
+- **Found:** shell libcd register pointers and state (20 -> 28 functions), intr, SIO (pass 2).
+
+### Negative constant multiplier
+- **Symptom:** `negu` in place on a product (`negu $t6,$t6`) where ours negates into a new temp.
+- **Cause:** the source multiplies by a negative constant (`-320 * a / b`); `-(a * 320) / b`
+  gives the fresh temp. Found: libgte-area matrix helpers (text_33ea0).
+
+### Parameter advanced or reused directly
+- **Cause:** the original advances or reuses the parameter itself (`ot = nextprim(ot)`,
+  `w = spr->w * w / 0x1000`); a local copy changes allocation and splits shared loads.
+  Found: libgpu func_80052014/func_800520C4, text_2c320 sprite helpers.
+
+### Repeated expression not held in a local
+- **Cause:** an expression used several times (`j * w / 2`) was written out at each use; a
+  local adds spills. Found: text_32a20 func_8004AA20.
+
+### Inverted if/else changes block layout
+- `if (a == 0 && !b) {...} else if (a != 0) {...}` and `if (a != 0 || b) {...} else {...}`
+  lay out blocks (and which path loads a global) differently. Found: text_19640 func_800359D4.
+
+### Count-down loop with a strength-reduced multiply
+- `r -= sr` in the ROM comes from `for (i = n; i > 0; i--) r = sr * i;`; don't hand-write the
+  subtraction. Found: text_2f240 func_80047AA8.
+
+### Function matches alone but not in its file: position-dependent CSE
+- **Symptom:** a function matches when compiled alone or after only some of its neighbours.
+- **Cause:** uopt's reload-vs-CSE choice depends on what was compiled before it in the unit,
+  so the original file boundary is elsewhere. Bisect the preceding functions: the first prefix
+  that still matches marks a candidate boundary. Found: func_80035C04 matches only when the
+  unit starts at func_80034DE8 or later, so 0x34DE8 likely starts an original file.
+
+### Dead locals: position among the live ones
+- A dead local's place in the declaration list moves both the locals and a lazily saved
+  register's slot; brute-force permutations with 1-3 dead ints (cheap, worked twice: text_19640).
+
 ### Other levers that matter
 - Dead locals (`int unused[2]`) for frame gaps; declaration order for some slot layouts.
 - `static` functions nothing calls are deleted by the optimizer.
@@ -148,9 +195,10 @@ it to a fresh agent with minimal context; record what it finds here.
 - SDK macros (`setXYWH`, `setlen`, `setaddr`, `setSemiTrans`) reproduce libgpu code exactly.
 
 ## Patterns that don't matter
-Identifier names (local, global, function), block scope, declaration order in most functions,
-compound vs expanded assignment, commutative operand order, `register`, K&R vs ANSI definitions,
-per-file flags (all alternatives are worse).
+Identifier names (local, global, function), block scope, commutative operand order, `register`,
+K&R vs ANSI definitions, per-file flags (all alternatives are worse). Usually but not always:
+declaration order (it moves stack slots), compound vs expanded assignment (`x -= e` scheduled
+differently from `x = x - e` in func_80034BBC).
 
 ## Unsolved
 - **Run-time divide of constants** (`li $v1,1; li $t7,0x122; div`): NotPS screen, same code in

@@ -41,49 +41,39 @@ int func_80051FC0(code)
     return 0;
 }
 
-/* NON_MATCHING: ROM keeps the incoming pointer in $s0 and does not copy-propagate it into the first load (37/44 instructions) */
 void func_80052014(ot)
     u32 *ot;
 {
-    u32 *p;
-
-    p = ot;
-    while (getaddr(p) != 0xFFFFFF) {
-        if (getlen(p) & 0xFF)
-            func_8004F398(p);
-        p = nextprim(p);
+    while (getaddr(ot) != 0xFFFFFF) {
+        if (getlen(ot) & 0xFF)
+            func_8004F398(ot);
+        ot = nextprim(ot);
     }
-    if (getlen(p) & 0xFF)
-        func_8004F398(p);
+    if (getlen(ot) & 0xFF)
+        func_8004F398(ot);
 }
 
-/* NON_MATCHING: same copy-propagation difference as func_80052014; ROM is 5 instructions shorter (101/101 instructions) */
+/* NON_MATCHING: 10 instructions: ROM keeps the print counter n in $s1 and the 0x80000000 mask in $s2 (we have them swapped; unsigned/short n made it worse) */
 void func_800520C4(ot)
     u32 *ot;
 {
-    u32 *p;
     int n;
 
-    p = ot;
     n = 1;
     D_80079338(D_800795CC, 0);
-    while (getaddr(p) != 0xFFFFFF) {
-        if ((getlen(p) & 0xFF) == 0) {
-            if (getlen(nextprim(p)) & 0xFF) {
+    while (getaddr(ot) != 0xFFFFFF) {
+        if ((getlen(ot) & 0xFF) == 0) {
+            if (getlen(nextprim(ot)) & 0xFF)
                 D_80079338(D_800795DC, n);
-                p = nextprim(p);
-            } else {
-                p = nextprim(p);
-            }
             n++;
         } else {
-            func_80052258(D_800795E4, p);
-            D_80079338(D_800795F0, func_80051F60(((u8 *)p)[7]));
-            p = nextprim(p);
+            func_80052258(D_800795E4, ot);
+            D_80079338(D_800795F0, func_80051F60(((u8 *)ot)[7]));
         }
+        ot = nextprim(ot);
     }
-    func_80052258(D_800795F4, p);
-    D_80079338(D_80079600, func_80051F60(((u8 *)p)[7]));
+    func_80052258(D_800795F4, ot);
+    D_80079338(D_80079600, func_80051F60(((u8 *)ot)[7]));
 }
 
 int func_80052258(where, p)
@@ -159,10 +149,12 @@ extern short D_800DEDF0;                /* VABs open */
 extern unsigned char D_800DEDF2[];      /* VAB state: 0 free, 1 loaded, 2 opened */
 extern int D_800DEDF4[];
 extern unsigned short D_800DEDF8;
-extern int D_800DEE00[2];
+/* defined here (initialised): the stores to both words share one lui in the ROM */
+int D_800DEE00[2] = { 0, 0 };
 extern int D_800DEE04;
 extern short D_800DEE08, D_800DEE0A;
-extern SVMCUR D_800DEE18;
+/* defined here (initialised): the stores to its fields share one lui in the ROM */
+SVMCUR D_800DEE18 = { 0 };
 extern int D_800DEE38[], D_800DEE3C[], D_800DEE40[], D_800DEE44[], D_800DEE48[];
 extern char D_800DEE50[];
 extern short D_800797C0;
@@ -197,14 +189,15 @@ extern unsigned short func_80052A1C();
 extern unsigned short func_80053994();
 extern void func_80053190();
 
-/* NON_MATCHING: loop/register shape differs (voice init loop), 4 bytes size difference (66/99 instructions) */
+/* NON_MATCHING: 11 instructions: the ROM loads both 0x3FFF constants first and shares one lui for D_800DEE08/0A (needs an in-file initialised definition, not available here) */
 void func_800522F0(n)
     char n;
 {
     unsigned short i;
     VOICE *v;
     CHAN *c;
-    int nv;
+    char nv;
+    unsigned short m;
 
     func_800560F0(0);
     D_800797C0 = 0;
@@ -216,10 +209,11 @@ void func_800522F0(n)
         D_800DEDF2[i] = 0;
         i++;
     } while (i == 0);
-    if ((unsigned short)n >= 0x18)
+    m = n;
+    if (m >= 0x18)
         nv = 0x18;
     else
-        nv = n;
+        nv = m;
     D_800DEAA0 = nv;
     for (i = 0; i < nv; i++) {
         v = &D_800DEAA8[i];
@@ -390,7 +384,7 @@ void func_8005298C(unused)
 }
 
 /* pitch table lookup for the current note */
-/* NON_MATCHING: 2 instructions: the ROM computes the fine index with a different shift/clamp sequence (52/54 instructions) */
+/* NON_MATCHING: the ROM loads note/center/shift up front and computes n before the shift (stays unscheduled here); statement order and one-line layout do not change it */
 unsigned short func_80052A1C()
 {
     short n, oct;
@@ -411,7 +405,7 @@ unsigned short func_80052A1C()
 }
 
 /* collect the tones of the current program that cover the current note */
-/* NON_MATCHING: signed char loop counter / table address arithmetic scheduled differently (35/43 instructions) */
+/* NON_MATCHING: ROM hoists ntones into a register, keeps i/n in $v0/$v1 and loads note inside the loop (35/43 instructions) */
 int func_80052AF4(prog, tones)
     char *prog;
     char *tones;
@@ -424,7 +418,7 @@ int func_80052AF4(prog, tones)
     for (i = 0; i < D_800DEE18.ntones; i++) {
         t = (char *)D_80079F40 + ((D_800DEE18.base * 0x10) << 5) + (i << 5);
         if (D_800DEE18.note >= (unsigned char)t[6] && (unsigned char)t[7] >= D_800DEE18.note) {
-            tones[n] = t[0x16];
+            tones[n] = *(short *)(t + 0x16);
             prog[n] = i;
             n = (n + 1) & 0xFF;
         }
@@ -452,7 +446,6 @@ void func_80052BA0()
 }
 
 /* select VAB vab / program prog as the current one; -1 if not available */
-/* NON_MATCHING: the ROM addresses the three D_800DEE18 fields through one shared lui; the compiler here emits one lui per store (14/51 instructions) */
 int func_80052CCC(vab, prog)
     short vab;
     short prog;
@@ -469,7 +462,7 @@ int func_80052CCC(vab, prog)
 }
 
 /* key on: allocate a voice for every tone of the program that covers the note */
-/* NON_MATCHING: register allocation / hidden extra locals; the same shared-lui difference as func_80052CCC (184/187 instructions) */
+/* NON_MATCHING: register allocation / hidden extra locals (172/187 instructions) */
 int func_80052D98(ch, vab, prog, note, vol, pan)
     short ch, vab, prog;
     int note;
@@ -545,7 +538,7 @@ int func_80052D98(ch, vab, prog, note, vol, pan)
 }
 
 /* key off every voice playing this channel/program/note/VAB */
-/* NON_MATCHING: loop uses a different induction variable in the ROM (56/67 instructions) */
+/* NON_MATCHING: ROM has note as unsigned short, i unsigned char, n loaded straight into the loop register (tried: unsigned n, unsigned char i, unsigned short note: no better) */
 int func_80053084(ch, vab, prog, note)
     short ch, vab, prog;
     char note;
@@ -568,10 +561,10 @@ int func_80053084(ch, vab, prog, note)
 }
 
 /* latch the SPU key-on/key-off state accumulated by the functions above */
-/* NON_MATCHING: ROM reads the SPU registers with a pointer walk, here indexed (65/76 instructions) */
+/* NON_MATCHING: 2 instructions: andi of the unsigned char counter is scheduled one slot later in the ROM */
 void func_80053190()
 {
-    unsigned i;
+    unsigned char i;
 
     for (i = 0; i < D_800DEAA0; i++)
         D_800DEAA8[i].spu6 = D_80079634[i * 8 + 6];
@@ -784,7 +777,7 @@ unsigned short func_80053994(n, f)
 }
 
 /* simple key on: vab, prog, tone, note, fine, volume left/right */
-/* NON_MATCHING: frame layout and the shared-lui difference on D_800DEE18 fields (153/147 instructions) */
+/* NON_MATCHING: frame layout (150/147 instructions) */
 short func_80053AA4(vab, prog, tone, note, fine, voll, volr)
     short vab, prog, tone, note, fine, voll, volr;
 {
@@ -855,7 +848,6 @@ void func_80053DC8()
     func_800558A0(0);
 }
 
-/* NON_MATCHING: D_800DEE00/04 are stored through one base in the ROM (struct of two ints); here separate lui for the second store (16/24 instructions) */
 short func_80053DE8(n)
     short n;
 {

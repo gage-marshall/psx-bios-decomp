@@ -213,7 +213,7 @@ segments:
       - [0x29B10, asm, shell/text_29b10]
       - [0x2A460, asm, shell/text_2a460]
       - [0x2B290, asm, shell/text_2b290]
-      - [0x2C320, asm, shell/text_2c320]
+      - [0x2C320, c, shell/text_2c320]
       - [0x2CC40, asm, shell/text_2cc40]
       - [0x2F240, asm, shell/text_2f240]
       - [0x2FFA0, c, shell/text_2ffa0]

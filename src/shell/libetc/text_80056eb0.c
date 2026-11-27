@@ -55,6 +55,8 @@ extern void func_800587E8();
 extern void func_8005905C();
 extern void func_80058E18();
 
+/* The register pointers and the driver state are file-local (static) in the original: the
+ * compiler then keeps them in registers across stores through other pointers. */
 static volatile unsigned char *D_80079C50;
 static volatile unsigned char *D_80079C54;
 static volatile unsigned char *D_80079C58;
@@ -69,8 +71,8 @@ static int *D_80079C78;
 static int *D_80079C7C;
 static struct DmaChan *D_80079C80;
 static struct IntrRegs *D_80079C84;
-extern volatile int *D_80079CBC;
-extern volatile unsigned short *D_80079CC0;
+static volatile int *D_80079CBC;
+extern volatile int *D_80079CC0;
 extern int D_80079CC4;
 extern int D_80079CC8;
 extern char D_80079CCC[];
@@ -82,7 +84,7 @@ static int D_800DEE9C;
 static int D_800DEEA0;
 extern unsigned char *D_800DEEA4;
 extern unsigned char *D_800DEEA8;
-extern unsigned char *D_800DEEAC;
+static unsigned char *D_800DEEAC;
 extern unsigned char *D_800DEEB0;
 static int D_800DEEB4;
 static int D_800DEEB8;
@@ -90,10 +92,10 @@ static int D_800DEEBC;
 static int D_800DEEC0;
 static int D_800DEEC4;
 static int D_800DEEC8;
-extern unsigned char *D_800DEED0;
-extern unsigned char *D_800DEED4;
-extern unsigned char *D_800DEED8;
-extern unsigned char *D_800DEEDC;
+static unsigned char *D_800DEED0;
+static unsigned char *D_800DEED4;
+static unsigned char *D_800DEED8;
+static unsigned char *D_800DEEDC;
 static unsigned char D_800DEEE0;
 static unsigned char D_800DEEE1;
 static unsigned char D_800DEEE2;
@@ -129,7 +131,7 @@ void func_80056F14()
     *D_80079C58 = 0x18;
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (24/29 words differ) */
+/* NON_MATCHING: 17/29 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_80056F38()
 {
     int status;
@@ -148,7 +150,7 @@ int func_80056F38()
     return r;
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (28/29 words differ) */
+/* NON_MATCHING: 20/29 words differ, size 0x6c vs 0x74: register allocation/scheduling of the ROM not reproduced */
 int func_80056FAC()
 {
     int status;
@@ -166,7 +168,6 @@ int func_80056FAC()
     return r;
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (20/40 words differ, size 0x88 vs 0xa0) */
 int func_80057020()
 {
     int r;
@@ -191,7 +192,7 @@ int func_80057020()
     return 0;
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (73/67 words differ, size 0x140 vs 0x10c) */
+/* NON_MATCHING: 47/67 words differ, size 0x114 vs 0x10c: register allocation/scheduling of the ROM not reproduced */
 void func_800570C0()
 {
     D_800DEEE8 = 0;
@@ -225,7 +226,7 @@ void func_800571CC(a, b)
 }
 
 /* CdlSetloc-style commands: 3 parameter bytes from `p` */
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (70/63 words differ, size 0x118 vs 0xfc) */
+/* NON_MATCHING: 62/63 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_800571E8(p)
     unsigned char *p;
 {
@@ -255,7 +256,7 @@ int func_800571E8(p)
     }
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (82/76 words differ, size 0x148 vs 0x130) */
+/* NON_MATCHING: 75/76 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_800572E4(p)
     unsigned char *p;
 {
@@ -288,7 +289,7 @@ int func_800572E4(p)
     }
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (37/40 words differ) */
+/* NON_MATCHING: 37/40 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_80057414(p)
     unsigned char *p;
 {
@@ -312,7 +313,6 @@ int func_80057414(p)
     }
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (7/27 words differ) */
 int func_800574B4(p)
     unsigned char *p;
 {
@@ -329,7 +329,6 @@ int func_800574B4(p)
     return ret;
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (6/32 words differ) */
 int func_80057520(p)
     unsigned char *p;
 {
@@ -359,7 +358,7 @@ int func_800575A0(p)
     return 1;
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (61/70 words differ) */
+/* NON_MATCHING: 61/70 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_80057608(n, addr, mode)
     int n;
     int addr;
@@ -392,7 +391,7 @@ int func_80057608(n, addr, mode)
     return 1;
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (16/62 words differ) */
+/* NON_MATCHING: 16/62 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_80057720(mode)
     int mode;
 {
@@ -420,7 +419,7 @@ int func_80057720(mode)
     return 1;
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (60/63 words differ, size 0x100 vs 0xfc) */
+/* NON_MATCHING: 49/63 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_80057818(a)
     int a;
 {
@@ -448,7 +447,7 @@ int func_80057818(a)
     return 1;
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (35/50 words differ, size 0xc0 vs 0xc8) */
+/* NON_MATCHING: 14/50 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_80057914(mode)
     int mode;
 {
@@ -480,7 +479,7 @@ int func_800579DC()
     return 1;
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (40/55 words differ, size 0xe0 vs 0xdc) */
+/* NON_MATCHING: 32/55 words differ, size 0xe0 vs 0xdc: register allocation/scheduling of the ROM not reproduced */
 int func_80057A40()
 {
     switch (D_800DEE94) {
@@ -527,7 +526,7 @@ int func_80057B1C()
     return 1;
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (40/55 words differ, size 0xe0 vs 0xdc) */
+/* NON_MATCHING: 32/55 words differ, size 0xe0 vs 0xdc: register allocation/scheduling of the ROM not reproduced */
 int func_80057BA4()
 {
     switch (D_800DEE94) {
@@ -553,7 +552,7 @@ int func_80057BA4()
     }
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (34/47 words differ, size 0xc0 vs 0xbc) */
+/* NON_MATCHING: 28/47 words differ, size 0xc0 vs 0xbc: register allocation/scheduling of the ROM not reproduced */
 int func_80057C80()
 {
     switch (D_800DEE94) {
@@ -577,7 +576,7 @@ int func_80057C80()
     }
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (34/47 words differ, size 0xc0 vs 0xbc) */
+/* NON_MATCHING: 28/47 words differ, size 0xc0 vs 0xbc: register allocation/scheduling of the ROM not reproduced */
 int func_80057D3C()
 {
     switch (D_800DEE94) {
@@ -601,7 +600,6 @@ int func_80057D3C()
     }
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (33/38 words differ, size 0xac vs 0x98) */
 int func_80057DF8(p)
     unsigned char *p;
 {
@@ -619,7 +617,7 @@ int func_80057DF8(p)
     return 1;
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (90/56 words differ, size 0x1a8 vs 0xe0) */
+/* NON_MATCHING: 90/56 words differ, size 0x1a8 vs 0xe0: register allocation/scheduling of the ROM not reproduced */
 int func_80057E90(p)
     unsigned char *p;
 {
@@ -656,7 +654,7 @@ int func_80057E90(p)
     return 1;
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (95/61 words differ, size 0x1bc vs 0xf4) */
+/* NON_MATCHING: 95/61 words differ, size 0x1bc vs 0xf4: register allocation/scheduling of the ROM not reproduced */
 int func_80057F70(mode, p)
     int mode;
     unsigned char *p;
@@ -695,7 +693,7 @@ int func_80057F70(mode, p)
     return 1;
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (41/42 words differ) */
+/* NON_MATCHING: 41/42 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_80058064()
 {
     switch (D_800DEE94) {
@@ -717,7 +715,7 @@ int func_80058064()
     }
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (41/42 words differ) */
+/* NON_MATCHING: 41/42 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_8005810C()
 {
     switch (D_800DEE94) {
@@ -739,7 +737,7 @@ int func_8005810C()
     }
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (58/55 words differ, size 0xe8 vs 0xdc) */
+/* NON_MATCHING: 58/55 words differ, size 0xe8 vs 0xdc: register allocation/scheduling of the ROM not reproduced */
 int func_800581B4(arg)
     unsigned char arg;
 {
@@ -771,7 +769,6 @@ int func_800581B4(arg)
     }
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (6/31 words differ) */
 int func_80058290(a, b)
     unsigned char *a;
     unsigned char *b;
@@ -788,7 +785,7 @@ int func_80058290(a, b)
     return 1;
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (45/58 words differ) */
+/* NON_MATCHING: 19/58 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_8005830C(p, out)
     unsigned char *p;
     unsigned char *out;
@@ -850,7 +847,7 @@ int func_80058434(out)
 }
 
 /* CD interrupt: acknowledge it and dispatch on the irq type (1..5) */
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (94/105 words differ, size 0x19c vs 0x1a4) */
+/* NON_MATCHING: 82/105 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_800584B4()
 {
     struct IntrRegs *regs = D_80079C84;
@@ -896,7 +893,7 @@ int func_800584B4()
 }
 
 /* DMA3 (CD) interrupt */
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (45/46 words differ, size 0xc8 vs 0xb8) */
+/* NON_MATCHING: 16/46 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_80058658()
 {
     if (!(D_80079C84->mask & 8)) {
@@ -943,7 +940,7 @@ void func_80058774()
 }
 
 /* CD "acknowledge" (INT3) handler: reads the first response byte and advances the command */
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (123/236 words differ, size 0x304 vs 0x3b0) */
+/* NON_MATCHING: 118/236 words differ, size 0x2fc vs 0x3b0: register allocation/scheduling of the ROM not reproduced */
 void func_800587E8()
 {
     unsigned char r;
@@ -1014,7 +1011,7 @@ void func_800587E8()
 }
 
 /* CD "complete" (INT2) handler */
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (180/160 words differ, size 0x2dc vs 0x280) */
+/* NON_MATCHING: 94/160 words differ: register allocation/scheduling of the ROM not reproduced */
 void func_80058B98()
 {
     int i;
@@ -1075,7 +1072,7 @@ void func_80058B98()
 }
 
 /* CD "disk error" (INT5) handler */
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (72/83 words differ, size 0x12c vs 0x14c) */
+/* NON_MATCHING: 59/83 words differ, size 0x11c vs 0x14c: register allocation/scheduling of the ROM not reproduced */
 void func_80058E18()
 {
     int i;
@@ -1107,7 +1104,7 @@ void func_80058E18()
 }
 
 /* CD "data ready" (INT1) handler */
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (61/62 words differ, size 0x114 vs 0xf8) */
+/* NON_MATCHING: 51/62 words differ, size 0x110 vs 0xf8: register allocation/scheduling of the ROM not reproduced */
 void func_80058F64()
 {
     unsigned char r;
@@ -1130,7 +1127,7 @@ void func_80058F64()
 }
 
 /* CD "data end" (INT4) handler */
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (106/117 words differ, size 0x1b4 vs 0x1d4) */
+/* NON_MATCHING: 106/117 words differ, size 0x1b4 vs 0x1d4: register allocation/scheduling of the ROM not reproduced */
 void func_8005905C()
 {
     int state;
@@ -1171,7 +1168,7 @@ void func_8005905C()
     func_8005ABD0(0xF0000003, 0x200);
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (5/22 words differ) */
+/* NON_MATCHING: 8/22 words differ: register allocation/scheduling of the ROM not reproduced */
 void func_80059230(which)
     int which;
 {
@@ -1188,7 +1185,7 @@ void func_80059230(which)
     *D_80079C6C = D_800DEE94;
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (43/45 words differ) */
+/* NON_MATCHING: 19/45 words differ: register allocation/scheduling of the ROM not reproduced */
 void func_80059288()
 {
     int i;
@@ -1214,14 +1211,13 @@ void func_80059288()
     func_8005ABD0(0xF0000003, 0x20);
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (46/41 words differ, size 0xbc vs 0xa4) */
 void func_8005933C()
 {
     int i;
     unsigned char *p;
 
-    p = D_800DEF04;
     i = 0;
+    p = D_800DEF04;
     do {
         i += 4;
         p[0] = *D_80079C6C;
@@ -1239,7 +1235,7 @@ void func_8005933C()
     func_8005ABD0(0xF0000003, 0x20);
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (14/17 words differ) */
+/* NON_MATCHING: 14/17 words differ: register allocation/scheduling of the ROM not reproduced */
 void func_800593E0(r)
     unsigned char r;
 {
@@ -1248,7 +1244,6 @@ void func_800593E0(r)
     func_8005ABD0(0xF0000003, 0x20);
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (20/25 words differ) */
 void func_80059424()
 {
     int i;
@@ -1284,7 +1279,7 @@ void func_80059488()
     *D_80079C6C = 0x1B;
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (73/74 words differ, size 0x138 vs 0x128) */
+/* NON_MATCHING: 69/74 words differ, size 0x130 vs 0x128: register allocation/scheduling of the ROM not reproduced */
 void func_80059550()
 {
     int n;
@@ -1320,7 +1315,7 @@ void func_80059678()
     func_8005ABD0(0xF0000003, 0x40);
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (45/38 words differ, size 0xb8 vs 0x98) */
+/* NON_MATCHING: 24/38 words differ: register allocation/scheduling of the ROM not reproduced */
 void func_800596A0(r)
     unsigned char r;
 {
@@ -1341,7 +1336,7 @@ void func_800596A0(r)
     func_8005ABD0(0xF0000003, 0x40);
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (36/32 words differ, size 0x94 vs 0x80) */
+/* NON_MATCHING: 17/32 words differ: register allocation/scheduling of the ROM not reproduced */
 void func_80059738(r)
     unsigned char r;
 {
@@ -1380,7 +1375,7 @@ void func_80059834()
     func_8005ABD0(0xF0000003, 0x20);
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (16/31 words differ) */
+/* NON_MATCHING: 16/31 words differ: register allocation/scheduling of the ROM not reproduced */
 void func_80059878()
 {
     if ((*D_80079C68 & 8) != 8) {
@@ -1394,7 +1389,6 @@ void func_80059878()
     *D_80079C6C = 0x14;
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (26/26 words differ, size 0x70 vs 0x68) */
 void func_800598F4()
 {
     D_800DEED4[0] = *D_80079C6C;
@@ -1405,7 +1399,7 @@ void func_800598F4()
     *D_80079C6C = 0x13;
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (66/70 words differ) */
+/* NON_MATCHING: 64/70 words differ, size 0x10c vs 0x118: register allocation/scheduling of the ROM not reproduced */
 void func_8005995C()
 {
     unsigned char a, b, st;
@@ -1430,7 +1424,7 @@ void func_8005995C()
     *D_80079C6C = 0x14;
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (91/89 words differ, size 0x194 vs 0x164) */
+/* NON_MATCHING: 51/89 words differ: register allocation/scheduling of the ROM not reproduced */
 void func_80059A74()
 {
     unsigned char bcd;
@@ -1465,7 +1459,7 @@ void func_80059A74()
     *D_80079C6C = 0x14;
 }
 
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (18/23 words differ) */
+/* NON_MATCHING: 18/23 words differ: register allocation/scheduling of the ROM not reproduced */
 void func_80059BD8(addr, size)
     int addr;
     int size;
@@ -1497,12 +1491,12 @@ void func_80059C3C()
 }
 
 /* VSync(mode): <0 = frame count, 1 = hblank count since last call, else wait n frames */
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (64/73 words differ, size 0x138 vs 0x124) */
+/* NON_MATCHING: 4/73 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_80059CB0(mode)
     int mode;
 {
-    int hblank;
     int stat;
+    int hblank;
 
     *D_80079CBC;
     hblank = (*D_80079CC0 - D_80079CC4) & 0xFFFF;
@@ -1525,7 +1519,7 @@ int func_80059CB0(mode)
 }
 
 /* wait until the frame counter reaches `target` ("VSync: timeout") */
-/* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (25/35 words differ, size 0x74 vs 0x8c) */
+/* NON_MATCHING: 27/35 words differ: register allocation/scheduling of the ROM not reproduced */
 void func_80059DD4(target)
     int target;
 {

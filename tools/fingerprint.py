@@ -12,6 +12,9 @@ Signals (see docs/codegen-patterns.md):
   temps     which $t registers ALU results go to: the MIPS compilers' code generator starts
             temporaries at $t6/$t7/$t8/$t9 (r14, r15, r24, r25); GCC starts at $t0/$t1.
   moves     register moves as `addu rd,rs,$zero` (MIPS 2.x, GCC) or `or rd,rs,$zero` (MIPS 3.x).
+  li        small positive constants: MIPS as encodes `li` as addiu, the GNU assembler and Psy-Q's
+            ASPSX as ori. Each one is a near-unambiguous vote (strong).
+  ret       `jr $ra` delay slots left empty vs filled: MIPS as fills them when it can.
   fp        functions setting up $fp (`addu $fp,$sp,$zero`): common in GCC code, rare in MIPS cc.
   pad16     functions that end with zero words up to a 16-byte boundary: the MIPS linker pads
             each object's .text to 16 (object boundaries become visible).
@@ -88,6 +91,13 @@ def analyse(code, base):
             r["move addu"] += 1
         if op == 0 and fn == 0x25 and rt == 0 and rd and rs:     # or rd, rs, $zero
             r["move or"] += 1
+        imm = w & 0xFFFF
+        if op == 9 and rs == 0 and rt and 0 < imm < 0x8000:      # addiu rt, $zero, n
+            r["li addiu"] += 1
+        if op == 13 and rs == 0 and rt and 0 < imm < 0x8000:     # ori rt, $zero, n
+            r["li ori"] += 1
+        if w == 0x03E00008 and i + 1 < len(ws):                   # jr $ra: delay slot empty?
+            r["ret nop" if ws[i + 1] == 0 else "ret filled"] += 1
         if op == 0 and fn == 0x21 and rd == 30 and rs == 29 and rt == 0:
             r["fp setup"] += 1
         # ALU destinations (R-type arithmetic/logic, and addiu/andi/ori/lui/slti)
@@ -106,6 +116,10 @@ def analyse(code, base):
 def verdict(x):
     c = x["counts"]
     notes = []
+    li = c["li addiu"] + c["li ori"]
+    if li > 20 and c["li ori"] > 0.8 * li:
+        family = "GCC with the GNU assembler or Psy-Q ASPSX (`li` is `ori`: strong)"
+        return family, notes
     if c["move or"] > c["move addu"]:
         family = "MIPS compilers 3.x (moves are `or`)"
     elif c["div mflo-first"]:
@@ -139,7 +153,8 @@ def main():
         print(f"  divides: {c['div mflo-first']} mflo-first, {c['div checks-first']} checks-first | "
               f"moves: {c['move addu']} addu, {c['move or']} or | fp setups: {c['fp setup']} | "
               f"pad16: {x['pad16']:.0%}")
-        print(f"  $t use: $t6-$t9 {x['t69']:.0%}, $t0/$t1 {x['t01']:.0%}")
+        print(f"  $t use: $t6-$t9 {x['t69']:.0%}, $t0/$t1 {x['t01']:.0%} | li: {c['li addiu']} addiu, "
+              f"{c['li ori']} ori | jr ra delay slot: {c['ret filled']} filled, {c['ret nop']} nop")
         if a.v:
             print("  top destinations:", ", ".join(f"r{r}:{n}" for r, n in x["dest"].most_common(10)))
         print(f"  => {fam}" + "".join(f"\n     note: {n}" for n in notes))

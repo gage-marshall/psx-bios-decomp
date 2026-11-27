@@ -1095,10 +1095,11 @@ void func_80033794(arg0)
     D_80079E88 = 0;
 }
 
-/* NON_MATCHING: 53 insns; ROM frame is 0x38 (callee-saved s0/s1 slots 8 bytes higher) and a few moves schedule differently */
+/* NON_MATCHING: ~50/339 insns; the dead local fixes the frame (0x38) and the s1 slot; what is left is temp-register choice (ROM keeps D_80079E9C in v1 where here it is v0, and loads the FBC loop limit into v0/a-regs in the last two loops) */
 void func_800337F0()
 {
     int i;
+    int unused;
 
     if (D_80079E6C == 3) {
         if (D_80079FB0 != 0) {
@@ -1264,12 +1265,13 @@ void func_80033EF0()
     }
 }
 
-/* NON_MATCHING: 7/123 insns; only the frame differs (ROM 0x30, here 0x38: one extra slot below the s1 save) */
+/* NON_MATCHING: 3/123 insns; only the frame size differs (ROM 0x30, here 0x38). The dead local puts the lazy s1 save at 32 like the ROM but costs a slot */
 void func_80033F54(arg0)
     int arg0;
 {
     int i;
     int *list;
+    int unused;
 
     func_800326FC(0x33, 0x1F);
     D_80079FB0 = 0;
@@ -1575,15 +1577,15 @@ void func_80034B00()
     }
 }
 
-/* NON_MATCHING: 40/101 insns; same operations, the ROM schedules the two BCD conversions differently */
+/* NON_MATCHING: ~25/101 insns; second BCD conversion schedules 3 insns differently and the ROM puts the `FE4 + secs` / `FE0 + mins` sums in fresh registers (a0/a1) where here they reuse secs/mins (tried separate locals) */
 void func_80034BBC(arg0)
     unsigned int arg0;
 {
     struct {
         unsigned char f0, f1, f2, f3, f4;
     } t;
-    int secs;
     int mins;
+    int secs;
 
     if (arg0 == D_80079EB1) {
         func_80034DA0(&t, 0);
@@ -1593,8 +1595,8 @@ void func_80034BBC(arg0)
     mins = (t.f3 >> 4) * 10 + (t.f3 & 0xF);
     secs = (t.f4 >> 4) * 10 + (t.f4 & 0xF);
     func_80034DA0(&t, arg0);
-    mins = mins - ((t.f3 >> 4) * 10 + (t.f3 & 0xF));
-    secs = secs - ((t.f4 >> 4) * 10 + (t.f4 & 0xF));
+    mins -= (t.f3 >> 4) * 10 + (t.f3 & 0xF);
+    secs -= (t.f4 >> 4) * 10 + (t.f4 & 0xF);
     if (secs < 0) {
         secs += 0x3C;
         mins -= 1;
@@ -1929,7 +1931,9 @@ int func_800359D4(arg0)
     return 1;
 }
 
-/* NON_MATCHING: 90/126 insns in file order, but MATCHes when the function is compiled in other positions of this file (uopt CSEs D_80079F04 after the ++ here; the ROM reloads it) */
+/* NON_MATCHING: 90/126 insns in file order, but MATCHes when compiled alone or after func_80034DE8 (prefix starting at
+ * func_80034DE8 or later matches; starting at func_80034DA0 or earlier does not). uopt CSEs D_80079F04 after the ++ in the
+ * joined file; the ROM reloads it. Not source: the original unit apparently started at/after func_80034DE8 */
 void func_80035C04()
 {
     D_80079F04 = (Hook *)func_8005A970(0x20);
