@@ -20,7 +20,7 @@ struct DCB {                    /* device control block */
 extern int dev_ok();             /* return 0 */
 extern int B_AddDrv(struct DCB *dcb);
 
-struct DCB D_BFC0E350 = {
+struct DCB nullcon_dcb = {
     "tty", 1, 1, "CONSOLE",
     dev_ok, dev_ok, dev_ok, dev_ok, dev_ok, dev_ok,
     dev_ok, dev_ok, dev_ok,
@@ -30,5 +30,5 @@ struct DCB D_BFC0E350 = {
 
 void add_nullcon_driver(void)
 {
-    B_AddDrv(&D_BFC0E350);
+    B_AddDrv(&nullcon_dcb);
 }

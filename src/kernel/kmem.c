@@ -12,7 +12,7 @@
 static unsigned long *kmem_top;   /* arena top (end sentinel) */
 static unsigned long kmem_size;    /* arena size */
 static unsigned long *kmem_end;   /* arena end */
-int D_00006D30 = 0;                 /* initialised */
+int kmem_initialized = 0;                 /* initialised */
 extern unsigned long *kmem_first;       /* first block */
 extern unsigned long *kmem_rover;       /* rover */
 
@@ -53,7 +53,7 @@ void SysInitMemory(unsigned long *head, unsigned long size)
     *head = 0;
     kmem_end = head + (size >> 2) + 1;
     kmem_size = size;
-    D_00006D30 = 0;
+    kmem_initialized = 0;
 }
 
 #define WORDALIGN(n) ((n)++, (n)++, (n)++, (n) &= ~3)   /* see the ROM heap */
@@ -64,7 +64,7 @@ void *alloc_kernel_memory(unsigned long size)
     unsigned long *p;
 
     WORDALIGN(size);
-    if (D_00006D30 == 0) {
+    if (kmem_initialized == 0) {
         if (kmem_top >= kmem_end)
             return 0;
         *kmem_top = -2;
@@ -73,7 +73,7 @@ void *alloc_kernel_memory(unsigned long size)
         if (kmem_grow(size) != 0)
             return 0;
         kmem_first = kmem_rover;
-        D_00006D30 = 1;
+        kmem_initialized = 1;
     }
     for (;;) {
         if (*kmem_rover & 1) {                    /* free block */

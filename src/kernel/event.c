@@ -79,14 +79,14 @@ int deliver_irq_events(void);
 static volatile long *irq_regs = (long *)0x1F801070;            /* I_STAT, I_MASK */
 static volatile struct rcnt *rcnt_regs = (struct rcnt *)0x1F801100;
 static long rcnt_irq_bits[4] = { 0x10, 0x20, 0x40, 0x01 };           /* IRQ bit per counter */
-struct INTRQ D_00006D58[4] = {
+struct INTRQ rcnt_intrq[4] = {
     { 0, (int (*)())rcnt0_ack, rcnt0_handler, 0 },
     { 0, (int (*)())rcnt1_ack, rcnt1_handler, 0 },
     { 0, (int (*)())rcnt2_ack, rcnt2_handler, 0 },
     { 0, (int (*)())rcnt3_ack, rcnt3_handler, 0 },
 };
-struct INTRQ D_00006D98 = { 0, 0, deliver_irq_events, 0 };
-struct INTRQ D_00006DA8 = { 0, 0, syscall_handler, 0 };
+struct INTRQ irq_event_intrq = { 0, 0, deliver_irq_events, 0 };
+struct INTRQ syscall_intrq = { 0, 0, syscall_handler, 0 };
 
 int SysEnqIntRP(int prio, struct INTRQ *q)
 {
@@ -135,7 +135,7 @@ void EnqueueTimerAndVblankIrqs(int prio)
     delay4();
     for (i = 0; i < 4; i++) {
         rcnt_autoack[i] = 1;
-        SysEnqIntRP(prio, &D_00006D58[i]);
+        SysEnqIntRP(prio, &rcnt_intrq[i]);
     }
     for (i = 0; i != 3; i++, t++) {
         t->mode = 0;
@@ -345,7 +345,7 @@ int syscall_handler(void)
 
 void EnqueueSyscallHandler(int prio)
 {
-    SysEnqIntRP(prio, &D_00006DA8);
+    SysEnqIntRP(prio, &syscall_intrq);
 }
 
 void DeliverEvent(unsigned long class, long spec)
@@ -592,7 +592,7 @@ void InitDefInt(int prio)
 
     for (i = 0; i < 11; i++)
         irq_autoack[i] = 0;
-    SysEnqIntRP(prio, &D_00006D98);
+    SysEnqIntRP(prio, &irq_event_intrq);
 }
 
 void SetIrqAutoAck(int irq, long flag)

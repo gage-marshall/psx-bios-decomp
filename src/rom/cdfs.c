@@ -592,11 +592,11 @@ int cdfs_lookup(int start, char *name)
     return -1;
 }
 
-extern struct DCB D_BFC0E2F0;
+extern struct DCB cdrom_dcb;
 
 void AddCDROMDevice(void)
 {
-    B_AddDrv(&D_BFC0E2F0);
+    B_AddDrv(&cdrom_dcb);
 }
 
 /* no return value on success (falls off the end) */
@@ -624,7 +624,7 @@ int cdfs_wait_ready(void)
 }
 
 
-struct DCB D_BFC0E2F0 = {
+struct DCB cdrom_dcb = {
     "cdrom", 0x14, 0x800, "CD-ROM",
     dev_ok, dev_cd_open, dev_ok, dev_cd_close, dev_ok, dev_cd_read,
     dev_ok, dev_ok, dev_ok,

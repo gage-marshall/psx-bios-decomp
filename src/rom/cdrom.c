@@ -57,38 +57,38 @@ static long cd_last_istat;     /* last I_STAT */
 static long cd_state;     /* current command state */
 static long cd_pending_state;     /* pending state */
 static long cd_data_ready;     /* data ready */
-static long D_A0009160;
+static long cd_dma_flag;
 static unsigned char *cd_status_ptr;   /* CdAsyncGetStatus result */
-static unsigned char *D_A0009168;
+static unsigned char *cd_resp_first_buf;
 static long cd_unused_16c;     /* unused */
 static long cd_unused_170;     /* unused */
-static unsigned char *D_A0009174;
+static unsigned char *cd_resp_bytes_buf;
 static long cd_unused_178;     /* unused */
 static long cd_sectors_left;     /* sectors left to transfer */
 static long cd_dma_sectors_left;     /* sectors left (DMA) */
 static long cd_unused_184;     /* unused */
 static long cd_xfer_addr;     /* transfer address */
-static long D_A000918C;
+static long cd_dma_last_addr;
 static long cd_mode;     /* mode */
 static long cd_unused_194;     /* unused */
 static long cd_sector_words;     /* sector size, words */
 static long cd_unused_19c;     /* unused */
-static unsigned char *D_A00091A0;
-static unsigned char *D_A00091A4;
+static unsigned char *cd_getloc_buf;
+static unsigned char *cd_toc_buf;
 static long cd_unused_1a8;     /* unused */
-static unsigned char *D_A00091AC;
-static unsigned char *D_A00091B0;
+static unsigned char *cd_int2_resp_buf;
+static unsigned char *cd_int5_resp_buf;
 static unsigned char cd_int5_code1, cd_int5_code2;    /* INT5 error codes */
 static unsigned char cd_first_track, cd_last_track, cd_cur_track;   /* first/last/current track */
 static long cd_unused_1bc;     /* unused */
 static long cd_unused_1c0;     /* unused */
-static long D_A00091C4, D_A00091C8, D_A00091CC;
+static long cd_init_state, cd_init_busy, cd_unused_91cc;
 static struct INTRQ cd_intrq[2];   /* CD, DMA */
-extern unsigned char D_A000B930[8];
+extern unsigned char cd_resp_dr8_buf[8];
 extern long cd_auto_abort[2];  /* auto-abort: CD, DMA */
 
-char D_BFC0DF20[] = "\nConfiguration : EvCB\t0x%02x\t\t";
-char D_BFC0DF40[] = "TCB\t0x%02x\n";
+char cdrom_config_evcb_fmt[] = "\nConfiguration : EvCB\t0x%02x\t\t";
+char cdrom_config_tcb_fmt[] = "TCB\t0x%02x\n";
 static int cd_unused_word = 0;          /* unreferenced */
 
 static volatile long *DMA3_MADR = (long *)0x1F801018;
@@ -159,7 +159,7 @@ int alloc_evcb(int n)
     int cnt;
     long *p, *q, *e;
 
-    printf(D_BFC0DF20, n);
+    printf(cdrom_config_evcb_fmt, n);
     cnt = n;
     n *= 28;
     if ((p = B_alloc_kernel_memory(n)) == NULL)
@@ -179,7 +179,7 @@ int alloc_pcb_tcb(int npcb, int ntcb)
     long *pcb, *q;
     struct TCBS *tcb, *t, *te;
 
-    printf(D_BFC0DF40, ntcb);
+    printf(cdrom_config_tcb_fmt, ntcb);
     cpcb = npcb;
     pcb_size = npcb *= 4;
     ctcb = ntcb;
@@ -231,9 +231,9 @@ int CdInitSubFunc(void)
     long v;
     int i;
 
-    D_A00091C4 = 0;
-    D_A00091C8 = 0;
-    D_A00091CC = 0;
+    cd_init_state = 0;
+    cd_init_busy = 0;
+    cd_unused_91cc = 0;
     EnterCriticalSection();
     I_REG[1] &= ~4;
     I_REG[1] &= ~8;
@@ -247,7 +247,7 @@ int CdInitSubFunc(void)
     *DMA_DICR = v;
     cd_pending_state = 0xFFFF;
     cd_state = 0xCCC;
-    D_A0009160 = 0;
+    cd_dma_flag = 0;
     cd_data_ready = 0;
     cd_irq_ack_all();
     cd_irq_enable();
@@ -259,9 +259,9 @@ int CdInitSubFunc(void)
     i = 30000;
     *CD_REG1 = 0x0A;            /* Init */
     for (;;) {
-        if (D_A00091C4 == 1)
+        if (cd_init_state == 1)
             return 1;
-        if (i == 0 || D_A00091C4 == 2)
+        if (i == 0 || cd_init_state == 2)
             return 0;
         i--;
     }
@@ -419,7 +419,7 @@ int CdromDmaIrqFunc1(void)
     *DMA_DICR = v;
     if (--cd_dma_sectors_left == 0)
         B_DeliverEvent(HwCdRom, EvSpDACK);
-    D_A0009160 = 0;
+    cd_dma_flag = 0;
     return 1;
 }
 
@@ -573,17 +573,17 @@ void cd_int2(void)
         B_DeliverEvent(HwCdRom, EvSpCOMP);
         break;
     case 0xDDD:
-        D_A00091C8 = 0;
+        cd_init_busy = 0;
         cd_state = 0xFFFF;
         B_DeliverEvent(HwCdRom, EvSpERROR);
         break;
     case 0xCCC:
-        D_A00091C4 = 1;
+        cd_init_state = 1;
         cd_state = 0xFFFF;
         break;
     case 0x1A:
         for (i = 0; i < 4; i++)
-            D_A00091AC[i] = *CD_REG1;
+            cd_int2_resp_buf[i] = *CD_REG1;
         cd_state = 0xFFFF;
         B_DeliverEvent(HwCdRom, EvSpCOMP);
         break;
@@ -606,27 +606,27 @@ void cd_int5(void)
     cd_int5_code1 = *CD_REG1;
     cd_int5_code2 = *CD_REG1;
     if (cd_state == 0x1A) {
-        D_A00091B0[0] = cd_int5_code1;
-        D_A00091B0[1] = cd_int5_code2;
+        cd_int5_resp_buf[0] = cd_int5_code1;
+        cd_int5_resp_buf[1] = cd_int5_code2;
         for (i = 2; i < 4; i++)
-            D_A00091B0[i] = *CD_REG1;
+            cd_int5_resp_buf[i] = *CD_REG1;
         cd_pending_state = 0xFFFF;
         cd_state = 0xFFFF;
         B_DeliverEvent(HwCdRom, EvSpERROR);
         return;
     }
     if (cd_state == 0xCCC) {
-        D_A00091C4 = 2;
+        cd_init_state = 2;
         return;
     }
-    if (D_A00091C8) {
-        D_A00091C8 = 0;
+    if (cd_init_busy) {
+        cd_init_busy = 0;
         cd_pending_state = 0xFFFF;
         cd_state = 0xFFFF;
         B_DeliverEvent(HwCdRom, EvSpERROR);
         return;
     }
-    D_A00091C8 = 1;
+    cd_init_busy = 1;
     cd_pending_state = 0xFFFF;
     *CD_INDEX = 0;
     cd_state = 0xDDD;
@@ -706,9 +706,9 @@ void cd_resp_getlocl(void)
 {
     int i;
 
-    D_A00091A0[0] = *CD_REG1;
-    D_A00091A0[1] = *CD_REG1;
-    D_A00091A0[2] = *CD_REG1;
+    cd_getloc_buf[0] = *CD_REG1;
+    cd_getloc_buf[1] = *CD_REG1;
+    cd_getloc_buf[2] = *CD_REG1;
     for (i = 0; i < 5; i++)
         *CD_REG1;
     if (cd_pending_state != 0xFFFF) {
@@ -726,9 +726,9 @@ void cd_resp_getlocp(void)
 
     for (i = 0; i < 5; i++)
         *CD_REG1;
-    D_A00091A0[0] = *CD_REG1;
-    D_A00091A0[1] = *CD_REG1;
-    D_A00091A0[2] = *CD_REG1;
+    cd_getloc_buf[0] = *CD_REG1;
+    cd_getloc_buf[1] = *CD_REG1;
+    cd_getloc_buf[2] = *CD_REG1;
     if (cd_pending_state != 0xFFFF) {
         cd_state = cd_pending_state;
         cd_pending_state = 0xFFFF;
@@ -749,7 +749,7 @@ void cd_resp_first(void)
 {
     int i;
 
-    *D_A0009168 = *CD_REG1;
+    *cd_resp_first_buf = *CD_REG1;
     for (i = 0; i < 3; i++)
         *CD_REG1;
     cd_state = 0xFFFF;
@@ -777,7 +777,7 @@ void cd_send_read(void)
 void cd_dma_sector(void)
 {
     if (cd_sectors_left > 0) {
-        D_A000918C = cd_xfer_addr;
+        cd_dma_last_addr = cd_xfer_addr;
         *CD_INDEX = 0;
         *CD_INDEX;
         *CD_REG3 = 0;
@@ -808,9 +808,9 @@ void cd_resp_dr8(unsigned char c)
 {
     int i;
 
-    D_A000B930[0] = c;
+    cd_resp_dr8_buf[0] = c;
     for (i = 1; i < 8; i++)
-        D_A000B930[i] = *CD_REG1;
+        cd_resp_dr8_buf[i] = *CD_REG1;
     B_DeliverEvent(HwCdRom, EvSpDR);
 }
 
@@ -819,13 +819,13 @@ void cd_resp_bytes(unsigned char c)
     unsigned char n;
     int i;
 
-    D_A0009174[0] = c;
-    n = D_A0009174[1] - 1;
+    cd_resp_bytes_buf[0] = c;
+    n = cd_resp_bytes_buf[1] - 1;
     i = 0;
     for (;;) {
         if (n == 0)
             break;
-        D_A0009174[i + 2] = *CD_REG1;
+        cd_resp_bytes_buf[i + 2] = *CD_REG1;
         n--;
         i++;
     }
@@ -869,8 +869,8 @@ void cd_send_gettd(void)
 
 void cd_toc_start(void)
 {
-    D_A00091A4[0] = *CD_REG1;
-    D_A00091A4[1] = *CD_REG1;
+    cd_toc_buf[0] = *CD_REG1;
+    cd_toc_buf[1] = *CD_REG1;
     *CD_INDEX = 0;
     cd_state = 0x13;
     *CD_REG1 = 0x13;            /* GetTN */
@@ -922,8 +922,8 @@ void cd_toc_gettd(void)
 
     /* cd_cur_track is used directly (no local copy): uopt keeps it in a register and
      * writes it back last */
-    D_A00091A4[cd_cur_track * 3 - 3] = *CD_REG1;
-    D_A00091A4[cd_cur_track * 3 - 2] = *CD_REG1;
+    cd_toc_buf[cd_cur_track * 3 - 3] = *CD_REG1;
+    cd_toc_buf[cd_cur_track * 3 - 2] = *CD_REG1;
     if (cd_last_track < cd_cur_track) {
         cd_state = 0xFFFF;
         B_DeliverEvent(HwCdRom, EvSpCOMP);
@@ -982,7 +982,7 @@ void cd_dma_start(long addr, long words)
 
 void cd_send_init(void)
 {
-    D_A00091C8 = 1;
+    cd_init_busy = 1;
     cd_int5_code1 = 1;
     cd_int5_code2 = 0x80;
     cd_pending_state = 0xFFFF;

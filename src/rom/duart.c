@@ -60,10 +60,10 @@ extern char rom_banner[];               /* "CEX-3000/1001/1002 by K.S." */
 
 extern long duart_baud[2];              /* baud rate per channel */
 extern volatile struct duart *duart_regs[2];
-extern int D_A000A030;
+extern int duart_baud_dirty;
 extern struct ttybuf duart_ttybuf[2];
 
-volatile struct duart *D_BFC0E530 = (struct duart *)0x1F802020;
+volatile struct duart *duart_dev = (struct duart *)0x1F802020;
 
 int duart_set_baud(unsigned int ch);
 int duart_baud_code(long baud);
@@ -76,13 +76,13 @@ int dev_tty_init(void)
 {
     volatile struct duart *u;
 
-    D_BFC0E530->acr = 0x80;
+    duart_dev->acr = 0x80;
     delay4_rom();
-    ((volatile unsigned char *)D_BFC0E530)[13] = 0;
+    ((volatile unsigned char *)duart_dev)[13] = 0;
     delay4_rom();
-    D_BFC0E530->imr = 0;
+    duart_dev->imr = 0;
     delay4_rom();
-    duart_regs[0] = u = D_BFC0E530;
+    duart_regs[0] = u = duart_dev;
     u->cr = 0x0A;
     delay4_rom();
     u->cr = 0x20;
@@ -93,7 +93,7 @@ int dev_tty_init(void)
     delay4_rom();
     u->cr = 0x50;
     delay4_rom();
-    duart_regs[1] = D_BFC0E530 + 1;
+    duart_regs[1] = duart_dev + 1;
     u = duart_regs[1];
     u->cr = 0x0A;
     delay4_rom();
@@ -111,7 +111,7 @@ int dev_tty_init(void)
     duart_ttybuf[1].tail = 0;
     duart_ttybuf[1].head = 0;
     bzero(duart_ttybuf[1].buf, 256);
-    D_A000A030 = 0;
+    duart_baud_dirty = 0;
 }
 
 int dev_tty_open(struct FCB *fcb)
@@ -142,7 +142,7 @@ int dev_tty_open(struct FCB *fcb)
     delay4_rom();
     duart_baud[ch] = 9600;
     duart_set_baud(ch);
-    D_A000A030 = 1;
+    duart_baud_dirty = 1;
     return 0;
 }
 
@@ -241,7 +241,7 @@ int duart_set_baud(unsigned int ch)
     delay4_rom();
     u->mr = mr2;
     delay4_rom();
-    ((volatile unsigned char *)D_BFC0E530)[14] = 1;
+    ((volatile unsigned char *)duart_dev)[14] = 1;
     delay4_rom();
     post_code(ch + 10);
     for (d1 = 30000; --d1 > 0; )
@@ -369,7 +369,7 @@ int duart_getc(unsigned int ch)
         baud = &duart_baud[ch];
         *baud = duart_prev_baud(*baud);
         delay4_rom();
-        D_A000A030 = 1;
+        duart_baud_dirty = 1;
         duart_set_baud(ch);
         printf(" \n\n%s baud rate set to %d\n\n", baud != duart_baud ? "s2681(1)" : "s2681(0)", *baud);
         return 0;
@@ -404,7 +404,7 @@ void duart_putc(char c, unsigned int ch)
     }
 }
 
-struct DCB D_BFC0E59C = {
+struct DCB duart_tty_dcb = {
     "tty", 3, 1, "CONSOLE",
     dev_tty_init, dev_tty_open, dev_tty_in_out, dev_ok, dev_tty_ioctl, dev_ok,
     dev_ok, dev_ok, dev_ok,
@@ -414,7 +414,7 @@ struct DCB D_BFC0E59C = {
 
 void AddDuartTtyDevice(void)
 {
-    B_AddDrv(&D_BFC0E59C);
+    B_AddDrv(&duart_tty_dcb);
 }
 
 static int duart_unused[2] = { 0, 0 };     /* unreferenced */
