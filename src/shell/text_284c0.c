@@ -162,11 +162,13 @@ void func_80040BB4(arg0)
     }
 }
 
+/* Mesh slide: arg0 != 0 sets up the motion (arg1 = low resolution, arg2 = length in steps);
+ * arg0 == 0 advances the step counter D_80083FA8 and moves the two mesh halves, returning 1
+ * once the length is exceeded. */
 /* NON_MATCHING: 266 diffs; same expressions, but the ROM keeps the step counter in a3 (also used as the 0 returned/stored on the init path) and compares D_80083FC0 in v0; mine uses v0/v1 and an extra sll/sra */
 int func_800411F4(arg0, arg1, arg2)
     short arg0, arg1, arg2;
 {
-    short t;
     int a, b;
 
     if (arg0 != 0) {
@@ -184,19 +186,16 @@ int func_800411F4(arg0, arg1, arg2)
         D_80083FA8 = 0;
         return 0;
     }
-    t = D_80083FA8;
-    if (t < 0x1000) {
-        t++;
+    if (D_80083FA8 < 0x1000) {
+        D_80083FA8++;
     }
-    if (D_80083FC0 < t) {
-        D_80083FA8 = t;
+    if (D_80083FC0 < D_80083FA8) {
         func_8004834C(&D_80138CDC[D_80079E64], (D_80083FAE + D_80083FAA) / 100,
                       (D_80083FB0 - D_80083FAC) / 100);
         func_8004834C(&D_80138D30[D_80079E64], (D_80083FB2 - D_80083FAA) / 100,
                       (D_80083FB4 + D_80083FAC) / 100);
         return 1;
     }
-    D_80083FA8 = t;
     func_800482CC(&D_80138CDC[D_80079E64], D_80083FB8 - D_80083FBC * D_80083FA8 / D_80083FC0);
     func_8004834C(&D_80138CDC[D_80079E64],
                   (D_80083FAE + D_80083FAA * D_80083FA8 / D_80083FC0) / 100,

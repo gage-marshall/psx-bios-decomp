@@ -18,6 +18,7 @@ rom/printf: -signed
 rom/qsort: -signed
 rom/cdfs: -signed
 kernel/pad: -signed
+kernel/padvbl: -signed
 rom/duart: -signed
 rom/card: -signed
 rom/gpu: -signed
@@ -42,3 +43,4 @@ shell/libetc/text_8005a090: -signed
 shell/libetc/text_8005a570: -signed
 shell/libetc/text_8005a670: -signed
 shell/text_31800: -signed
+shell/text_284c0: -signed

@@ -156,7 +156,8 @@ segments:
       - [0x10F20, c, kernel/event]
       - [0x122C0, c, kernel/io]
       - [0x13980, c, kernel/tty]
-      - [0x13E90, asm, kernel/text_13e90]
+      - [0x13E90, c, kernel/padvbl]
+      - [0x13ED0, c, kernel/pad]
       - [0x15E80, asm, kernel/text_15e80]
       - [0x160E0, c, kernel/krom]
       - [0x16550, asm, kernel/text_16550]
@@ -180,7 +181,7 @@ segments:
       - [0x16680, asm, kernel/text_16680]
       # .rdata of each object, in link order
       - [0x16760, .rodata, kernel/event]
-      - [0x16770, rodata, kernel/text_13e90]
+      - [0x16770, .rodata, kernel/pad]
       - [0x167E0, .rodata, kernel/krom]
       # .data of each object, in link order (kernel vram = ROM offset - 0x10000 + 0x500)
       - [0x167F0, data, kernel/text_10000]
@@ -189,7 +190,9 @@ segments:
       - [0x168C0, .data, kernel/io]
       - [0x169E0, .data, kernel/devtab]
       - [0x16D10, .data, kernel/tty]
-      - [0x16D20, data, kernel/data_16d20]
+      - [0x16D20, .data, kernel/padvbl]
+      - [0x16D30, .data, kernel/pad]
+      - [0x16DF0, data, kernel/data_16df0]
       - [0x16F60, .bss, kernel/io]
 
   # Copied to 0x80030000 and entered there (0x67FF0 bytes from 0xBFC18000).
@@ -209,7 +212,7 @@ segments:
       - [0x26C40, asm, shell/text_26c40]
       - [0x271C0, asm, shell/text_271c0]
       - [0x27940, asm, shell/text_27940]
-      - [0x284C0, asm, shell/text_284c0]
+      - [0x284C0, c, shell/text_284c0]
       - [0x29B10, asm, shell/text_29b10]
       - [0x2A460, asm, shell/text_2a460]
       - [0x2B290, asm, shell/text_2b290]
