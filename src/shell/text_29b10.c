@@ -83,14 +83,15 @@ extern short D_800EA90C, D_800EA90E, D_800EA910, D_800EA912;
 extern short D_800EBD2C, D_800EBD2E, D_800EBD30, D_800EBD32;
 extern char D_800EA916, D_800EBD36, D_800EA8BF, D_800EBCDF;
 
-/* NON_MATCHING: first draft, 166/322 instrs differ (loop-carried pointers, local layout) */
+/* NON_MATCHING: 186/322 differ, loop body and size (0x500 vs 0x508) now match the ROM; the ROM keeps
+ * `buf` in its stack slot (stored in each ternary arm) and uses s0 for both cnt and the
+ * D_8005AE5C reloads, so register assignment and stack offsets shift. */
 void func_80041B10(flag)
     int flag;
 {
     int nfaces, buf, i, cnt;
     BUF *cur;
-    int s9c, sa0;
-    char s98[16];
+    int s9c, sa0, s98;
 
     D_800780C0 = 0;
     func_8004B720();
@@ -130,13 +131,11 @@ void func_80041B10(flag)
     func_8004C190(D_800780C4, D_8013E3C8);
     func_8004D89C(D_8013E3C8, D_800780CC);
     do {
-        cur = &D_800EA8A8;
-        if (D_8005AE5C == &D_800EA8A8)
-            cur = &D_800EBCC8;
-        buf = (cur != &D_800EA8A8);
+        cur = D_8005AE5C == &D_800EA8A8 ? &D_800EBCC8 : &D_800EA8A8;
+        buf = cur == &D_800EA8A8 ? 0 : 1;
         D_8005AE5C = cur;
         func_8004F364(cur->ot, 0x400);
-        func_80051834(D_8005AE5C->ot + 0x400, &D_8005AE5C->bg);
+        func_80051834(&D_8005AE5C->ot[0x3FF], &D_8005AE5C->bg);
         func_8004F0A0(0);
         func_80059CB0(0);
         if (D_800780C0 >= 0x3C) {
@@ -144,18 +143,17 @@ void func_80041B10(flag)
             func_8004DB98(D_8013E3C8);
             func_8004CB20(D_800780C0 * 0x85 - 0x1B44, 0x400);
             for (i = 0; i < nfaces; i++) {
-                POLY3 *poly = &D_80083FD0[buf][i];
-
                 cnt = func_8004E770(&D_80138F28[i], &D_80138F30[i], &D_80138F38[i],
-                                    &poly->x0, &poly->x1, &poly->x2, &s9c, &sa0, s98);
-                func_8004E098(&D_80138F40[i], &D_80138F48[i], s9c, &poly->r0);
+                                    &D_80083FD0[buf][i].x0, &D_80083FD0[buf][i].x1,
+                                    &D_80083FD0[buf][i].x2, &s9c, &sa0, &s98);
+                func_8004E098(&D_80138F40[i], &D_80138F48[i], s9c, &D_80083FD0[buf][i].r0);
                 sa0 >>= 2;
                 if (sa0 > 0 && sa0 < 0x400 && cnt > 0)
-                    func_80051834(D_8005AE5C->ot + sa0, poly);
+                    func_80051834(D_8005AE5C->ot + sa0, &D_80083FD0[buf][i]);
             }
             func_8004F464(D_8005AE5C);
             func_8004F51C(D_8005AE5C->disp);
-            func_8004F410(D_8005AE5C->ot + 0x400);
+            func_8004F410(&D_8005AE5C->ot[0x3FF]);
         }
         D_800780C0++;
     } while (D_800780C0 < 0x5B);
