@@ -67,7 +67,9 @@ def main():
     ap.add_argument("--asm", required=True)
     ap.add_argument("--func", required=True)
     ap.add_argument("--range", nargs=2, metavar=("LO", "HI"))
-    ap.add_argument("--ours", required=True)
+    ap.add_argument("--ours", help="minimal standalone C file of our current version")
+    ap.add_argument("--from", dest="src", help="instead of --ours: take the function from this C file "
+                    "(all of the file's top-level declarations, plus that one function)")
     ap.add_argument("--title", required=True)
     ap.add_argument("--task", required=True)
     ap.add_argument("--ruled-out", default="")
@@ -76,7 +78,27 @@ def main():
     outdir = os.path.join(ROOT, "build/cards")
     os.makedirs(outdir, exist_ok=True)
     ours = os.path.join(outdir, f"{a.slug}.c")
-    shutil.copy(a.ours, ours)
+    if a.src:
+        t = open(a.src).read()
+        defs = [m for m in re.finditer(r"(?m)^(?!extern|static|typedef)[A-Za-z][^\n;=]*\b(\w+)\([^;\n]*\)[ \t]*$", t)]
+        def above(pos):                      # start of the comment blocks directly above pos
+            while t[:pos].rstrip(" ").endswith("*/\n"):
+                pos = t.rfind("\n", 0, t[:pos].rstrip(" ").rfind("/*")) + 1
+            return pos
+        out, pos = [], 0                       # keep all top-level declarations, drop other bodies
+        for m in defs:
+            b = above(m.start())
+            e = re.compile(r"(?m)^\}\n").search(t, m.start()).end()
+            out.append(t[pos:b])
+            if m.group(1) == a.func:
+                out.append(t[b:e])
+            pos = e
+        out.append(t[pos:])
+        open(ours, "w").write(re.sub(r"\n{3,}", "\n\n", "".join(out)))
+    elif a.ours:
+        shutil.copy(a.ours, ours)
+    else:
+        sys.exit("give --ours or --from")
     dis = subprocess.run([sys.executable, os.path.join(ROOT, "tools/ccdis.py"), ours], capture_output=True, text=True)
     if dis.returncode:
         sys.exit("our C doesn't compile:\n" + dis.stdout + dis.stderr)
