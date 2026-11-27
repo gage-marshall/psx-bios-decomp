@@ -64,7 +64,8 @@ segments:
       - [0xA3C0, asm, rom/vectors]
       - [0xA420, asm, dtlh2000/rom/text_a420]
       - [0xA8E0, c, rom/padtest]
-      - [0xAB90, asm, dtlh2000/rom/text_ab90]
+      - [0xAB90, asm, dtlh2000/rom/pcfile]   # host file calls (BREAK), hand-written
+      - [0xAD90, asm, dtlh2000/rom/text_ad90]
       - [0xFE70, c, rom/nullcon]
       - [0xFEA0, asm, dtlh2000/rom/text_fea0]
       - [0x11BB0, asm, rom/stub/B_putchar]
@@ -113,7 +114,7 @@ segments:
       - [0x11FD0, rodata, dtlh2000/rom/text]
       - [0x122F0, .rodata, rom/stdlib]
       - [0x12300, rodata, dtlh2000/rom/text_8b80]
-      - [0x12340, rodata, dtlh2000/rom/text_ab90]
+      - [0x12340, rodata, dtlh2000/rom/text_ad90]
       - [0x12370, rodata, dtlh2000/rom/rodata_12370]
       - [0x14DC0, .data, rom/doprnt]
       - [0x14E10, data, dtlh2000/rom/data_14e10]
@@ -135,7 +136,7 @@ segments:
     vram: 0x1FA00000
     bss_size: 0
     subsegments:
-      - [0x20000, asm, dtlh2000/sn/text]
+      - [0x20000, asm, dtlh2000/sn/psyq_target]   # SN Systems PSY-Q target stub (hand-written)
   - [0x21C24, bin, dtlh2000/fill_21c24]
   - name: kernel
     type: code

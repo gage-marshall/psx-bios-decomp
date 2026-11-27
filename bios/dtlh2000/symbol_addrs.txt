@@ -2,6 +2,17 @@
 reset = 0xBFC00000; // type:func
 sn_entry = 0x1FA00000; // type:func
 exec_record = 0xA000BF08; // ambiguous for xmap, LoadExec uses this one (loader.c)
+// host file server calls (BREAK 0x101-0x107, serviced by the PC through the SN target stub); names as in Psy-Q libsn
+PCinit = 0xBFC0AB90; // type:func
+PCcreat = 0xBFC0AB9C; // type:func
+PCopen = 0xBFC0ABBC; // type:func
+PCclose = 0xBFC0ABDC; // type:func
+PCwrite = 0xBFC0ABEC; // type:func  in chunks of at most 32 KB
+pc_write1 = 0xBFC0AC90; // type:func
+PCread = 0xBFC0ACA8; // type:func  in chunks of at most 32 KB
+pc_read1 = 0xBFC0AD4C; // type:func
+PClseek = 0xBFC0AD64; // type:func
+
 // ---- from tools/xmap.py dtlh2000 --symbols (SCPH-5501 functions found unchanged, and the symbols they use) ----
 SysInitKernelVariables = 0x00000500; // type:func
 AdjustA0Table = 0x00000540; // type:func
