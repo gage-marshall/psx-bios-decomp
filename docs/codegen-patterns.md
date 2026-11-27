@@ -624,6 +624,14 @@ it to a fresh agent with minimal context; record what it finds here.
 - Declaration order of address-taken locals vs others moves them: func_80031A68 got its
   t/spr offsets (0x40/0x64) by declaring `int i; Sprite spr; Item *it; t; Rect6 *r; ...`.
 
+### Frame right in total, saved-register slots 8 too low
+- The area below the saved registers is 16 + max(16, 4 * most args of any call). A real 6-, 7-
+  or 9-argument call moves `$s0`'s slot up by 8, 16 or 24; a dead local array grows the locals
+  instead and moves the save slots the other way. So a correct total with save slots 8 low means
+  the original had a bigger outgoing-argument area (in the kanji/font renderers no visible call
+  explains it; compiled-out debug code is a guess). A dead `int[3]` declared first reproduced
+  func_80042510's 12-byte gap above its arrays (4 mod 8).
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list
