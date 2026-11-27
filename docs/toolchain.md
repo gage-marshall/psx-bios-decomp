@@ -113,3 +113,16 @@ compiles the else path to `sw $v0, 0($a2)` with no `li $v0, 1` anywhere on that 
 register is stored); with `long *arg` it correctly emits `li $t3, 1; sw $t3, 0($a2)`. The ROM's
 code is the correct form, so the original used a signed pointer here. Keep `long *` and cast
 where unsigned arithmetic is needed. Not yet isolated into a minimal reproducer.
+
+## Open: libspu poll-loop store (2026-11-27)
+
+In four libspu functions (func_800541CC, func_80054458, func_80054510, func_80054740) the ROM's
+poll loops store the counter on the already-ready path from its register (`sw $v0`, holding 0)
+where 2.11 propagates the known 0 (`sw $zero`), and the loop is rotated with the exit store
+duplicated at the bottom. A pattern-card agent tried ~25 source shapes (loop forms, gotos,
+types, storage classes): no C gives both the non-propagated store and the rotated layout, and
+per-file flags (-O1, -O, -g1, -Olimit, -Wo,-noheurAB) don't either. Either the source is some
+shape not yet found, or the SDK's libspu objects were built by a uopt that doesn't propagate a
+constant into this store. If the latter, matching needs a uopt change (allowed in principle by
+the toolchain-recreation policy, but a decision for the project owner). Work files:
+build/cards/work-sw-zero/.
