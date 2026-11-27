@@ -303,6 +303,7 @@ def main():
         text_names = {n for _, k, n, o in subs if k in ("asm", "c", "textbin") or o == ".text"}
         data_only = set()
         pending = {}  # owner name -> data/rodata objects to place right after the owner
+        obj_of = {}   # code piece name -> its object
         prev_owner = None  # owner of the previous data piece (a data-only C file links after it)
         rodata_of = {}     # file -> (vram, rom offset, end vram) of its rodata piece (its jump tables)
         for j, (sub_start, kind, name, order) in enumerate(subs):
@@ -365,6 +366,8 @@ def main():
                     obj = f"{B}/obj/{src[:-2]}.o"
                     w(f"build {obj}: mas {conv} | {tool_dep}\n")
                 syms.append(sy)
+            if kind in ("c", "asm", "textbin") or order == ".text":
+                obj_of[name] = obj     # the piece's object, for placing the data it owns
             if kind in ("data", "rodata") and order != ".text" and name in text_names:
                 pending.setdefault(name, []).append(obj)
                 continue
@@ -378,7 +381,8 @@ def main():
         for o in objs:
             ordered.append(o)
             for owner, extra in list(pending.items()):
-                if o in (f"{B}/obj/{owner}.o", f"{B}/obj/asm/{owner}.o", f"{B}/obj/asm/data/{owner}.o"):
+                if o == obj_of.get(owner) or o in (f"{B}/obj/{owner}.o", f"{B}/obj/asm/{owner}.o",
+                                                    f"{B}/obj/asm/data/{owner}.o"):
                     ordered.extend(extra)
                     del pending[owner]
         if pending:
