@@ -65,7 +65,9 @@ segments:
       - [0x9E10, asm, rom/exec]
       - [0x9EA0, c, rom/gpu]
       - [0xA3C0, asm, rom/vectors]
-      - [0xA420, asm, dtlh2000/rom/text_a420]
+      # the A-function table copied to RAM 0x200 by copy_a_table (0x280 bytes here)
+      - {start: 0xA420, type: data, name: dtlh2000/rom/functable, linker_section_order: .text}
+      - [0xA6A0, c, rom/alloc]
       - [0xA8E0, c, rom/padtest]
       - [0xAB90, asm, dtlh2000/rom/pcfile]   # host file calls (BREAK), hand-written
       - [0xAD90, asm, dtlh2000/rom/text_ad90]
@@ -128,7 +130,7 @@ segments:
       - [0x151E0, .data, rom/loader]
       - [0x15220, data, dtlh2000/rom/data_15220]
       - [0x15510, .data, rom/gpu]
-      - [0x155A0, data, dtlh2000/rom/data_155a0]
+      - [0x155A0, .data, rom/alloc]
       - [0x155D0, .data, rom/padtest]
       - [0x15650, data, dtlh2000/rom/data_15650]
       - [0x15A50, .data, rom/nullcon]
