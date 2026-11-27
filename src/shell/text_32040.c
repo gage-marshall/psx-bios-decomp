@@ -95,7 +95,7 @@ void func_8004A0E4(a, b, dst)
 }
 
 /* get pixel (-1 when outside) */
-/* NON_MATCHING: ROM schedules the divides/shifts differently (32/60 words differ; ROM keeps mflo->divu hazard nops, i.e. different line layout) */
+/* NON_MATCHING: 27/60 (was 32); the three divides and checks match. `if (mask == 0) ;` / `if (bits == 0) ;` compiled-out checks keep mask and shift-mod from being sunk to their use (as in the ROM); remaining: register numbering (ROM bpp in $t0, per $t1, mod $v1) and the subu placement. All 720 declaration orders tried */
 unsigned func_8004A130(b, x, y)
     struct bitmap *b;
     short x;
@@ -106,6 +106,7 @@ unsigned func_8004A130(b, x, y)
     int shift;
     unsigned mod;
     unsigned mask;
+    unsigned bits;
 
     if (x < 0 || y < 0 || x >= b->w || y >= b->h) {
         return -1;
@@ -113,13 +114,17 @@ unsigned func_8004A130(b, x, y)
     bpp = b->bpp;
     per = 32U / bpp;
     shift = 32 - bpp;
+    mask = -1U << shift;
     mod = x % per;
-    mask = (-1U << shift) >> mod;
-    return (b->data[b->stride * y + x / per] & mask) >> (shift - mod);
+    mask >>= mod;
+    if (mask == 0) ;
+    bits = shift - mod;
+    if (bits == 0) ;
+    return (b->data[b->stride * y + x / per] & mask) >> bits;
 }
 
 /* set pixel */
-/* NON_MATCHING: same as func_8004A130 (ROM is 5 instructions larger: hazard nops between mflo and divu) */
+/* NON_MATCHING: 26/61 (was 42): same as func_8004A130; v is shifted in place (`v <<= shift - mod`, the ROM copies it to $t3 at entry). Remaining: register numbering (ROM bpp in $a3, x copy in $v1). All 720 declaration orders tried */
 void func_8004A220(b, x, y, v)
     struct bitmap *b;
     short x;
@@ -131,18 +136,19 @@ void func_8004A220(b, x, y, v)
     int shift;
     unsigned mod;
     unsigned mask;
-    unsigned bits;
     unsigned *p;
 
     if (x >= 0 && y >= 0 && x < b->w && y < b->h) {
         bpp = b->bpp;
         per = 32U / bpp;
         shift = 32 - bpp;
+        mask = -1U << shift;
         mod = x % per;
-        mask = (-1U << shift) >> mod;
-        bits = v << (shift - mod);
+        mask >>= mod;
+        if (mask == 0) ;
+        v <<= shift - mod;
         p = &b->data[b->stride * y + x / per];
-        *p = (*p & ~mask) | bits;
+        *p = (*p & ~mask) | v;
     }
 }
 

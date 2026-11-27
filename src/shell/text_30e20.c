@@ -38,7 +38,7 @@ typedef struct {
     short data[1];
 } TIM;      /* simplified 16-bit image: header + pixels at +0x14 */
 
-/* NON_MATCHING: 137 diffs; ROM keeps the `n--` test copy in s0, shared with rx (`while ((rx = n--) != 0)` gives 26 diffs but is not natural C); mine uses v0 and spills s0 around the second loop; size 0x3b0 vs 0x3a4 */
+/* matches; two hints: a dead `int unused[3]` after sp84 (frame +12) and the loop test copy shares rx's register, i.e. `(rx = n--) != 0` (a plain `n-- != 0` puts the copy in $v0 and spills s0) */
 void func_80048E20(tim, w, h, n)
     TIM *tim;
     int w, h;
@@ -47,6 +47,7 @@ void func_80048E20(tim, w, h, n)
     DRAWENV env;
     RECT r;
     char sp94[16], sp84[16];
+    int unused[3];
     int size;
     int x, y;
     int rx, ry;
@@ -68,7 +69,7 @@ void func_80048E20(tim, w, h, n)
     func_8004A740(D_80089E30, 0xFFFF);
     size = w * h;
     func_8004ACFC(sp94, sp84, size * 45 / 100, size * 10 / 100);
-    while (n-- != 0) {
+    while ((rx = n--) != 0) {
         rx = ABS(func_8005A930() % (w - 2));
         ry = ABS(func_8005A930() % (h - 2));
         func_8004A220(sp94, rx + 1, ry + 1, 0);
@@ -234,7 +235,7 @@ void func_800495B0(ring)
     } while (a < 0x1000);
 }
 
-/* NON_MATCHING: 62 diffs; frame size matches (dead int unused[2]); remaining: ROM keeps the colour pointers in a1/a2 where mine uses v0/v1, a2 spill slot is 4 bytes off */
+/* NON_MATCHING: 62 diffs; frame size matches (dead int unused[2]); remaining: ROM keeps the colour pointers in a1/a2 where mine uses v0/v1, a2 spill slot is 4 bytes off (64 vs 68). Tried: all 720 declaration orders, dead array sizes 1-4, local copies of c1/c2, array-typed params */
 void func_80049668(p, ang, cx, cy, rx, ry, ox, oy, c1, c2, step)
     POLY_G3 *p;
     int ang, cx, cy, rx, ry, ox, oy;

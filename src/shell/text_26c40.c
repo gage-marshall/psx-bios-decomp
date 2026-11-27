@@ -90,7 +90,7 @@ int func_8003EC40(arg0)
     return 1;
 }
 
-/* NON_MATCHING: 32/37; the 1 is a variable (r = 1) and there is no final return ($v0 falls through), but the ROM lays out the empty first poll loop as `beqz loop; b exit` and mine inverts it (size 0xa8 vs 0x94) */
+/* NON_MATCHING: second loop is exact (test at top: if/break, falls off the end). The ROM lays the empty poll loop as `jal; beqz body; b exit; body: jal; beqz body` where we emit `bnez exit; nop` (size 0x8c vs 0x94); tried do/while, if+do/while, for(;;)+break, goto, assignments */
 int func_8003EE94(a, b)
     unsigned char *a, *b;
 {
@@ -99,7 +99,9 @@ int func_8003EE94(a, b)
     while (func_80058290(a, b) == 0)
         ;
     r = 1;
-    while (func_8005AA40(D_80079EC0) != r) {
+    while (1) {
+        if (func_8005AA40(D_80079EC0) == r)
+            break;
         if (func_8005AA40(D_80079ECC) == r)
             return -1;
     }

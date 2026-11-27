@@ -560,6 +560,16 @@ it to a fresh agent with minimal context; record what it finds here.
   accesses as `T[i].field` cut func_80045110's frame 208 -> 176 (but one temp, `done`, had to
   stay: which to drop is function-specific). func_80046AC4 matched the same way.
 
+### Un-rotated loops and sunk single-use temps
+- `while (1) { if (v == K) break; ... }` gives the ROM's un-rotated loop (test at the top, load
+  in the back-branch delay slot); `while (v != K)` rotates it. Found: func_80040420, func_8003EE94.
+- A single-use local is forward-substituted to its use, so as1 can't use it to fill divide
+  latency; a compiled-out use (`if (mask == 0) ;`) keeps it where the ROM computes it
+  (func_8004A130/A220). Writing `v <<= s` on a parameter gives the ROM's entry copy of it.
+- A test copy sharing a register with a variable: `while ((rx = n--) != 0)` (func_80048E20).
+- A frame short by 8-12 bytes may be a dead array in the middle of the declarations; scan
+  sizes 1-4 at every position (func_80048E20's `int unused[3]`).
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list

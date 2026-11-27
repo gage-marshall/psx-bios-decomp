@@ -288,15 +288,24 @@ void func_800403A0(void)
     }
 }
 
-/* NON_MATCHING: the ROM tests the loop condition at the top without loop inversion and keeps a dead zero-initialised temp in $v0 (38/40 instructions differ); tried index/pointer/for(;;)/volatile/temp forms */
-void func_80040420(int scale)
+/* NON_MATCHING: loop 2 only: the ROM keeps the pointer in $v1 and the loaded time in $v0 (we swap them); loop 1 matches. Tried i/j/e variants, ++i, for(;;) */
+void func_80040420(scale)
+int scale;
 {
-    SndEvent *e;
+    int i;
 
     if (scale) {
-        for (e = D_80074A80; e->time != 0x270F; e++)
-            e->time = e->time * 5 / 6;
-        for (e = D_80074BC8; e->time != 0x270F; e++)
-            e->time = e->time * 5 / 6;
+        i = 0;
+        while (1) {
+            if (0x270F == D_80074A80[i].time) break;
+            D_80074A80[i].time = D_80074A80[i].time * 5 / 6;
+            i++;
+        }
+        i = 0;
+        while (1) {
+            if (0x270F == D_80074BC8[i].time) break;
+            D_80074BC8[i].time = D_80074BC8[i].time * 5 / 6;
+            i++;
+        }
     }
 }

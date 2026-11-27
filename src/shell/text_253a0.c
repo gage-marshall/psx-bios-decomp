@@ -107,26 +107,24 @@ struct Tag {
     unsigned len : 8;
 };
 
-/* NON_MATCHING: register allocation differs (61/76), logic identical */
+/* NON_MATCHING: 58/76; $4 = &dst[n] now matches (arg 0 written as &dst[n] after n++); the ROM keeps the length temp in $3 and copies it to $6 for the call, we compute it into $6 directly (one instruction short) */
 void func_8003D784(src, dst)
     struct Tag *src;
     struct Tag *dst;
 {
     unsigned n;
     struct Tag *p;
-    unsigned len;
 
     n = 0;
     p = dst;
     for (;;) {
-        len = src->len;
-        if (n + len >= 0x4000)
+        if (n + src->len >= 0x4000)
             break;
         p = &dst[n];
-        p->len = len;
+        p->len = src->len;
         n++;
         if (src->len != 0) {
-            func_8003D8B4(p + 1, src + 1, src->len);
+            func_8003D8B4(&dst[n], src + 1, src->len);
             n += src->len;
         }
         if (src->addr == 0xFFFFFF)
