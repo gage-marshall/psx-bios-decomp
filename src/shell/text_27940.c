@@ -171,15 +171,16 @@ void func_8003FEB8(void)
     D_80079F22 = func_8005333C(D_80069000, 0);
 }
 
-/* NON_MATCHING: local layout is 4 bytes off and the ROM keeps a dead loop counter; ~35/108 instructions differ */
+/* NON_MATCHING: 4/108 instructions: the saved $s0/$s1 slots sit 4 bytes lower than in the ROM (a 4-byte gap between $ra and the saves) */
 /* select the reverb mode (0..5) or, for 6, clear the reverb work area in SPU RAM */
 void func_8003FEE4(mode)
     int mode;
 {
+    int j;
     int addr = 0xE000;
     int buf[0x400];
     int mask = 0;
-    int i, j;
+    int i;
 
     switch (mode) {
     case 0:
@@ -210,8 +211,8 @@ void func_8003FEE4(mode)
         for (i = 0; i < 0x400; i++)
             buf[i] = 0;
         func_80054740(0, 0x21, &mask);
-        for (j = 0xE000; j != 0x10000; j += 0x200) {
-            addr = j;
+        for (i = 0; i < 16; i++) {
+            addr = 0xE000 + i * 0x200;
             func_80054740(0, 0x20, &addr);
             func_80054458(buf, 0x1000);
         }
@@ -289,7 +290,7 @@ void func_800403A0(void)
     }
 }
 
-/* NON_MATCHING: the ROM tests the loop condition at the top without loop inversion (38/40 instructions differ) */
+/* NON_MATCHING: the ROM tests the loop condition at the top without loop inversion and keeps a dead zero-initialised temp in $v0 (38/40 instructions differ); tried index/pointer/for(;;)/volatile/temp forms */
 void func_80040420(int scale)
 {
     SndEvent *e;

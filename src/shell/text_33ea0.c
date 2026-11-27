@@ -237,11 +237,11 @@ int func_8004C92C(int a)
     if (a >= 0 && a < 0x400)
         return D_80078710[a];
     if (a >= 0x400 && a < 0x800)
-        return *(short *)((char *)D_8007970E - 2 * a);
+        return *(short *)((char *)D_8007970E + -2 * a);
     if (a >= 0x800 && a < 0xC00)
         return -D_80077710[a];
     if (a >= 0xC00 && a < 0x1000)
-        return -*(short *)((char *)D_8007A70E - 2 * a);
+        return -*(short *)((char *)D_8007A70E + -2 * a);
 }
 
 /* rcos: cosine of a 4096-unit angle, result scaled by 4096 */
@@ -252,11 +252,11 @@ int func_8004C9E8(int a)
         a = -a;
     a %= 4096;
     if (a >= 0 && a < 0x400)
-        return *(short *)((char *)D_80078F0E - 2 * a);
+        return *(short *)((char *)D_80078F0E + -2 * a);
     if (a >= 0x400 && a < 0x800)
         return -D_80077F10[a];
     if (a >= 0x800 && a < 0xC00)
-        return -*(short *)((char *)D_80079F0E - 2 * a);
+        return -*(short *)((char *)D_80079F0E + -2 * a);
     if (a >= 0xC00 && a < 0x1000)
         return D_80076F10[a];
 }
@@ -276,7 +276,7 @@ void func_8004CB20(a, b)
     int a;
     int b;
 {
-    func_8004C008(-(a * 320) / b);
+    func_8004C008(-320 * a / b);
     func_8004C014(0x01400000);
 }
 

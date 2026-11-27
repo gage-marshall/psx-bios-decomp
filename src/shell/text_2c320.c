@@ -47,6 +47,11 @@ struct PolyFt4 {
     unsigned short pad2;
 };
 
+#define setXYWH(p, _x0, _y0, _w, _h) ((p)->x0 = (_x0), (p)->y0 = (_y0), (p)->x1 = (_x0) + (_w), (p)->y1 = (_y0), (p)->x2 = (_x0), (p)->y2 = (_y0) + (_h), (p)->x3 = (_x0) + (_w), (p)->y3 = (_y0) + (_h))
+#define setUVWH(p, _u0, _v0, _w, _h) ((p)->u0 = (_u0), (p)->v0 = (_v0), (p)->u1 = (_u0) + (_w) - 1, (p)->v1 = (_v0), (p)->u2 = (_u0), (p)->v2 = (_v0) + (_h) - 1, (p)->u3 = (_u0) + (_w) - 1, (p)->v3 = (_v0) + (_h) - 1)
+#define setSprtXYWH(p, _x, _y, _w, _h) ((p)->x = (_x), (p)->y = (_y), (p)->w = (_w), (p)->h = (_h))
+#define setXY0(p, _x0, _y0) ((p)->x = (_x0), (p)->y = (_y0))
+
 struct Sprite {
     short type;                 /* 0: SPRT, else POLY_FT4 */
     short pad;
@@ -97,7 +102,6 @@ void func_80044320(spr, tim, mode)
     }
 }
 
-/* NON_MATCHING: the scale factor lives in $v1 in the ROM, $v0 here (shifts later instructions by 4 bytes); poly u1 store has an extra andi 0xFF */
 void func_80044410(spr, img_in, info_in, type)
     struct Sprite *spr;
     struct TimImage *img_in;
@@ -108,7 +112,6 @@ void func_80044410(spr, img_in, info_in, type)
     int d;
     struct TimInfo info;
     struct TimImage img;
-    int unused[6];
 
     img = *img_in;
     info = *info_in;
@@ -129,23 +132,9 @@ void func_80044410(spr, img_in, info_in, type)
         spr->w = img.pw;
         spr->h = img.ph / d;
         spr->tpage = info.tpage;
-        spr->poly.y0 = 0;
-        spr->poly.x0 = 0;
         spr->poly.tpage = info.tpage;
-        spr->poly.x2 = 0;
-        spr->poly.y1 = 0;
-        spr->poly.x1 = img.pw;
-        spr->poly.y2 = img.ph / d;
-        spr->poly.x3 = img.pw;
-        spr->poly.y3 = img.ph / d;
-        spr->poly.u0 = info.u;
-        spr->poly.v0 = info.v;
-        spr->poly.u1 = info.u + img.pw - 1;
-        spr->poly.v1 = info.v;
-        spr->poly.u2 = info.u;
-        spr->poly.v2 = info.v + img.ph - 1;
-        spr->poly.u3 = info.u + img.pw - 1;
-        spr->poly.v3 = info.v + img.ph - 1;
+        setXYWH(&spr->poly, 0, 0, img.pw, img.ph / d);
+        setUVWH(&spr->poly, info.u, info.v, img.pw, img.ph);
         spr->poly.clut = func_80051700(img.cx, img.cy);
         spr->ix = img.px;
         spr->iy = img.py;
@@ -161,12 +150,9 @@ void func_80044410(spr, img_in, info_in, type)
         return;
     }
     func_80051B0C(&spr->sprt);
-    spr->sprt.y = 0;
-    spr->sprt.x = 0;
-    spr->sprt.w = img.pw;
+    setSprtXYWH(&spr->sprt, 0, 0, img.pw, img.ph);
     spr->x = 0;
     spr->y = 0;
-    spr->sprt.h = img.ph;
     spr->w = img.pw;
     spr->h = img.ph / d;
     spr->tpage = info.tpage;
@@ -181,87 +167,43 @@ void func_80044410(spr, img_in, info_in, type)
     func_8004FA7C(spr->mode, 0, 0, spr->tpage, 0);
 }
 
-/* NON_MATCHING: instruction scheduling/short normalisation of the temporaries differs */
 void func_80044824(spr, x, y)
     struct Sprite *spr;
     short x;
     short y;
 {
-    short top, left, bottom, right;
-
     spr->x = x;
     spr->y = y;
     if (spr->type != 0) {
-        top = y - spr->hh;
-        spr->poly.y1 = top;
-        bottom = top + spr->h;
-        left = x - spr->hw;
-        spr->poly.x0 = left;
-        right = left + spr->w;
-        spr->poly.x3 = right;
-        spr->poly.y0 = top;
-        spr->poly.x2 = left;
-        spr->poly.y3 = bottom;
-        spr->poly.y2 = bottom;
-        spr->poly.x1 = right;
+        setXYWH(&spr->poly, x - spr->hw, y - spr->hh, spr->w, spr->h);
     } else {
-        spr->sprt.x = x - spr->hw;
-        spr->sprt.y = y - spr->hh;
+        setXY0(&spr->sprt, x - spr->hw, y - spr->hh);
     }
 }
 
-/* NON_MATCHING: ROM keeps extra sign-normalised copies of the short temporaries (sll/sra + move) */
-void func_800448D8(spr, sx, sy)
+void func_800448D8(spr, w, h)
     struct Sprite *spr;
-    int sx;
-    int sy;
+    int w;
+    int h;
 {
-    int w, h;
-    short top, left, bottom, right;
-
     if (spr->type != 0) {
-        w = spr->w * sx / 0x1000;
-        h = spr->h * sy / 0x1000;
-        left = spr->x - w / 2;
-        spr->poly.x0 = left;
-        top = spr->y - h / 2;
-        spr->poly.y1 = top;
-        bottom = top + h;
-        right = left + w;
-        spr->poly.y0 = top;
-        spr->poly.x2 = left;
-        spr->poly.y3 = bottom;
-        spr->poly.x1 = right;
-        spr->poly.y2 = bottom;
-        spr->poly.x3 = right;
+        w = spr->w * w / 0x1000;
+        h = spr->h * h / 0x1000;
+        setXYWH(&spr->poly, spr->x - w / 2, spr->y - h / 2, w, h);
     }
 }
 
-/* NON_MATCHING: ROM keeps extra sign-normalised copies of the short temporaries (sll/sra + move) */
 void func_800449B8(spr, w, h)
     struct Sprite *spr;
-    short w;
-    short h;
+    int w;
+    int h;
 {
-    short top, left, bottom, right;
-
     if (spr->type != 0) {
         spr->w = w;
         spr->h = h;
         spr->hw = spr->w / 2;
         spr->hh = spr->h / 2;
-        left = spr->x - spr->hw;
-        spr->poly.x0 = left;
-        top = spr->y - spr->hh;
-        spr->poly.y1 = top;
-        bottom = top + h;
-        right = left + w;
-        spr->poly.y0 = top;
-        spr->poly.x2 = left;
-        spr->poly.x3 = right;
-        spr->poly.x1 = right;
-        spr->poly.y3 = bottom;
-        spr->poly.y2 = bottom;
+        setXYWH(&spr->poly, spr->x - spr->hw, spr->y - spr->hh, w, h);
     }
 }
 

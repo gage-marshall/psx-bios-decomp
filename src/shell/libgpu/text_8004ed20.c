@@ -32,7 +32,7 @@ extern char D_800DDE60[], D_800DDEC0[];
 
 extern void func_8005ABB0(), func_8005A090(), func_8005A0F0();
 extern void func_80050AAC(), func_800513FC(), func_80052258(), func_80052014();
-extern short func_80050138();
+extern int func_80050138();
 
 void func_8004ED20(arg0)
     int arg0;
@@ -69,7 +69,6 @@ int func_8004ED4C(mode)
     }
 }
 
-/* NON_MATCHING: register choice only: ROM loads the function-table pointer D_8007928C into v0, mine into a temp (6 diffs) */
 int func_8004EEF0(arg0)
     int arg0;
 {
@@ -80,7 +79,8 @@ int func_8004EEF0(arg0)
     v = arg0 ? 0x80 : 0;
     D_8007928C->f4(v | D_8007928C->f10(8) | 0x08000000);
     if (D_80079294 == 2) {
-        D_8007928C->f4(D_80079298 ? 0x20000501 : 0x20000504);
+        v = D_80079298 ? 0x20000501 : 0x20000504;
+        D_8007928C->f4(v);
     }
     return old;
 }
@@ -129,11 +129,12 @@ void func_8004F0A0()
     D_8007928C->f15();
 }
 
-/* NON_MATCHING: register choice only: ROM loads the function-table pointer D_8007928C into v0, mine into a temp (21 diffs); also arg masking order */
-void func_8004F0D0(arg0, arg1, arg2, arg3)
-    int arg0, arg1, arg2, arg3;
+/* NON_MATCHING: register choice only: ROM keeps the function-table pointer D_8007928C in v0 and the call target in t9; mine uses t6/t2 (6 diffs) */
+void func_8004F0D0(arg0, r, g, b)
+    int arg0;
+    unsigned char r, g, b;
 {
-    D_8007928C->f2(D_8007928C->f3, arg0, 8, ((arg3 & 0xFF) << 16) | ((arg2 & 0xFF) << 8) | (arg1 & 0xFF));
+    D_8007928C->f2(D_8007928C->f3, arg0, 8, (b << 16) | (g << 8) | r);
 }
 
 /* NON_MATCHING: register choice only: ROM loads the function-table pointer D_8007928C into v0, mine into a temp (5 diffs) */
@@ -159,8 +160,8 @@ void func_8004F19C(rect, x, y)
 
     cmd[0] = 0x04FFFFFF;
     cmd[1] = 0x80000000;
-    cmd[3] = (y << 16) | (x & 0xFFFF);
     cmd[2] = rect[0];
+    cmd[3] = (y << 16) | (x & 0xFFFF);
     cmd[4] = rect[1];
     D_8007928C->f2(D_8007928C->f6, cmd, 0x14, 0);
 }
@@ -399,16 +400,8 @@ void func_8004FAF4(dr, env)
     len++;
     if (env->isbg) {
         r = env->clip;
-        if (r.w < 0) {
-            r.w = 0;
-        } else {
-            r.w = r.w >= 0x400 ? 0x3FF : r.w;
-        }
-        if (r.h < 0) {
-            r.h = 0;
-        } else {
-            r.h = r.h > (D_80079294 ? 0x3FF : 0x1FF) ? (D_80079294 ? 0x3FF : 0x1FF) : r.h;
-        }
+        r.w = r.w < 0 ? 0 : (r.w > 0x3FF ? 0x3FF : r.w);
+        r.h = r.h < 0 ? 0 : ((D_80079294 ? 0x3FF : 0x1FF) < r.h ? (D_80079294 ? 0x3FF : 0x1FF) : r.h);
         if ((r.x & 0x3F) == 0 && (r.w & 0x3F) == 0) {
             *p++ = (env->b0 << 16) | 0x02000000 | (env->g0 << 8) | env->r0;
             len++;
@@ -488,19 +481,19 @@ int func_800500C0(tw)
 }
 
 /* GPU / DMA registers (pointers held in variables) */
-extern volatile unsigned long *D_800792E0;     /* GP0 */
-extern volatile unsigned long *D_800792E4;     /* GP1 / GPUSTAT */
-extern volatile unsigned long *D_800792E8;     /* DMA2 MADR */
-extern volatile unsigned long *D_800792EC;     /* DMA2 BCR */
-extern volatile unsigned long *D_800792F0;     /* DMA2 CHCR */
-extern volatile unsigned long *D_800792F4;     /* DMA6 MADR */
-extern volatile unsigned long *D_800792F8;     /* DMA6 BCR */
-extern volatile unsigned long *D_800792FC;     /* DMA6 CHCR */
-extern volatile unsigned long *D_80079300;     /* DPCR */
+static volatile unsigned long *D_800792E0;     /* GP0 */
+static volatile unsigned long *D_800792E4;     /* GP1 / GPUSTAT */
+static volatile unsigned long *D_800792E8;     /* DMA2 MADR */
+static volatile unsigned long *D_800792EC;     /* DMA2 BCR */
+static volatile unsigned long *D_800792F0;     /* DMA2 CHCR */
+static volatile unsigned long *D_800792F4;     /* DMA6 MADR */
+static volatile unsigned long *D_800792F8;     /* DMA6 BCR */
+static volatile unsigned long *D_800792FC;     /* DMA6 CHCR */
+static volatile unsigned long *D_80079300;     /* DPCR */
 extern int D_800792D8, D_800792DC, D_80079304, D_80079DDC;
 extern int D_800DEA9C;
 extern unsigned long D_800DEA18[];
-extern unsigned long D_800DE9D8[];
+unsigned long D_800DE9D8[12] = { 0 };
 extern char D_80079308[];
 extern void func_8005ABC0(), func_80050B58(), func_80051318();
 extern int func_80051330(), func_80050BB0(), func_80050C98(), func_80050DDC(), func_80050FBC();
@@ -513,25 +506,16 @@ typedef struct {
 
 extern DRAWQ D_800DDED8[];
 
-/* NON_MATCHING: 59 diffs; switch/ternary shape differs (size 0xf4 vs 0xe4) */
-short func_80050138(rect)
+int func_80050138(rect)
     RECT *rect;
 {
     switch (D_80079294) {
     case 0:
         return rect->x;
     case 1:
-        if (D_80079298 != 0) {
-            return -rect->x - rect->w + 0x400;
-        }
-        return rect->x;
+        return D_80079298 ? 0x400 - rect->x - rect->w : rect->x;
     case 2:
-        if (D_80079298 != 0) {
-            return -rect->x - rect->w / 2 + 0x400;
-        }
-        return rect->x / 2;
-    default:
-        return D_80079294;
+        return D_80079298 ? 0x400 - rect->x - rect->w / 2 : rect->x / 2;
     }
 }
 
@@ -540,7 +524,6 @@ unsigned long func_8005021C()
     return *D_800792E4;
 }
 
-/* NON_MATCHING: 51 diffs; volatile register pointers are reloaded differently (size 0xe4 vs 0xdc) */
 int func_80050234(a, n)
     int a, n;
 {
@@ -570,23 +553,9 @@ int func_80050310(rect, rgb)
     r.y = rect->y;
     r.w = rect->w;
     r.h = rect->h;
-    if (r.w < 0) {
-        r.w = 0;
-    } else {
-        r.w = r.w >= 0x400 ? 0x3FF : r.w;
-    }
-    if (r.h < 0) {
-        r.h = 0;
-    } else {
-        r.h = r.h > (D_80079294 ? 0x3FF : 0x1FF) ? (D_80079294 ? 0x3FF : 0x1FF) : r.h;
-    }
-    if ((r.x & 0x3F) == 0 && (r.w & 0x3F) == 0) {
-        D_800DE9D8[0] = 0x04FFFFFF;
-        D_800DE9D8[1] = 0xE6000000;
-        D_800DE9D8[2] = (rgb & 0xFFFFFF) | 0x02000000;
-        D_800DE9D8[3] = *(unsigned long *)&r.x;
-        D_800DE9D8[4] = *(unsigned long *)&r.w;
-    } else {
+    r.w = r.w < 0 ? 0 : (r.w > 0x3FF ? 0x3FF : r.w);
+    r.h = r.h < 0 ? 0 : ((D_80079294 ? 0x3FF : 0x1FF) < r.h ? (D_80079294 ? 0x3FF : 0x1FF) : r.h);
+    if ((r.x & 0x3F) != 0 || (r.w & 0x3F) != 0) {
         D_800DE9D8[0] = ((unsigned long)&D_800DE9D8[8] & 0xFFFFFF) | 0x07000000;
         D_800DE9D8[1] = 0xE3000000;
         D_800DE9D8[2] = 0xE4FFFFFF;
@@ -599,6 +568,12 @@ int func_80050310(rect, rgb)
         D_800DE9D8[9] = func_80050BB0(3) | 0xE3000000;
         D_800DE9D8[10] = func_80050BB0(4) | 0xE4000000;
         D_800DE9D8[11] = func_80050BB0(5) | 0xE5000000;
+    } else {
+        D_800DE9D8[0] = 0x04FFFFFF;
+        D_800DE9D8[1] = 0xE6000000;
+        D_800DE9D8[2] = (rgb & 0xFFFFFF) | 0x02000000;
+        D_800DE9D8[3] = *(unsigned long *)&r.x;
+        D_800DE9D8[4] = *(unsigned long *)&r.w;
     }
     func_80050B58(D_800DE9D8);
     return 0;
@@ -609,30 +584,25 @@ int func_80050554(rect, p)
     RECT *rect;
     unsigned long *p;
 {
+    int cnt;
+    int unused[2];
+    int hi;
     RECT r;
-    int hi, cnt, n;
+    int n;
 
     hi = 0;
     r.x = rect->x;
     r.y = rect->y;
     r.w = rect->w;
     r.h = rect->h;
-    if (r.w < 0) {
-        r.w = 0;
-    } else {
-        r.w = r.w >= 0x400 ? 0x3FF : r.w;
-    }
-    if (r.h < 0) {
-        r.h = 0;
-    } else {
-        r.h = r.h > (D_80079294 ? 0x3FF : 0x1FF) ? (D_80079294 ? 0x3FF : 0x1FF) : r.h;
-    }
+    r.w = r.w < 0 ? 0 : (r.w > 0x3FF ? 0x3FF : r.w);
+    r.h = r.h < 0 ? 0 : ((D_80079294 ? 0x3FF : 0x1FF) < r.h ? (D_80079294 ? 0x3FF : 0x1FF) : r.h);
     if (r.x >= 0x400) {
         r.x = (r.x - 0x400) / 2;
         hi = 1;
     }
     cnt = (r.w * r.h + 1) / 2;
-    func_80051318(hi);
+    func_80051318();
     while (!(*D_800792E4 & 0x04000000)) {
         if (func_80051330() != 0) {
             break;
@@ -646,7 +616,8 @@ int func_80050554(rect, p)
     }
     *D_800792E0 = *(unsigned long *)&r.x;
     *D_800792E0 = *(unsigned long *)&r.w;
-    for (n = cnt % 16; n != 0; n--) {
+    n = cnt % 16;
+    while (n--) {
         *D_800792E0 = *p++;
     }
     if (cnt / 16 != 0) {
@@ -665,22 +636,16 @@ int func_80050804(rect, p)
     unsigned long *p;
 {
     RECT r;
-    int cnt, n;
+    int cnt;
+    int unused[2];
+    int n;
 
     r.x = rect->x;
     r.y = rect->y;
     r.w = rect->w;
     r.h = rect->h;
-    if (r.w < 0) {
-        r.w = 0;
-    } else {
-        r.w = r.w >= 0x400 ? 0x3FF : r.w;
-    }
-    if (r.h < 0) {
-        r.h = 0;
-    } else {
-        r.h = r.h > (D_80079294 ? 0x3FF : 0x1FF) ? (D_80079294 ? 0x3FF : 0x1FF) : r.h;
-    }
+    r.w = r.w < 0 ? 0 : (r.w > 0x3FF ? 0x3FF : r.w);
+    r.h = r.h < 0 ? 0 : ((D_80079294 ? 0x3FF : 0x1FF) < r.h ? (D_80079294 ? 0x3FF : 0x1FF) : r.h);
     cnt = (r.w * r.h + 1) / 2;
     if (cnt == 0) {
         return -1;
@@ -696,7 +661,8 @@ int func_80050804(rect, p)
     *D_800792E0 = *(unsigned long *)&r.w;
     while (!(*D_800792E4 & 0x08000000)) {
     }
-    for (n = cnt % 16; n != 0; n--) {
+    n = cnt % 16;
+    while (n--) {
         *p++ = *D_800792E0;
     }
     if (cnt / 16 != 0) {

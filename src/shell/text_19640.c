@@ -163,7 +163,8 @@ extern unsigned char D_80079FF0[][3];
 extern char D_80079FF1;
 extern unsigned char D_8007A120[];
 extern unsigned char D_8007A140[];
-extern char D_8007A148[];
+/* defined here (initialised): the two byte stores in func_80035DFC share one lui */
+char D_8007A148[2] = { 0, 0 };
 extern int D_8007A14C;
 extern int D_8007A150;
 extern int D_8007A154;
@@ -488,7 +489,6 @@ void func_80031A68(n)
     func_8003DDBC();
 }
 
-/* NON_MATCHING: 4 insns, ROM schedules two arg moves (buf, save) after the constant loads */
 int func_80031E04(def, buf, save)
     Btn *def;
     char *buf;
@@ -506,9 +506,8 @@ int func_80031E04(def, buf, save)
     cnt = -1;
     idx = 0;
     if (def->data != NULL) {
-        dst = save;
-        sp = (Sprite *)buf;
-        b = def;
+        /* one line: as1 only schedules the hoisted constants before these moves within a line */
+        dst = save; sp = (Sprite *)buf; b = def;
         do {
             if (b->src == -1) {
                 func_80044320(sp, b->data, b->mode);
@@ -1871,7 +1870,6 @@ void func_80035990()
     D_80079F00 = 0;
 }
 
-/* NON_MATCHING: 13/140 insns; ROM loads D_8007A140[1] on both paths of the EF0 test before the E3C/E34 update */
 int func_800359D4(arg0)
     int arg0;
 {
@@ -1908,13 +1906,11 @@ int func_800359D4(arg0)
                 func_80035990();
                 return 0;
             }
-            if (D_80079EF0 != 0 || (D_8007A140[1] & 0x80)) {
-                if (D_80079EF0 != 0) {
-                    D_80079EF0 = 0;
-                }
-            } else {
+            if (D_80079EF0 == 0 && !(D_8007A140[1] & 0x80)) {
                 D_80079E3C = 1;
                 D_80079E34 = 0;
+            } else if (D_80079EF0 != 0) {
+                D_80079EF0 = 0;
             }
             if (D_8007A140[0] & 8) {
                 if (D_8007A140[1] & 0x40) {
@@ -1964,7 +1960,6 @@ void func_80035C04()
     }
 }
 
-/* NON_MATCHING: 23/94 insns; the two byte stores to D_8007A148[0..1] get separate lui here (ROM shares one) */
 void func_80035DFC()
 {
     int i;
@@ -2518,13 +2513,13 @@ void func_8003770C(arg0)
     D_80066974 = 2;
 }
 
-/* NON_MATCHING: 4 insns, locals sit 8 bytes lower in the ROM frame (a dead local above them) */
 /* read the table of contents; returns 1 when the disc was read, 0 on timeout/error */
 int func_800377D8()
 {
+    int unused;
+    int i;
     unsigned char first;
     unsigned char last;
-    int i;
 
     D_80079E80 = 0;
     D_80079E84 = 0;
@@ -2792,10 +2787,10 @@ void func_80038008(arg0)
     D_80066974 = 0x14;
 }
 
-/* NON_MATCHING: 4/217 insns; callee-saved slot 4 bytes off and two loads swapped */
+/* NON_MATCHING: 2/217 insns; the ROM loads D_80079EB0 (lbu) before D_80079E9C in the `EB0 < E9C` test, here the order is swapped (operand order, casts, > form tried) */
 void func_80038398()
 {
-    int unused[2];
+    int unused[3];
     int i;
 
     if (func_80034998() != 0) {

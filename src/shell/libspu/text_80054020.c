@@ -81,11 +81,10 @@ void func_80054020(which, left, right)
     func_80054740(0, 0x100, &a.mask);
 }
 
-/* NON_MATCHING: 2/56; the ROM keeps its 4-byte local at sp+0x1C (8-byte local area), mine lands at sp+0x18 */
 void func_80054090()
 {
-    int r;
     int one;
+    int r;
 
     func_800541CC();
     r = func_80054448(D_800797D4, 3);
@@ -225,8 +224,8 @@ int func_80054458(src, len)
     int i;
 
     spu = D_800797E0;
-    spu[0xD5] = spu[0xD5] & 0xFFCF;
     status = spu[0xD7] & 0x7FF;
+    spu[0xD5] &= 0xFFCF;
     i = 0;
     while (status != (spu[0xD7] & 0x7FF)) {
         if (++i >= SPU_POLL_LIMIT) {
@@ -682,14 +681,13 @@ int func_8005568C(a)
     return 0;
 }
 
-/* NON_MATCHING: 2/24; sp18 slot is sp+0x18 in the ROM, mine sp+0x1C */
 unsigned long func_80055840(unused, data)
     int unused;
     unsigned char *data;
 {
+    unsigned long sp18;
     unsigned long size;
     unsigned char *p;
-    unsigned long sp18;
 
     p = data;
     size = 0;

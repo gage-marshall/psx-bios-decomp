@@ -30,33 +30,31 @@ extern void func_8005A4D8();
 extern void *func_8005A570();
 extern void func_8005A5EC();
 extern void *func_8005A62C();
-extern /* NON_MATCHING: same peeled table-clear loop as func_8005A454 (25/39) */
-void *func_8005A670();
+extern void *func_8005A670();
 extern void func_8005A70C();
-extern /* NON_MATCHING: ROM scheduling/registers of the nested loop differ (70/78, size 0x154 vs 0x138) */
-void func_8005A73C();
+extern void func_8005A73C();
 extern int func_8005A874();
 
 extern struct IntrVec *D_80079D84;
 extern int D_80079D88;
 extern int D_80079D8C;
-extern volatile unsigned short *D_80079D90;
-extern volatile unsigned short *D_80079D94;
+static volatile unsigned short *D_80079D90;
+static volatile unsigned short *D_80079D94;
 extern char D_80079D98[];
 extern char D_80079DB0[];
 extern int *D_80079DD4;
 extern int *D_80079DD8;
 extern int D_80079DDC;
-extern volatile unsigned *D_80079DE0;
+static volatile unsigned *D_80079DE0;
 extern char D_80079DE4[];
 extern char D_80079E00[];
 extern char D_800DFED0[];
-extern void (*D_800DFF20[11])();
+static void (*D_800DFF20[11])();
 extern int D_800DFF4C;
 extern char D_800DFF50[];
 extern char *D_800DFF54;
-extern void (*D_800DFF80)();
-extern void (*D_800DFF90[7])();
+static void (*D_800DFF80)();
+static void (*D_800DFF90[7])();
 extern int D_800DFF94;
 extern int D_800DFF98;
 extern int D_800DFF9C;
@@ -93,7 +91,7 @@ int func_8005A180()
 }
 
 /* install the interrupt handler and callback tables (once) */
-/* NON_MATCHING: same logic; ROM peels the table-clear loop as stores to [1],[0],[2] sharing one lui and keeps different saved registers (128/136, size 0x23c vs 0x220) */
+/* NON_MATCHING: 10/136 words: the ROM loads D_800DFF4C (and D_80079D94) above the D_80079D8C = 1 store and before saving s4; only scheduling differs */
 void func_8005A190()
 {
     int i;
@@ -140,7 +138,6 @@ void func_8005A190()
 }
 
 /* set IRQ callback `irq`; returns the previous one */
-/* NON_MATCHING: ROM computes the bit/mask differently (33/41); logic identical */
 void (*func_8005A3B0(irq, cb))()
     int irq;
     void (*cb)();
@@ -152,17 +149,16 @@ void (*func_8005A3B0(irq, cb))()
         D_800DFF20[irq] = 0;
         if (cb != 0) {
             D_800DFF20[irq] = cb;
-            *D_80079D94 |= (1 << irq) & 0xFFFF;
+            *D_80079D94 |= 1 << irq;
             D_800DFF4C |= 1 << irq;
         } else {
-            *D_80079D94 &= ~(1 << irq) & 0xFFFF;
+            *D_80079D94 &= ~(1 << irq);
             D_800DFF4C &= ~(1 << irq);
         }
     }
     return old;
 }
 
-/* NON_MATCHING: table-clear loop peeled differently (stores [1],[0],[2] sharing one lui); otherwise identical (21/33) */
 void func_8005A454()
 {
     int i;
@@ -210,15 +206,18 @@ void func_8005A5EC()
     }
 }
 
-/* NON_MATCHING: ROM compares against D_800DFF80 reloaded into $3 (9/17) */
+/* set the vsync callback; returns the previous one */
 void *func_8005A62C(cb)
     void (*cb)();
 {
+    void (*old)();
+
     func_8005A570();
-    if (cb != D_800DFF80) {
+    old = D_800DFF80;
+    if (cb != old) {
         D_800DFF80 = cb;
     }
-    return (void *)D_800DFF80;
+    return (void *)old;
 }
 
 void *func_8005A670()
@@ -241,6 +240,7 @@ void func_8005A70C()
 }
 
 /* DMA interrupt: dispatch pending channel flags to their callbacks */
+/* NON_MATCHING: identical code, but the ROM packs the callee-saved register save slots 4 bytes lower (12/78 words; no hole at sp+32) */
 void func_8005A73C()
 {
     int i;
@@ -267,7 +267,6 @@ void func_8005A73C()
 }
 
 /* set DMA channel callback; returns the previous one */
-/* NON_MATCHING: ROM loads D_80079DE0 once per branch before shifting (17/35) */
 int func_8005A874(ch, cb)
     int ch;
     int cb;

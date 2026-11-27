@@ -25,6 +25,9 @@ struct PolyG4 {
     struct Vtx v[4];
 };
 
+#define setXY4(p, _x0, _y0, _x1, _y1, _x2, _y2, _x3, _y3) ((p)->v[0].x = (_x0), (p)->v[0].y = (_y0), (p)->v[1].x = (_x1), (p)->v[1].y = (_y1), (p)->v[2].x = (_x2), (p)->v[2].y = (_y2), (p)->v[3].x = (_x3), (p)->v[3].y = (_y3))
+#define setRGB4(p, c0, c1, c2, c3) ((p)->v[0].r = (c0).r, (p)->v[0].g = (c0).g, (p)->v[0].b = (c0).b, (p)->v[1].r = (c1).r, (p)->v[1].g = (c1).g, (p)->v[1].b = (c1).b, (p)->v[2].r = (c2).r, (p)->v[2].g = (c2).g, (p)->v[2].b = (c2).b, (p)->v[3].r = (c3).r, (p)->v[3].g = (c3).g, (p)->v[3].b = (c3).b)
+
 struct Grid {
     short w, h;
 };
@@ -43,7 +46,7 @@ extern void func_80051A6C();
 extern int func_8005A930();     /* rand */
 extern void func_8004B168();
 
-/* NON_MATCHING: ROM frame is 24 bytes larger, stores the packed short coordinates through normalised (sll/sra) temporaries and uses different registers; logic identical */
+/* NON_MATCHING: frame 16 bytes larger than the ROM (extra spill slots), ox/2 in $v0 instead of $v1 */
 void func_8004AA20(r)
     struct Rect *r;
 {
@@ -51,7 +54,6 @@ void func_8004AA20(r)
     struct Color c[3][3];
     int w, h;
     int i, j;
-    int ox, oy;
 
     w = r->w;
     h = r->h;
@@ -59,36 +61,15 @@ void func_8004AA20(r)
         for (j = 0; j < 3; j++)
             func_8004B168(&c[i][j]);
     for (i = 0; i < 2; i++) {
-        oy = i * h / 2;
         for (j = 0; j < 2; j++) {
-            ox = j * w / 2;
             func_80051A6C(&p[i][j]);
-            p[i][j].v[0].x = r->x + ox;
-            p[i][j].v[0].y = r->y + oy;
-            p[i][j].v[1].x = r->x + ox + w / 2;
-            p[i][j].v[1].y = r->y + oy;
-            p[i][j].v[2].x = r->x + ox;
-            p[i][j].v[2].y = r->y + oy + h / 2;
-            p[i][j].v[3].x = r->x + ox + w / 2;
-            p[i][j].v[3].y = r->y + oy + h / 2;
-            p[i][j].v[0].r = c[i][j].r;
-            p[i][j].v[0].g = c[i][j].g;
-            p[i][j].v[0].b = c[i][j].b;
-            p[i][j].v[1].r = c[i][j + 1].r;
-            p[i][j].v[1].g = c[i][j + 1].g;
-            p[i][j].v[1].b = c[i][j + 1].b;
-            p[i][j].v[2].r = c[i + 1][j].r;
-            p[i][j].v[2].g = c[i + 1][j].g;
-            p[i][j].v[2].b = c[i + 1][j].b;
-            p[i][j].v[3].r = c[i + 1][j + 1].r;
-            p[i][j].v[3].g = c[i + 1][j + 1].g;
-            p[i][j].v[3].b = c[i + 1][j + 1].b;
+            setXY4(&p[i][j], j * w / 2 + r->x, i * h / 2 + r->y, j * w / 2 + r->x + w / 2, i * h / 2 + r->y, j * w / 2 + r->x, i * h / 2 + r->y + h / 2, j * w / 2 + r->x + w / 2, i * h / 2 + r->y + h / 2); setRGB4(&p[i][j], c[i][j], c[i][j + 1], c[i + 1][j], c[i + 1][j + 1]);
             func_8004F398(&p[i][j]);
         }
     }
 }
 
-/* NON_MATCHING: 6 instructions, locals w/h sit 4 bytes higher in the frame than in the ROM */
+/* NON_MATCHING: 6 instructions, locals w/h sit 4 bytes higher in the frame than in the ROM (ROM has 12 dead bytes above them, 8 here; 12 rounds the frame up) */
 void func_8004ACFC(a, b, n1, n2)
     struct Grid *a;
     struct Grid *b;

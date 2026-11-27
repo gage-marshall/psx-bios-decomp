@@ -75,8 +75,7 @@ extern void func_8005A9C0();
 extern void func_8005AB80();
 extern void func_8005AB90();
 extern void func_8003E6A0();
-extern /* NON_MATCHING: ROM stores D_80066F04/08/0C through one shared lui; every spelling tried re-forms the address (35/70, same instructions otherwise) */
-void func_8003EB28();
+extern void func_8003EB28();
 extern void func_8003DE90();
 extern void func_8003D95C();
 extern void func_8003DCE0();
@@ -109,9 +108,7 @@ extern char D_80066CB8[];
 extern int D_80066EF8;
 extern int D_80066EFC;
 extern int D_80066F00;
-extern int D_80066F04;
-extern int D_80066F08;
-extern int D_80066F0C;
+int D_80066F04[3] = { 0, 0, 0 };
 extern int D_80066F10;
 extern int D_80066F14;
 extern char *D_80066F18[];
@@ -145,24 +142,15 @@ extern struct Button D_80110F08[];
 extern char D_80110F44[];
 
 /* swap the button-assignment bytes of two entries (e.g. cross <-> circle) */
-/* NON_MATCHING: ROM loads both bytes of each pair into distinct temps before storing (16/17 words); spelling not found */
 void func_8003D8F0(p)
     unsigned char *p;
 {
-    unsigned char a, b, c, d;
+    unsigned char a, b, c, d, e, f, g, h;
 
-    a = p[0x2C];
-    p[0x2C] = p[0x24];
-    p[0x24] = a;
-    b = p[0x3C];
-    p[0x3C] = p[0x34];
-    p[0x34] = b;
-    c = p[0x2D];
-    d = p[0x3D];
-    p[0x2D] = p[0x25];
-    p[0x25] = c;
-    p[0x3D] = p[0x35];
-    p[0x35] = d;
+    a = p[0x24]; b = p[0x2C]; p[0x2C] = a; p[0x24] = b;
+    c = p[0x34]; d = p[0x3C]; p[0x3C] = c; p[0x34] = d;
+    e = p[0x25]; f = p[0x2D]; g = p[0x35]; h = p[0x3D];
+    p[0x2D] = e; p[0x25] = f; p[0x3D] = g; p[0x35] = h;
 }
 
 void func_8003D934(n)
@@ -271,7 +259,6 @@ int func_8003DA08(port, dx, dy, buttons)
     return ret;
 }
 
-/* NON_MATCHING: only the spill slot of the saved result is 4 bytes off (2/52); dead locals reproduce the rest of the frame */
 int func_8003DBA4(px, py, pbuttons)
     int *px;
     int *py;
@@ -283,8 +270,8 @@ int func_8003DBA4(px, py, pbuttons)
     int d2;
     int buttons;
     int d3;
-    int unused;
     int ret;
+    int unused;
 
     ret = func_8003DA08(0, &dx, &dy, &buttons);
     if (ret == -1) {
@@ -768,15 +755,15 @@ void func_8003E91C(arg)
     }
 }
 
-/* NON_MATCHING: ROM stores D_80066F04/08/0C through one shared lui; every spelling tried re-forms the address (35/70, same instructions otherwise) */
+/* D_80066F04..F0C: one initialised array in the original (shared lui) */
 void func_8003EB28()
 {
     D_80066EF8 = 0;
     D_80066EFC = 1;
     D_80066F00 = 0;
-    D_80066F04 = 0;
-    D_80066F08 = 0;
-    D_80066F0C = 0;
+    D_80066F04[0] = 0;
+    D_80066F04[1] = 0;
+    D_80066F04[2] = 0;
     D_80066F10 = 0;
     D_80066F14 = 0;
     D_80066F18[0] = D_80066CB8;

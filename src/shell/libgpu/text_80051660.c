@@ -40,6 +40,8 @@ extern char D_800794A4[], D_800794B0[];
 
 #define getaddr(p)      ((*(u32 *)(p) << 8) >> 8)
 #define setaddr(p, a)   (*(u32 *)(p) = ((((a) ^ *(u32 *)(p)) << 8) >> 8) ^ *(u32 *)(p))
+#define getlen(p)       (u8)(*(u32 *)(p) >> 24)
+#define setlen(p, l)    (*(u32 *)(p) = (((((u8)(l) ^ (*(u32 *)(p) >> 24)) << 24))) ^ *(u32 *)(p))
 
 int func_80051660(int a0, int a1, int a2, int a3)
 {
@@ -102,16 +104,14 @@ void func_800518E4(u32 *p)
     *p = (*p & 0xFF000000) | 0xFFFFFF;
 }
 
-/* NON_MATCHING: the clear branch is ROM-compiled as `and` with -3 held in a register (not folded to andi 0xFD) */
 void func_80051904(PRIM *p, int on)
 {
-    on ? (p->code |= 2) : (p->code &= ~2);
+    p->code = on ? (p->code | 2) : (p->code & ~2);
 }
 
-/* NON_MATCHING: same as func_80051904 (mask -2 not folded to andi 0xFE) */
 void func_80051940(PRIM *p, int on)
 {
-    on ? (p->code |= 1) : (p->code &= ~1);
+    p->code = on ? (p->code | 1) : (p->code & ~1);
 }
 
 void func_8005197C(PRIM *p)
@@ -224,18 +224,14 @@ void func_80051CDC(PRIM *p)
     p->tag = (p->tag & 0xFFFFFF) | 0x9000000; p->code = 0x5C; p->w[7] = 0x55555555;
 }
 
-/* NON_MATCHING: register allocation only (la/top/n land in different registers) */
 int func_80051D10(u32 *a, u32 *b)
 {
-    u32 la, top;
     int n;
 
-    la = *a;
-    top = la >> 24;
-    n = (top & 0xFF) + ((*b >> 24) & 0xFF) + 1;
+    n = getlen(a) + getlen(b) + 1;
     if (n > 0x20)
         return -1;
-    *a = (((n & 0xFF) ^ top) << 24) ^ la;
+    setlen(a, n);
     *b = 0;
     return 0;
 }

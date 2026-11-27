@@ -58,7 +58,6 @@ void func_8005151C(int a0, int a1, int a2)
     func_80051700(a1, a2);
 }
 
-/* NON_MATCHING: x store scheduled one slot earlier (2/40 instructions) */
 DISP *func_8005157C(DISP *d, int x, int y, int w, int h)
 {
     d->w = w;
@@ -70,8 +69,7 @@ DISP *func_8005157C(DISP *d, int x, int y, int w, int h)
     d->f1A = 0;
     d->f1B = 0;
     d->h = h;
-    d->x = x;
-    d->y = y;
+    d->x = x, d->y = y;
     d->f16 = 1;
     if (h == 0x1E0)
         d->f17 = 0;

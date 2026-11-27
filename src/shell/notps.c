@@ -40,7 +40,6 @@ extern short D_800EA90C, D_800EA90E, D_800EA910, D_800EA912;
 extern short D_800EBD2C, D_800EBD2E, D_800EBD30, D_800EBD32;
 extern char D_800EA916, D_800EBD36;
 
-/* NON_MATCHING: 2 instrs; ROM computes the &D_80138208 low half before the fade/frame zeroing */
 void func_8003F1C0()
 {
     int fade, frame, i, buf;
@@ -63,8 +62,7 @@ void func_8003F1C0()
     }
     D_800EBD32 = 0xEF;
     D_800EA912 = 0xEF;
-    fade = 0;
-    for (frame = 0; frame < 0x1E; frame++) {
+    for (fade = 0, frame = 0; frame < 0x1E; frame++) {
         buf = func_800476D0();
         D_80079E64 = buf;
         func_80044A88(D_80138208[buf][0], fade, fade, fade);

@@ -12,8 +12,8 @@
 #include "common.h"
 
 struct IntrRegs {
-    int stat;
-    int mask;
+    volatile int stat;
+    volatile int mask;
 };
 
 struct DmaChan {
@@ -55,54 +55,54 @@ extern void func_800587E8();
 extern void func_8005905C();
 extern void func_80058E18();
 
-extern unsigned char *D_80079C50;
-extern unsigned char *D_80079C54;
-extern unsigned char *D_80079C58;
-extern unsigned char *D_80079C5C;
-extern int *D_80079C60;
-extern int *D_80079C64;
-extern unsigned char *D_80079C68;
-extern unsigned char *D_80079C6C;
-extern unsigned char *D_80079C70;
-extern unsigned char *D_80079C74;
-extern int *D_80079C78;
-extern int *D_80079C7C;
-extern struct DmaChan *D_80079C80;
-extern struct IntrRegs *D_80079C84;
+static volatile unsigned char *D_80079C50;
+static volatile unsigned char *D_80079C54;
+static volatile unsigned char *D_80079C58;
+static volatile unsigned char *D_80079C5C;
+static int *D_80079C60;
+static int *D_80079C64;
+static volatile unsigned char *D_80079C68;
+static volatile unsigned char *D_80079C6C;
+static volatile unsigned char *D_80079C70;
+static volatile unsigned char *D_80079C74;
+static int *D_80079C78;
+static int *D_80079C7C;
+static struct DmaChan *D_80079C80;
+static struct IntrRegs *D_80079C84;
 extern volatile int *D_80079CBC;
 extern volatile unsigned short *D_80079CC0;
 extern int D_80079CC4;
 extern int D_80079CC8;
 extern char D_80079CCC[];
 extern int D_80079DDC;
-extern int D_800DEE90;
-extern int D_800DEE94;
-extern int D_800DEE98;
-extern int D_800DEE9C;
-extern int D_800DEEA0;
+static int D_800DEE90;
+static int D_800DEE94;
+static int D_800DEE98;
+static int D_800DEE9C;
+static int D_800DEEA0;
 extern unsigned char *D_800DEEA4;
 extern unsigned char *D_800DEEA8;
 extern unsigned char *D_800DEEAC;
 extern unsigned char *D_800DEEB0;
-extern int D_800DEEB4;
-extern int D_800DEEB8;
-extern int D_800DEEBC;
-extern int D_800DEEC0;
-extern int D_800DEEC4;
-extern int D_800DEEC8;
+static int D_800DEEB4;
+static int D_800DEEB8;
+static int D_800DEEBC;
+static int D_800DEEC0;
+static int D_800DEEC4;
+static int D_800DEEC8;
 extern unsigned char *D_800DEED0;
 extern unsigned char *D_800DEED4;
 extern unsigned char *D_800DEED8;
 extern unsigned char *D_800DEEDC;
-extern unsigned char D_800DEEE0;
-extern unsigned char D_800DEEE1;
-extern unsigned char D_800DEEE2;
-extern unsigned char D_800DEEE3;
-extern unsigned char D_800DEEE4;
-extern int D_800DEEE8;
-extern int D_800DEEEC;
-extern int D_800DEEF0;
-extern unsigned char D_800DEEF8[8];
+static unsigned char D_800DEEE0;
+static unsigned char D_800DEEE1;
+static unsigned char D_800DEEE2;
+static unsigned char D_800DEEE3;
+static unsigned char D_800DEEE4;
+static int D_800DEEE8;
+static int D_800DEEEC;
+static int D_800DEEF0;
+static unsigned char D_800DEEF8[8];
 extern unsigned char D_800DEF00;
 extern unsigned char *D_800DEF04;
 
@@ -130,29 +130,26 @@ void func_80056F14()
 }
 
 /* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (24/29 words differ) */
-unsigned char func_80056F38()
+int func_80056F38()
 {
     int status;
-    int saved;
-    unsigned char r;
-    unsigned char *r0 = D_80079C50;
-    unsigned char *r3 = D_80079C5C;
+    int unused[2];
+    int r;
 
     do {
-        *r0 = 1;
-        status = *r3 & 7;
+        *D_80079C50 = 1;
+        status = *D_80079C5C & 7;
     } while (status == 0);
-    saved = status;
-    func_80056EB0(r0, r3, 1);
+    func_80056EB0();
     r = *D_80079C54;
-    if (saved == 5) {
-        r = -1;
+    if (status == 5) {
+        return -1;
     }
     return r;
 }
 
 /* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (28/29 words differ) */
-unsigned char func_80056FAC()
+int func_80056FAC()
 {
     int status;
     unsigned char r;
@@ -319,6 +316,8 @@ int func_80057414(p)
 int func_800574B4(p)
     unsigned char *p;
 {
+    int ret = 1;
+
     if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB) {
         D_800DEE98 = D_800DEE94;
     }
@@ -327,7 +326,7 @@ int func_800574B4(p)
     *D_80079C68 = 0;
     *D_80079C6C = 0x11;
     D_800DEE94 = 0x11;
-    return 1;
+    return ret;
 }
 
 /* NON_MATCHING: ROM keeps the D_80079Cxx register pointers/globals in registers across the stores (no reload) and allocates differently; logic follows the ROM (6/32 words differ) */

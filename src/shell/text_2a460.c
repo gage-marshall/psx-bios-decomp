@@ -21,11 +21,11 @@ extern SjisRun D_800781D4[];
 extern void func_8005A950();    /* printf */
 
 extern int func_80042D00();
-extern u16 func_800430D8();
+extern int func_800430D8();
 extern void func_8004322C();
 extern void func_8004325C();
 
-/* NON_MATCHING: only the operand order of the '\n' compare differs (1/44 instructions) */
+/* NON_MATCHING: only the operand order of the newline compare differs (1/44 instructions); fresh *str, int/u32 c, 10 == c tried */
 /* returns the size in bytes of the TIM needed to draw string str */
 int func_80042460(u8 *str)
 {
@@ -202,13 +202,12 @@ int func_80042C60(int code)
     return base + func_80042D00(c) * 0x1E;
 }
 
-/* NON_MATCHING: 26/246 instructions; the ROM's uninitialised `r` slot is at sp+0x1C, ours at sp+0x24 */
 /* map a Shift-JIS code to its glyph index in the ROM font */
 int func_80042D00(u16 code)
 {
-    u8 r;
-    u8 buf[2];
     int t;
+    u8 buf[2];
+    u8 r;
 
     func_8004322C(&code, buf, 2);
     switch (buf[1]) {
@@ -263,19 +262,19 @@ int func_80042D00(u16 code)
         t = code - D_80078108[r].lo + D_80078108[r].index;
         break;
     default:
-        r = (buf[1] * 2 + (buf[0] < 0x7F ? 0 : 1) - 0x111) & 0xFF;
+        r = buf[1] * 2 + (buf[0] < 0x7F ? 0 : 1) - 0x111;
         t = code - D_80078154[r].lo + D_80078154[r].index;
         break;
     }
     return t;
 }
 
-/* NON_MATCHING: 22/85 instructions; the ROM keeps the offset in $v0 and the result via $v1 */
 /* map an ASCII character to its (Shift-JIS) glyph code; 0 on failure */
-u16 func_800430D8(u8 c)
+int func_800430D8(u8 c)
 {
-    u8 ch;
     int off;
+    u8 ch;
+    int t;
 
     off = 0;
     if (c >= 0x20 && c < 0x30)
@@ -297,8 +296,10 @@ u16 func_800430D8(u8 c)
         return 0;
     }
     if (off != 0)
-        return D_800781A2[c - off];
-    return D_800781D4[ch].lo + c - D_800781D4[ch].index;
+        t = D_800781A2[c - off];
+    else
+        t = D_800781D4[ch].lo + c - D_800781D4[ch].index;
+    return t;
 }
 
 void func_8004322C(src, dst, n)

@@ -101,6 +101,14 @@ it to a fresh agent with minimal context; record what it finds here.
 - **Symptom:** a function returns whatever is in `$v0` on one path.
 - **Cause:** the original falls off the end. Found: strpbrk.
 
+### Frame too big or slots shifted: the count of declared locals
+- **Cause:** every declared local gets a stack slot, in declaration order from the top of the
+  locals area, even if it lives in a register (`register` doesn't change this). A frame that's
+  too big means the original declared fewer locals (merged or reused variables); a dead local
+  adds a slot. The frame rounds to 8 bytes, so a single dead `int` can't fix a 4-byte shift.
+- **Found:** pad_poll (frame 120 vs 104: two locals too many, probably `in`/`inp` and
+  `out`/`outp` were one variable each), card_find_file, duart_getc (pass-2 ROM agent).
+
 ### Other levers that matter
 - Dead locals (`int unused[2]`) for frame gaps; declaration order for some slot layouts.
 - `static` functions nothing calls are deleted by the optimizer.

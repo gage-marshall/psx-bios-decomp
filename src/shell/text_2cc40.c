@@ -7,7 +7,11 @@
  */
 #include "common.h"
 
-typedef struct {
+typedef union {
+    struct {
+        long w[0x10];
+        short u40, x, y;        /* 0x42, 0x44: position */
+    } s;
     char b[0x70];
 } SPRITE;
 
@@ -63,27 +67,16 @@ extern void func_80044A80();
 extern void func_80047204();
 extern int func_800465F0();
 
-/* NON_MATCHING: 32/43; unrolled-by-4 id-clear loop not reproduced */
 void func_80044C40()
 {
-    char *flag;
-    MOVE *m;
-    OBJ *o;
+    int i;
 
-    m = D_800ED2E0;
-    for (flag = D_8013E3E8; flag != D_8013E3E8 + NOBJ; flag++) {
-        func_8004325C(m, 0x18);
-        *flag = 0;
-        m++;
+    for (i = 0; i < NOBJ; i++) {
+        func_8004325C(&D_800ED2E0[i], 0x18);
+        D_8013E3E8[i] = 0;
     }
-    o = D_80110F08;
-    do {
-        o[0].h.id = 0;
-        o[1].h.id = 0;
-        o[2].h.id = 0;
-        o[3].h.id = 0;
-        o += 4;
-    } while (o != OBJ_END);
+    for (i = 0; i < NOBJ; i++)
+        D_80110F08[i].h.id = 0;
     D_80078360 = -1;
     D_80078364 = 0;
     D_80078388 = 0;
@@ -93,85 +86,70 @@ void func_80044CEC()
 {
 }
 
-/* NON_MATCHING: 57/81; struct copy / sprite offsets differ (ROM copies via 12-byte loop, passes &spr[buf]) */
 int func_80044CF4(src)
     OBJHDR *src;
 {
     int n;
-    OBJ *o;
 
     n = func_800465F0(0);
     if (n < 0)
         return -1;
-    o = &D_80110F08[n];
-    o->h = *src;
-    func_80044320(&o->spr[D_80079E64 * 0 + 0], src->tim, 1);
-    func_80044824(&o->spr[0], src->x, src->y);
-    func_80044A80(&o->spr[0], 4);
-    func_80047204(&o->spr[0], &o->spr[1], 0x70);
-    o->level = 0x80;
-    o->nframes = 0;
+    D_80110F08[n].h = *src;
+    func_80044320(&D_80110F08[n].spr[0], src->tim, 1);
+    func_80044824(&D_80110F08[n].spr[0], src->x, src->y);
+    func_80044A80(&D_80110F08[n].spr[0], 4);
+    func_80047204(&D_80110F08[n].spr[0], &D_80110F08[n].spr[1], 0x70);
+    D_80110F08[n].level = 0x80;
+    D_80110F08[n].nframes = 0;
     return n;
 }
 
-/* NON_MATCHING: 52/83; as func_80044CF4 */
 int func_80044E38(src, a, b)
     OBJHDR *src;
     int a, b;
 {
     int n;
-    OBJ *o;
 
     n = func_800465F0(0);
     if (n < 0)
         return -1;
-    o = &D_80110F08[n];
-    o->h = *src;
-    func_80044410(&o->spr[0], a, b, 1);
-    func_80044824(&o->spr[0], src->x, src->y);
-    func_80044A80(&o->spr[0], 4);
-    func_80047204(&o->spr[0], &o->spr[1], 0x70);
-    o->level = 0x80;
-    o->nframes = 0;
+    D_80110F08[n].h = *src;
+    func_80044410(&D_80110F08[n].spr[0], a, b, 1);
+    func_80044824(&D_80110F08[n].spr[0], src->x, src->y);
+    func_80044A80(&D_80110F08[n].spr[0], 4);
+    func_80047204(&D_80110F08[n].spr[0], &D_80110F08[n].spr[1], 0x70);
+    D_80110F08[n].level = 0x80;
+    D_80110F08[n].nframes = 0;
     return n;
 }
 
-/* NON_MATCHING: 48/84; as func_80044CF4 */
 int func_80044F84(hdr, spr)
     OBJHDR *hdr;
     SPRITE *spr;
 {
     int n;
-    OBJ *o;
 
     n = func_800465F0(0);
     if (n < 0)
         return -1;
-    o = &D_80110F08[n];
-    o->h = *hdr;
-    o->spr[0] = *spr;
-    func_80047204(&o->spr[0], &o->spr[1], 0x70, n);
-    o->nframes = 0;
-    o->h.x = *(int *)(&o->spr[0].b[0x42]);
-    o->level = 0x80;
-    o->h.y = *(int *)(&o->spr[0].b[0x44]);
+    D_80110F08[n].h = *hdr;
+    D_80110F08[n].spr[0] = *spr;
+    func_80047204(&D_80110F08[n].spr[0], &D_80110F08[n].spr[1], 0x70, n);
+    D_80110F08[n].nframes = 0;
+    D_80110F08[n].h.x = D_80110F08[n].spr[0].s.x;
+    D_80110F08[n].h.y = D_80110F08[n].spr[0].s.y;
+    D_80110F08[n].level = 0x80;
     return n;
 }
 
-/* NON_MATCHING: 14/15; ROM keeps the table end in $v0 and the walker in $v1 (and a dead leading move $v0,$zero) */
 void func_800450D4(id)
     int id;
 {
-    OBJ *o;
     int i;
 
-    i = 0;
-    o = D_80110F08;
-    do {
-        if (id == o->h.id)
-            o->h.id = 0;
-        o++;
-    } while (o != OBJ_END);
+    for (i = 0; i < NOBJ; i++)
+        if (id == D_80110F08[i].h.id)
+            D_80110F08[i].h.id = 0;
 }
 
 extern void func_800448D8();
@@ -474,18 +452,14 @@ int func_80046500()
     return D_80110F08[D_80078360].h.type;
 }
 
-/* NON_MATCHING: 14/15; same register order issue as func_800450D4 */
 void func_80046538(id, level)
     int id, level;
 {
-    OBJ *o;
+    int i;
 
-    o = D_80110F08;
-    do {
-        if (id == o->h.id)
-            o->level = level;
-        o++;
-    } while (o != OBJ_END);
+    for (i = 0; i < NOBJ; i++)
+        if (id == D_80110F08[i].h.id)
+            D_80110F08[i].level = level;
 }
 
 void func_80046574()
@@ -605,23 +579,19 @@ int func_80046AC4(n, spr)
         o->h.flags |= 4;
     }
     o->anim[D_80079E64][o->nframes] = *spr;
-    func_80044824(&o->anim[D_80079E64][o->nframes], *(int *)&o->spr[D_80079E64].b[0x42], *(int *)&o->spr[D_80079E64].b[0x44], o->nframes);
+    func_80044824(&o->anim[D_80079E64][o->nframes], o->spr[D_80079E64].s.x, o->spr[D_80079E64].s.y, o->nframes);
     o->nframes++;
     return 0;
 }
 
-/* NON_MATCHING: 17/18; register order */
 void func_80046CC0(id, flags)
     int id, flags;
 {
-    OBJ *o;
+    int i;
 
-    o = D_80110F08;
-    do {
-        if (id == o->h.id)
-            o->h.flags |= flags;
-        o++;
-    } while (o != OBJ_END);
+    for (i = 0; i < NOBJ; i++)
+        if (id == D_80110F08[i].h.id)
+            D_80110F08[i].h.flags |= flags;
 }
 
 SPRITE *func_80046D08(n)
@@ -631,101 +601,71 @@ SPRITE *func_80046D08(n)
 }
 
 /* NON_MATCHING: 26/38; sprite copy expansion */
-void func_80046D4C(spr)
+int func_80046D4C(unused, spr)
+    int unused;
     SPRITE *spr;
 {
     D_80110F08[func_800465F0()].spr[D_80079E64] = *spr;
+    return 0;
 }
 
-/* NON_MATCHING: 12/16; register order */
 OBJ *func_80046DE4(id)
     int id;
 {
-    OBJ *o;
+    int i;
 
-    o = D_80110F08;
-    for (;;) {
-        if (id == o->h.id)
-            return o;
-        o++;
-        if (o == OBJ_END)
-            return o;
-    }
+    for (i = 0; i < NOBJ; i++)
+        if (id == D_80110F08[i].h.id)
+            return &D_80110F08[i];
 }
 
-/* NON_MATCHING: 14/30 */
 SPRITE *func_80046E24(id)
     int id;
 {
-    OBJ *o;
     int i;
 
-    o = D_80110F08;
-    i = 0;
-    for (;;) {
-        if (id == o->h.id)
+    for (i = 0; i < NOBJ; i++)
+        if (id == D_80110F08[i].h.id)
             return &D_80110F08[i].spr[D_80079E64];
-        i++;
-        o++;
-        if (i == NOBJ)
-            return (SPRITE *)o;
-    }
 }
 
-/* NON_MATCHING: 8/21; register order */
 int func_80046E9C(id, nth)
     int id, nth;
 {
-    OBJ *o;
     int i, count;
 
     count = 0;
-    o = D_80110F08;
-    i = 0;
-    for (;;) {
-        if (id == o->h.id) {
+    for (i = 0; i < NOBJ; i++) {
+        if (id == D_80110F08[i].h.id) {
             count++;
             if (nth < count)
                 return i;
         }
-        i++;
-        o++;
-        if (i == NOBJ)
-            return -1;
     }
+    return -1;
 }
 
-/* NON_MATCHING: 15/16; ROM has a leading dead move $v0,$zero and walker/end registers swapped */
 int func_80046EF0(id)
     int id;
 {
-    OBJ *o;
-    int n;
+    int i, n;
 
     n = 0;
-    o = D_80110F08;
-    do {
-        if (id == o->h.id)
+    for (i = 0; i < NOBJ; i++)
+        if (id == D_80110F08[i].h.id)
             n++;
-        o++;
-    } while (o != OBJ_END);
     return n;
 }
 
-/* NON_MATCHING: 15/16; as func_80046EF0 */
 int func_80046F30(id)
     int id;
 {
-    OBJ *o;
-    int n;
+    int i, n;
 
     n = 0;
-    o = D_80110F08;
-    do {
-        if (id == o->h.id)
+    for (i = 0; i < NOBJ; i++)
+        if (id == D_80110F08[i].h.id)
             n++;
-        o++;
-    } while (o != OBJ_END);
     return n;
 }
 
@@ -781,11 +721,13 @@ void func_800470F8(n, x, y)
     }
 }
 
-/* NON_MATCHING: 3/15; the decrement sits after the pointer increments in the ROM */
 void func_80047204(dst, src, len)
     char *dst, *src;
     int len;
 {
-    while (len--)
-        *src++ = *dst++;
+    while (len--) {
+        *src = *dst;
+        dst++;
+        src++;
+    }
 }

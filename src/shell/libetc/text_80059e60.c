@@ -25,14 +25,14 @@ extern void func_8005A9C0();
 extern void func_8005ABF0();
 extern void func_8005AC00();
 
-extern struct SioRegs *D_80079CF0;
-extern struct Port *D_80079CF4;
+static struct SioRegs *D_80079CF0;
+static struct Port *D_80079CF4;
 extern int D_80079CF8[];
 extern int D_80079F70;
 extern int D_800DEF10;
 extern int D_800DEF14;
 
-/* NON_MATCHING: ROM compares the masked port with slti after a different mask/branch layout (flag logic reproduced, 34/42 words differ) */
+/* NON_MATCHING: 2/42 words: the ROM puts the `move $a3,$a2` (flags copy) after the `andi baud` in the delay slot of the port check; ours has it first */
 int func_80059E60(port, baud, flags)
     int port;
     int baud;
@@ -79,7 +79,6 @@ unsigned short func_80059F08(port)
     return D_80079CF4[port].stat;
 }
 
-/* NON_MATCHING: ROM evaluates the SIO pointer first (lui $2 before the andi); operand order/registers differ (10/17) */
 int func_80059F40(port)
     int port;
 {
@@ -91,7 +90,6 @@ int func_80059F40(port)
     return 1;
 }
 
-/* NON_MATCHING: same as func_80059F40 (10/13) */
 int func_80059F84(port)
     int port;
 {

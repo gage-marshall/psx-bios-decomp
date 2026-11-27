@@ -67,8 +67,7 @@ extern int D_8007FFA0[];
 extern char D_8007FFA8[];
 extern int D_80083BA8, D_80083BAC;
 extern char D_800E86E8[];
-extern SaveEnt D_800EDBE0[];
-extern SaveEnt D_800EE1A0[];
+extern SaveEnt D_800EDBE0[2][16];
 extern CardSlot D_800F0EC0[];
 extern int D_800F0ED0, D_800F0EE4;
 extern char D_800F0EE8[], D_800F0EF8[];
@@ -275,7 +274,7 @@ void func_8003999C(slot)
     else
         func_8005AA60(pattern, D_80066A38);
     if (func_8005AA70(pattern, dirent) == (int)dirent) {
-        ent = &D_800EDBE0[slot * 16];
+        ent = D_800EDBE0[slot];
         name = ent[1].name;
         do {
             func_8005AA60(name, dirent);
@@ -330,31 +329,31 @@ int func_80039AFC(slot)
             period = 0x3C;
         }
         last = cs->f04 - 1;
-        func_8005AA90(path, D_800EDBE0[slot * 16].name + cs->f10 * 0x5C);
+        func_8005AA90(path, D_800EDBE0[slot][0].name + cs->f10 * 0x5C);
         blk = (CardBlock *)(D_8007FFA8 + slot * 0x1E00 + (last << 9));
         if (func_8003AE7C(path, blk) != 0) {
             for (i = cs->f10; i < *count; i++)
-                func_8005AA60(D_800EDBE0[slot * 16 + i].name, D_800EDBE0[slot * 16 + i + 1].name);
-            func_8005AA60(D_800EDBE0[slot * 16].name + i * 0x5C, D_80066A50);
+                func_8005AA60(D_800EDBE0[slot][i].name, D_800EDBE0[slot][i + 1].name);
+            func_8005AA60(D_800EDBE0[slot][0].name + i * 0x5C, D_80066A50);
             *count -= 1;
             return;
         }
         if (blk->nblk < 0x11 || blk->nblk >= 0x14) {
             for (i = cs->f10; i < *count; i++)
-                func_8005AA60(D_800EDBE0[slot * 16 + i].name, D_800EDBE0[slot * 16 + i + 1].name);
-            func_8005AA60(D_800EDBE0[slot * 16].name + i * 0x5C, D_80066A54);
+                func_8005AA60(D_800EDBE0[slot][i].name, D_800EDBE0[slot][i + 1].name);
+            func_8005AA60(D_800EDBE0[slot][0].name + i * 0x5C, D_80066A54);
             *count -= 1;
             return;
         }
-        blk->icons = D_800EDBE0[slot * 16 + cs->f10].blocks;
+        blk->icons = D_800EDBE0[slot][cs->f10].blocks;
         if (blk->icons <= 0 || blk->icons >= 0x10) {
             for (i = cs->f10; i < *count; i++)
-                func_8005AA60(D_800EDBE0[slot * 16 + i].name, D_800EDBE0[slot * 16 + i + 1].name);
-            func_8005AA60(D_800EDBE0[slot * 16].name + i * 0x5C, D_80066A58);
+                func_8005AA60(D_800EDBE0[slot][i].name, D_800EDBE0[slot][i + 1].name);
+            func_8005AA60(D_800EDBE0[slot][0].name + i * 0x5C, D_80066A58);
             *count -= 1;
             return;
         }
-        D_800EDBE0[slot * 16 + cs->f10].blocks = blk->icons;
+        D_800EDBE0[slot][cs->f10].blocks = blk->icons;
         D_8007A1B8[slot] += blk->icons;
         nspr = blk->nblk - 0x10;
         for (i = 0; i < nspr; i++) {
@@ -420,7 +419,7 @@ void func_8003A1C4(slot)
         i++;
     }
     {
-        SaveEnt *ent = &D_800EDBE0[slot * 16];
+        SaveEnt *ent = D_800EDBE0[slot];
         int a, t, k;
         int f00, f04, f08, f0C;
         char *spr;
@@ -447,7 +446,7 @@ void func_8003A1C4(slot)
             ent[k].f08 = f08 + k * 0x10;
             ent[k].f0C = f0C + k * 0x10;
         }
-        if (ent == D_800EDBE0) {
+        if (ent == D_800EDBE0[0]) {
             D_8007FF98 += 2;
             func_8004322C(spr, D_8007A818 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70, 0x70);
             func_8004322C(D_8007A5D8 + D_80079E64 * 0x1C0, D_8007A888 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70, 0x70);
@@ -522,7 +521,7 @@ void func_8003A938(mode)
     int mode;
 {
     char *e0, *e1;
-    int *v;
+
     int i;
 
     D_80079E64 = 0;
@@ -549,7 +548,7 @@ void func_8003A938(mode)
             D_8007A1B8[i] = 0;
             D_8007A208[i] = 0;
         }
-        func_80039454(1);
+        func_80039454();
         func_8005AAD0();
         D_80083BAC = func_8005AA10(0xF4000001, 4, 0x2000, 0);
         D_8007A160 = func_8005AA10(0xF4000001, 0x8000, 0x2000, 0);
@@ -761,7 +760,6 @@ void func_8003B124(card, start)
         func_800450D4(i);
 }
 
-/* NON_MATCHING: first draft; ROM walks the table with running pointers (77/76) */
 /* remove the entry of the file matching D_8007A1C8 from card `card`'s list */
 void func_8003B17C(card)
     int card;
@@ -769,16 +767,15 @@ void func_8003B17C(card)
     int i, j;
 
     for (i = 1; i != 0x10; i++) {
-        if (func_8005A940(D_8007A1C8, D_800EDBE0[card * 16 + i].name - 0 + 0) == 0) {
+        if (func_8005A940(D_8007A1C8, D_800EDBE0[card][i].name) == 0) {
             for (j = i; j < 0xF; j++)
-                func_8004322C(&D_800EDBE0[card * 16 + j + 1], &D_800EDBE0[card * 16 + j], 0x5C);
+                func_8004322C(&D_800EDBE0[card][j + 1], &D_800EDBE0[card][j], 0x5C);
             func_8004325C(D_800EE144 + card * 0x5C0, 0x5C);
             return;
         }
     }
 }
 
-/* NON_MATCHING: first draft; ROM walks the table with a running pointer (37/36) */
 int func_8003B2AC(name, card)
     char *name;
     int card;
@@ -786,7 +783,7 @@ int func_8003B2AC(name, card)
     int i;
 
     for (i = 1; i != 0x10; i++) {
-        if (func_8005A940(name, D_800EDBE0[card * 16 + i].name) == 0)
+        if (func_8005A940(name, D_800EDBE0[card][i].name) == 0)
             return -1;
     }
     return 0;
@@ -844,15 +841,15 @@ void func_8003B584(sel)
         idx = 0;
         first = 0;
         second = 1;
-        list = D_800EDBE0;
-        cur = D_800EDBE0;
+        list = D_800EDBE0[0];
+        cur = D_800EDBE0[0];
     } else if (sel == 1) {
         card = 0;
         idx = 0;
         first = 2;
         second = 3;
-        list = D_800EE1A0;
-        cur = D_800EE1A0;
+        list = D_800EDBE0[1];
+        cur = D_800EDBE0[1];
     } else {
         cardi = 1;
         if (sel < 0x3C) {
@@ -863,7 +860,7 @@ void func_8003B584(sel)
             card = 0;
             idx = sel - 0x3B;
         }
-        list = &D_800EDBE0[cardi * 16];
+        list = D_800EDBE0[cardi];
         cur = &list[idx];
         v = cur->f10;
         first = (v >> 8) & 0xFF;
@@ -1041,7 +1038,6 @@ int func_8003BD9C(slot, name, nblk)
     return 0;
 }
 
-/* NON_MATCHING: first draft (68/80) */
 /* continue a pending copy */
 void func_8003C2E8(void)
 {
@@ -1050,10 +1046,11 @@ void func_8003C2E8(void)
 
     if (D_80079F10 != -1) {
         if (D_80079F14 != -1) {
-            r = func_8003BD9C(0, NULL, 0, -1);
-            card = 1;
+            r = func_8003BD9C(0, NULL, 0);
             if (D_80079F10 < 0x3C)
                 card = 0;
+            else
+                card = 1;
             if (r == -1) {
                 func_8003B124(card, D_80079F10);
                 func_8003B17C(card);
@@ -1076,31 +1073,28 @@ void func_8003C2E8(void)
     }
 }
 
-/* NON_MATCHING: first draft; list shifting uses running pointers in the ROM (10/138) */
 /* delete the selected file */
 void func_8003C428(void)
 {
-    char path[0x40];
     int idx, card, i;
-    SaveEnt *list;
+    char path[0x40];
 
     if (D_80066BEC < 0x3C) {
         card = 0;
         idx = D_80066BEC - 0x1E;
         func_8005AA60(path, D_80066B88);
-        func_8005AA90(path, D_800EDBE0[idx + 1].name);
+        func_8005AA90(path, D_800EDBE0[0][idx + 1].name);
     } else {
         card = 1;
         idx = D_80066BEC - 0x3C;
         func_8005AA60(path, D_80066B90);
-        func_8005AA90(path, D_800EDBE0[16 + idx + 1].name);
+        func_8005AA90(path, D_800EDBE0[1][idx + 1].name);
     }
     if (func_8005AAE0(path) != -1) {
         func_8005AA60(D_8007A178, path);
-        list = &D_800EDBE0[card * 16];
-        D_8007A1B8[card] -= list[idx + 1].blocks;
+        D_8007A1B8[card] -= D_800EDBE0[card][idx + 1].blocks;
         for (i = idx; i < 0xE; i++)
-            func_8004322C(&list[i + 2], &list[i + 1], 0x5C);
+            func_8004322C(&D_800EDBE0[card][i + 2], &D_800EDBE0[card][i + 1], 0x5C);
         func_8004325C(D_800EE144 + card * 0x5C0, 0x5C);
         func_80046CC0(D_80066BEC, 0x10);
         D_80066BEC = 0;
@@ -1136,20 +1130,20 @@ void func_8003C650(void)
         src = 0;
         dst = 1;
         idx = D_80066BEC - 0x1E;
-        if (func_8003B2AC(D_800EDBE0[D_80066BEC].name, 1) == -1)
+        if (func_8003B2AC(D_800EDBE0[0][D_80066BEC].name, 1) == -1)
             return;
-        func_8005AA60(path, D_800EDBE0[idx + 1].name);
+        func_8005AA60(path, D_800EDBE0[0][idx + 1].name);
         base = 0x3C;
     } else {
         src = 1;
         dst = 0;
         idx = D_80066BEC - 0x3C;
-        if (func_8003B2AC(D_800EDBE0[D_80066BEC].name, 0) == -1)
+        if (func_8003B2AC(D_800EDBE0[0][D_80066BEC].name, 0) == -1)
             return;
-        func_8005AA60(path, D_800EE1A0[idx + 1].name);
+        func_8005AA60(path, D_800EDBE0[1][idx + 1].name);
         base = 0x1E;
     }
-    if (D_8007A1B8[dst] + D_800EDBE0[src * 16 + idx].blocks >= 0x10)
+    if (D_8007A1B8[dst] + D_800EDBE0[src][idx].blocks >= 0x10)
         return;
     off = 0;
     for (i = 0; i != 0xF; i++) {
@@ -1160,7 +1154,7 @@ void func_8003C650(void)
     }
     if (i == 0xF)
         return;
-    func_8004322C(&D_800EDBE0[src * 16 + idx], &D_800EDBE0[dst * 16 + i], 0x5C);
+    func_8004322C(&D_800EDBE0[src][idx], &D_800EDBE0[dst][i], 0x5C);
     file = func_80046F70(D_80066BEC, i);
     p = (short *)((char *)D_80066BF4 + dst * 0x3C + off * 4);
     for (k = 0; k < func_80046F30(file); k++, p += 2) {
@@ -1212,18 +1206,18 @@ void func_8003CA58(void)
         base_dst = 0x1E;
     }
     for (idx = 0; idx < 0xF; idx++) {
-        if (func_800465F0(base_src + idx) != -1 && func_8003B2AC(D_800EDBE0[src * 16 + idx + 1].name, dst) != -1) {
+        if (func_800465F0(base_src + idx) != -1 && func_8003B2AC(D_800EDBE0[src][idx + 1].name, dst) != -1) {
             for (i = 0; i < 0xF; i++) {
                 if (func_80046EF0(base_dst + i) == 0)
                     break;
             }
             if (i != 0xF)
-                size += D_800EDBE0[src * 16 + idx + 1].blocks;
+                size += D_800EDBE0[src][idx + 1].blocks;
         }
     }
     if (D_8007A1B8[dst] + size < 0x10) {
         for (idx = 0; idx < 0xF; idx++) {
-            if (func_800465F0(base_src + idx) != -1 && func_8003B2AC(D_800EDBE0[src * 16 + idx + 1].name, dst) != -1) {
+            if (func_800465F0(base_src + idx) != -1 && func_8003B2AC(D_800EDBE0[src][idx + 1].name, dst) != -1) {
                 off = 0;
                 for (i = 0; i < 0xF; i++) {
                     int n = func_80046EF0(base_dst + i);
@@ -1232,7 +1226,7 @@ void func_8003CA58(void)
                     off += n;
                 }
                 if (i != 0xF) {
-                    func_8004322C(&D_800EDBE0[src * 16 + idx], &D_800EDBE0[dst * 16 + i], 0x5C);
+                    func_8004322C(&D_800EDBE0[src][idx], &D_800EDBE0[dst][i], 0x5C);
                     file = func_80046F70(base_src + idx, i);
                     if (file != -1) {
                         p = (short *)((char *)D_80066BF4 + dst * 0x3C + off * 4);
