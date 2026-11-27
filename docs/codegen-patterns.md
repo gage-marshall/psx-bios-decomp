@@ -632,6 +632,17 @@ it to a fresh agent with minimal context; record what it finds here.
   explains it; compiled-out debug code is a guess). A dead `int[3]` declared first reproduced
   func_80042510's 12-byte gap above its arrays (4 mod 8).
 
+### Arguments already in place; dead K&R parameters
+- When the ROM sets only `$a0` before a call, the other arguments may already sit in
+  `$a1..$a3` and cost nothing. Each call's arity decides whether uopt keeps values in argument
+  registers (spill to homes, rematerialise) or promotes them to saved registers: going from 4
+  args to the real 1 on func_800466E8's handler call took it from 117 to 0 diffs.
+- An unreferenced first parameter still gets a home store (`sw $a0,N($sp)`) that shifts what
+  follows; a compiled-out `if (unused) ;` keeps it in its register and removes the store
+  (func_80046D4C).
+- Use the same element expression at every access (`T[cur].h.field`, no `o = &T[cur]` local):
+  it decided the $v0/$v1 split in func_800466E8.
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list

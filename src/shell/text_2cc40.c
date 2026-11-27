@@ -521,19 +521,16 @@ SPRITE *func_8004668C()
     return &D_80110F08[func_800465F0()].spr[D_80079E64];
 }
 
-/* NON_MATCHING: 117/133; the ROM keeps keys/cur/the table base in caller-saved $a1/$v1/$a2 and spills them around each call (no $s regs), mine uses $s0/$s1 */
 void func_800466E8(keys)
     int keys;
 {
-    OBJ *o;
     int cur;
 
-    o = &D_80110F08[D_80078360];
     cur = D_80078360;
-    if ((keys & o->h.keymask) && o->h.onkey != NULL) {
-        D_80110F08[cur].h.onkey(keys, keys, cur, D_80110F08);
+    if ((keys & D_80110F08[cur].h.keymask) && D_80110F08[cur].h.onkey != NULL) {
+        D_80110F08[cur].h.onkey(keys);
     } else {
-        if ((keys & 0x80008000) && o->h.key_a != 0)
+        if ((keys & 0x80008000) && D_80110F08[cur].h.key_a != 0)
             func_8004647C(D_80110F08[cur].h.key_a, keys, cur, D_80110F08);
         if (keys & 0x20002000) {
             if (D_80110F08[cur].h.key_b != 0)
@@ -550,7 +547,7 @@ void func_800466E8(keys)
     }
 }
 
-/* NON_MATCHING: 99/114; as func_800466E8 (ROM: keys copied to $a1, no saved regs) */
+/* NON_MATCHING: 99/114; the ROM keeps keys ($a1), the table base ($a2, rematerialised lui/addiu after each call) and cur ($v1, spilled at 28) in caller-saved registers (keys spilled at its home); mine promotes keys/table into $s0/$s1. Calls pass (key, keys, table): 2 args gives the wrong frame, 4 args too short; cur/decl-order/flat-&& variants tried (func_800466E8 matched with the cur-based form + 1-arg onkey) */
 void func_800468FC(keys)
     int keys;
 {
@@ -608,13 +605,13 @@ SPRITE *func_80046D08(n)
     return &D_80110F08[n].spr[D_80079E64];
 }
 
-/* NON_MATCHING: 2 instrs; the ROM leaves `return 0` (move $2,$0) after the loop, mine fills the loop's delay slot with it */
+/* `if (unused) ;` is a compiled-out use: it keeps the dead first parameter in its register (no home store) */
 int func_80046D4C(unused, spr)
     int unused;
     SPRITE *spr;
 {
+    if (unused) ;
     D_80110F08[func_800465F0()].spr[D_80079E64] = *spr;
-    return 0;
 }
 
 OBJ *func_80046DE4(id)
@@ -677,12 +674,13 @@ int func_80046F30(id)
     return n;
 }
 
-/* NON_MATCHING: body now in ROM order (o assigned inside the call arguments, no `m` local); remaining: n's spill slot is 72 in the ROM vs 76 here (one more word of locals without growing the frame), and the loop tail schedules `lw $9/$10` before `addu $2` / `addiu i` after the `lw n` */
+/* NON_MATCHING: 39/98 (was 40); body in ROM order, locals declared slot, i, o, n (puts n at 72 like the ROM). Remaining: the lazily saved $s16/$s22/$s23/$s30 sit 4 bytes lower than the ROM's (ROM has a word free at 48 and 68; a dead local grows the frame to 96), and the loop tail schedules `lw $9/$10` before `addu $2` / `addiu i` after the `lw n` (ours leaves a nop; one instruction longer) */
 int func_80046F70(id, base)
     int id, base;
 {
-    int slot, i, n;
+    int slot, i;
     OBJ *o;
+    int n;
 
     n = func_80046F30(id);
     i = 0;
