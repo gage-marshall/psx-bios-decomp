@@ -634,6 +634,10 @@ declaration order (it moves stack slots), compound vs expanded assignment (`x -=
 differently from `x = x - e` in func_80034BBC).
 
 ## Unsolved
+- **libgpu clamp temps (func_8004FE90/FF7C, 11 each):** the ROM has x and g sharing $v0, lim in
+  $v1, the y result in $a2. A `lim` assigned inside the compare and its arm gives the ROM's
+  shape (one lim temp) but not its numbering; ~60 variants tried (card clamp-swap,
+  build/cards/work-clamp-swap/). Possibly a uopt ranking tie-break, not a source construct.
 - **heap_resize: the same header word loaded twice, and two `-4` masks not shared** (card
   two-loads, best 64 -> 25, not applied). uopt value-numbers loads by address *and type*, and
   shares a constant between ANDs of the same type: reading the entry header as
