@@ -547,17 +547,14 @@ void func_800466E8(keys)
     }
 }
 
-/* NON_MATCHING: 99/114; the ROM keeps keys ($a1), the table base ($a2, rematerialised lui/addiu after each call) and cur ($v1, spilled at 28) in caller-saved registers (keys spilled at its home); mine promotes keys/table into $s0/$s1. Calls pass (key, keys, table): 2 args gives the wrong frame, 4 args too short; cur/decl-order/flat-&& variants tried (func_800466E8 matched with the cur-based form + 1-arg onkey) */
 void func_800468FC(keys)
     int keys;
 {
     int cur;
 
     cur = D_80078360;
-    if (keys & 0x80008000) {
-        if (D_80110F08[D_80078360].h.key_a != 0)
-            func_8004647C(D_80110F08[cur].h.key_a);
-    }
+    if (keys & 0x80008000 && D_80110F08[cur].h.key_a != 0)
+        func_8004647C(D_80110F08[cur].h.key_a);
     if (keys & 0x20002000) {
         if (D_80110F08[cur].h.key_b != 0)
             func_8004647C(D_80110F08[cur].h.key_b);
