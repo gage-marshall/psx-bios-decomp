@@ -142,20 +142,15 @@ void pad_delay(volatile int n)
     }
 
 #define SEND(b)                                 \
-    s->ctrl |= 0x10;                            \
+    sio_regs->ctrl |= 0x10;                     \
     *I = ~0x80;                                 \
     t = 0
 
 /* poll the pad on port: returns 0, or 0xFFFF if nothing answered */
-/* NON_MATCHING: frame 120 bytes vs 104 (two addiu $sp); slot offsets match */
 int pad_poll(int port)
 {
-    register char **outp;
     register char *out;
-    register volatile struct sio *s;
     unsigned char *in;
-    register unsigned char **inp;
-    int unused;                 /* dead local (frame layout) */
     char n;
     char c;
     register int sel;
@@ -163,90 +158,87 @@ int pad_poll(int port)
     register volatile long *I;
     volatile int t;
     t = 0;
-    inp = &D_000074C8[port];
     enable = 0;
-    **inp = 0xFF;
+    *D_000074C8[port] = 0xFF;
     if (port == 0)
         sel = 0;
     else
         sel = 0x2000;
-    s = sio_regs;
-    outp = &pad_buf[port];
-    s->ctrl = sel | 2;
-    out = *outp;
-    in = *inp + 1;
+    sio_regs->ctrl = sel | 2;
+    out = pad_buf[port];
+    in = D_000074C8[port] + 1;
     if (*out != 0 && out != NULL)
         enable = -1;
-    s->data;
+    sio_regs->data;
     out++;
     pad_delay(40);
-    s->ctrl = sel | 0x1003;
+    sio_regs->ctrl = sel | 0x1003;
     D_000074A0 = sel;
-    while (!(s->stat & 1))
+    while (!(sio_regs->stat & 1))
         ;
-    s->data = 0x01;
+    sio_regs->data = 0x01;
     pad_delay(20);
     I = sio_irq_regs;
     SEND();
-    while (!(s->stat & 2))
+    while (!(sio_regs->stat & 2))
         ;
-    s->data;
+    sio_regs->data;
     pad_delay(40);
     WAIT_ACK();
-    s->data = 0x42;
+    sio_regs->data = 0x42;
     pad_delay(25);
     SEND();
-    while (!(s->stat & 2))
+    while (!(sio_regs->stat & 2))
         ;
-    c = s->data;
+    c = sio_regs->data;
     *in++ = c;
     n = c & 0xF;
     if (n == 0)
         n = 16;
     WAIT_ACK();
-    s->data = 0;
+    sio_regs->data = 0;
     pad_delay(20);
     SEND();
-    while (!(s->stat & 2))
+    while (!(sio_regs->stat & 2))
         ;
-    c = s->data;
+    c = sio_regs->data;
     if (c == 0x5A) {
         for (; n > 0; n--) {
             WAIT_ACK();
-            s->data = *out++ != 0 && enable != 0;
+            sio_regs->data = *out++ != 0 && enable != 0;
             pad_delay(10);
             SEND();
-            while (!(s->stat & 2)) {
+            while (!(sio_regs->stat & 2)) {
                 if (*I & 0x80) {
-                    while (!(s->stat & 2))
+                    while (!(sio_regs->stat & 2))
                         ;
-                    s->data;
+                    sio_regs->data;
                     goto fail;
                 }
             }
-            c = s->data;
+            c = sio_regs->data;
             *in++ = c;
             WAIT_ACK();
-            s->data = *out++ != 0 && enable != 0;
+            sio_regs->data = *out++ != 0 && enable != 0;
             pad_delay(10);
             SEND();
-            while (!(s->stat & 2))
+            while (!(sio_regs->stat & 2))
                 ;
-            c = s->data;
+            c = sio_regs->data;
             *in++ = c;
         }
-        **inp = 0;
-        s->ctrl = 0;
+        *D_000074C8[port] = 0;
+        sio_regs->ctrl = 0;
         return 0;
     }
 fail:
-    **inp = 0xFF;
-    if (outp != &pad_buf[0])
-        s->ctrl = 2;
+    *D_000074C8[port] = 0xFF;
+    if (port != 0)
+        sio_regs->ctrl = 2;
     else
-        s->ctrl = 0x2002;
+        sio_regs->ctrl = 0x2002;
     pad_delay(10);
-    s->ctrl = 0;
+    sio_regs->ctrl = 0;
     return 0xFFFF;
 }
 

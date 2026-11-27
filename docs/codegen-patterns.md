@@ -111,6 +111,17 @@ it to a fresh agent with minimal context; record what it finds here.
 - **Symptom:** a function returns whatever is in `$v0` on one path.
 - **Cause:** the original falls off the end. Found: strpbrk.
 
+### Frame size formula (card frame-size)
+- Frame = align8(0x44 + 4K) in pad_poll's shape, where K = function-scope locals that are
+  referenced (chars, register and dead ones each cost a word; unreferenced block-scope locals
+  cost nothing). The first declared sits highest; the parity of K decides whether the spill
+  slots below the locals land at 0x3C/0x40 or 0x38/0x3C. So a too-big frame with every slot
+  right means the original declared fewer locals: look for pointer locals that are only CSE
+  temporaries (`outp = &pad_buf[port]`), locals caching a static pointer (write `sio_regs->x`,
+  and define the callee earlier in the file so uopt knows it doesn't change the static), and
+  dead locals. Found: pad_poll (0x78 -> 0x68, match; `port != 0` compiles to the ROM's pointer
+  compare).
+
 ### Frame too big or slots shifted: the count of declared locals
 - **Cause:** every declared local gets a stack slot, in declaration order from the top of the
   locals area, even if it lives in a register (`register` doesn't change this). A frame that's
