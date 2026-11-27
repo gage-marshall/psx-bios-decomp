@@ -130,7 +130,6 @@ void func_8004F0A0()
     D_8007928C->f15();
 }
 
-/* NON_MATCHING: register choice only (9 diffs): ROM keeps the function-table pointer D_8007928C in v0 and the call target in t9, mine uses t6/t2; r/g/b as unsigned char parameters reproduce the ROM's entry masking */
 void func_8004F0D0(arg0, r, g, b)
     int arg0;
     unsigned char r, g, b;
@@ -138,21 +137,18 @@ void func_8004F0D0(arg0, r, g, b)
     D_8007928C->f2(D_8007928C->f3, arg0, 8, (b << 16) | (g << 8) | r);
 }
 
-/* NON_MATCHING: register choice only: ROM loads the function-table pointer D_8007928C into v0, mine into a temp (5 diffs) */
 void func_8004F124(arg0, arg1)
     int arg0, arg1;
 {
     D_8007928C->f2(D_8007928C->f8, arg0, 8, arg1);
 }
 
-/* NON_MATCHING: register choice only: ROM loads the function-table pointer D_8007928C into v0, mine into a temp (5 diffs) */
 void func_8004F160(arg0, arg1)
     int arg0, arg1;
 {
     D_8007928C->f2(D_8007928C->f7, arg0, 8, arg1);
 }
 
-/* NON_MATCHING: register choice only (5 diffs): ROM loads the function-table pointer D_8007928C into v0, mine into a temp */
 void func_8004F19C(rect, x, y)
     int *rect;
     int x, y;
@@ -239,7 +235,6 @@ void func_8004F410(ot)
     }
 }
 
-/* NON_MATCHING: register choice only: ROM loads the function-table pointer D_8007928C into v0, mine into a temp (11 diffs) */
 DRAWENV *func_8004F464(env)
     DRAWENV *env;
 {
@@ -257,13 +252,13 @@ DRAWENV *func_8004F4EC(env)
     return env;
 }
 
-/* NON_MATCHING: 22 instructions differ, all register choice ($v1 vs $v0 for the clamp/lim temps, y2 spill slot 0x1c vs 0x18); same family as func_8004FE90 clamp-swap. Tried: dead locals at every position (0-2 ints/arrays), 81 clamp spellings (nested ternary/if-else/reversed per clamp), lim/w/h statement order */
 /* GP1(08h) display mode bits */
 #define GP1_HRES_256 0
 #define GP1_VRES_240 0
 #define GP1_VRES_480 0x04
 #define GP1_INTERLACE_V 0x20
 
+/* NON_MATCHING: 22 instructions differ, all register choice ($v1 vs $v0 for the clamp/lim temps, y2 spill slot 0x1c vs 0x18); same family as func_8004FE90 clamp-swap. Tried: dead locals at every position (0-2 ints/arrays), 81 clamp spellings (nested ternary/if-else/reversed per clamp), lim/w/h statement order */
 DISPENV *func_8004F51C(env)
     DISPENV *env;
 {
@@ -510,7 +505,9 @@ extern volatile int D_800792D8, D_800792DC;      /* GPU queue indices, shared wi
 extern int D_80079304, D_80079DDC;
 extern int D_800DEA9C;
 extern unsigned long D_800DEA18[];
-unsigned long D_800DE9D8[12] = { 0 };
+typedef struct { unsigned long a[2], b[2], c, d, e[2], f, g, h, i; } PKT12;
+/* file-local .bss: only then does as1 share a lui between the two words of a pair */
+static PKT12 D_800DE9D8;
 extern char D_80079308[];
 extern void func_8005ABC0(), func_80050B58(), func_80051318();
 extern int func_80051330(), func_80050BB0(), func_80050C98(), func_80050DDC(), func_80050FBC();
@@ -552,19 +549,20 @@ int func_80050234(a, n)
     *D_800792FC = 0x11000002;
     func_80051318();
     while (*D_800792FC & 0x01000000) {
-        if (func_80051330() != 0) {
+        if (func_80051330()) {
             return -1;
         }
     }
     return n;
 }
 
-/* NON_MATCHING: 40 diffs; structure matches (nested-ternary clamps, defined D_800DE9D8 shares one lui); ROM shares the lui only between stores that are adjacent in the instruction stream, h clamp temp uses v1 vs v0 */
+/* NON_MATCHING: 8 diffs, all artifacts of the local .bss symbol (check.py cannot resolve its section-relative addends): instruction for instruction identical to the ROM. The buffer is a static struct of word pairs (a, b, e: the lui is shared inside a pair and reloaded between them) and the 0xFFFFFF mask lives in a register (m), loaded once per branch. */
 int func_80050310(rect, rgb)
     RECT *rect;
     int rgb;
 {
     RECT r;
+    unsigned long m;
 
     r.x = rect->x;
     r.y = rect->y;
@@ -573,30 +571,32 @@ int func_80050310(rect, rgb)
     r.w = r.w < 0 ? 0 : (r.w > 0x3FF ? 0x3FF : r.w);
     r.h = r.h < 0 ? 0 : ((D_80079294 ? 0x3FF : 0x1FF) < r.h ? (D_80079294 ? 0x3FF : 0x1FF) : r.h);
     if ((r.x & 0x3F) != 0 || (r.w & 0x3F) != 0) {
-        D_800DE9D8[0] = ((unsigned long)&D_800DE9D8[8] & 0xFFFFFF) | 0x07000000;
-        D_800DE9D8[1] = 0xE3000000;
-        D_800DE9D8[2] = 0xE4FFFFFF;
-        D_800DE9D8[3] = 0xE5000000;
-        D_800DE9D8[4] = 0xE6000000;
-        D_800DE9D8[5] = (rgb & 0xFFFFFF) | 0x60000000;
-        D_800DE9D8[6] = *(unsigned long *)&r.x;
-        D_800DE9D8[7] = *(unsigned long *)&r.w;
-        D_800DE9D8[8] = 0x03FFFFFF;
-        D_800DE9D8[9] = func_80050BB0(3) | 0xE3000000;
-        D_800DE9D8[10] = func_80050BB0(4) | 0xE4000000;
-        D_800DE9D8[11] = func_80050BB0(5) | 0xE5000000;
+        m = 0xFFFFFF;
+        D_800DE9D8.a[0] = ((unsigned long)&D_800DE9D8.f & m) | 0x07000000;
+        D_800DE9D8.a[1] = 0xE3000000;
+        D_800DE9D8.b[0] = 0xE4FFFFFF;
+        D_800DE9D8.b[1] = 0xE5000000;
+        D_800DE9D8.c = 0xE6000000;
+        D_800DE9D8.d = (rgb & m) | 0x60000000;
+        D_800DE9D8.e[0] = *(unsigned long *)&r.x;
+        D_800DE9D8.e[1] = *(unsigned long *)&r.w;
+        D_800DE9D8.f = 0x03FFFFFF;
+        D_800DE9D8.g = func_80050BB0(3) | 0xE3000000;
+        D_800DE9D8.h = func_80050BB0(4) | 0xE4000000;
+        D_800DE9D8.i = func_80050BB0(5) | 0xE5000000;
     } else {
-        D_800DE9D8[0] = 0x04FFFFFF;
-        D_800DE9D8[1] = 0xE6000000;
-        D_800DE9D8[2] = (rgb & 0xFFFFFF) | 0x02000000;
-        D_800DE9D8[3] = *(unsigned long *)&r.x;
-        D_800DE9D8[4] = *(unsigned long *)&r.w;
+        m = 0xFFFFFF;
+        D_800DE9D8.a[0] = 0x04FFFFFF;
+        D_800DE9D8.a[1] = 0xE6000000;
+        D_800DE9D8.b[0] = (rgb & m) | 0x02000000;
+        D_800DE9D8.b[1] = *(unsigned long *)&r.x;
+        D_800DE9D8.c = *(unsigned long *)&r.w;
     }
-    func_80050B58(D_800DE9D8);
+    func_80050B58(&D_800DE9D8);
     return 0;
 }
 
-/* NON_MATCHING: 54 diffs; register numbering only (ROM: GP0 pointer a1, count a2, n a0; mine a0/a1/v1) and one saved register fewer (size 0x2ac vs 0x2b0) */
+/* NON_MATCHING: 54 diffs; register numbering only (ROM: GP0 pointer a1, count a2, n a0; mine a0/a1/v1) and one saved register fewer (size 0x2ac vs 0x2b0). The -1 is the ROM's `move $3,$n` before the loop test: ROM's n (the cnt % 16 result) is a register candidate in $a0 and the loop copies it, mine keeps n in a temp. Tried: t = n-- copies, k = n copies, `if (n)` after the loop (breaks allocation), for/do-while forms, cnt & 15, cnt - cnt/16*16 */
 int func_80050554(rect, p)
     RECT *rect;
     unsigned long *p;
@@ -621,7 +621,7 @@ int func_80050554(rect, p)
     cnt = (r.w * r.h + 1) / 2;
     func_80051318();
     while (!(*D_800792E4 & 0x04000000)) {
-        if (func_80051330() != 0) {
+        if (func_80051330()) {
             break;
         }
     }
@@ -647,7 +647,7 @@ int func_80050554(rect, p)
     return 0;
 }
 
-/* NON_MATCHING: 72 diffs; same register-numbering residue as func_80050554 (size 0x2a4 vs 0x2a8) */
+/* NON_MATCHING: 72 diffs; same residue as func_80050554 (n is a register candidate in the ROM, the loop test copies it: size 0x2a4 vs 0x2a8) */
 int func_80050804(rect, p)
     RECT *rect;
     unsigned long *p;
@@ -668,7 +668,7 @@ int func_80050804(rect, p)
         return -1;
     }
     while (!(*D_800792E4 & 0x04000000)) {
-        if (func_80051330() != 0) {
+        if (func_80051330()) {
             break;
         }
     }
@@ -719,7 +719,6 @@ int func_80050B20(p, n)
     return 0;
 }
 
-/* NON_MATCHING: 21 diffs; ROM loads all the register pointers up front, mine loads each before its store */
 void func_80050B58(p)
     unsigned long *p;
 {
@@ -756,7 +755,7 @@ int func_80050C18(fn, a1, a2, a3)
     func_80050C98(fn, D_800DDED8[D_800792D8].saved, a3);
 }
 
-/* NON_MATCHING: 47 diffs; ring-buffer wait loop shape differs (size 0x104 vs 0x144) */
+/* NON_MATCHING: 41 diffs, size now equal (0x144): left is the frame, ROM 0x20 vs mine 0x28 (ROM has no stack slot for `next`; nolocal/block-scope forms change the code). The DRAWQ a1/a2 fields are volatile (that is what matched func_80050DDC) */
 int func_80050C98(fn, a1, a2)
     int (*fn)();
     int a1, a2;
@@ -767,7 +766,7 @@ int func_80050C98(fn, a1, a2)
     func_80051318();
     if (next == D_800792DC) {
         while (1) {
-            if (func_80051330() != 0) {
+            if (func_80051330()) {
                 return -1;
             }
             if (next != D_800792DC) {
@@ -785,9 +784,6 @@ int func_80050C98(fn, a1, a2)
     return (D_800792D8 - D_800792DC) & 0x3F;
 }
 
-/* NON_MATCHING: 55 diffs; same logic and size within 2 insns (0x1d8 vs 0x1e0): as1 hoists the three
-   volatile reloads of D_800792DC above the entry loads, ROM keeps them interleaved. The queue
-   indices D_800792D8/D_800792DC are volatile (shared with the DMA/IRQ side). */
 int func_80050DDC()
 {
     int busy;
@@ -807,7 +803,7 @@ int func_80050DDC()
             break;
         }
         while (!(*D_800792E4 & 0x10000000)) {
-            if (func_80051330() != 0) {
+            if (func_80051330()) {
                 break;
             }
         }
@@ -822,7 +818,6 @@ int func_80050DDC()
     return busy;
 }
 
-/* NON_MATCHING: 55 diffs; switch lowering differs (size 0x100 vs 0xf4) */
 int func_80050FBC(mode)
     int mode;
 {
@@ -847,14 +842,13 @@ int func_80050FBC(mode)
     return (*D_800792E4 & 0x1000) ? 1 : 0;
 }
 
-/* NON_MATCHING: size now equal (0x268): the ROM falls off the end of the mode == 0 branch (no `return 0`, v0 is left holding the GPUSTAT pointer), so the rest is an else. Left: the 3 saved-register slots sit 4 bytes lower than the ROM's (ROM has a 4-byte hole at sp+24, same frame 0x28). A dead local gives the ROM's slots but frame 0x30; ?: tails, block-scope dead locals, call-result locals tried */
 int func_800510B0(mode)
     int mode;
 {
     if (mode == 0) {
         func_80051318();
         while (D_800792D8 != D_800792DC) {
-            if (func_80051330() != 0) {
+            if (func_80051330()) {
                 return -1;
             }
             if (!(*D_800792F0 & 0x01000000)) {
@@ -862,7 +856,7 @@ int func_800510B0(mode)
             }
         }
         for (;;) {
-            if (func_80051330() != 0) {
+            if (func_80051330()) {
                 return -1;
             }
             if (!(*D_800792E4 & 0x60000000)) {
@@ -877,7 +871,7 @@ int func_800510B0(mode)
             }
         }
         while (!(*D_800792E4 & 0x04000000)) {
-            if (func_80051330() != 0) {
+            if (func_80051330()) {
                 return -1;
             }
         }

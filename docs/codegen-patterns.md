@@ -702,6 +702,20 @@ it to a fresh agent with minimal context; record what it finds here.
 - Unsolved: libgte RotMatrixX/Y/Z-style func_8004C4D4/C624/C778 sign-extend each `>> 12`
   result (sll/sra) before its short store in the ROM; ~25 forms don't produce it.
 
+### `if (f())` vs `if (f() != 0)`; falling off a branch; lui per pair
+- An explicit `f() != 0` in an `if` creates a call-result temp with its own stack home; the
+  bare `if (f())` doesn't. A save area 4 bytes lower than the ROM's at an equal frame size can
+  mean the ROM has no such temp (libgpu func_80050DDC, func_800510B0; extends the &&/|| entry).
+- No `return` at the end of a first branch turns the rest into an `else` and shapes the shared
+  epilogue (func_800510B0: size gap of 8 closed).
+- A file-static, uninitialised struct of word pairs makes as1 share a `lui` within each pair and
+  reload it between pairs; an initialised aggregate shares one across everything; an extern
+  array or global .bss struct shares none (func_80050310's D_800DE9D8).
+- A constant used twice from a register (`lui; ori; and x,y,$2`) needs a local holding it
+  (`m = 0xFFFFFF;` per branch); the literal is expanded through `$at` instead.
+- `volatile` on a queue entry's fields (not just the index) keeps as1 from hoisting the index
+  reloads above the entry loads.
+
 ### Arguments already in place; dead K&R parameters
 - When the ROM sets only `$a0` before a call, the other arguments may already sit in
   `$a1..$a3` and cost nothing. Each call's arity decides whether uopt keeps values in argument
