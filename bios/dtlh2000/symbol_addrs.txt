@@ -77,6 +77,16 @@ b_2b_stub = 0x00005320; // type:func
 C_0B = 0x00005420; // type:func
 c_14_stub = 0x00005430; // type:func
 io_nop = 0x00003A0C; // type:func
+// kernel io.c variables
+kerrno = 0x00006E2C;
+find_dcb = 0x0000354C; // type:func
+split_path = 0x00003640; // type:func
+_is_samedev = 0x0000381C; // type:func
+ktty_flag = 0x00006F48; // right after the 4 FCBs
+fcb_table = 0xA0000140;
+fcb_size = 0xA0000144;
+dcb_table = 0xA0000150;
+dcb_size = 0xA0000154;
 
 // SN debugger entry (sndebug.s), the mwin device (mwin.c)
 sn_debug_init = 0xBFC0FEA0; // type:func  init the SN target stub, then trap to the debugger

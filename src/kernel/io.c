@@ -11,16 +11,16 @@
 /* Kernel file I/O: FCB table, device (DCB) table, open/read/write/... */
 
 #ifdef BIOS_DTLH2000
-/* the DTL-H2000 kernel's FCB: signed fields and 3 more words (0x38 bytes); 4 of them */
+/* the DTL-H2000 kernel's FCB: signed fields, no fileid (0x28 bytes), 16 of them. (Its cdev.c
+ * declares a different, 0x38-byte FCB: the copies of the struct were out of step.) */
 struct FCB {
     long status, unit;
     char *taddr;
     long tlen, pos, flags, errno;
     struct DCB *dcb;
-    long size, lba, fileid;
-    long dtl_unknown[3];
+    long size, lba;
 };
-#define NFCB 4
+#define NFCB 16
 #else
 struct FCB {
     unsigned long status, unit;
@@ -145,7 +145,35 @@ int open(char *name, int mode)
     int fd;
     struct DCB *dcb;
     int unit;
+#ifdef BIOS_DTLH2000
+    int r;
 
+    /* POST codes 0xB0..0xB5 trace the steps on the DTL-H2000 */
+    post_tty_putc(0xB0);
+    if ((f = alloc_fcb()) == NULL)
+        return -1;
+    post_tty_putc(0xB1);
+    rest = split_path(name, &dcb, &unit);
+    post_tty_putc(0xB2);
+    if (rest == (char *)-1)
+        return -1;
+    post_tty_putc(0xB3);
+    f->status = mode;
+    f->unit = unit;
+    f->dcb = dcb;
+    f->flags = dcb->flags;
+    r = (*dcb->open)(f, rest, mode);
+    post_tty_putc(0xB4);
+    if (r != 0) {
+        kerrno = f->errno;
+        f->status = 0;
+        return -1;
+    }
+    post_tty_putc(0xB5);
+    fd = f - fcbs;
+    f->pos = 0;
+    return fd;
+#else
     if ((f = alloc_fcb()) == NULL) {
         kerrno = 24;
         return -1;
@@ -168,6 +196,7 @@ int open(char *name, int mode)
     f->pos = 0;
     f->fileid = fd;
     return fd;
+#endif
 }
 
 int lseek(int fd, long offset, int whence)

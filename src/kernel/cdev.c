@@ -12,12 +12,12 @@ struct FCB {
     void *dcb;
     unsigned long size, lba, fileid;
 #ifdef BIOS_DTLH2000
-    unsigned long dtl_unknown[3];   /* the DTL-H2000 kernel's FCB is 0x38 bytes */
+    unsigned long dtl_unknown[3];   /* 0x38 bytes here on the DTL-H2000, though its io.c's FCB is 0x28 */
 #endif
 };
 
 #ifdef BIOS_DTLH2000
-#define NFCB 4                  /* the DTL-H2000 kernel has 4 file control blocks */
+#define NFCB 4                  /* (scans 4 of them: this file's FCB is out of step with io.c's) */
 #else
 #define NFCB 16
 #endif
