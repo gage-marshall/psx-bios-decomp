@@ -45,6 +45,9 @@ typedef struct {
     char data[0x80];
 } CardBlock;
 
+/* block header `n` read from card `slot` (0x1E00 bytes per card, 0x200 per header) */
+#define HDR(slot, n) ((CardBlock *)(D_8007FFA8 + (slot) * 0x1E00 + ((n) << 9)))
+
 extern int D_8005AE5C;
 extern char D_80066A30[], D_80066A38[], D_80066A40[], D_80066A48[], D_80066A50[], D_80066A54[];
 extern char D_80066A58[], D_80066A5C[], D_80066A80[], D_80066AA4[], D_80066AC8[], D_80066AEC[];
@@ -174,14 +177,12 @@ extern int func_8003D210();
 extern void func_8003D2CC();
 extern void func_8003D32C();
 
-/* NON_MATCHING: ROM reloads the sprite table pointer differently (193/263); first draft */
+/* NON_MATCHING: 79/263; only the sprite loop differs: the ROM keeps `i` alone ($v0, spilled around the call, i*0x70 recomputed each pass) where we strength-reduce into a second induction register */
 /* per-frame update of the memory card screen */
 void func_80039510(pad)
     int pad;
 {
     int i;
-    int mode;
-    char *spr;
 
     if (D_80079F10 == -1) {
         D_8007A174++;
@@ -205,19 +206,17 @@ void func_80039510(pad)
             return;
     }
     for (i = 0; i < D_8007FF98; i++) {
-        spr = D_8007A8F8 + D_80079E64 * 0x2B50 + i * 0x70;
-        if (*(int *)(spr + 0x6C) != 0x3FE)
-            func_80044BB0(D_8005AE5C, spr);
+        if (*(int *)(D_8007A8F8 + D_80079E64 * 0x2B50 + i * 0x70 + 0x6C) != 0x3FE)
+            func_80044BB0(D_8005AE5C, D_8007A8F8 + D_80079E64 * 0x2B50 + i * 0x70);
     }
-    mode = D_80066BF0;
-    if (mode == 3)
+    if (D_80066BF0 == 3)
         func_8003992C(pad);
-    if (mode == 7) {
+    if (D_80066BF0 == 7) {
         if (func_80039AFC(0) != -1)
             func_80039AFC(1);
-    } else if (mode != 0 && D_80066BEC != 0) {
+    } else if (D_80066BF0 != 0 && D_80066BEC != 0) {
         if (D_8007A1C0 != 0) {
-            func_8003E580(mode);
+            func_8003E580(D_80066BF0);
             func_80044A80(func_8004668C(0xA), 2);
             func_80044A80(func_8004668C(0xB), 2);
             func_80044A80(func_8004668C(0x11), 3);
@@ -246,13 +245,14 @@ void func_80039510(pad)
             }
             D_80066BE8 = D_80066BF0;
             D_8007A1C0 = 0;
+            D_80066BF0 = 0;
         } else {
-            func_800465E4(mode);
+            func_800465E4(D_80066BF0);
             func_8004647C(D_80066BF0);
             D_80066BE8 = D_80066BF0;
             D_80066BEC = 0;
+            D_80066BF0 = 0;
         }
-        D_80066BF0 = 0;
     }
 }
 
@@ -270,31 +270,33 @@ void func_8003992C(pad)
     }
 }
 
-/* NON_MATCHING: 13/88; the ROM keeps &dirent in a saved register and its locals sit 8 bytes lower (frame 8 bytes smaller) */
 /* read the directory of card `slot` into the file list */
 void func_8003999C(slot)
     int slot;
 {
+    int n;
+    char *d;
     char dirent[0x20];
     char pattern[8];
-    int n;
+    int unused[1];
 
     n = 0;
+    d = dirent;
     if (slot == 0)
         func_8005AA60(pattern, D_80066A30);
     else
         func_8005AA60(pattern, D_80066A38);
-    if (func_8005AA70(pattern, dirent) == (int)dirent) {
+    if (func_8005AA70(pattern, d) == (int)d) {
         do {
-            func_8005AA60(D_800EDBE0[slot][n + 1].name, dirent);
-            D_800EDBE0[slot][n + 1].blocks = *(int *)(dirent + 0x18) / 0x2000;
+            func_8005AA60(D_800EDBE0[slot][n + 1].name, d);
+            D_800EDBE0[slot][n + 1].blocks = *(int *)(d + 0x18) / 0x2000;
             n++;
-        } while (func_8005AA80(dirent) == (int)dirent);
+        } while (func_8005AA80(d) == (int)d);
     }
     D_8007FFA0[slot] = n;
 }
 
-/* NON_MATCHING: 442/434 diffs, 21 instructions too long: ROM keeps `blk` and the sprite base as stack temps (we promote blk to $s4, cs lands in $s5 instead of $s4), and homes `slot` at the first call rather than at entry */
+/* NON_MATCHING: 339/434 (was 432; HDR() was an undeclared function call, CF10 lacked its slot arg). ROM keeps the header pointer as a stack temp (100($sp)) and has no 6th saved register: we promote it to $s4 and cs lands in $s5; 14 instructions too long */
 /* per-frame handler while loading the file headers of card `slot` */
 int func_80039AFC(slot)
     int slot;
@@ -317,7 +319,7 @@ int func_80039AFC(slot)
         cs->f0C++;
         return;
     }
-    if (func_8003CF10() == -2)
+    if (func_8003CF10(slot) == -2)
         return -1;
     cs->f0C = 0;
     if (D_800F0ED0 == -1 && D_800F0EE4 == -1) {
@@ -500,11 +502,11 @@ void func_8003A1C4(slot)
     D_80079F08 = 0;
 }
 
-/* NON_MATCHING: first draft (87/130) */
 /* pad handler for the main card list */
 void func_8003A730(pad)
     int pad;
 {
+    int unused[2];
     if (D_80079F08 != 0)
         return;
     if (pad & 0xF000F0) {
@@ -517,40 +519,36 @@ void func_8003A730(pad)
             } else if (func_8004647C(0x3C) != -1) {
                 func_8003B584(0x3C);
                 func_8003E640();
-            } else if (func_800465A4() != -1) {
+            } else {
                 while (func_800465A4() != -1)
                     ;
             }
         } else {
             func_8003B560(0);
             func_8003E4D0();
-            if (func_800465A4() != -1) {
-                while (func_800465A4() != -1)
-                    ;
-            }
+            while (func_800465A4() != -1)
+                ;
         }
     } else if (pad & 0x50005000) {
         func_800468FC();
     } else if ((pad & 0x80008) && (pad & 0x20002) && (pad & 0x40004)) {
         if (pad & 0x10001) {
             if (func_8005AAB0(D_8007A178, D_80066B00, 5) == 0 || func_8005AAB0(D_8007A178, D_80066B08, 5) == 0) {
-                if (func_8005AAC0(D_8007A178) != 0) {
-                    func_8003D32C();
-                    func_80031A68(1);
-                }
+                if (func_8005AAC0(D_8007A178) == 0)
+                    return;
+                func_8003D32C();
+                func_80031A68(1);
             }
         }
     }
 }
 
-/* NON_MATCHING: 59/170, frame 8 bytes larger: the ROM copies `mode` to $t0 at entry (ours spills $a0 to its home slot at entry) and keeps i out of the frame */
+/* NON_MATCHING: 56/170 (e0 before e1 helps), frame 8 bytes larger: the ROM copies `mode` to $t0 at entry (ours spills $a0 to its home slot at entry) and keeps i out of the frame */
 /* initialise the card screen (full init when mode == 0) */
 void func_8003A938(mode)
     int mode;
 {
     char *e0, *e1;
-
-    int i;
 
     D_80079E64 = 0;
     if (mode == 0) {
@@ -567,6 +565,8 @@ void func_8003A938(mode)
         D_8007A170 = 0;
         func_8004325C(D_800EDBE0, 0xB80);
         func_8004325C(D_8007A178, 0x40);
+        {
+        int i;
         for (i = 0; i < 2; i++) {
             D_800F0EC0[i].f00 = 0;
             D_800F0EC0[i].f04 = 1;
@@ -575,6 +575,7 @@ void func_8003A938(mode)
             D_800F0EC0[i].f10 = 1;
             D_8007A1B8[i] = 0;
             D_8007A208[i] = 0;
+        }
         }
         func_80039454();
         func_8005AAD0();
@@ -593,8 +594,8 @@ void func_8003A938(mode)
     else
         D_80066BF0 = 0;
     D_80066BE8 = 3;
-    e1 = D_800F0EF8 + mode * 8;
     e0 = D_800F0EE8 + mode * 8;
+    e1 = D_800F0EF8 + mode * 8;
     if (func_80049A1C(0x40, 0x100, 0x10, 1, e0, e1) != 0) {
         func_80049C94(e0);
         func_80049D44(e1);
@@ -606,18 +607,16 @@ void func_8003A938(mode)
     func_8005AAE0(D_80066B20);
 }
 
-/* NON_MATCHING: first draft; loop/switch structure differs (159/167) */
 /* pad handler for the file selection cursor */
 void func_8003ABE0(pad)
     int pad;
 {
-    int pos;
     int sel;
     int i;
     int base;
+    int n;
 
-    pos = func_80046500();
-    sel = pos;
+    sel = func_80046500();
     if (pad & 0x40004000) {
         do {
             sel--;
@@ -632,20 +631,18 @@ void func_8003ABE0(pad)
         func_8003B560(1);
         func_8003B584(sel);
     } else if (pad & 0x10001000) {
-        sel = pos + 1;
+        sel++;
         if (func_8004647C(sel) < 0)
             sel--;
         func_8003B560(1);
         func_8003B584(sel);
     } else if (pad & 0x09000900) {
-        sel = func_800465A4(pad);
-        if (sel < 0)
-            sel = 4;
-        func_8004647C(sel % 10);
-        if (func_800465A4() != -1) {
-            while (func_800465A4() != -1)
-                ;
-        }
+        n = func_800465A4(pad);
+        if (n < 0)
+            n = 4;
+        func_8004647C(n % 10);
+        while (func_800465A4() != -1)
+            ;
         D_80066BF0 = 0;
         func_8003B560(0);
         func_8003E4D0();
@@ -658,9 +655,7 @@ void func_8003ABE0(pad)
         } else {
             if (sel == 5) {
                 for (i = 0; i != 0xF; i++) {
-                    base = 0x3C;
-                    if (D_80066BEC < 0x3C)
-                        base = 0x1E;
+                    base = D_80066BEC < 0x3C ? 0x1E : 0x3C;
                     func_8004647C(base + i);
                     func_80046574();
                 }
@@ -669,13 +664,13 @@ void func_8003ABE0(pad)
             func_8003E580();
         }
     } else if (pad & 0x80008000) {
-        if (pos >= 0x3C && func_8004647C(0x1E) >= 0) {
+        if (sel >= 0x3C && func_8004647C(0x1E) >= 0) {
             func_8003B560(1);
             func_8003B584(0x1E);
             func_8003E5F0();
         }
     } else if (pad & 0x20002000) {
-        if (pos < 0x3C && func_8004647C(0x3C) >= 0) {
+        if (sel < 0x3C && func_8004647C(0x3C) >= 0) {
             func_8003B560(1);
             func_8003B584(0x3C);
             func_8003E640();
@@ -701,17 +696,17 @@ int func_8003AE7C(path, buf)
     return 0;
 }
 
-/* NON_MATCHING: first draft; menu struct layout differs (112/120) */
+/* NON_MATCHING: 104/120; menu is 15 words (a = slot + 3, b = x0 + blkno as in the ROM) but our frame is 16 bytes bigger (ROM 160): the original has 2 fewer slots among its locals; also cs/spr land in s4/s5 swapped */
 /* open the icon animation sprites of a file in the list */
 void func_8003AEF0(slot, x0, blkno)
     int slot, x0, blkno;
 {
     struct {
-        int a, b;
-        int c;
-        int d, e, f, g, h;
+        int a, b, c;
+        int d, e, f, g;
+        int h, i, j, k;
         int mode;
-        int i;
+        int z;
         void (*cb)();
         int color;
     } menu;
@@ -721,16 +716,19 @@ void func_8003AEF0(slot, x0, blkno)
     short *pos;
     int win, n, k, w;
 
+    menu.a = slot + 3;
+    menu.b = x0 + blkno;
     menu.c = 0;
-    menu.e = 0;
-    menu.f = 0;
-    menu.g = 0;
+    menu.d = 0x140;
+    menu.e = 0x140;
+    menu.f = 0x32;
+    menu.g = 0x32;
     menu.h = 0;
-    menu.mode = 0x140;
-    menu.d = 0x32;
-    menu.b = 0x140;
-    menu.a = 0x32;
-    menu.i = 2;
+    menu.i = 0;
+    menu.j = 0;
+    menu.k = 0;
+    menu.mode = 2;
+    menu.z = 0;
     menu.cb = func_8003ABE0;
     menu.color = 0xF9F0F9F0;
     blk = (CardBlock *)(D_8007FFA8 + slot * 0x1E00 + (blkno << 9));
@@ -820,19 +818,15 @@ int func_8003B2AC(name, card)
 /* render a text label into a texture and create its sprite; returns the sprite index */
 #define CUR_SPR (D_8007A568 + D_80079E64 * 0x1C0 + D_8007A8E8 * 0x70)
 
-/* NON_MATCHING: first draft; sprite pointer expression is recomputed differently (129/137) */
 int func_8003B33C(tex, text, x)
     char *tex, *text;
     int x;
 {
-    s8 idx;
-
     func_8004325C(tex, 0x8040);
     func_80042510(text, tex, 0, 0, 0, 0, 0xFFFF, 0, 1);
-    idx = D_8007A8E8;
-    if (idx < 2) {
-        D_8007A8E8 = idx;
-        func_80049DF4(D_800F0EE8 + idx * 8);
+    if (D_8007A8E8 < 2) {
+        D_8007A8E8 = D_8007A8E8;
+        func_80049DF4(D_800F0EE8 + D_8007A8E8 * 8);
         func_80049DF4(D_800F0EF8 + D_8007A8E8 * 8);
         func_80044320(CUR_SPR, tex, 1);
         func_80044824(CUR_SPR, (x << 8) - 0x540, 0x19B);
@@ -840,8 +834,7 @@ int func_8003B33C(tex, text, x)
         func_80044B10(CUR_SPR, 1);
         func_80044A80(CUR_SPR, 2);
     }
-    D_8007A8E8 = idx + 1;
-    return idx;
+    return D_8007A8E8++;
 }
 
 void func_8003B560(mode)
@@ -1170,19 +1163,18 @@ typedef struct {
 
 extern IconAnim D_800ED2E0[];
 
-/* NON_MATCHING: 2 instructions (frame 0xC8 vs 0xC0, the sp adjust only); locals layout tuned so path is at sp+0x60 and s3 saves at 0x3C */
 /* copy: look for a free slot on the other card */
 void func_8003C650(void)
 {
     int src, dst;
     int idx, base;
-    int i, off, n;
+    int i, off;
     int file;
-    int a, v;
+    int a;
     char path[0x40];
+    int v;
     int k;
     short *p;
-    int unused;
 
     func_8004325C(D_8007A178, 0x40);
     if (D_80066BEC < 0x3C) {
@@ -1205,10 +1197,10 @@ void func_8003C650(void)
     if (D_8007A1B8[dst] + D_800EDBE0[src][idx + 1].blocks >= 0x10)
         return;
     for (i = 0, off = 0; i != 0xF; i++) {
-        n = func_80046EF0(base + i);
-        if (n == 0)
+        v = func_80046EF0(base + i);
+        if (v == 0)
             break;
-        off += n;
+        off += v;
     }
     if (i == 0xF)
         return;
@@ -1323,7 +1315,6 @@ void func_8003CA58(void)
     }
 }
 
-/* NON_MATCHING: first draft (160/170) */
 /* poll the card event state; returns -1 (no card), 1 (new card), -2 (swapped), 0 (ok) */
 int func_8003CF10(slot)
     int slot;
@@ -1331,7 +1322,7 @@ int func_8003CF10(slot)
     int r;
     int period;
     int ev;
-    int *state;
+    int unused[3];
 
     if (slot == 0) {
         ev = 0;
@@ -1341,14 +1332,9 @@ int func_8003CF10(slot)
         period = 0x3C;
     }
     r = func_8003D1B8(ev);
-    if (r == 0) {
-        state = &D_8007A208[slot];
-        if (*state == -1) {
-            r = 1;
-            *state = 0;
-        } else {
-            *state = r;
-        }
+    if (r == 0 && D_8007A208[slot] == -1) {
+        r = 1;
+        D_8007A208[slot] = 0;
     } else {
         D_8007A208[slot] = r;
     }
@@ -1367,10 +1353,8 @@ int func_8003CF10(slot)
             func_80044A80(func_8004668C(4), 4);
             func_80044A80(func_8004668C(5), 5);
             func_8003B0D8(period);
-            if (func_800465A4() != -1) {
-                while (func_800465A4() != -1)
-                    ;
-            }
+            while (func_800465A4() != -1)
+                ;
             func_8004647C(D_80066BE8);
             func_8003E4D0();
             D_80066BEC = 0;

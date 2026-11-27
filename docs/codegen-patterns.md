@@ -497,6 +497,21 @@ it to a fresh agent with minimal context; record what it finds here.
   for fields it reloads, but the whole struct still counts toward the frame; its field stores
   narrow through sll/sra by themselves. Found: func_8004CB88 (MATRIX + six VECTORs: ROM frame).
 
+### Call-loop and early-return shapes (memory card pass)
+- `call; beq exit; L: call; bne L` is a plain `while (f() != X);`; an `if (f() != X) while (...)`
+  duplicates the call.
+- An out-of-line body at the end of a function with a duplicated epilogue is
+  `if (c == 0) return; body;` (an empty-branch `if (c == 0) ; else {...}` doesn't give it).
+- A merged tail store from a nested test: `if (a == 0 && b == -1) {...} else x = a;`.
+- A parameter stored in a call's delay slot with no argument set-up before the `jal` means
+  the call passes that parameter: check arities against the delay slot too.
+- check.py's ccom warnings ("illegal combination of pointer and integer") can be real bugs: an
+  undefined macro compiles as an implicit function call.
+- A no-op `g = g;` store exists in the ROM where the source used the global directly
+  (func_8003B33C ends `return D_8007A8E8++;`).
+- Found: func_8003A730, func_8003CF10, func_8003ABE0, func_8003B33C, func_8003999C, func_8003C650
+  (memory card 16 -> 22 of 29).
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list
