@@ -8,18 +8,41 @@
 
 #define SPU_POLL_LIMIT 0x1389   /* "SPU : Timeout" after this many polls */
 
-static volatile unsigned short *D_800797E0;     /* SPU registers */
-static volatile unsigned long *D_800797F0;      /* DMA/bus delay control */
-extern unsigned short D_800797FC[];             /* initial sound-RAM block */
-extern char D_800797D4[];
-extern int D_800797D0;
-extern char D_8007980C[], D_80079820[], D_80079830[], D_80079844[], D_80079860[], D_80079874[];
-extern char D_80079888[], D_8007989C[], D_800798B0[], D_800798C4[], D_800798D8[], D_800798EC[];
-extern char D_80079900[], D_80079914[], D_80079928[];
+/* this file's .data (ROM 0x617D0) */
+static int D_800797D0 = 0;                      /* initialised flag */
+static char D_800797D4[] = "spu0";
+static int D_800797DC = 0;                      /* unreferenced */
+static volatile unsigned short *D_800797E0 = (volatile unsigned short *)0x1F801C00;  /* SPU registers */
+static volatile unsigned long *D_800797E4 = (volatile unsigned long *)0x1F8010C0;    /* DMA 4 (SPU): madr, */
+static volatile unsigned long *D_800797E8 = (volatile unsigned long *)0x1F8010C4;    /*   bcr, */
+static volatile unsigned long *D_800797EC = (volatile unsigned long *)0x1F8010C8;    /*   chcr (unreferenced) */
+static volatile unsigned long *D_800797F0 = (volatile unsigned long *)0x1F8010F0;    /* DMA control, */
+static volatile unsigned long *D_800797F4 = (volatile unsigned long *)0x1F8010F4;    /*   interrupt, */
+static volatile unsigned long *D_800797F8 = (volatile unsigned long *)0x1F801014;    /*   SPU bus delay */
+static unsigned short D_800797FC[8] = {                                              /* initial sound-RAM block */
+    0x0707, 0x0707, 0x0707, 0x0707, 0x0707, 0x0707, 0x0707, 0x0707
+};
+static char D_8007980C[] = "SPU : Timeout [%s]\n";
+static char D_80079820[] = "wait (reset)";
+static char D_80079830[] = "SPU : Timeout [%s]\n";
+static char D_80079844[] = "wait (dmaf clear/W [start])";
+static char D_80079860[] = "SPU : Timeout [%s]\n";
+static char D_80079874[] = "wait (tsa/W-I/O)";
+static char D_80079888[] = "SPU : Timeout [%s]\n";
+static char D_8007989C[] = "wait (wrdy H -> L)";
+static char D_800798B0[] = "SPU : Timeout [%s]\n";
+static char D_800798C4[] = "wait (dmaf clear/W)";
+static char D_800798D8[] = "SPU : Timeout [%s]\n";
+static char D_800798EC[] = "wait (ioctl/tsa-1)";
+static char D_80079900[] = "SPU : Timeout [%s]\n";
+static char D_80079914[] = "wait (ioctl/tsa-2)";
+static char D_80079928[] = "libspu: not supported ioctl (%d)\n";
 extern int D_80079F58, D_80079F5C, D_80079F60, D_80079F64, D_80079F68;
-extern int D_800DEE60;          /* last poll count */
-extern unsigned short D_800DEE64;
-extern int D_800DEE68, D_800DEE70;
+static int D_800DEE60;          /* last poll count */
+static unsigned short D_800DEE64;
+static int D_800DEE68;
+static int D_800DEE6C;          /* unreferenced */
+static int D_800DEE70;
 extern int D_8013E44C, D_8013E454, D_8013E458;
 extern short D_8013E450, D_8013E452;
 

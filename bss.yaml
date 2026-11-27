@@ -29,6 +29,7 @@ shell:
   end: 0x800DFFB0    # commons follow
   owners:
     - [0x800CDE30, 0x10030, shell/text_31800]          # VRAM page allocator: cell storage, bitmaps, rects
+    - [0x800DEE60, 0x20, shell/libspu/text_80054020]  # libspu: poll count, transfer state
     - [0x800DEE80, 0x10, shell/text_3e050]              # SPU memory allocator: table, block shift
     - [0x800DEE90, 0x80, shell/libetc/text_80056eb0]   # libcd: driver state, result buffers
     - [0x800DEF20, 0x1060, shell/libetc/text_8005a090]  # intr.c: stack, IRQ callbacks, mask, jmp_buf
