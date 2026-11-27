@@ -9,9 +9,11 @@ logging on and the BIOS search path pointing at the image under test. Both ROMs 
 the shell; the TTY lines (kernel banner, configuration, system ROM and pad driver messages) must
 be identical, and the last frame (DuckStation's window, captured with screencapture just before
 it is closed) must look the same: the TTY alone misses a corrupted or blank screen. Both frames
-are kept as build/duckstation/last_{orig,test}.png. Capturing needs the Screen Recording
-permission for the terminal (System Settings > Privacy & Security); without it the frame check
-is skipped with a note.
+are kept as build/duckstation/<screen>_{orig,test}.png. Scenarios (each a fresh boot of both
+ROMs): the main menu, and with button presses posted to DuckStation the memory card manager and
+the CD player. Capturing needs the Screen Recording permission for the terminal, the button
+presses the Accessibility permission (System Settings > Privacy & Security); without them those
+checks are skipped with a note.
 """
 import argparse
 import ctypes
@@ -64,6 +66,8 @@ def setup(app):
     if "PathNTSCU" not in s:
         s = s.replace("[BIOS]\n", "[BIOS]\nSearchDirectory = bios\nPathNTSCU = test.bin\n"
                       "PathNTSCJ = test.bin\nPathPAL = test.bin\n", 1)
+    # controller 1: the plain digital pad the shell expects (keyboard bindings as KEYS)
+    s = re.sub(r"(\[Pad1\]\n(?:[^\[]*\n)*?)Type = \w+", r"\1Type = DigitalController", s, count=1)
     open(ini, "w").write(s)
     return data
 
@@ -144,13 +148,48 @@ def frame_diff(a, b):
     return bad / (wa * ha)
 
 
-def boot(data, rom, seconds, shot=None):
+# macOS virtual key codes of the controller bindings (settings.ini [Pad1]: Cross = K, ...)
+KEYS = {"cross": 40, "circle": 37, "triangle": 34, "start": 36, "up": 126, "down": 125,
+        "left": 123, "right": 124}
+
+# what each run does once the shell is up: (seconds after start, button) presses, then the
+# frame is captured; each scenario is a fresh boot of both ROMs. The presses wait until the
+# main menu takes input (it is up ~13-15 s after start; earlier presses can be lost).
+SCENARIOS = {
+    "menu": [],
+    "memcard": [(18, "cross")],                    # the pointer starts on MEMORY CARD
+    "cdplayer": [(18, "down"), (19, "cross")],
+}
+
+
+def press(pid, button):
+    """Post a key press to DuckStation's process (needs the Accessibility permission)."""
+    cg = ctypes.cdll.LoadLibrary(ctypes.util.find_library("CoreGraphics"))
+    cg.CGEventCreateKeyboardEvent.restype = ctypes.c_void_p
+    cg.CGEventCreateKeyboardEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint16, ctypes.c_bool]
+    cg.CGEventPostToPid.argtypes = [ctypes.c_int, ctypes.c_void_p]
+    for down in (True, False):
+        cg.CGEventPostToPid(pid, cg.CGEventCreateKeyboardEvent(None, KEYS[button], down))
+        time.sleep(0.15)
+
+
+def input_allowed():
+    a = ctypes.cdll.LoadLibrary(ctypes.util.find_library("ApplicationServices"))
+    a.AXIsProcessTrusted.restype = ctypes.c_bool
+    return a.AXIsProcessTrusted()
+
+
+def boot(data, rom, seconds, shot=None, inputs=()):
     shutil.copy(rom, os.path.join(data, "bios/test.bin"))
     log = os.path.join(WORK, "boot.log")
     with open(log, "w") as f:       # a file, not a pipe: a full pipe would stall the emulator
         p = subprocess.Popen([os.path.join(data, "DuckStation"), "-nogui", "-batch", "-bios"],
                              stdout=f, stderr=subprocess.STDOUT)
-        time.sleep(seconds)
+        t0 = time.time()
+        for at, button in inputs:
+            time.sleep(max(0, at - (time.time() - t0)))
+            press(p.pid, button)
+        time.sleep(max(0, seconds - (time.time() - t0)))
         if shot:
             if os.path.exists(shot):
                 os.remove(shot)
@@ -174,40 +213,51 @@ def main():
     ap.add_argument("rom", nargs="?", default=os.path.join(ROOT, "build-nonmatching/scph5501.bin"))
     ap.add_argument("--seconds", type=float, default=15)
     ap.add_argument("--duckstation")
+    ap.add_argument("--screens", default="all",
+                    help="comma-separated scenarios (menu, memcard, cdplayer; default all)")
     ap.add_argument("--frame-tolerance", type=float, default=0.02,
                     help="fraction of pixels allowed to differ in the last frame (default 0.02)")
     a = ap.parse_args()
     data = setup(find_app(a.duckstation))
-    shots = [os.path.join(WORK, f"last_{n}.bmp") for n in ("orig", "test")]
-    want = boot(data, ORIG, a.seconds, shots[0])
-    got = boot(data, a.rom, a.seconds, shots[1])
-    for l in got:
-        print("  " + l)
-    if not want:
-        sys.exit("no TTY output from the original ROM: DuckStation didn't boot")
-    ok = got == want
-    if ok:
-        print(f"TTY identical to the original ({len(got)} lines)")
-    else:
-        print("TTY differs from the original:")
-        for l in want:
-            if l not in got:
-                print("  missing: " + l)
-    if all(os.path.exists(s) for s in shots):
-        for s in shots:
-            subprocess.run(["sips", "-s", "format", "png", s, "--out", s[:-4] + ".png"],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        frac = frame_diff(*shots)
-        if frac is None:
-            print("last frame: window sizes differ (see build/duckstation/last_*.png)")
-            ok = False
-        elif frac > a.frame_tolerance:
-            print(f"last frame differs: {frac:.1%} of pixels (see build/duckstation/last_*.png)")
-            ok = False
+    ok = True
+    names = list(SCENARIOS) if a.screens == "all" else a.screens.split(",")
+    if any(SCENARIOS[n] for n in names) and not input_allowed():
+        print("note: no Accessibility permission for the terminal, so no button presses: only the menu")
+        names = [n for n in names if not SCENARIOS[n]]
+    for name in names:
+        shots = [os.path.join(WORK, f"{name}_{n}.bmp") for n in ("orig", "test")]
+        # presses come once the menu takes input (~15 s in); capture 8 s after the last one
+        secs = max(a.seconds, max((t for t, _ in SCENARIOS[name]), default=0) + 8)
+        want = boot(data, ORIG, secs, shots[0], SCENARIOS[name])
+        got = boot(data, a.rom, secs, shots[1], SCENARIOS[name])
+        if not want:
+            sys.exit("no TTY output from the original ROM: DuckStation didn't boot")
+        if name == names[0]:
+            for l in got:
+                print("  " + l)
+        if got == want:
+            print(f"{name}: TTY identical ({len(got)} lines)")
         else:
-            print(f"last frame matches ({frac:.2%} of pixels differ)")
-    else:
-        print("last frame not checked: no window capture (Screen Recording permission for the terminal?)")
+            ok = False
+            print(f"{name}: TTY differs from the original:")
+            for l in want:
+                if l not in got:
+                    print("  missing: " + l)
+        if all(os.path.exists(x) for x in shots):
+            for x in shots:
+                subprocess.run(["sips", "-s", "format", "png", x, "--out", x[:-4] + ".png"],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            frac = frame_diff(*shots)
+            if frac is None:
+                print(f"{name}: window sizes differ (see build/duckstation/{name}_*.png)")
+                ok = False
+            elif frac > a.frame_tolerance:
+                print(f"{name}: last frame differs: {frac:.1%} of pixels (see build/duckstation/{name}_*.png)")
+                ok = False
+            else:
+                print(f"{name}: last frame matches ({frac:.2%} of pixels differ)")
+        else:
+            print(f"{name}: last frame not checked: no window capture (Screen Recording permission?)")
     return 0 if ok else 1
 
 

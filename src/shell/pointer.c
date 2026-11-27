@@ -657,57 +657,62 @@ void ptr_debug_stub_16()
 }
 
 /* poll the pad/mouse and compute the pad word menu_pad */
-/* NON_MATCHING: 142/143, size 0x260 vs 0x23c. `hit` and `buttons` are one variable (the ROM keeps both in $a3); remaining: ROM hoists the load of buttons above the type test and has 8 more frame bytes (dead locals did not move it) */
+/* NON_MATCHING: register allocation (the ROM keeps `hit` and the buttons in $a3) and the frame
+ * (0x48 in the ROM). `buttons` is a two-word array on purpose: ptr_poll_input leaves its outputs
+ * unwritten while mc_input_lock is set (the memory card screen's start-up), so the buttons are
+ * then read uninitialised, and the stale word must be the ROM's: this puts `buttons` 0x10 below
+ * the caller's sp, as in the ROM. With a plain int (0xC below) a leftover Cross bit made the
+ * memory card screen press its own EXIT button (found with tools/bootcheck.py --screens memcard). */
 void ptr_poll_pad(arg)
     int arg;
 {
     int dx, dy;
-    int buttons;
+    int buttons[2];
     int pad;
     int type;
     int res;
 
     if (ptr_press_anim_timer <= 0) {
         if (ptr_flash_timer == 0) {
-            type = ptr_poll_input(&dx, &dy, &buttons);
+            type = ptr_poll_input(&dx, &dy, buttons);
             ptr_pad_type = type;
             if (type == 0x10) {
-                menu_pad = buttons;
-                res = ptr_hit_test_buttons(dx, dy, &ptr_hit_sprite, buttons, &pad);
-                buttons = menu_pad;
-                if (buttons == 0) {
+                menu_pad = buttons[0];
+                res = ptr_hit_test_buttons(dx, dy, &ptr_hit_sprite, buttons[0], &pad);
+                buttons[0] = menu_pad;
+                if (buttons[0] == 0) {
                     ptr_click_ready = 1;
                 }
                 if (res == 0) {
-                    if (!(buttons & 0x08000800)) {
-                        if (buttons != 0) {
+                    if (!(buttons[0] & 0x08000800)) {
+                        if (buttons[0] != 0) {
                             ptr_click_ready = 0;
                         }
-                        buttons = 0;
+                        buttons[0] = 0;
                     }
                 } else if (res == -2) {
                     ptr_press_anim_timer = 0;
                     ptr_flash_timer = 0x40;
-                    buttons = 0;
-                } else if (res == 1 && buttons == 0) {
-                    buttons = pad;
+                    buttons[0] = 0;
+                } else if (res == 1 && buttons[0] == 0) {
+                    buttons[0] = pad;
                 }
                 if (ptr_click_ready == 0) {
-                    buttons = 0;
+                    buttons[0] = 0;
                 }
                 if (menu_current_screen != 0) {
-                    menu_pad = buttons;
-                } else if (!(buttons & 0xF000F0)) {
-                    menu_pad = buttons;
+                    menu_pad = buttons[0];
+                } else if (!(buttons[0] & 0xF000F0)) {
+                    menu_pad = buttons[0];
                 } else {
                     ptr_flash_timer = 0x40;
                     menu_pad = 0;
                 }
             } else if (type == -1) {
-                menu_pad = buttons;
+                menu_pad = buttons[0];
             } else {
-                menu_pad = buttons;
-                if (ptr_check_hot_buttons(buttons) == -2) {
+                menu_pad = buttons[0];
+                if (ptr_check_hot_buttons(buttons[0]) == -2) {
                     ptr_press_anim_timer = 0;
                     ptr_flash_timer = 0x40;
                     menu_pad = 0;
