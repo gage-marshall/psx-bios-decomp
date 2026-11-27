@@ -1198,30 +1198,26 @@ void card_ev_timeout(void)
     }
 
 /* card event: sector transfer finished; advances the async operation of the port */
-/* NON_MATCHING: structure mostly right; register allocation and a frame 8 bytes larger; three words shorter */
 void card_ev_done(void)
 {
+    int chan;
     int next;
-    unsigned char *buf;
-    int chan, port, r, i, k;
-    struct cardent *e;
+    int port, r, i, k;
     long refs[15];
-    long *state;
 
     chan = B__card_chan();
     port = chan / 16;
-    state = &card_async_state[port];
-    if (*state == 0)
+    if (card_async_state[port] == 0)
         return;
-    switch (*state) {
+    switch (card_async_state[port]) {
     case 2:                     /* async read: next sector */
         if (--card_async_left[port] == 0) {
             card_async_end(port, 4);
             B_DeliverEvent(card_async_fcb[port]->fileid, 4);
             return;
         }
-        card_async_fcb[port]->pos += 128;
         card_async_buf[port] += 128;
+        card_async_fcb[port]->pos += 128;
         card_async_next[port]++;
         i = card_file_sector(port, card_async_fcb[port]->lba, card_async_next[port]);
         if ((r = card_remap_sector(port, i)) == -1)
@@ -1240,8 +1236,8 @@ write_next:
             card_async_state[port] = 7;
             return;
         }
-        card_async_fcb[port]->pos += 128;
         card_async_buf[port] += 128;
+        card_async_fcb[port]->pos += 128;
         card_async_next[port]++;
         i = card_file_sector(port, card_async_fcb[port]->lba, card_async_next[port]);
         if ((r = card_remap_sector(port, i)) == -1)
@@ -1253,15 +1249,14 @@ write_next:
     case 5:                     /* replacement sector written: record it */
         card_async_state[port] = 6;
         card_broken_list[port][card_async_repl_slot[port]] = card_async_repl_sector[port];
-        buf = card_sector_buf[port];
-        bzero(buf, 128);
-        memcpy(buf, &card_async_repl_sector[port], 4);
-        card_set_checksum(buf);
-        if (B__card_write(chan, card_async_repl_slot[port] + 0x10, buf) != 1)
+        bzero(card_sector_buf[port], 128);
+        memcpy(card_sector_buf[port], &card_async_repl_sector[port], 4);
+        card_set_checksum(card_sector_buf[port]);
+        if (B__card_write(chan, card_async_repl_slot[port] + 0x10, card_sector_buf[port]) != 1)
             CARD_ERROR(port);
         return;
     case 6:                     /* broken sector replaced: carry on writing */
-        *state = 3;
+        card_async_state[port] = 3;
         goto write_next;
     case 7:                     /* write finished */
         B_DeliverEvent(card_async_fcb[port]->fileid, 4);
@@ -1283,34 +1278,34 @@ write_next:
         }
 mount_header:                   /* header */
         {
-            buf = card_sector_buf[port];
-            if (buf[0] != 'M' || buf[1] != 'C') {
+            if (card_sector_buf[port][0] != 'M' || card_sector_buf[port][1] != 'C') {
                 card_events[0] = 0;
                 card_events[3] = 1;
                 card_async_end(port, 0x2000);
                 return;
             }
-            for (i = 0, e = card_dir[port]; i != 15; i++, e++) {
-                bzero(e, 0x20);
-                e->size = 0;
-                e->next = 0xFFFF;
-                e->attr = 0xA0;
+            for (i = 0; i != 15; i++) {
+                bzero(&card_dir[port][i], 0x20);
+                card_dir[port][i].size = 0;
+                card_dir[port][i].next = 0xFFFF;
+                card_dir[port][i].attr = 0xA0;
             }
             if (B__card_read(chan, 1, card_sector_buf[port]) != 1) {
                 CARD_ERROR(port);
-                return;
+            } else {
+                card_mount_index[port] = 0;
+                D_A0009F28[port] = 2;
             }
-            card_mount_index[port] = 0;
-            D_A0009F28[port] = 2;
             return;
         }
 mount_dir:                      /* directory frames */
         {
-            buf = card_sector_buf[port];
-            if (card_check_frame(buf))
-                memcpy(&card_dir[port][card_mount_index[port]], buf, 0x20);
+            if (card_check_frame(card_sector_buf[port])) {
+                i = card_mount_index[port];
+                memcpy(&card_dir[port][i], card_sector_buf[port], 0x20);
+            }
             if (++card_mount_index[port] < 15) {
-                if (B__card_read(chan, card_mount_index[port] + 1, buf) != 1)
+                if (B__card_read(chan, card_mount_index[port] + 1, card_sector_buf[port]) != 1)
                     CARD_ERROR(port);
                 return;
             }
@@ -1321,11 +1316,11 @@ mount_dir:                      /* directory frames */
             }
             for (i = 0; i < 15; i++)
                 refs[i] = 0;
-            for (i = 0, e = card_dir[port]; i < 15; i++, e++) {
-                if (e->attr == 0x51) {
+            for (i = 0; i < 15; i++) {
+                if (card_dir[port][i].attr == 0x51) {
                     refs[i] = 1;
-                    next = e->next;
-                    for (k = e->size / 0x2000 - 1; k > 0 && next != 0xFFFF; k--) {
+                    next = card_dir[port][i].next;
+                    for (k = card_dir[port][i].size / 0x2000 - 1; k > 0 && next != 0xFFFF; k--) {
                         refs[next]++;
                         next = card_dir[port][next].next;
                     }
@@ -1336,7 +1331,7 @@ mount_dir:                      /* directory frames */
                     card_dir[port][i].attr = 0xA0;
             for (i = 0; i < 20; i++)
                 card_broken_list[port][i] = -1;
-            if (B__card_read(chan, 0x10, buf) != 1)
+            if (B__card_read(chan, 0x10, card_sector_buf[port]) != 1)
                 card_async_end(port, 0x8000);
             card_mount_index[port] = 0;
             D_A0009F28[port] = 3;
@@ -1344,11 +1339,10 @@ mount_dir:                      /* directory frames */
         }
 mount_bad:                      /* broken-sector list */
         {
-            buf = card_sector_buf[port];
-            if (card_check_frame(buf))
-                memcpy(&card_broken_list[port][card_mount_index[port]], buf, 4);
+            if (card_check_frame(card_sector_buf[port]))
+                memcpy(&card_broken_list[port][card_mount_index[port]], card_sector_buf[port], 4);
             if (++card_mount_index[port] < 20) {
-                if (B__card_read(chan, card_mount_index[port] + 0x10, buf) != 1)
+                if (B__card_read(chan, card_mount_index[port] + 0x10, card_sector_buf[port]) != 1)
                     CARD_ERROR(port);
                 return;
             }

@@ -442,6 +442,13 @@ it to a fresh agent with minimal context; record what it finds here.
   `b` over the else code) is `switch (x) { case 7: case 8: ...; break; default: ...; }`; the
   `if` form tests first and is ~8 instructions shorter per occurrence. Found: func_800558F0.
 
+### Named pointer locals cost frame slots and reorder registers
+- A pointer kept in a named local (`buf = card_sector_buf[port]`, `state = &...`, `e = &dir[i]`,
+  `e++`) takes a frame word even when it lives in a register, and changes allocation. The ROM
+  wrote the expression at each use (`card_sector_buf[port]`, `card_dir[port][i]`); a ROM loop
+  pointer spilled to a low temp slot means an indexed array in the source. Found: card_ev_done
+  (355 -> 0 differing; also one common return after an if/else, and local order `chan` first).
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list
