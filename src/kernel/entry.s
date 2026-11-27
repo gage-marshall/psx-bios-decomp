@@ -385,24 +385,24 @@ b0_table:
 	.word	ReturnFromException		/* B(17h) */
 	.word	ResetEntryInt		/* B(18h) */
 	.word	HookEntryInt		/* B(19h) */
-	.word	0x00006BB0		/* B(1Ah): stub, 0x6BB0..0x6C00 = B(1Ah)..B(1Fh) */
-	.word	0x00006BC0
-	.word	0x00006BD0
-	.word	0x00006BE0
-	.word	0x00006BF0
-	.word	0x00006C00
+	.word	b_1a_stub		/* B(1Ah): stub, 0x6BB0..0x6C00 = B(1Ah)..B(1Fh) */
+	.word	b_1b_stub
+	.word	b_1c_stub
+	.word	b_1d_stub
+	.word	b_1e_stub
+	.word	b_1f_stub
 	.word	UnDeliverEvent		/* B(20h) */
-	.word	0x00006C10		/* B(21h), B(22h)=0x6C20, B(23h)=0x6C30 */
-	.word	0x00006C20
-	.word	0x00006C30
+	.word	b_21_stub		/* B(21h), B(22h)=0x6C20, B(23h)=0x6C30 */
+	.word	b_22_stub
+	.word	b_23_stub
 	.word	0x00000000
 	.word	0x00000000
 	.word	0x00000000
 	.word	0x00000000
 	.word	0x00000000
 	.word	0x00000000
-	.word	0x00006C40		/* B(2Ah); B(2Bh)=0x6C50 */
-	.word	0x00006C50
+	.word	b_2a_stub		/* B(2Ah); B(2Bh)=0x6C50 */
+	.word	b_2b_stub
 	.word	0x00000000
 	.word	0x00000000
 	.word	0x00000000

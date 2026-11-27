@@ -58,46 +58,68 @@ C_0B:
 	j	t2
 	li	t1, 0xB		/* (delay slot) function C(0Bh) */
 	nop
+	.globl	b_1a_stub
+b_1a_stub:
 	li	t2, 0xB0		/* B0 vector */
 	j	t2
 	li	t1, 0x1A		/* (delay slot) function B(1Ah) */
 	nop
+	.globl	b_1b_stub
+b_1b_stub:
 	li	t2, 0xB0
 	j	t2
 	li	t1, 0x1B		/* (delay slot) function B(1Bh) */
 	nop
+	.globl	b_1c_stub
+b_1c_stub:
 	li	t2, 0xB0
 	j	t2
 	li	t1, 0x1C		/* (delay slot) function B(1Ch) */
 	nop
+	.globl	b_1d_stub
+b_1d_stub:
 	li	t2, 0xB0
 	j	t2
 	li	t1, 0x1D		/* (delay slot) function B(1Dh) */
 	nop
+	.globl	b_1e_stub
+b_1e_stub:
 	li	t2, 0xB0
 	j	t2
 	li	t1, 0x1E		/* (delay slot) function B(1Eh) */
 	nop
+	.globl	b_1f_stub
+b_1f_stub:
 	li	t2, 0xB0
 	j	t2
 	li	t1, 0x1F		/* (delay slot) function B(1Fh) */
 	nop
+	.globl	b_21_stub
+b_21_stub:
 	li	t2, 0xB0
 	j	t2
 	li	t1, 0x21		/* (delay slot) function B(21h) */
 	nop
+	.globl	b_22_stub
+b_22_stub:
 	li	t2, 0xB0
 	j	t2
 	li	t1, 0x22		/* (delay slot) function B(22h) */
 	nop
+	.globl	b_23_stub
+b_23_stub:
 	li	t2, 0xB0
 	j	t2
 	li	t1, 0x23		/* (delay slot) function B(23h) */
 	nop
+	.globl	b_2a_stub
+b_2a_stub:
 	li	t2, 0xB0
 	j	t2
 	li	t1, 0x2A		/* (delay slot) function B(2Ah) */
 	nop
+	.globl	b_2b_stub
+b_2b_stub:
 	li	t2, 0xB0
 	j	t2
 	li	t1, 0x2B		/* (delay slot) function B(2Bh) */
