@@ -42,10 +42,15 @@ void func_800313D0(cur, pbuf, arg2)
     }
 }
 
-/* NON_MATCHING: 31 diffs; ROM copies the 0x70-byte by-value struct as 0x5C bytes aligned (lw/sw) + 0x14 bytes unaligned (lwl/lwr), no struct layout tried reproduces that split */
+/* the 0x70-byte block is two by-value arguments: a word-aligned 0x5C-byte part (aligned
+ * lw/sw copy) and a char-only 0x14-byte part (lwl/lwr copy) */
+typedef struct { long w[0x5C / 4]; } SPRPART_A;
+typedef struct { char c[0x14]; } SPRPART_B;
+typedef struct { SPRPART_A a; SPRPART_B b; } SPRPARTS;
+
 void func_8003153C(sp)
     char *sp;
 {
     func_8003D708(1);
-    func_8003D5D0(sp + 0x106C, *(SPRITE *)sp);
+    func_8003D5D0(sp + 0x106C, ((SPRPARTS *)sp)->a, ((SPRPARTS *)sp)->b);
 }

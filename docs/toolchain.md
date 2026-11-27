@@ -62,11 +62,10 @@ allocation) has since turned out to have a source cause (dead locals, line layou
 variable reuse, alias vs direct indexing, declaration order), which suggests 2.11 is the actual
 compiler and the residue is source not yet reconstructed:
 
-- **Compare operand order** (`beq $17,$x` in the ROM, `beq $x,$17` here): func_BFC00944,
-  func_BFC00B7C, strtod, dev_card_erase, dev_card_undelete, malloc. In func_BFC00B7C the register is
-  the constant '\n' hoisted into $s1 (identical in both builds); `c == '\n'`, `'\n' == c`, casts, an
-  `int c`, and a `switch` all give the same operand order (a switch reorders the tests but still puts
-  c first). Tested 2026-11-26; the strongest compiler-side class.
+- ~~Compare operand order~~ — **withdrawn 2026-11-26: it is source-side.** A pattern-card agent
+  found that the hoisted constant register comes first when the comparison reads a fresh load
+  (`*p == '\n'`) and second when it reads a local copy (`c = *p; ... c == '\n'`). Every test before
+  had used a local `c`. Applied to cnf_get_boot, it now matches.
 - **One stack slot placed differently, everything else identical**: atoi, func_BFC0D11C (duart),
   func_00004498 (pad), func_BFC08B3C and func_BFC09598 (card), part of dev_card_erase. In atoi our
   2.11 output (`cc -S`) reserves a slot at sp+48 that no instruction touches and saves the lazily

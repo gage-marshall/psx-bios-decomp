@@ -192,11 +192,10 @@ void cnf_get_hex(char *cnf, long *val, char *key)
 }
 
 /* key = file argument */
-/* NON_MATCHING: compare operand order only (beq $17,$x in the ROM) */
 void cnf_get_boot(char *cnf, char *boot, char *arg, char *key)
 {
     int unused;                 /* dead local (frame layout) */
-    char c;
+    char c;                     /* dead: the tests read *p directly */
     int n;
     char *p;
     char *q;
@@ -209,21 +208,20 @@ void cnf_get_boot(char *cnf, char *boot, char *arg, char *key)
     for (;;) {
         if (strncmp(p, key, n) == 0) {
             p += n;
-            c = *p;
-            while (isspace(c)) {
-                if (c == '\n' || c == '\0')
+            while (isspace(*p)) {
+                if (*p == '\n' || *p == '\0')
                     return;
-                c = *++p;
+                p++;
             }
-            if (c == '=' && c != '\n' && c != '\0') {
-                c = *++p;
-                while (isspace(c)) {
-                    if (c == '\n' || c == '\0')
+            if (*p == '=' && *p != '\n' && *p != '\0') {
+                p++;
+                while (isspace(*p)) {
+                    if (*p == '\n' || *p == '\0')
                         return;
-                    c = *++p;
+                    p++;
                 }
                 q = p;
-                if (c != '\n')
+                if (*p != '\n')
                     do
                         ;
                     while (*++p != '\n');
@@ -238,11 +236,10 @@ void cnf_get_boot(char *cnf, char *boot, char *arg, char *key)
             }
             return;
         }
-        c = *p;
-        while (c != '\n') {
-            if (c == '\0')
+        while (*p != '\n') {
+            if (*p == '\0')
                 return;
-            c = *++p;
+            p++;
         }
         if (*++p == '\0')
             return;
