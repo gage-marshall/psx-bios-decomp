@@ -76,6 +76,7 @@ b_2a_stub = 0x00005310; // type:func
 b_2b_stub = 0x00005320; // type:func
 C_0B = 0x00005420; // type:func
 c_14_stub = 0x00005430; // type:func
+io_nop = 0x00003A0C; // type:func
 
 // ---- from tools/xmap.py dtlh2000 --symbols (SCPH-5501 functions found unchanged, and the symbols they use) ----
 SysInitKernelVariables = 0x00000500; // type:func

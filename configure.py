@@ -304,6 +304,7 @@ def main():
         data_only = set()
         pending = {}  # owner name -> data/rodata objects to place right after the owner
         obj_of = {}   # code piece name -> its object
+        data_obj_of = {}  # data piece name -> its object
         prev_owner = None  # owner of the previous data piece (a data-only C file links after it)
         rodata_of = {}     # file -> (vram, rom offset, end vram) of its rodata piece (its jump tables)
         for j, (sub_start, kind, name, order) in enumerate(subs):
@@ -368,6 +369,8 @@ def main():
                 syms.append(sy)
             if kind in ("c", "asm", "textbin") or order == ".text":
                 obj_of[name] = obj     # the piece's object, for placing the data it owns
+            else:
+                data_obj_of.setdefault(name, obj)   # a data piece can be the owner of the next
             if kind in ("data", "rodata") and order != ".text" and name in text_names:
                 pending.setdefault(name, []).append(obj)
                 continue
@@ -378,12 +381,14 @@ def main():
             objs.append(obj)
         # IRIX ld lays out .rdata and .data in object order: each piece follows its owner.
         ordered = []
-        for o in objs:
+        work = list(objs)
+        while work:
+            o = work.pop(0)
             ordered.append(o)
             for owner, extra in list(pending.items()):
-                if o == obj_of.get(owner) or o in (f"{B}/obj/{owner}.o", f"{B}/obj/asm/{owner}.o",
-                                                    f"{B}/obj/asm/data/{owner}.o"):
-                    ordered.extend(extra)
+                if o in (obj_of.get(owner), data_obj_of.get(owner), f"{B}/obj/{owner}.o",
+                         f"{B}/obj/asm/{owner}.o", f"{B}/obj/asm/data/{owner}.o"):
+                    work[0:0] = extra      # placed next; a piece can own the next one in turn
                     del pending[owner]
         if pending:
             sys.exit(f"{seg['name']}: data pieces without an owner object: {sorted(pending)}")
