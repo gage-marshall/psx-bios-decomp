@@ -193,7 +193,6 @@ int func_80057020()
     return 0;
 }
 
-/* NON_MATCHING: 41/67 words differ: registers: the -5/-9 constants should sit in $a1/$a2 as call arguments (no moves); regs pointer lands in $v0 not $v1 */
 void func_800570C0()
 {
     int v;
@@ -213,7 +212,7 @@ void func_800570C0()
     D_800DEE94 = 0xCCC;
     D_800DEEA0 = 0;
     D_800DEE9C = 0;
-    func_80058774(D_80079C7C, -9, -5);
+    func_80058774();
     func_80058750();
     D_80079C84->stat = -5;
     D_80079C84->mask = D_80079C84->mask | 4;
