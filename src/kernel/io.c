@@ -79,7 +79,13 @@ static struct FCB *ff_fcb;      /* firstfile/nextfile FCB */
 int io_nop();
 int DelDrv(char *name);
 void FlushStdInOutPut(void);
+#ifdef BIOS_DTLH2000
+void KernelRedirect();          /* no prototype: exit() calls it without an argument there */
+extern long tty_abort_jmpbuf[];       /* the kernel's own ^C/abort jump buffer */
+extern void A_longjmp(long *jb, int v);
+#else
 void KernelRedirect(int ttyflag);
+#endif
 void PrintInstalledDevices(void);
 int open(char *name, int mode);
 int close(int fd);
@@ -91,6 +97,59 @@ char *split_path(char *path, struct DCB **dcb, int *unit);
 #define NODEV { 0, 0, 0, 0, NOP, NOP, NOP, NOP, NOP, NOP, NOP, NOP, NOP, \
                 (struct DIRENTRY *(*)())NOP, (struct DIRENTRY *(*)())NOP, NOP, NOP, NOP, NOP, NOP }
 
+#ifdef BIOS_DTLH2000
+extern void A_AddPCDevice(void);       /* A(9Bh): the host PC file device */
+extern void A_add_mwin_driver(void);   /* A(9Ah): the host message window */
+
+void InstallDevices(int ttyflag)
+{
+    post_tty_putc(0x90);
+    fcb_table = fcbs;
+    fcb_size = sizeof(fcbs);
+    dcb_table = device_table;
+    dcb_size = device_slots * sizeof(struct DCB);
+    kbzero(fcbs, sizeof(fcbs));
+    KernelRedirect(ttyflag);
+    ff_fcb = NULL;
+    card_find_mode = 0;
+    A_AddCDROMDevice();
+    A_AddPCDevice();
+    A_add_mwin_driver();
+}
+
+void KernelRedirect(ttyflag)    /* old-style, so no prototype is in scope at exit() */
+    int ttyflag;
+{
+    tty_column = 0;
+    tty_ignore_xoff = 0;
+    DelDrv("tty");
+    switch (ttyflag) {
+    case 0:
+        A_add_nullcon_driver();
+        break;
+    case 1:
+        A_AddDuartTtyDevice();          /* A(98h): the host-link console (atcons) here */
+        break;
+    default:
+        return;
+    }
+    FlushStdInOutPut();
+}
+
+void FlushStdInOutPut(void)
+{
+    post_tty_putc(0xA0);
+    close(0);
+    post_tty_putc(0xA1);
+    close(1);
+    post_tty_putc(0xA2);
+    if (open("tty00:", 1) == 0) {
+        post_tty_putc(0xA3);
+        if (open("tty00:", 2) == 1)
+            post_tty_putc(0xA4);
+    }
+}
+#else
 void InstallDevices(int ttyflag)
 {
     ktty_flag = ttyflag;
@@ -137,6 +196,7 @@ void FlushStdInOutPut(void)
     if (open("tty00:", 1) == 0)
         open("tty00:", 2);
 }
+#endif
 
 int open(char *name, int mode)
 {
@@ -146,8 +206,6 @@ int open(char *name, int mode)
     struct DCB *dcb;
     int unit;
 #ifdef BIOS_DTLH2000
-    int r;
-
     /* POST codes 0xB0..0xB5 trace the steps on the DTL-H2000 */
     post_tty_putc(0xB0);
     if ((f = alloc_fcb()) == NULL)
@@ -158,13 +216,13 @@ int open(char *name, int mode)
     if (rest == (char *)-1)
         return -1;
     post_tty_putc(0xB3);
-    f->status = mode;
     f->unit = unit;
+    f->status = mode;
     f->dcb = dcb;
     f->flags = dcb->flags;
-    r = (*dcb->open)(f, rest, mode);
+    fd = (*dcb->open)(f, rest, mode);
     post_tty_putc(0xB4);
-    if (r != 0) {
+    if (fd != 0) {
         kerrno = f->errno;
         f->status = 0;
         return -1;
@@ -353,7 +411,11 @@ void _ioabort(a, b)
     char *a, *b;
 {
     A_printf("ioabort exit:%s %s\n", a, b);
+#ifdef BIOS_DTLH2000
+    A_longjmp(tty_abort_jmpbuf, 1);
+#else
     A_ioabort_raw(1);
+#endif
 }
 
 void exit(int code)
@@ -362,7 +424,11 @@ void exit(int code)
 
     for (fd = 0; fd != NFCB; fd++)
         close(fd);
+#ifdef BIOS_DTLH2000
+    KernelRedirect();           /* (sic) no argument */
+#else
     KernelRedirect(ktty_flag);
+#endif
     A__exit(code);
 }
 
