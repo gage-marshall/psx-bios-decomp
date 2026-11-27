@@ -25,9 +25,10 @@ extern void func_8005A9C0();
 extern void func_8005ABF0();
 extern void func_8005AC00();
 
-static struct SioRegs *D_80079CF0;
-static struct Port *D_80079CF4;
-extern int D_80079CF8[];
+/* this file's .data (ROM 0x61CF0): register block, port records, per-port enable bits */
+static struct SioRegs *D_80079CF0 = (struct SioRegs *)0x1F801070;
+static struct Port *D_80079CF4 = (struct Port *)0x1F801100;
+static int D_80079CF8[2] = { 0x10, 0x20 };
 extern int D_80079F70;
 extern int D_800DEF10;
 extern int D_800DEF14;

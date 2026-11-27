@@ -241,7 +241,7 @@ segments:
       - [0x3DFC0, c, shell/text_3dfc0]
       - [0x3E050, asm, shell/text_3e050]
       - [0x3EEB0, asm, shell/libetc/text_80056eb0]
-      - [0x41E60, asm, shell/libetc/text_80059e60]
+      - [0x41E60, c, shell/libetc/text_80059e60]
       - [0x42090, asm, shell/libetc/text_8005a090]
       - [0x42900, asm, shell/libapi/_96_remove]
       - [0x42910, asm, shell/libapi/InitHeap]
@@ -326,7 +326,7 @@ segments:
       - [0x61950, data, shell/text_3d8f0]
       - [0x61C30, data, shell/text_3e050]
       - [0x61C50, data, shell/libetc/text_80056eb0]
-      - [0x61CF0, data, shell/libetc/text_80059e60]
+      - [0x61CF0, .data, shell/libetc/text_80059e60]
       - [0x61D00, data, shell/libetc/text_8005a090]
       - [0x61E20, data, shell/bss_80079e20]
 
