@@ -46,9 +46,13 @@ it to a fresh agent with minimal context; record what it finds here.
 ### One `lui` shared by several stores
 - **Symptom:** consecutive stores `sw ... %lo(x)($at)` share one `lui $at`, while neighbouring
   globals each get their own.
-- **Cause:** those words are one aggregate (array or struct) **defined in the same file with an
-  initializer** (`.data`). Extern declarations, separate scalars and `.bss` definitions each
-  get their own `lui`.
+- **Cause:** those words are one aggregate (array or struct) **defined in the same file**: an
+  initialised definition (`.data`) or a `static` one in `.bss`. Extern declarations, separate
+  scalars and non-static `.bss` (common) definitions each get their own `lui`.
+  Check where the ROM keeps the object before picking: libsnd's D_800DEE00/DEE08/DEE18 and the
+  CD player's D_8007A148 matched as initialised definitions, but they live in the ROM's .bss;
+  as `static` uninitialised definitions they match just the same and link at their addresses
+  (2026-11-27, during the splice integration).
   ```c
   int state[3] = { 1, 2, 3 };              /* defined, initialised */
   state[0] = 0; state[1] = 0; state[2] = 0; /* lui; sw 0; sw 4; sw 8 */

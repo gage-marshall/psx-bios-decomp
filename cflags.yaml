@@ -67,3 +67,5 @@ shell/notps: -signed
 shell/libgpu/text_8004ed20: -signed
 shell/text_33ea0: -signed
 shell/text_19640: -signed
+shell/libgpu/text_80051f60: -signed
+shell/libsnd/text_800522f0: -signed
