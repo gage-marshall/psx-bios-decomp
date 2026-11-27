@@ -10,7 +10,6 @@
 # Each residual function is marked in its source with a NON_MATCHING comment saying why.
 
 files:
-  rom/cdfs:     {asm: rom/text_71a0, dropin: false}       # .data strings in a different order
   rom/duart:    {asm: rom/text_c890, dropin: false}        # .rdata piece shared with another object
 
 # file statics of drop-in files, merged into bss.yaml's owners for --non-matching builds

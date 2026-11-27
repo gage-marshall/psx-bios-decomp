@@ -76,6 +76,9 @@ extern long cd_root_lba;                 /* root directory LBA */
 extern long cd_disk_id;                 /* disk id: volume size ^ path table checksum */
 extern char cd_cwd[128];            /* current directory name */
 extern int cd_path_entries;                  /* path table entries */
+/* this file's .bss (0xA0009E00); cd_path_entries, cd_dir_loaded and cd_ff_active are used through
+ * their extern names */
+static int bss_A0009E00;                    /* cd_path_entries */
 static int cd_dir_entries;                  /* directory entries (file-static: 0xA0009E04) */
 extern int cd_dir_loaded;                  /* directory loaded in cd_dir */
 extern int cd_ff_active;                  /* firstfile in progress */
@@ -589,7 +592,7 @@ int cdfs_lookup(int start, char *name)
     return -1;
 }
 
-extern struct DCB D_BFC0E2F0, D_BFC0E350;
+extern struct DCB D_BFC0E2F0;
 
 void AddCDROMDevice(void)
 {
@@ -620,10 +623,6 @@ int cdfs_wait_ready(void)
     }
 }
 
-void add_nullcon_driver(void)
-{
-    B_AddDrv(&D_BFC0E350);
-}
 
 struct DCB D_BFC0E2F0 = {
     "cdrom", 0x14, 0x800, "CD-ROM",
@@ -631,12 +630,4 @@ struct DCB D_BFC0E2F0 = {
     dev_ok, dev_ok, dev_ok,
     dev_cd_firstfile, dev_cd_nextfile, dev_ok, dev_cd_chdir, dev_ok,
     (int (*)())_96_remove, dev_ok,
-};
-
-struct DCB D_BFC0E350 = {
-    "tty", 1, 1, "CONSOLE",
-    dev_ok, dev_ok, dev_ok, dev_ok, dev_ok, dev_ok,
-    dev_ok, dev_ok, dev_ok,
-    (struct DIRENTRY *(*)())dev_ok, (struct DIRENTRY *(*)())dev_ok, dev_ok,
-    dev_ok, dev_ok, dev_ok, dev_ok,
 };
