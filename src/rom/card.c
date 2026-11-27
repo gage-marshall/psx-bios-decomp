@@ -225,7 +225,9 @@ int card_check_header(int chan)
 }
 
 /* mount: read and check the header, directory and broken-sector list of a card */
-/* NON_MATCHING: stack slot assignment only (a call-spanning spill at sp+72 in the ROM, sp+64 here) */
+/* NON_MATCHING: stack slot assignment only (a call-spanning spill at sp+72 in the ROM, sp+64 here).
+ * Tried: all 720 declaration orders, 1-2 dead locals at every position, `!f()` forms of the call-result
+ * tests (the only VREGs, two, come from the first read/wait test) */
 int card_mount(int chan)
 {
     struct cardent *dir;
@@ -889,16 +891,14 @@ int card_find_file(int chan, int start, char *name)
     return -1;
 }
 
-/* NON_MATCHING: register allocation / frame layout */
 int dev_card_erase(struct FCB *f, char *name)
 {
     unsigned n;
     int i;
-    int k;
-    int b;
     long attr[15];
-    int port;
+    int k;
     int chan;
+    int port;
 
     chan = f->unit;
     f->errno = 16;
@@ -918,16 +918,16 @@ int dev_card_erase(struct FCB *f, char *name)
     card_dir[port][n].attr = 0xA1;
     attr[n] = 0x51;
     k = card_dir[port][n].size / 0x2000 - 1;
-    b = card_dir[port][n].next;
-    while (k > 0 && (n = card_dir[port][b].next) != 0xFFFF && card_dir[port][b].attr == 0x52) {
-        card_dir[port][b].attr = 0xA2;
-        attr[b] = 0x52;
+    n = card_dir[port][n].next;
+    while (k > 0 && card_dir[port][n].next != 0xFFFF && card_dir[port][n].attr == 0x52) {
+        card_dir[port][n].attr = 0xA2;
+        attr[n] = 0x52;
         k--;
-        b = n;
+        n = card_dir[port][n].next;
     }
-    if (k > 0 && card_dir[port][b].next == 0xFFFF && card_dir[port][b].attr == 0x53) {
-        card_dir[port][b].attr = 0xA3;
-        attr[b] = 0x52;
+    if (k > 0 && card_dir[port][n].next == 0xFFFF && card_dir[port][n].attr == 0x53) {
+        card_dir[port][n].attr = 0xA3;
+        attr[n] = 0x52;
     }
     if (card_flush_dir(chan, attr) != 0) {
         for (i = 0; i != 15; i++) {

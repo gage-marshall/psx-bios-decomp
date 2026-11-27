@@ -76,7 +76,7 @@ extern long cd_root_lba;                 /* root directory LBA */
 extern long cd_disk_id;                 /* disk id: volume size ^ path table checksum */
 extern char cd_cwd[128];            /* current directory name */
 extern int cd_path_entries;                  /* path table entries */
-extern int cd_dir_entries;                  /* directory entries */
+static int cd_dir_entries;                  /* directory entries (file-static: 0xA0009E04) */
 extern int cd_dir_loaded;                  /* directory loaded in cd_dir */
 extern int cd_ff_active;                  /* firstfile in progress */
 extern int cd_last_found;                  /* last file found */
@@ -537,7 +537,6 @@ int dev_cd_chdir(struct FCB *fcb, char *path)
 }
 
 /* look up name (relative to the current directory); index into cd_dir or -1 */
-/* NON_MATCHING: n = cd_dir_entries loads via $v0 + move instead of straight into $s1 */
 int cdfs_lookup(int start, char *name)
 {
     char *p;

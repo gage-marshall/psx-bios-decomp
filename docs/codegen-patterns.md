@@ -664,6 +664,12 @@ it to a fresh agent with minimal context; record what it finds here.
 - Mirrored compares set temp numbering: `min <= note && note <= max` matched where
   `note >= min && max >= note` didn't. Compute order of two temps (`tone` before `vag`) too.
 
+### Frame 8 too big, slots shifted by a word: one variable, two lifetimes
+- The original reused a dead variable for a second job (dev_card_erase's chain walker was
+  `n = card_dir[port][n].next`, not a separate `b`). Merge the dead variable, then re-run the
+  declaration-order permutation (6! orders take ~2 minutes). Check register numbers before
+  keeping a merge: merging `i` into `k` fixed the frame but not the registers.
+
 ### Arguments already in place; dead K&R parameters
 - When the ROM sets only `$a0` before a call, the other arguments may already sit in
   `$a1..$a3` and cost nothing. Each call's arity decides whether uopt keeps values in argument

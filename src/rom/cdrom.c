@@ -910,10 +910,12 @@ void cd_toc_gettn(void)
     cd_cur_track = first + 1;
 }
 
-/* NON_MATCHING: register numbering and the order of two li only */
+/* NON_MATCHING: 7 words: the ROM narrows the BCD value in place in $v0 (`andi $2,$2`) and keeps the
+ * CD_REG1 pointer in $a0; ours copies it into another register (`move`/`andi $4`) */
 void cd_toc_gettd(void)
 {
     unsigned char st;
+    unsigned bcd;
 
     /* cd_cur_track is used directly (no local copy): uopt keeps it in a register and
      * writes it back last */
@@ -929,10 +931,13 @@ void cd_toc_gettd(void)
         return;
     }
     *CD_INDEX = 0;
-    *CD_REG2 = BIN2BCD(cd_cur_track) & 0xFF;
+    bcd = BIN2BCD(cd_cur_track);
+    if (bcd == 0)               /* compiled out; keeps bcd in a register of its own */
+        ;
+    *CD_REG2 = bcd;
+    cd_cur_track++;
     cd_state = 0x14;
     *CD_REG1 = 0x14;
-    cd_cur_track++;
 }
 
 void cd_undeliver_comp(void)

@@ -326,7 +326,10 @@ long duart_prev_baud(long baud)
 }
 
 /* read a character from channel ch: 0x100 | c, or 0 */
-/* NON_MATCHING: one spill slot (baud at sp+36 in the ROM, 32 here) */
+/* NON_MATCHING: one spill slot (baud pointer at sp+36 in the ROM, 32 here). Ours has one call-result/?:
+ * VREG home (-36, shared by `*baud = duart_prev_baud(*baud)` and the `?:` printf argument) that takes
+ * sp+36; the ROM seems to have none. Tried: temp local for the call, if/else instead of ?:, baud
+ * block-scoped/moved, dead locals at every position (all 3 diffs or worse) */
 int duart_getc(unsigned int ch)
 {
     volatile struct duart *u;

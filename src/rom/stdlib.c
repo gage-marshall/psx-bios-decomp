@@ -223,7 +223,9 @@ long labs(long n)
     return r;
 }
 
-/* NON_MATCHING: frame 8 bytes larger here (save slots shift), nothing else; see duart_getc */
+/* NON_MATCHING: frame 8 bytes larger here (save slots shift), nothing else; see duart_getc. Ours has
+ * exactly one VREG (the `switch (*s)` selector temp); tried: all 720 declaration orders, block-scoped
+ * max, switch on s[0] / *++s, if-chain instead of switch, d = todigit() as its own statement */
 int atoi(char *s)
 {
     unsigned long val, d, base, max, cutoff;
