@@ -83,15 +83,11 @@ extern short D_800EA90C, D_800EA90E, D_800EA910, D_800EA912;
 extern short D_800EBD2C, D_800EBD2E, D_800EBD30, D_800EBD32;
 extern char D_800EA916, D_800EBD36, D_800EA8BF, D_800EBCDF;
 
-/* NON_MATCHING: 186/322 differ, loop body and size (0x500 vs 0x508) now match the ROM; the ROM keeps
- * `buf` in its stack slot (stored in each ternary arm) and uses s0 for both cnt and the
- * D_8005AE5C reloads, so register assignment and stack offsets shift. */
 void func_80041B10(flag)
     int flag;
 {
-    int nfaces, buf, i, cnt;
-    BUF *cur;
-    int s9c, sa0, s98;
+    int i, nfaces, buf;
+    int sa0, s9c, s98, cnt;
 
     D_800780C0 = 0;
     func_8004B720();
@@ -131,10 +127,9 @@ void func_80041B10(flag)
     func_8004C190(D_800780C4, D_8013E3C8);
     func_8004D89C(D_8013E3C8, D_800780CC);
     do {
-        cur = D_8005AE5C == &D_800EA8A8 ? &D_800EBCC8 : &D_800EA8A8;
-        buf = cur == &D_800EA8A8 ? 0 : 1;
-        D_8005AE5C = cur;
-        func_8004F364(cur->ot, 0x400);
+        D_8005AE5C = D_8005AE5C == &D_800EA8A8 ? &D_800EBCC8 : &D_800EA8A8;
+        buf = D_8005AE5C == &D_800EA8A8 ? 0 : 1;
+        func_8004F364(D_8005AE5C->ot, 0x400);
         func_80051834(&D_8005AE5C->ot[0x3FF], &D_8005AE5C->bg);
         func_8004F0A0(0);
         func_80059CB0(0);

@@ -18,26 +18,26 @@ extern int func_8004B568();
 /* order the pair so that a <= b */
 #define SORT(a, b) { int d = (b) - (a); if (d < 0) { (a) += d; (b) -= d; } }
 
-/* NON_MATCHING: ROM hoists h-1 (spilled) and w-1 out of the loops; no spelling found that reproduces it (~50 diffs) */
+/* NON_MATCHING: h/w copied into locals (hoists h-1, w-1 as the ROM does), running pointer for w[], `? 1 : 0` arg; remaining 54/78 (was 78/78) is the stack layout: ROM has w at sp+88 with 28 spare bytes above it, h-1 spilled at sp+80 (declaration permutations/dead arrays did not fix it) */
 void func_8004B430(img)
     struct image *img;
 {
     int x, y, i, j;
+    int unused[1];
     int w[9];
-    int bit;
+    int *p;
+    int h = img->h;
+    int ww = img->w;
 
-    for (y = 1; y < img->h - 1; y++) {
-        for (x = 1; x < img->w - 1; x++) {
+    for (y = 1; y < h - 1; y++) {
+        for (x = 1; x < ww - 1; x++) {
+            p = w;
             for (j = -1; j < 2; j++) {
                 for (i = -1; i < 2; i++) {
-                    w[(j + 1) * 3 + (i + 1)] = func_8004A130(img, x + i, y + j);
+                    *p++ = func_8004A130(img, x + i, y + j);
                 }
             }
-            bit = 0;
-            if (func_8004B568(&w[0], &w[3], &w[6]) != 0) {
-                bit = 1;
-            }
-            func_8004A220(img, x, y, bit);
+            func_8004A220(img, x, y, func_8004B568(&w[0], &w[3], &w[6]) ? 1 : 0);
         }
     }
 }

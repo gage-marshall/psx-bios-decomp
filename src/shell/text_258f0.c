@@ -374,27 +374,22 @@ void func_8003DCF0(mode, arg)
     }
 }
 
-/* NON_MATCHING: ROM keeps the constant 1 and the loop end pointer in swapped saved registers and sets the return value earlier (38/53) */
+/* NON_MATCHING: 9/53. Loop is `for (i = 0; i < 4; i++)` over the arrays (the ROM's dead `move $2,$0` is the strength-reduced i = 0). Remaining: the ROM shares neither the constant 1 with the func_80044B10 argument/compare (only the s->flag store uses the hoisted register, so it and the end pointer swap saved registers) and the end pointer relocates against D_80066F1C instead of D_80066F18+16 */
 int func_8003DDBC()
 {
-    char **img;
-    struct Sprite *s;
+    int i;
 
     func_8003DCB4();
     func_8003DCAC();
     func_8003DCC4();
     func_8003DCA4();
-    img = D_80066F18;
-    s = D_80083E00;
-    do {
-        func_80044320(s, *img, 0);
-        func_80044824(s, 200, 100);
-        func_80044ACC(s, 0);
-        func_80044B10(s, 1);
-        img++;
-        s->flag = 1;
-        s++;
-    } while (img != (char **)&D_80066F1C);
+    for (i = 0; i < 4; i++) {
+        func_80044320(&D_80083E00[i], D_80066F18[i], 0);
+        func_80044824(&D_80083E00[i], 200, 100);
+        func_80044ACC(&D_80083E00[i], 0);
+        func_80044B10(&D_80083E00[i], 1);
+        D_80083E00[i].flag = 1;
+    }
     if (D_80079E6C != 1) {
         D_80079F08 = 0;
     }
@@ -527,13 +522,13 @@ next:
 }
 
 /* pad-only version of the hit test: returns -2 when a "hot" handler was triggered by a press */
-/* NON_MATCHING: ROM walks the button table with a pointer register ($4) instead of re-forming the address (58/72) */
+/* NON_MATCHING: 54/72 (was 58). `t = b->id` copy in both loops gets the size right (0x120); the ROM's first (dead) search loop ends each exit with `move $3,$0` and reloads the table address for the second loop, which we do not reproduce */
 int func_8003E35C(pad)
     int pad;
 {
     struct Button *b;
     int id;
-    int func;
+    int t;
 
     if (D_80066F14 != 0) {
         D_80066F14 = 0;
@@ -541,18 +536,18 @@ int func_8003E35C(pad)
     }
     id = func_80046500();
     b = D_80110F08;
-    while (b->id != 0 && id != b->id) {
+    while ((t = b->id) != 0 && id != t) {
         b++;
     }
     b = D_80110F08;
-    while (b->id != 0) {
-        if (id == b->id) {
-            func = (int)b->func;
-            if (func == (int)func_8003992C && (pad & 0xF000F0)) {
+    while ((t = b->id) != 0) {
+        if (id == t) {
+            t = (int)b->func;
+            if (t == (int)func_8003992C && (pad & 0xF000F0)) {
                 func_8003E6A0(b, 0xF000F0, func_8003992C, func_800348FC);
                 return -2;
             }
-            if (func == (int)func_800348FC && (pad & 0xF000F0)) {
+            if (t == (int)func_800348FC && (pad & 0xF000F0)) {
                 func_8003E6A0(b, 0xF000F0, func_8003992C, func_800348FC);
                 return -2;
             }
@@ -635,13 +630,13 @@ void func_8003E6D8()
 }
 
 /* poll the pad/mouse and compute the pad word D_80079E5C */
-/* NON_MATCHING: register allocation/stack layout differs (138/143, size 0x260 vs 0x23c) */
+/* NON_MATCHING: 142/143, size 0x260 vs 0x23c. `hit` and `buttons` are one variable (the ROM keeps both in $a3); remaining: ROM hoists the load of buttons above the type test and has 8 more frame bytes (dead locals did not move it) */
 void func_8003E6E0(arg)
     int arg;
 {
-    int dx, dy, buttons;
+    int dx, dy;
+    int buttons;
     int pad;
-    int hit;
     int type;
     int res;
 
@@ -652,31 +647,31 @@ void func_8003E6E0(arg)
             if (type == 0x10) {
                 D_80079E5C = buttons;
                 res = func_8003DF28(dx, dy, &D_80083D84, buttons, &pad);
-                hit = D_80079E5C;
-                if (hit == 0) {
+                buttons = D_80079E5C;
+                if (buttons == 0) {
                     D_80066F40 = 1;
                 }
                 if (res == 0) {
-                    if (!(hit & 0x08000800)) {
-                        if (hit != 0) {
+                    if (!(buttons & 0x08000800)) {
+                        if (buttons != 0) {
                             D_80066F40 = 0;
                         }
-                        hit = 0;
+                        buttons = 0;
                     }
                 } else if (res == -2) {
                     D_80066CA8 = 0;
                     D_80066CAC = 0x40;
-                    hit = 0;
-                } else if (res == 1 && hit == 0) {
-                    hit = pad;
+                    buttons = 0;
+                } else if (res == 1 && buttons == 0) {
+                    buttons = pad;
                 }
                 if (D_80066F40 == 0) {
-                    hit = 0;
+                    buttons = 0;
                 }
                 if (D_80079E6C != 0) {
-                    D_80079E5C = hit;
-                } else if (!(hit & 0xF000F0)) {
-                    D_80079E5C = hit;
+                    D_80079E5C = buttons;
+                } else if (!(buttons & 0xF000F0)) {
+                    D_80079E5C = buttons;
                 } else {
                     D_80066CAC = 0x40;
                     D_80079E5C = 0;
