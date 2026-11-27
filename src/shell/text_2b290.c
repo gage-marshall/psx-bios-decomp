@@ -22,11 +22,11 @@ typedef struct {            /* parsed TIM, like libgpu's TIM_IMAGE with the rect
 } TIMIMG;
 
 typedef struct {
-    short shift;
-    short width;
+    unsigned short shift;
+    unsigned short width;
 } FONTADJ;
 
-#define SWAP16(x) ((unsigned short)((((x) & 0xFF) << 8) | (((x) >> 8) & 0xFF)))
+#define SWAP16(x) ((((x) & 0xFF) << 8) | (((x) >> 8) & 0xFF))
 #define BIT(v, n) (((v) >> (n)) & 1)
 
 extern int func_80042D00();         /* Shift-JIS code -> glyph index */
@@ -46,71 +46,76 @@ extern char D_8007833C[];               /* "bad sjis code" */
 static int D_80078350, D_80078354, D_80078358, D_8007835C;
 extern int D_80089DAC;
 
-/* NON_MATCHING: 763 diffs (same size as the ROM function); structure recovered from the asm but the code shape/registers differ (ROM has hand-looking unrolled shift loops and its own stack layout: widths at sp+0xA0, tex at sp+0x1C4, glyphs at sp+0x101C4) */
-int func_80043290(str, out, x, y, w, h, c0, c1, bold)
+int func_80043290(str, out, a2, a3, x, y, c1, c0, bold)
     unsigned char *str;
     unsigned long *out;
-    int x, y, w, h, c0, c1, bold;
+    int a2, a3, x, y, c1, c0, bold;
 {
-    unsigned short tex[0x8000];     /* expanded 4bpp texture, 64 shorts per row of 16 glyphs */
+    unsigned short code, v;
+    int idx;
     unsigned short glyph[0x1000];   /* raw 16x15 1bpp glyphs, 32 bytes each */
+    unsigned short tex[0x8000];     /* expanded 4bpp texture, 64 shorts per row of 16 glyphs */
     int n;
-    unsigned char width[0x100];
+    int k, row, col, g, pad, pos, size, last;
+    unsigned char width[0x100];     /* advance of each glyph, in pixels */
+    int rows, words;
+    unsigned char *font, *dst;
     int blk;
-    int code, idx, k, row, g, col;
-    int pad, pos;
-    unsigned char *font;
-    unsigned short *gp;
-    unsigned short v, a, b;
-    int size, last, rows, words;
 
     n = 0;
     pos = 0;
     func_8004325C(glyph, 0x2000);
     func_8004325C(tex, 0x10000);
-    while (*str != 0 && n < 0x100) {
-        if (*str == '\n') {
-            str++;
-            n = (n / 16) * 16 + 16;
-            continue;
-        }
-        if (*str >= 0x81 && *str < 0x99) {
-            code = (*str << 8) | str[1];
-            str += 2;
-        } else {
-            code = func_800430D8(*str) & 0xFFFF;
-            if (code == 0) {
-                return -1;
+    if (*str != 0) {
+        do {
+            if (*str == '\n') {
+                n = (n / 16) * 16 + 16;
+                str++;
+            } else {
+                if (*str >= 0x81 && *str < 0x99) {
+                    code = (*str << 8) | str[1];
+                    str += 2;
+                } else {
+                    code = func_800430D8(*str);
+                    if (code == 0) {
+                        return -1;
+                    }
+                    str++;
+                }
+                if (code >= 0x8140 && code < 0x84BF) {
+                    dst = (unsigned char *)glyph + n * 32;
+                    font = (unsigned char *)0xBFC66000;
+                } else if (code >= 0x889F && code < 0x9873) {
+                    dst = (unsigned char *)glyph + n * 32;
+                    font = (unsigned char *)0xBFC69D68;
+                } else {
+                    func_8005A950(D_8007833C, code);
+                    return -1;
+                }
+                idx = func_80042D00(code);
+                if (font == (unsigned char *)0xBFC66000 && idx >= 0x93 && idx < 0xD1) {
+                    width[n] = D_80078240[idx - 0x93].width;
+                    func_8004322C(font + idx * 0x1E, dst, 0x1E);
+                    for (k = 0; k < 15; k++) {
+                        v = SWAP16(glyph[n * 16 + k]);
+                        v = (v << D_80078240[idx - 0x93].shift) & 0xFFFF;
+                        glyph[n * 16 + k] = SWAP16(v);
+                    }
+                } else if (font == (unsigned char *)0xBFC66000 && idx == 0) {
+                    width[n] = D_8007833A;
+                    func_8004322C(font + idx * 0x1E, dst, 0x1E);
+                    for (k = 0; k < 15; k++) {
+                        v = SWAP16(glyph[n * 16 + k]);
+                        v = (v << D_80078338) & 0xFFFF;
+                        glyph[n * 16 + k] = SWAP16(v);
+                    }
+                } else {
+                    width[n] = 0x10;
+                    func_8004322C(font + idx * 0x1E, dst, 0x1E);
+                }
+                n++;
             }
-            str++;
-        }
-        if (code >= 0x8140 && code < 0x84BF) {
-            font = (unsigned char *)0xBFC66000;
-        } else if (code >= 0x889F && code < 0x9873) {
-            font = (unsigned char *)0xBFC69D68;
-        } else {
-            func_8005A950(D_8007833C, code);
-            return -1;
-        }
-        idx = func_80042D00(code, code);
-        gp = glyph + n * 16;
-        if (font == (unsigned char *)0xBFC66000 && idx >= 0x93 && idx < 0xD1) {
-            width[n] = D_80078240[idx - 0x93].width;
-            func_8004322C(font + idx * 0x1E, gp, 0x1E);
-            for (k = 0; k < 15; k++) {
-                gp[k] = SWAP16(SWAP16(gp[k]) << D_80078240[idx - 0x93].shift);
-            }
-        } else if (font == (unsigned char *)0xBFC66000 && idx == 0) {
-            width[n] = D_8007833A;
-            func_8004322C(font + idx * 0x1E, gp, 0x1E);
-            for (k = 0; k < 15; k++) {
-                gp[k] = SWAP16(SWAP16(gp[k]) << D_80078338);
-            }
-        } else {
-            width[n] = 0x10;
-            func_8004322C(font + idx * 0x1E, gp, 0x1E);
-        }
-        n++;
+        } while (*str != 0 && n < 0x100);
     }
     blk = 0;
     do {
@@ -123,19 +128,19 @@ int func_80043290(str, out, x, y, w, h, c0, c1, bold)
                 } else {
                     v = glyph[g * 16 + row];
                     if (bold) {
-                        tex[pos] = BIT(v, 7) | BIT(v, 8) | BIT(v, 6) * 0x10 | BIT(v, 7) * 0x10
+                        tex[pos] = BIT(v, 7) | BIT(v, 8) | BIT(v, 6) << 4 | BIT(v, 7) << 4
                             | BIT(v, 5) << 8 | BIT(v, 6) << 8 | BIT(v, 4) << 12 | BIT(v, 5) << 12;
-                        tex[pos + 1] = BIT(v, 3) | BIT(v, 4) | BIT(v, 2) * 0x10 | BIT(v, 3) * 0x10
+                        tex[pos + 1] = BIT(v, 3) | BIT(v, 4) | BIT(v, 2) << 4 | BIT(v, 3) << 4
                             | BIT(v, 1) << 8 | BIT(v, 2) << 8 | BIT(v, 0) << 12 | BIT(v, 1) << 12;
-                        tex[pos + 2] = BIT(v, 15) | BIT(v, 0) | BIT(v, 14) * 0x10 | BIT(v, 15) * 0x10
+                        tex[pos + 2] = BIT(v, 15) | BIT(v, 0) | BIT(v, 14) << 4 | BIT(v, 15) << 4
                             | BIT(v, 13) << 8 | BIT(v, 14) << 8 | BIT(v, 12) << 12 | BIT(v, 13) << 12;
-                        tex[pos + 3] = BIT(v, 11) | BIT(v, 12) | BIT(v, 10) * 0x10 | BIT(v, 11) * 0x10
+                        tex[pos + 3] = BIT(v, 11) | BIT(v, 12) | BIT(v, 10) << 4 | BIT(v, 11) << 4
                             | BIT(v, 9) << 8 | BIT(v, 10) << 8 | BIT(v, 8) << 12 | BIT(v, 9) << 12;
                     } else {
-                        tex[pos] = BIT(v, 7) | BIT(v, 6) * 0x10 | BIT(v, 5) << 8 | BIT(v, 4) << 12;
-                        tex[pos + 1] = BIT(v, 3) | BIT(v, 2) * 0x10 | BIT(v, 1) << 8 | BIT(v, 0) << 12;
-                        tex[pos + 2] = BIT(v, 15) | BIT(v, 14) * 0x10 | BIT(v, 13) << 8 | BIT(v, 12) << 12;
-                        tex[pos + 3] = BIT(v, 11) | BIT(v, 10) * 0x10 | BIT(v, 9) << 8 | BIT(v, 8) << 12;
+                        tex[pos] = BIT(v, 7) | BIT(v, 6) << 4 | BIT(v, 5) << 8 | BIT(v, 4) << 12;
+                        tex[pos + 1] = BIT(v, 3) | BIT(v, 2) << 4 | BIT(v, 1) << 8 | BIT(v, 0) << 12;
+                        tex[pos + 2] = BIT(v, 15) | BIT(v, 14) << 4 | BIT(v, 13) << 8 | BIT(v, 12) << 12;
+                        tex[pos + 3] = BIT(v, 11) | BIT(v, 10) << 4 | BIT(v, 9) << 8 | BIT(v, 8) << 12;
                     }
                     pad += 4 - (width[g] >> 2);
                     pos += width[g] >> 2;
@@ -143,15 +148,15 @@ int func_80043290(str, out, x, y, w, h, c0, c1, bold)
             }
             pos += pad;
         }
-        blk += 16;
-    } while (g < n && blk < 0x100);
+    } while (g < n && (blk += 16) < 0x100);
+
     last = n - 1;
     if (n < 0x10) {
         words = n << 5;
         rows = last / 16;
     } else {
         rows = last / 16;
-        words = (rows << 9) + 0x200;
+        words = rows * 0x200 + 0x200;
     }
     size = words * 4;
     func_8004325C(out, size + 0x40);
@@ -162,21 +167,22 @@ int func_80043290(str, out, x, y, w, h, c0, c1, bold)
     out[4] = 0x10010;
     out[5] = (c1 << 16) | c0;
     out[13] = size + 0xC;
-    out[14] = (w << 16) | h;
-    out[15] = ((rows * 16 + 0x10) << 16) | (n > 0x10 ? 0x40 : (last % 16) * 4 + 4);
+    out[14] = (a3 << 16) | a2;
+    out[15] = ((rows * 16 + 0x10) << 16) | (n < 0x11 ? (last % 16) * 4 + 4 : 0x40);
     if (n < 0x10) {
-        a = 0;
-        for (k = 0, pos = 0; k < words; k++) {
-            if (pos % 64 >= n * 4) {
-                a++;
-                pos = a << 6;
+        col = 0;
+        idx = 0;
+        for (row = 0; row < words; row++) {
+            if (col % 64 >= n * 4) {
+                idx++;
+                col = idx << 6;
             }
-            out[16 + k] = tex[pos] | (tex[pos + 1] << 16);
-            pos += 2;
+            out[16 + row] = tex[col] | (tex[col + 1] << 16);
+            col += 2;
         }
     } else {
-        for (k = 0; k < words * 2; k += 2) {
-            out[16 + k / 2] = tex[k] | (tex[k + 1] << 16);
+        for (row = 0; row < words * 2; row += 2) {
+            out[16 + row / 2] = tex[row] | (tex[row + 1] << 16);
         }
     }
     return 0;
