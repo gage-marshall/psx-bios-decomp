@@ -5,17 +5,17 @@
 #include "common.h"
 
 extern void func_8005A950();         /* printf */
-extern volatile int D_80079DDC;      /* VSync counter, incremented by the vblank interrupt */
+extern volatile int vsync_count;      /* VSync counter, incremented by the vblank interrupt */
 
 void v_wait();
 
 /* this file's .data (ROM 0x61C90) */
 static char rcsid[] = "vsync.c,v 1.1 1995/02/15 04:57:50 shima Exp";
-static volatile int *D_80079CBC = (volatile int *)0x1F801814;   /* GPU status */
-static volatile int *D_80079CC0 = (volatile int *)0x1F801110;   /* root counter 1 (hblank) */
-static int D_80079CC4 = 0;           /* hblank count at the last call */
-static int D_80079CC8 = 0;           /* frame count at the last call */
-static char D_80079CCC[] = "VSync: timeout (%d:%d)\n";
+static volatile int *vsync_gpustat_reg = (volatile int *)0x1F801814;   /* GPU status */
+static volatile int *vsync_rcnt1_reg = (volatile int *)0x1F801110;   /* root counter 1 (hblank) */
+static int vsync_last_hblank = 0;           /* hblank count at the last call */
+static int vsync_last_frame = 0;           /* frame count at the last call */
+static char vsync_timeout_fmt[] = "VSync: timeout (%d:%d)\n";
 
 /* VSync(mode): <0 = frame count, 1 = hblank count since last call, else wait n frames */
 int VSync(mode)
@@ -24,23 +24,23 @@ int VSync(mode)
     int stat;
     int hblank;
 
-    *D_80079CBC;
-    hblank = (*D_80079CC0 - D_80079CC4) & 0xFFFF;
+    *vsync_gpustat_reg;
+    hblank = (*vsync_rcnt1_reg - vsync_last_hblank) & 0xFFFF;
     if (mode < 0) {
-        return D_80079DDC;
+        return vsync_count;
     }
     if (mode == 1) {
         return hblank;
     }
-    v_wait(D_80079CC8 + mode - 1, D_80079CBC, hblank);
-    stat = *D_80079CBC;
-    v_wait(D_80079DDC + 1, D_80079CBC, hblank);
-    if ((stat & 0x80000) && !((stat ^ *D_80079CBC) & 0x80000000)) {
+    v_wait(vsync_last_frame + mode - 1, vsync_gpustat_reg, hblank);
+    stat = *vsync_gpustat_reg;
+    v_wait(vsync_count + 1, vsync_gpustat_reg, hblank);
+    if ((stat & 0x80000) && !((stat ^ *vsync_gpustat_reg) & 0x80000000)) {
         do {
-        } while (!((stat ^ *D_80079CBC) & 0x80000000));
+        } while (!((stat ^ *vsync_gpustat_reg) & 0x80000000));
     }
-    D_80079CC8 = D_80079DDC;
-    D_80079CC4 = *D_80079CC0;
+    vsync_last_frame = vsync_count;
+    vsync_last_hblank = *vsync_rcnt1_reg;
     return hblank;
 }
 
@@ -51,13 +51,13 @@ void v_wait(target)
     volatile int timeout;
 
     timeout = 0x8000;
-    if (D_80079DDC < target) {
+    if (vsync_count < target) {
         while (1) {
             if (timeout-- == 0) {
-                func_8005A950(D_80079CCC, target, D_80079DDC);
+                func_8005A950(vsync_timeout_fmt, target, vsync_count);
                 return;
             }
-            if (D_80079DDC >= target) {
+            if (vsync_count >= target) {
                 break;
             }
         }

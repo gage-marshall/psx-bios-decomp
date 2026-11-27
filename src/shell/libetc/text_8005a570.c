@@ -1,5 +1,5 @@
 /*
- * shell/libetc: VSync (root counter 0) hook and callback. Owns its .data (ROM 0x61DD0) and
+ * shell/libetc: VSync (vertical blank interrupt) hook and callback. Owns its .data (ROM 0x61DD0) and
  * .bss (0x800DFF80).
  */
 #include "common.h"
@@ -34,31 +34,31 @@ extern int dma_set_callback();
 
 
 
-int *D_80079DD0 = (int *)0x1F801110;    /* root counter 1 count (unused here) */
-int *D_80079DD4 = (int *)0x1F801114;    /* root counter 1 mode */
-int *D_80079DD8 = (int *)0x1F801118;    /* root counter 1 target */
-volatile int D_80079DDC = 0;            /* VSync counter (read by libcd and libgpu) */
+int *vsync_rcnt1_count_reg = (int *)0x1F801110;    /* root counter 1 count (unused here) */
+int *vsync_rcnt1_mode_reg = (int *)0x1F801114;    /* root counter 1 mode */
+int *vsync_rcnt1_target_reg = (int *)0x1F801118;    /* root counter 1 target */
+volatile int vsync_count = 0;            /* VSync counter (read by libcd and libgpu) */
 
-static void (*D_800DFF80)();            /* VSync callback */
+static void (*vsync_callback)();            /* VSync callback */
 
 void *vsync_cb_init()
 {
     if (InterruptCallback(0, vsync_irq_handler) != (void *)vsync_irq_handler) {
-        *D_80079DD8 = -1;
-        *D_80079DD4 = 0x148;
+        *vsync_rcnt1_target_reg = -1;
+        *vsync_rcnt1_mode_reg = 0x148;
         func_8005A9C0(0, vsync_irq_handler);
         func_8005AC30(3, 0);
-        D_800DFF80 = 0;
+        vsync_callback = 0;
     }
     return vsync_set_callback;
 }
 
-/* root counter 0 interrupt: vsync tick */
+/* vertical blank interrupt (IRQ 0): count the frame, call the callback */
 void vsync_irq_handler()
 {
-    D_80079DDC++;
-    if (D_800DFF80 != 0) {
-        D_800DFF80();
+    vsync_count++;
+    if (vsync_callback != 0) {
+        vsync_callback();
     }
 }
 
@@ -69,9 +69,9 @@ void *vsync_set_callback(cb)
     void (*old)();
 
     vsync_cb_init();
-    old = D_800DFF80;
+    old = vsync_callback;
     if (cb != old) {
-        D_800DFF80 = cb;
+        vsync_callback = cb;
     }
     return (void *)old;
 }

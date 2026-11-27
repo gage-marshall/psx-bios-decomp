@@ -49,7 +49,7 @@ it to a fresh agent with minimal context; record what it finds here.
 - **Cause:** those words are one aggregate (array or struct) **defined in the same file**: an
   initialised definition (`.data`) or a `static` one in `.bss`. Extern declarations, separate
   scalars and non-static `.bss` (common) definitions each get their own `lui`.
-  Check where the ROM keeps the object before picking: libsnd's D_800DEE00/DEE08/DEE18 and the
+  Check where the ROM keeps the object before picking: libsnd's snd_reverb_param/DEE08/DEE18 and the
   CD player's D_8007A148 matched as initialised definitions, but they live in the ROM's .bss;
   as `static` uninitialised definitions they match just the same and link at their addresses
   (2026-11-27, during the splice integration).
@@ -247,7 +247,7 @@ it to a fresh agent with minimal context; record what it finds here.
   ours loads it later, after other loads.
 - **Cause:** the global is `volatile` (an interrupt-mask word changed from interrupt context);
   the scheduler keeps volatile loads in source order. Found: libetc intr_reset_callback (card nm-5a190);
-  libcd VSync (the VSync counter D_80079DDC: a plain load was hoisted above a volatile
+  libcd VSync (the VSync counter vsync_count: a plain load was hoisted above a volatile
   one, which changed the delay-slot filler; card nm-59cb0).
 
 ### Entry masks before a parameter copy: `unsigned short` K&R parameters
@@ -384,8 +384,8 @@ it to a fresh agent with minimal context; record what it finds here.
 - `tools/staticsweep.py --volatile` tried `volatile` on every scalar global declared in the
   unintegrated shell files. No function newly matched; four declarations only shrank diffs in
   still-non-matching functions (D_80079E64, the display-buffer index used by 10 files; D_80079E5C;
-  D_80066CA8; D_800DEE64) and were rejected. Real cases make a function match outright and are
-  values an interrupt changes (D_800DFF4C, D_80079DDC, the GPU queue indices).
+  D_80066CA8; spu_trans_addr) and were rejected. Real cases make a function match outright and are
+  values an interrupt changes (intr_enabled_mask, vsync_count, the GPU queue indices).
 
 ### Global re-read at every use (function too short): `volatile`
 - A queue index shared with the DMA/interrupt side is reloaded in every expression in the
@@ -529,8 +529,8 @@ it to a fresh agent with minimal context; record what it finds here.
 - When as1 fills a branch's delay slot with a copy of the target's first instruction, that
   statement sits after the branch in the source: `if (b != 0x63) return b; d = 0; ...` (not
   `d = 0;` before the `if`). Found: libsnd SpuVmAlloc.
-- `static` on a global lets uopt hoist it out of a loop of narrow stores (D_800DEAA0); the same
-  on a global the ROM reloads around calls (D_800DEE18) is wrong: check each against the ROM.
+- `static` on a global lets uopt hoist it out of a loop of narrow stores (snd_voice_count); the same
+  on a global the ROM reloads around calls (snd_vm_cur) is wrong: check each against the ROM.
 
 ### A "local copy of a global" that costs temps: update the global directly
 - When ours spends an extra register/moves or a frame slot on a local copy, the original
@@ -664,7 +664,7 @@ it to a fresh agent with minimal context; record what it finds here.
   through `char *` and ours reloads them each pass, the struct is `static` in its file (uopt
   proves no alias). Named locals only approximate it. Once it is static, locals that forced a
   load order stop working: use statement order and compiled-out uses instead (libsnd
-  `static SVMCUR D_800DEE18 = { 0 };` matched snd_vm_collect_tones and snd_vm_set_voice_regs).
+  `static SVMCUR snd_vm_cur = { 0 };` matched snd_vm_collect_tones and snd_vm_set_voice_regs).
 - Mirrored compares set temp numbering: `min <= note && note <= max` matched where
   `note >= min && max >= note` didn't. Compute order of two temps (`tone` before `vag`) too.
 
@@ -714,7 +714,7 @@ it to a fresh agent with minimal context; record what it finds here.
   epilogue (_sync: size gap of 8 closed).
 - A file-static, uninitialised struct of word pairs makes as1 share a `lui` within each pair and
   reload it between pairs; an initialised aggregate shares one across everything; an extern
-  array or global .bss struct shares none (_clr's D_800DE9D8).
+  array or global .bss struct shares none (_clr's gpu_clear_pkt).
 - A constant used twice from a register (`lui; ori; and x,y,$2`) needs a local holding it
   (`m = 0xFFFFFF;` per branch); the literal is expanded through `$at` instead.
 - `volatile` on a queue entry's fields (not just the index) keeps as1 from hoisting the index
@@ -800,12 +800,12 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   (owner decision, 2026-11-27).
   The remaining 25 are an `$a3`/`$t0` swap. Files: build/cards/work-two-loads/m2.c.
 - **Element pointer through a `$v0` temp instead of straight into `$s0`** (text_3e050
-  spu_mem_dump, `b = D_800DEE84 + i` in a do/while): uopt makes the address an available
+  spu_mem_dump, `b = spu_malloc_tbl + i` in a do/while): uopt makes the address an available
   expression in a temp. Only `i++` between the assignment and the test removes it (but moves
   the increment to the wrong block). `extern` on the table: no change; `BLK *volatile`: 9 -> 6
   differing but breaks another function. ~30 loop/expression forms tried (card nm-56de4).
 - **CSE'd value allocated to `$v0`/an argument register where ours picks a `$t`:** function-
-  table pointer D_8007928C (libgpu ClearImage family), GP0/count registers, colour pointers.
+  table pointer gpu_funcs (libgpu ClearImage family), GP0/count registers, colour pointers.
   Instruction order, frame and branches otherwise identical. Candidate for a pattern card.
 - **In-place `$at` multiply on a local without the post-shift mask** (cd_toc_gettn): requires a
   register-resident variable; parameters reproduce the macro but get stored (card 5).

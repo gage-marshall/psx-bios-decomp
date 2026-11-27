@@ -9,21 +9,21 @@ typedef struct {
     s16 x, y, w, h;
 } RECT;
 
-typedef struct {
-    RECT disp;      /* 0x00 */
-    s16 ox, oy;     /* 0x08 */
-    RECT screen;    /* 0x0C */
-    u16 tpage;      /* 0x14 */
-    u8 isinter;     /* 0x16 */
-    u8 isrgb24;     /* 0x17 */
-} DISPENV;
-
-typedef struct {
+typedef struct {        /* drawing environment (the fields the dump prints) */
     RECT clip;      /* 0x00 */
-    RECT tw;        /* 0x08 */
-    u8 dtd;         /* 0x10 */
-    u8 dfe;         /* 0x11 */
+    s16 ofs[2];     /* 0x08 */
+    RECT tw;        /* 0x0C */
+    u16 tpage;      /* 0x14 */
+    u8 dtd;         /* 0x16 */
+    u8 dfe;         /* 0x17 */
 } DRAWENV;
+
+typedef struct {        /* display environment */
+    RECT disp;      /* 0x00 */
+    RECT screen;    /* 0x08 */
+    u8 isinter;     /* 0x10 */
+    u8 isrgb24;     /* 0x11 */
+} DISPENV;
 
 /* generic GPU primitive header: tag word (len in the top byte), colour, GP0 code */
 typedef struct {
@@ -33,10 +33,10 @@ typedef struct {
 } PRIM;
 
 extern int GetGraphType(void);
-extern void (*D_80079338)();    /* library printf hook */
-extern char D_8007939C[], D_800793B4[], D_800793CC[], D_800793DC[], D_800793F4[], D_80079404[];
-extern char D_8007941C[], D_80079428[], D_80079434[], D_80079450[], D_8007946C[], D_80079488[];
-extern char D_800794A4[], D_800794B0[];
+extern void (*gpu_printf)();    /* library printf hook */
+extern char gpu_fmt_tpage_a[], gpu_fmt_tpage_b[], gpu_fmt_clut[], gpu_fmt_clip[], gpu_fmt_ofs[], gpu_fmt_tw[];
+extern char gpu_fmt_dtd[], gpu_fmt_dfe[], gpu_fmt_env_tpage_a[], gpu_fmt_env_tpage_b[], gpu_fmt_disp[], gpu_fmt_screen[];
+extern char gpu_fmt_isinter[], gpu_fmt_isrgb24[];
 
 #define getaddr(p)      ((*(u32 *)(p) << 8) >> 8)
 #define setaddr(p, a)   (*(u32 *)(p) = ((((a) ^ *(u32 *)(p)) << 8) >> 8) ^ *(u32 *)(p))
@@ -62,14 +62,14 @@ int GetClut(int x, int y)
 void DumpTPage(u16 t)
 {
     if (GetGraphType() != 0)
-        D_80079338(D_8007939C, (t >> 9) & 3, (t >> 7) & 3, (t << 6) & 0x7C0, (t << 3) & 0x300);
+        gpu_printf(gpu_fmt_tpage_a, (t >> 9) & 3, (t >> 7) & 3, (t << 6) & 0x7C0, (t << 3) & 0x300);
     else
-        D_80079338(D_800793B4, (t >> 7) & 3, (t >> 5) & 3, (t << 6) & 0x7C0, (t << 4) & 0x100);
+        gpu_printf(gpu_fmt_tpage_b, (t >> 7) & 3, (t >> 5) & 3, (t << 6) & 0x7C0, (t << 4) & 0x100);
 }
 
 void DumpClut(u16 c)
 {
-    D_80079338(D_800793CC, (c & 0x3F) << 4, c >> 6);
+    gpu_printf(gpu_fmt_clut, (c & 0x3F) << 4, c >> 6);
 }
 
 u32 nextPrim(u32 *p)
@@ -236,28 +236,28 @@ int MargePrim(u32 *a, u32 *b)
     return 0;
 }
 
-void DumpDispEnv(DISPENV *e)
+void DumpDrawEnv(DRAWENV *e)
 {
     u16 t;
 
-    D_80079338(D_800793DC, e->disp.x, e->disp.y, e->disp.w, e->disp.h);
-    D_80079338(D_800793F4, e->ox, e->oy);
-    D_80079338(D_80079404, e->screen.x, e->screen.y, e->screen.w, e->screen.h);
-    D_80079338(D_8007941C, e->isinter);
-    D_80079338(D_80079428, e->isrgb24);
+    gpu_printf(gpu_fmt_clip, e->clip.x, e->clip.y, e->clip.w, e->clip.h);
+    gpu_printf(gpu_fmt_ofs, e->ofs[0], e->ofs[1]);
+    gpu_printf(gpu_fmt_tw, e->tw.x, e->tw.y, e->tw.w, e->tw.h);
+    gpu_printf(gpu_fmt_dtd, e->dtd);
+    gpu_printf(gpu_fmt_dfe, e->dfe);
     if (GetGraphType() != 0) {
         t = e->tpage;
-        D_80079338(D_80079434, (t >> 9) & 3, (t >> 7) & 3, (t << 6) & 0x7C0, (t << 3) & 0x300);
+        gpu_printf(gpu_fmt_env_tpage_a, (t >> 9) & 3, (t >> 7) & 3, (t << 6) & 0x7C0, (t << 3) & 0x300);
     } else {
         t = e->tpage;
-        D_80079338(D_80079450, (t >> 7) & 3, (t >> 5) & 3, (t << 6) & 0x7C0, (t << 4) & 0x100);
+        gpu_printf(gpu_fmt_env_tpage_b, (t >> 7) & 3, (t >> 5) & 3, (t << 6) & 0x7C0, (t << 4) & 0x100);
     }
 }
 
-void DumpDrawEnv(DRAWENV *e)
+void DumpDispEnv(DISPENV *e)
 {
-    D_80079338(D_8007946C, e->clip.x, e->clip.y, e->clip.w, e->clip.h);
-    D_80079338(D_80079488, e->tw.x, e->tw.y, e->tw.w, e->tw.h);
-    D_80079338(D_800794A4, e->dtd);
-    D_80079338(D_800794B0, e->dfe);
+    gpu_printf(gpu_fmt_disp, e->disp.x, e->disp.y, e->disp.w, e->disp.h);
+    gpu_printf(gpu_fmt_screen, e->screen.x, e->screen.y, e->screen.w, e->screen.h);
+    gpu_printf(gpu_fmt_isinter, e->isinter);
+    gpu_printf(gpu_fmt_isrgb24, e->isrgb24);
 }

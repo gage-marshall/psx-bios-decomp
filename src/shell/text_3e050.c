@@ -5,7 +5,7 @@
  */
 #include "common.h"
 
-extern int D_80079F64, D_80079F68, D_80079F6C;
+extern int spu_transfer_event, spu_transfer_idle, spu_reverb_reserve;
 extern int func_8005AA40();
 
 int SpuIsTransferCompleted(wait)
@@ -13,20 +13,20 @@ int SpuIsTransferCompleted(wait)
 {
     int r;
 
-    if (D_80079F68 == 1)
+    if (spu_transfer_idle == 1)
         return 1;
-    r = func_8005AA40(D_80079F64);
+    r = func_8005AA40(spu_transfer_event);
     if (wait == 1) {
         if (r == 0) {
             do {
-                r = func_8005AA40(D_80079F64);
+                r = func_8005AA40(spu_transfer_event);
             } while (r == 0);
         }
-        D_80079F68 = 1;
+        spu_transfer_idle = 1;
         return r;
     }
     if (r == 1)
-        D_80079F68 = 1;
+        spu_transfer_idle = 1;
     return r;
 }
 
@@ -34,15 +34,15 @@ void spu_set_transfer_pending(mode)
     int mode;
 {
     if (mode == 1) {
-        D_80079F68 = 0;
+        spu_transfer_idle = 0;
         return;
     }
-    D_80079F68 = 1;
+    spu_transfer_idle = 1;
 }
 
 int spu_transfer_pending()
 {
-    if (D_80079F68 == 0)
+    if (spu_transfer_idle == 0)
         return 1;
     return 0;
 }
@@ -58,12 +58,12 @@ typedef struct {
 #define BLK_DEAD 0x2FFFFFFF
 
 /* this file's .data (ROM 0x61C30) */
-static unsigned short *D_80079C30 = (unsigned short *)0x1F801C00;   /* SPU registers */
-static int D_80079C34 = 0, D_80079C38 = 0;
-static char D_80079C3C[] = "[%d] %08x / %08x\n";
+static unsigned short *spu_malloc_regs = (unsigned short *)0x1F801C00;   /* SPU registers */
+static int spu_malloc_max = 0, spu_malloc_next = 0;
+static char spu_malloc_dump_fmt[] = "[%d] %08x / %08x\n";
 
-static int D_800DEE80;
-static BLK *D_800DEE84;
+static int spu_malloc_shift;
+static BLK *spu_malloc_tbl;
 
 /* NON_MATCHING: 79/133 (was 125). Unrotated skip loop (while(1){b=p->addr; if (b != DEAD) break; p++;}), `break` out of the swap loop with i = i + 1, swap through a temp t = cur->addr, mirrored size compare. Remaining: in the merge loop the ROM indexes p with the copy j ($7) and sets i from the shared i+1 temp ($8); ours does the opposite; constant-first bne on BLK_DEAD; 0x40000000 const in $16 */
 void spu_mem_compact()
@@ -73,8 +73,8 @@ void spu_mem_compact()
     unsigned long a, b, size, t;
 
     i = 0;
-    n = D_80079C34;
-    tbl = D_800DEE84;
+    n = spu_malloc_max;
+    tbl = spu_malloc_tbl;
     if (n > 0) {
         cur = tbl;
         do {
@@ -136,10 +136,10 @@ void spu_mem_compact()
             if (a & BLK_END)
                 break;
             if (a == BLK_DEAD) {
-                p = tbl + D_80079C38;
+                p = tbl + spu_malloc_next;
                 cur->addr = p->addr;
                 cur->size = p->size;
-                D_80079C38 = i;
+                spu_malloc_next = i;
                 break;
             }
             i++;
@@ -155,21 +155,21 @@ int SpuInitMalloc(n, tbl)
     int shift;
 
     if (n > 0) {
-        D_800DEE84 = tbl;
-        D_80079C38 = 0;
+        spu_malloc_tbl = tbl;
+        spu_malloc_next = 0;
         tbl->addr = 0x40001000;
-        D_80079C34 = n;
-        shift = ((D_80079C30[0x1AC / 2] & 0xE) >> 1) + 1;
+        spu_malloc_max = n;
+        shift = ((spu_malloc_regs[0x1AC / 2] & 0xE) >> 1) + 1;
         tbl->size = (0x10000 << shift) - 0x1000;
-        D_800DEE80 = shift;
+        spu_malloc_shift = shift;
         return n;
     }
     return 0;
 }
 
-extern int D_80079F6C;
-extern int D_8013E44C;
-extern int D_80079950[];
+extern int spu_reverb_reserve;
+extern int spu_reverb_type;
+extern int spu_reverb_preset_sizes[];
 extern int spu_mem_carve();
 extern void func_8005A950();
 
@@ -185,25 +185,25 @@ int SpuMalloc(size)
 
     i = 0;
     idx = -1;
-    round = 1 << D_800DEE80;
-    if (D_80079F6C == 0)
+    round = 1 << spu_malloc_shift;
+    if (spu_reverb_reserve == 0)
         reserve = 0;
     else
-        reserve = (0x10000 - D_80079950[D_8013E44C]) << D_800DEE80;
+        reserve = (0x10000 - spu_reverb_preset_sizes[spu_reverb_type]) << spu_malloc_shift;
     round = round - 1;
     if (size & ~round)
         up = round;
     else
         up = 0;
     size = size + up;
-    size = (long)size >> D_800DEE80;
-    size = size << D_800DEE80;
-    if (D_800DEE84->addr & BLK_END) {
+    size = (long)size >> spu_malloc_shift;
+    size = size << spu_malloc_shift;
+    if (spu_malloc_tbl->addr & BLK_END) {
         idx = 0;
     } else {
         spu_mem_compact();
-        if (D_80079C34 > 0) {
-            b = D_800DEE84;
+        if (spu_malloc_max > 0) {
+            b = spu_malloc_tbl;
             do {
                 if (!(b->addr & BLK_END)) {
                     if ((b->addr & BLK_FREE) && b->size >= size) {
@@ -216,22 +216,22 @@ int SpuMalloc(size)
                 }
                 i++;
                 b++;
-            } while (i < D_80079C34);
+            } while (i < spu_malloc_max);
         }
     }
     if (idx == -1)
         return -1;
-    b = D_800DEE84 + idx;
+    b = spu_malloc_tbl + idx;
     a = b->addr;
     if (a & BLK_END) {
-        if (idx < D_80079C34) {
+        if (idx < spu_malloc_max) {
             if (b->size - reserve >= size) {
-                nb = D_800DEE84 + (idx + 1);
+                nb = spu_malloc_tbl + (idx + 1);
                 nb->addr = ((a & BLK_MASK) + size) | BLK_END;
                 nb->size = b->size - size;
                 b->size = size;
                 b->addr = b->addr & BLK_MASK;
-                D_80079C38 = idx + 1;
+                spu_malloc_next = idx + 1;
                 return b->addr;
             }
             return -1;
@@ -239,21 +239,21 @@ int SpuMalloc(size)
         return -1;
     }
     avail = b->size;
-    if (size < avail && D_80079C38 < D_80079C34) {
-        nb = D_800DEE84 + D_80079C38;
+    if (size < avail && spu_malloc_next < spu_malloc_max) {
+        nb = spu_malloc_tbl + spu_malloc_next;
         rest = nb->size;
         nb[1].addr = nb->addr;
         nb->addr = (a + size) | BLK_FREE;
         nb->size = avail - size;
         nb[1].size = rest;
-        D_80079C38++;
+        spu_malloc_next++;
     }
     b->addr = b->addr & BLK_MASK;
     b->size = size;
     return b->addr;
 }
 
-/* NON_MATCHING: 197/211 by the aligned metric (was 191) but now the ROM's size 0x34c: the `n - 2 < idx` compare is written `D_80079C38 > D_80079C34 - 2` (gives the ROM's addiu -2 / slt order) and the tail is `nb++; nb->addr..; nb->size..` (ROM's trailing addiu nb,8). Remaining: ent in $v0 (ours $v1), a copied into $v1 (ours no copy), nb in $a3 (ours $t1 plus a `move` copy), frame 0x30 vs 0x28, the ROM's dead `addiu nb, 8` in the gap>0 arm. Earlier notes: Rebuilt against the ROM: volatile `left` (the ROM stores it to 0($sp) and reloads at each use), D_80079C38 used directly (promoted into $t1), the common code duplicated per END/not-END arm. Remaining: register numbers (ROM: ent $v0, a copied $v1, nb $a3, reserve $t3), the ROM's dead `addiu nb, 8` after stores (nb++ in the source?), frame 0x28 vs 0x30 */
+/* NON_MATCHING: 197/211 by the aligned metric (was 191) but now the ROM's size 0x34c: the `n - 2 < idx` compare is written `spu_malloc_next > spu_malloc_max - 2` (gives the ROM's addiu -2 / slt order) and the tail is `nb++; nb->addr..; nb->size..` (ROM's trailing addiu nb,8). Remaining: ent in $v0 (ours $v1), a copied into $v1 (ours no copy), nb in $a3 (ours $t1 plus a `move` copy), frame 0x30 vs 0x28, the ROM's dead `addiu nb, 8` in the gap>0 arm. Earlier notes: Rebuilt against the ROM: volatile `left` (the ROM stores it to 0($sp) and reloads at each use), spu_malloc_next used directly (promoted into $t1), the common code duplicated per END/not-END arm. Remaining: register numbers (ROM: ent $v0, a copied $v1, nb $a3, reserve $t3), the ROM's dead `addiu nb, 8` after stores (nb++ in the source?), frame 0x28 vs 0x30 */
 int spu_mem_carve(idx, start, size)
     int idx;
     unsigned long start;
@@ -264,13 +264,13 @@ int spu_mem_carve(idx, start, size)
     long sz, gap, usable, reserve;
     volatile long left;
 
-    ent = D_800DEE84 + idx;
+    ent = spu_malloc_tbl + idx;
     a = ent->addr;
     sz = ent->size;
-    if (D_80079F6C == 0)
+    if (spu_reverb_reserve == 0)
         reserve = 0;
     else
-        reserve = (0x10000 - D_80079950[D_8013E44C]) << D_800DEE80;
+        reserve = (0x10000 - spu_reverb_preset_sizes[spu_reverb_type]) << spu_malloc_shift;
     if (a & BLK_END) {
         base = a & BLK_MASK;
         gap = start - base;
@@ -286,37 +286,37 @@ int spu_mem_carve(idx, start, size)
         return -1;
     if (a & BLK_END) {
         if (gap > 0) {
-            if (D_80079C38 > D_80079C34 - 2)
+            if (spu_malloc_next > spu_malloc_max - 2)
                 return -1;
-            nb = D_800DEE84 + D_80079C38;
+            nb = spu_malloc_tbl + spu_malloc_next;
             nb->addr = nb->addr & BLK_MASK;
             nb->addr = nb->addr | BLK_FREE;
             nb->size = gap;
-            D_80079C38++;
-            nb = D_800DEE84 + D_80079C38;
+            spu_malloc_next++;
+            nb = spu_malloc_tbl + spu_malloc_next;
             nb->addr = start;
             nb->size = size;
         } else {
-            if (D_80079C38 >= D_80079C34)
+            if (spu_malloc_next >= spu_malloc_max)
                 return -1;
-            nb = D_800DEE84 + D_80079C38;
+            nb = spu_malloc_tbl + spu_malloc_next;
             nb->addr = nb->addr & BLK_MASK;
             nb->size = size;
         }
         nb++;
         nb->addr = (base + gap + size) | BLK_END;
-        D_80079C38++;
+        spu_malloc_next++;
         nb->size = left - size;
         return start;
     }
     if (gap > 0) {
         if (usable == size) {
-            if (D_80079C38 > D_80079C34 - 2)
+            if (spu_malloc_next > spu_malloc_max - 2)
                 return -1;
-        } else if (D_80079C38 >= D_80079C34) {
+        } else if (spu_malloc_next >= spu_malloc_max) {
             return -1;
         }
-        nb = D_800DEE84 + D_80079C38;
+        nb = spu_malloc_tbl + spu_malloc_next;
         ent->size = gap;
         t = nb->addr;
         sz = nb->size;
@@ -324,30 +324,30 @@ int spu_mem_carve(idx, start, size)
         nb->size = size;
         nb[1].addr = t;
         nb[1].size = sz;
-        D_80079C38++;
+        spu_malloc_next++;
         if (usable >= size) {
             nb[2].addr = nb[1].addr;
             nb[2].size = nb[1].size;
             nb[1].addr = (base + gap + size) | BLK_FREE;
             nb[1].size = usable - size;
-            D_80079C38++;
+            spu_malloc_next++;
         }
         return start;
     }
     if (size < usable) {
-        if (D_80079C38 >= D_80079C34)
+        if (spu_malloc_next >= spu_malloc_max)
             return -1;
     }
     ent->addr = a & BLK_MASK;
     ent->size = size;
     if (size < usable) {
-        nb = D_800DEE84 + D_80079C38;
+        nb = spu_malloc_tbl + spu_malloc_next;
         nb[1].addr = nb->addr;
         sz = nb->size;
         nb->addr = (base + size) | BLK_FREE;
         nb->size = usable - size;
         nb[1].size = sz;
-        D_80079C38++;
+        spu_malloc_next++;
     }
     return start;
 }
@@ -366,56 +366,56 @@ int SpuMallocWithStartAddr(a0, a1)
     long reserve;
     BLK *b;
 
-    mask = 1 << D_800DEE80;
-    if (D_80079F6C == 0)
+    mask = 1 << spu_malloc_shift;
+    if (spu_reverb_reserve == 0)
         reserve = 0;
     else
-        reserve = (0x10000 - D_80079950[D_8013E44C]) << D_800DEE80;
+        reserve = (0x10000 - spu_reverb_preset_sizes[spu_reverb_type]) << spu_malloc_shift;
     mask = mask - 1;
     if (a1 & ~mask)
         rb = mask;
     else
         rb = 0;
     a1 = a1 + rb;
-    a1 = a1 >> D_800DEE80;
-    a1 = a1 << D_800DEE80;
+    a1 = a1 >> spu_malloc_shift;
+    a1 = a1 << spu_malloc_shift;
     if (a0 & ~mask)
         rb = mask;
     else
         rb = 0;
     a0 = a0 + rb;
-    a0 = a0 >> D_800DEE80;
-    a0 = a0 << D_800DEE80;
+    a0 = a0 >> spu_malloc_shift;
+    a0 = a0 << spu_malloc_shift;
     if (a0 < 0x1000)
         return -1;
     end = a0 + a1;
-    if ((0x10000 << D_800DEE80) - reserve < end)
+    if ((0x10000 << spu_malloc_shift) - reserve < end)
         return -1;
-    if (D_800DEE84->addr & BLK_END) {
-        avail = ((D_800DEE84->size - a0) - a1) + 0x1000;
+    if (spu_malloc_tbl->addr & BLK_END) {
+        avail = ((spu_malloc_tbl->size - a0) - a1) + 0x1000;
         if (a0 > 0x1000) {
-            if (D_80079C38 > D_80079C34 - 2)
+            if (spu_malloc_next > spu_malloc_max - 2)
                 return -1;
-            D_800DEE84[1].addr = a0;
-            D_800DEE84[1].size = a1;
-            D_800DEE84[2].addr = end | BLK_END;
-            D_800DEE84[0].addr = 0x80001000;
-            D_800DEE84[0].size = a0 - 0x1000;
-            D_800DEE84[2].size = avail;
-            D_80079C38 = 2;
+            spu_malloc_tbl[1].addr = a0;
+            spu_malloc_tbl[1].size = a1;
+            spu_malloc_tbl[2].addr = end | BLK_END;
+            spu_malloc_tbl[0].addr = 0x80001000;
+            spu_malloc_tbl[0].size = a0 - 0x1000;
+            spu_malloc_tbl[2].size = avail;
+            spu_malloc_next = 2;
             return a0;
         }
-        if (D_80079C38 >= D_80079C34)
+        if (spu_malloc_next >= spu_malloc_max)
             return -1;
-        D_800DEE84[0].addr = a0;
-        D_800DEE84[0].size = a1;
-        D_800DEE84[1].addr = end | BLK_END;
-        D_800DEE84[1].size = avail;
-        D_80079C38 = 1;
+        spu_malloc_tbl[0].addr = a0;
+        spu_malloc_tbl[0].size = a1;
+        spu_malloc_tbl[1].addr = end | BLK_END;
+        spu_malloc_tbl[1].size = avail;
+        spu_malloc_next = 1;
         return a0;
     }
     spu_mem_compact();
-    b = D_800DEE84;
+    b = spu_malloc_tbl;
     i = 0;
     for (;;) {
         addr = b->addr;
@@ -467,13 +467,13 @@ int spu_mem_range_used(addr)
 
     p = addr;
     for (i = 0;; i++) {
-        a = D_800DEE84[i].addr;
+        a = spu_malloc_tbl[i].addr;
         if (!(a & BLK_FREE)) {
             if (a & BLK_END)
                 break;
             if ((a & BLK_MASK) >= p)
                 return 1;
-            if (p < (a & BLK_MASK) + D_800DEE84[i].size)
+            if (p < (a & BLK_MASK) + spu_malloc_tbl[i].size)
                 return 1;
         }
     }
@@ -490,9 +490,9 @@ void SpuFree(p)
 
     addr = p;
     i = 0;
-    n = D_80079C34;
+    n = spu_malloc_max;
     if (n > 0) {
-        b = D_800DEE84;
+        b = spu_malloc_tbl;
         do {
             a = b->addr;
             if (a & BLK_END)
@@ -516,15 +516,15 @@ void spu_mem_dump()
 
     spu_mem_compact();
     i = 0;
-    if (D_80079C34 >= 0) {
-        b = D_800DEE84;
+    if (spu_malloc_max >= 0) {
+        b = spu_malloc_tbl;
         do {
-            func_8005A950(D_80079C3C, i, b->addr, b->size);
-            b = D_800DEE84 + i;
+            func_8005A950(spu_malloc_dump_fmt, i, b->addr, b->size);
+            b = spu_malloc_tbl + i;
             if (b->addr & BLK_END)
                 return;
             i++;
             b++;
-        } while (D_80079C34 >= i);
+        } while (spu_malloc_max >= i);
     }
 }

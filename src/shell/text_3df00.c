@@ -2,7 +2,7 @@
 #include "common.h"
 
 extern void spu_write_block();
-extern int D_80079F68;
+extern int spu_transfer_idle;
 
 int SpuWrite(a, size)
     int a;
@@ -11,6 +11,6 @@ int SpuWrite(a, size)
     if (size > 0x7F000)
         size = 0x7F000;
     spu_write_block(a, size);
-    D_80079F68 = 0;
+    spu_transfer_idle = 0;
     return size;
 }

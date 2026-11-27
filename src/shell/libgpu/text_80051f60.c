@@ -9,18 +9,18 @@
 #define getlen(p)   (*(u32 *)(p) >> 24)
 #define nextprim(p) ((u32 *)(getaddr(p) | 0x80000000))
 
-extern void (*D_80079338)();            /* library printf hook */
-extern char *D_800794EC[];              /* primitive names, indexed by (code - 0x20) / 4 */
-extern unsigned char D_800795AC[];      /* primitive lengths, same index */
-extern char D_800795C4[];
-extern char D_800795C8[];
-extern char D_800795CC[];
-extern char D_800795DC[];
-extern char D_800795E4[];
-extern char D_800795F0[];
-extern char D_800795F4[];
-extern char D_80079600[];
-extern char D_80079608[];
+extern void (*gpu_printf)();            /* library printf hook */
+extern char *gpu_prim_names[];              /* primitive names, indexed by (code - 0x20) / 4 */
+extern unsigned char gpu_prim_lens[];      /* primitive lengths, same index */
+extern char gpu_prim_name_bf[];
+extern char gpu_prim_name_unknown[];
+extern char gpu_dumpotag_head_fmt[];
+extern char gpu_dumpotag_line_fmt[];
+extern char gpu_dumpotag_name1[];
+extern char gpu_dumpotag_prim_fmt[];
+extern char gpu_dumpotag_name2[];
+extern char gpu_dumpotag_prim_nl_fmt[];
+extern char gpu_badprim_fmt[];
 
 extern void DrawPrim();
 extern char *gpu_prim_name();
@@ -31,10 +31,10 @@ char *gpu_prim_name(code)
     u8 code;
 {
     if (code == 2)
-        return D_800795C4;
+        return gpu_prim_name_bf;
     if (code >= 0x20 && code < 0x80)
-        return D_800794EC[(code - 0x20) >> 2];
-    return D_800795C8;
+        return gpu_prim_names[(code - 0x20) >> 2];
+    return gpu_prim_name_unknown;
 }
 
 int gpu_prim_len(code)
@@ -43,7 +43,7 @@ int gpu_prim_len(code)
     if (code == 2)
         return 3;
     if (code >= 0x20 && code < 0x80)
-        return D_800795AC[(code - 0x20) >> 2];
+        return gpu_prim_lens[(code - 0x20) >> 2];
     return 0;
 }
 
@@ -65,20 +65,20 @@ void DumpOTag(ot)
     int n;
     int unused[1];
 
-    n = 1; D_80079338(D_800795CC, 0);
+    n = 1; gpu_printf(gpu_dumpotag_head_fmt, 0);
     while (getaddr(ot) != 0xFFFFFF) {
         if ((getlen(ot) & 0xFF) == 0) {
             if (getlen(nextprim(ot)) & 0xFF)
-                D_80079338(D_800795DC, n);
+                gpu_printf(gpu_dumpotag_line_fmt, n);
             n++;
         } else {
-            CheckPrim(D_800795E4, ot);
-            D_80079338(D_800795F0, gpu_prim_name(((u8 *)ot)[7]));
+            CheckPrim(gpu_dumpotag_name1, ot);
+            gpu_printf(gpu_dumpotag_prim_fmt, gpu_prim_name(((u8 *)ot)[7]));
         }
         ot = nextprim(ot);
     }
-    CheckPrim(D_800795F4, ot);
-    D_80079338(D_80079600, gpu_prim_name(((u8 *)ot)[7]));
+    CheckPrim(gpu_dumpotag_name2, ot);
+    gpu_printf(gpu_dumpotag_prim_nl_fmt, gpu_prim_name(((u8 *)ot)[7]));
 }
 
 int CheckPrim(where, p)
@@ -89,7 +89,7 @@ int CheckPrim(where, p)
 
     len = gpu_prim_len(((u8 *)p)[7]);
     if (len != 0 && len != (getlen(p) & 0xFF)) {
-        D_80079338(D_80079608, where, p, gpu_prim_name(((u8 *)p)[7]), getlen(p) & 0xFF);
+        gpu_printf(gpu_badprim_fmt, where, p, gpu_prim_name(((u8 *)p)[7]), getlen(p) & 0xFF);
         return -1;
     }
     return 0;

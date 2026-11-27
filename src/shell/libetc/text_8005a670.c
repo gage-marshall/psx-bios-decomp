@@ -34,28 +34,28 @@ extern int dma_set_callback();
 
 
 
-static volatile unsigned *D_80079DE0 = (volatile unsigned *)0x1F8010F4;    /* DICR */
+static volatile unsigned *dma_dicr_reg = (volatile unsigned *)0x1F8010F4;    /* DICR */
 
-static void (*D_800DFF90[7])();         /* DMA channel callbacks */
-static void (*D_800DFFAC)();
+static void (*dma_callbacks[7])();         /* DMA channel callbacks */
+static void (*dma_error_callback)();
 
 void *dma_cb_init()
 {
     int i;
 
     if (InterruptCallback(3, dma_irq_handler) != (void *)dma_irq_handler) {
-        *D_80079DE0 = 0;
+        *dma_dicr_reg = 0;
         for (i = 0; i < 7; i++) {
-            D_800DFF90[i] = 0;
+            dma_callbacks[i] = 0;
         }
-        D_800DFFAC = dma_bus_error_cb;
+        dma_error_callback = dma_bus_error_cb;
     }
     return dma_set_callback;
 }
 
 void dma_bus_error_cb()
 {
-    func_8005A950("DMA Bus Error: code=%08x\n", *D_80079DE0);
+    func_8005A950("DMA Bus Error: code=%08x\n", *dma_dicr_reg);
 }
 
 /* DMA interrupt: dispatch pending channel flags to their callbacks */
@@ -66,22 +66,22 @@ void dma_irq_handler()
     unsigned bit;
     void (*cb)();
 
-    if (*D_80079DE0 & 0x7F000000) {
+    if (*dma_dicr_reg & 0x7F000000) {
         do {
             for (i = 0, bit = 0x01000000; i != 7; i++, bit *= 2) {
-                if (*D_80079DE0 & bit) {
-                    *D_80079DE0 &= bit | 0xFFFFFF;
-                    cb = D_800DFF90[i];
-                    *D_80079DE0;
+                if (*dma_dicr_reg & bit) {
+                    *dma_dicr_reg &= bit | 0xFFFFFF;
+                    cb = dma_callbacks[i];
+                    *dma_dicr_reg;
                     if (cb != 0) {
                         cb();
                     }
                 }
             }
-        } while (*D_80079DE0 & 0x7F000000);
+        } while (*dma_dicr_reg & 0x7F000000);
     }
-    if ((*D_80079DE0 & 0xFF000000) == 0x80000000 || (*D_80079DE0 & 0x8000)) {
-        func_8005A950("DMA bus error: code=%08x\n", *D_80079DE0);
+    if ((*dma_dicr_reg & 0xFF000000) == 0x80000000 || (*dma_dicr_reg & 0x8000)) {
+        func_8005A950("DMA bus error: code=%08x\n", *dma_dicr_reg);
     }
 }
 
@@ -92,14 +92,14 @@ int dma_set_callback(ch, cb)
 {
     int old;
 
-    old = (int)D_800DFF90[ch];
+    old = (int)dma_callbacks[ch];
     if (cb != old) {
-        D_800DFF90[ch] = 0;
+        dma_callbacks[ch] = 0;
         if (cb != 0) {
-            D_800DFF90[ch] = (void (*)())cb;
-            *D_80079DE0 |= (0x01010000 << ch) | 0x800000;
+            dma_callbacks[ch] = (void (*)())cb;
+            *dma_dicr_reg |= (0x01010000 << ch) | 0x800000;
         } else {
-            *D_80079DE0 &= ~((0x10000 << ch) | 0xFF000000);
+            *dma_dicr_reg &= ~((0x10000 << ch) | 0xFF000000);
         }
     }
     return old;

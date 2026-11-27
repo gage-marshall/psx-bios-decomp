@@ -1,9 +1,9 @@
 /*
  * shell/libetc: CD-ROM driver of Sony's libcd (cdrom.c/intr.c); VSync (vsync.c) follows
  * in its own object, text_80059cb0.c.
- * D_80079C50..C5C are the four CD controller registers (index/status, command/response,
- * parameter/irq-enable, request/irq-flag...), D_800DEE94 is the command in progress
- * (0xFFFF = idle), D_800DEE98 the command to resume after a nested one, D_800DEE9C the
+ * cd_reg0..C5C are the four CD controller registers (index/status, command/response,
+ * parameter/irq-enable, request/irq-flag...), cd_cmd is the command in progress
+ * (0xFFFF = idle), cd_cmd_resume the command to resume after a nested one, cd_ready_flag the
  * "ready" flag. The command senders (func_800574xx..func_800583xx) start a CD command and
  * the interrupt handlers cd_int3_handler / cd_int2_handler / cd_int5_handler / cd_int1_handler /
  * cd_int4_handler (dispatched from cd_irq_handler, the CD IRQ) finish it and post the event
@@ -56,60 +56,60 @@ extern void cd_int5_handler();
 
 /* The register pointers and the driver state are file-local (static) in the original: the
  * compiler then keeps them in registers across stores through other pointers. */
-static volatile unsigned char *D_80079C50 = (volatile unsigned char *)0x1F801800;  /* CD index */
-static volatile unsigned char *D_80079C54 = (volatile unsigned char *)0x1F801801;
-static volatile unsigned char *D_80079C58 = (volatile unsigned char *)0x1F801802;
-static volatile unsigned char *D_80079C5C = (volatile unsigned char *)0x1F801803;
-static int *D_80079C60 = (int *)0x1F801018;     /* CD delay */
-static int *D_80079C64 = (int *)0x1F801020;     /* common delay */
-static volatile unsigned char *D_80079C68 = (volatile unsigned char *)0x1F801800;
-static volatile unsigned char *D_80079C6C = (volatile unsigned char *)0x1F801801;
-static volatile unsigned char *D_80079C70 = (volatile unsigned char *)0x1F801802;
-static volatile unsigned char *D_80079C74 = (volatile unsigned char *)0x1F801803;
-static int *D_80079C78 = (int *)0x1F8010F0;     /* DMA control */
-static int *D_80079C7C = (int *)0x1F8010F4;     /* DMA interrupt */
-static struct DmaChan *D_80079C80 = (struct DmaChan *)0x1F8010B0;   /* DMA channel 3 (CD) */
-static struct IntrRegs *D_80079C84 = (struct IntrRegs *)0x1F801070;
-extern volatile int D_80079DDC;    /* VSync counter, incremented by the vblank interrupt */
-static int D_800DEE90;
-static int D_800DEE94;
-static int D_800DEE98;
-static int D_800DEE9C;
-static int D_800DEEA0;
-static unsigned char *D_800DEEA4;
-static unsigned char *D_800DEEA8;
-static unsigned char *D_800DEEAC;
-static unsigned char *D_800DEEB0;
-static int D_800DEEB4;
-static int D_800DEEB8;
-static int D_800DEEBC;
-static int D_800DEEC0;
-static int D_800DEEC4;
-static int D_800DEEC8;
-static int D_800DEECC;            /* unreferenced */
-static unsigned char *D_800DEED0;
-static unsigned char *D_800DEED4;
-static unsigned char *D_800DEED8;
-static unsigned char *D_800DEEDC;
-static unsigned char D_800DEEE0;
-static unsigned char D_800DEEE1;
-static unsigned char D_800DEEE2;
-static unsigned char D_800DEEE3;
-static unsigned char D_800DEEE4;
-static int D_800DEEE8;
-static int D_800DEEEC;
-static int D_800DEEF0;
-static int D_800DEEF4;            /* unreferenced */
-static unsigned char D_800DEEF8[8];
-static unsigned char D_800DEF00;
-static unsigned char *D_800DEF04;
+static volatile unsigned char *cd_reg0 = (volatile unsigned char *)0x1F801800;  /* CD index */
+static volatile unsigned char *cd_reg1 = (volatile unsigned char *)0x1F801801;
+static volatile unsigned char *cd_reg2 = (volatile unsigned char *)0x1F801802;
+static volatile unsigned char *cd_reg3 = (volatile unsigned char *)0x1F801803;
+static int *cd_delay_reg = (int *)0x1F801018;     /* CD delay */
+static int *cd_com_delay_reg = (int *)0x1F801020;     /* common delay */
+static volatile unsigned char *cd_reg0_b = (volatile unsigned char *)0x1F801800;
+static volatile unsigned char *cd_reg1_b = (volatile unsigned char *)0x1F801801;
+static volatile unsigned char *cd_reg2_b = (volatile unsigned char *)0x1F801802;
+static volatile unsigned char *cd_reg3_b = (volatile unsigned char *)0x1F801803;
+static int *cd_dpcr_reg = (int *)0x1F8010F0;     /* DMA control */
+static int *cd_dicr_reg = (int *)0x1F8010F4;     /* DMA interrupt */
+static struct DmaChan *cd_dma3_regs = (struct DmaChan *)0x1F8010B0;   /* DMA channel 3 (CD) */
+static struct IntrRegs *cd_intr_regs = (struct IntrRegs *)0x1F801070;
+extern volatile int vsync_count;    /* VSync counter, incremented by the vblank interrupt */
+static int cd_irq_stat;
+static int cd_cmd;
+static int cd_cmd_resume;
+static int cd_ready_flag;
+static int cd_sector_dma_busy;
+static unsigned char *cd_getstat_out;
+static unsigned char *cd_getparam_out;
+static unsigned char *cd_test_out;
+static unsigned char *cd_test_param;
+static int cd_read_sectors_left;
+static int cd_dma_pending;
+static int cd_read_dest;
+static int cd_read_last_dest;
+static int cd_read_mode;
+static int cd_read_sector_words;
+static int cd_unused_800deecc;            /* unreferenced */
+static unsigned char *cd_getlocl_out;
+static unsigned char *cd_toc_out;
+static unsigned char *cd_getid_out;
+static unsigned char *cd_getid_out2;
+static unsigned char cd_error_code0;
+static unsigned char cd_error_code1;
+static unsigned char cd_toc_first_track;
+static unsigned char cd_toc_last_track;
+static unsigned char cd_toc_cur_track;
+static int cd_init_result;
+static int cd_toc_busy;
+static int cd_unused_800deef0;
+static int cd_unused_800deef4;            /* unreferenced */
+static unsigned char cd_report_buf[8];
+static unsigned char cd_last_stat;
+static unsigned char *cd_getlocp_out;
 
 void cd_ack_irq_flags()
 {
     int i;
 
-    *D_80079C50 = 1;
-    *D_80079C5C = 0x1F;
+    *cd_reg0 = 1;
+    *cd_reg3 = 0x1F;
     for (i = 0; i < 4; i++) {
         *(int *)0 = i;
     }
@@ -117,14 +117,14 @@ void cd_ack_irq_flags()
 
 void cd_irq_enable_1f()
 {
-    *D_80079C50 = 1;
-    *D_80079C58 = 0x1F;
+    *cd_reg0 = 1;
+    *cd_reg2 = 0x1F;
 }
 
 void cd_irq_enable_18()
 {
-    *D_80079C50 = 1;
-    *D_80079C58 = 0x18;
+    *cd_reg0 = 1;
+    *cd_reg2 = 0x18;
 }
 
 /* NON_MATCHING: 2/29 (was 15): only the status spill slot differs (ROM sp+28, ours sp+24 at the same frame size 40); raw read into a local first and the compiled-out `if (status == 0) ;` rank raw/status above the register pointers, as in the ROM */
@@ -133,13 +133,13 @@ int cd_wait_response()
     int r, raw, status;
 
     do {
-        *D_80079C50 = 1;
-        raw = *D_80079C5C;
+        *cd_reg0 = 1;
+        raw = *cd_reg3;
         status = raw & 7;
         if (status == 0) ;
     } while (status == 0);
     cd_ack_irq_flags();
-    r = *D_80079C54;
+    r = *cd_reg1;
     if (status == 5) {
         return -1;
     }
@@ -152,13 +152,13 @@ int cd_wait_response2()
     int r, raw, status;
 
     do {
-        *D_80079C50 = 1;
-        raw = *D_80079C5C;
+        *cd_reg0 = 1;
+        raw = *cd_reg3;
         status = raw & 7;
         if (status == 0) ;
     } while (status == 0);
     cd_ack_irq_flags();
-    r = *D_80079C54;
+    r = *cd_reg1;
     if (status == 5) {
         return -1;
     }
@@ -170,8 +170,8 @@ int cd_cmd_readtoc()
     int r;
 
     cd_irq_enable_18();
-    *D_80079C50 = 0;
-    *D_80079C54 = 0x1E;
+    *cd_reg0 = 0;
+    *cd_reg1 = 0x1E;
     if (cd_wait_response() < 0) {
         cd_irq_enable_1f();
         return -1;
@@ -193,36 +193,36 @@ void CD_init()
 {
     int v;
 
-    D_800DEEE8 = 0;
-    D_800DEEEC = 0;
-    D_800DEEF0 = 0;
-    D_80079C84->mask = D_80079C84->mask & ~4;
-    D_80079C84->mask = D_80079C84->mask & ~8;
-    D_80079C84->stat = -5;
-    D_80079C84->stat = -9;
-    *D_80079C78 = 0x9099;
-    v = *D_80079C7C;
+    cd_init_result = 0;
+    cd_toc_busy = 0;
+    cd_unused_800deef0 = 0;
+    cd_intr_regs->mask = cd_intr_regs->mask & ~4;
+    cd_intr_regs->mask = cd_intr_regs->mask & ~8;
+    cd_intr_regs->stat = -5;
+    cd_intr_regs->stat = -9;
+    *cd_dpcr_reg = 0x9099;
+    v = *cd_dicr_reg;
     v = (v & 0xFFFFFF) | 0x88000000;
-    *D_80079C7C = v;
-    D_800DEE98 = 0xFFFF;
-    D_800DEE94 = 0xCCC;
-    D_800DEEA0 = 0;
-    D_800DEE9C = 0;
+    *cd_dicr_reg = v;
+    cd_cmd_resume = 0xFFFF;
+    cd_cmd = 0xCCC;
+    cd_sector_dma_busy = 0;
+    cd_ready_flag = 0;
     cd_ack_irq_flags_init();
     cd_enable_irqs_init();
-    D_80079C84->stat = -5;
-    D_80079C84->mask = D_80079C84->mask | 4;
-    D_80079C84->mask = D_80079C84->mask | 8;
+    cd_intr_regs->stat = -5;
+    cd_intr_regs->mask = cd_intr_regs->mask | 4;
+    cd_intr_regs->mask = cd_intr_regs->mask | 8;
     SYS_ExitCriticalSection();
-    D_800DEE94 = 0xFFFF;
+    cd_cmd = 0xFFFF;
 }
 
 void cd_get_error(a, b)
     unsigned char *a;
     unsigned char *b;
 {
-    *a = D_800DEEE0;
-    *b = D_800DEEE1;
+    *a = cd_error_code0;
+    *b = cd_error_code1;
 }
 
 /* CdlSetloc-style commands: 3 parameter bytes from `p` */
@@ -231,10 +231,10 @@ int cd_cmd_seekl(p)
 {
     int status;
 
-    switch (D_800DEE94) {
+    switch (cd_cmd) {
     case 0xE6:
     case 0xEB:
-        if (D_800DEE9C == 0) {
+        if (cd_ready_flag == 0) {
             return 0;
         }
         break;
@@ -243,20 +243,20 @@ int cd_cmd_seekl(p)
     default:
         return 0;
     }
-    status = *D_80079C68;
+    status = *cd_reg0_b;
     if ((status & 8) != 8) {
         return 0;
     }
-    if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB) {
-        D_800DEE98 = D_800DEE94;
+    if (cd_cmd == 0xE6 || cd_cmd == 0xEB) {
+        cd_cmd_resume = cd_cmd;
     }
-    cd_clear_param_fifo(D_800DEE94, p);
-    *D_80079C68 = 0;
-    *D_80079C70 = p[0];
-    *D_80079C70 = p[1];
-    *D_80079C70 = p[2];
-    *D_80079C6C = 2;
-    D_800DEE94 = 0xF2;
+    cd_clear_param_fifo(cd_cmd, p);
+    *cd_reg0_b = 0;
+    *cd_reg2_b = p[0];
+    *cd_reg2_b = p[1];
+    *cd_reg2_b = p[2];
+    *cd_reg1_b = 2;
+    cd_cmd = 0xF2;
     return 1;
 }
 
@@ -265,13 +265,13 @@ int cd_cmd_seekp(p)
 {
     int status;
 
-    switch (D_800DEE94) {
+    switch (cd_cmd) {
     case 3:
     case 4:
     case 5:
     case 0xE6:
     case 0xEB:
-        if (D_800DEE9C == 0) {
+        if (cd_ready_flag == 0) {
             return 0;
         }
         break;
@@ -280,30 +280,30 @@ int cd_cmd_seekp(p)
     default:
         return 0;
     }
-    status = *D_80079C68;
+    status = *cd_reg0_b;
     if ((status & 8) != 8) {
         return 0;
     }
-    if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB || D_800DEE94 == 3 || D_800DEE94 == 4 || D_800DEE94 == 5) {
-        D_800DEE98 = D_800DEE94;
+    if (cd_cmd == 0xE6 || cd_cmd == 0xEB || cd_cmd == 3 || cd_cmd == 4 || cd_cmd == 5) {
+        cd_cmd_resume = cd_cmd;
     }
-    cd_clear_param_fifo(D_800DEE94, p);
-    *D_80079C68 = 0;
-    *D_80079C70 = p[0];
-    *D_80079C70 = p[1];
-    *D_80079C70 = p[2];
-    *D_80079C6C = 2;
-    D_800DEE94 = 0xE2;
+    cd_clear_param_fifo(cd_cmd, p);
+    *cd_reg0_b = 0;
+    *cd_reg2_b = p[0];
+    *cd_reg2_b = p[1];
+    *cd_reg2_b = p[2];
+    *cd_reg1_b = 2;
+    cd_cmd = 0xE2;
     return 1;
 }
 
 int cd_cmd_getlocl(p)
     unsigned char *p;
 {
-    switch (D_800DEE94) {
+    switch (cd_cmd) {
     case 0xE6:
     case 0xEB:
-        if (D_800DEE9C == 0) {
+        if (cd_ready_flag == 0) {
             return 0;
         }
         break;
@@ -312,13 +312,13 @@ int cd_cmd_getlocl(p)
     default:
         return 0;
     }
-    if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB) {
-        D_800DEE98 = D_800DEE94;
+    if (cd_cmd == 0xE6 || cd_cmd == 0xEB) {
+        cd_cmd_resume = cd_cmd;
     }
-    D_800DEED0 = p;
-    *D_80079C68 = 0;
-    *D_80079C6C = 0x10;
-    D_800DEE94 = 0x10;
+    cd_getlocl_out = p;
+    *cd_reg0_b = 0;
+    *cd_reg1_b = 0x10;
+    cd_cmd = 0x10;
     return 1;
 }
 
@@ -327,43 +327,43 @@ int cd_cmd_getlocp(p)
 {
     int ret = 1;
 
-    if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB) {
-        D_800DEE98 = D_800DEE94;
+    if (cd_cmd == 0xE6 || cd_cmd == 0xEB) {
+        cd_cmd_resume = cd_cmd;
     }
-    D_800DEF04 = p;
+    cd_getlocp_out = p;
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
-    *D_80079C6C = 0x11;
-    D_800DEE94 = 0x11;
+    *cd_reg0_b = 0;
+    *cd_reg1_b = 0x11;
+    cd_cmd = 0x11;
     return ret;
 }
 
 int cd_cmd_getstat(p)
     unsigned char *p;
 {
-    if (D_800DEE94 != 0xFFFF && D_800DEE94 != 3) {
-        *p = D_800DEF00;
+    if (cd_cmd != 0xFFFF && cd_cmd != 3) {
+        *p = cd_last_stat;
         return 0;
     }
-    D_800DEEA4 = p;
+    cd_getstat_out = p;
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
-    *D_80079C6C = 1;
-    D_800DEE94 = 1;
+    *cd_reg0_b = 0;
+    *cd_reg1_b = 1;
+    cd_cmd = 1;
     return 1;
 }
 
 int cd_cmd_getparam(p)
     unsigned char *p;
 {
-    if (D_800DEE94 != 0xFFFF) {
+    if (cd_cmd != 0xFFFF) {
         return 0;
     }
-    D_800DEEA8 = p;
+    cd_getparam_out = p;
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
-    D_800DEE94 = 0xF;
-    *D_80079C6C = 0xF;
+    *cd_reg0_b = 0;
+    cd_cmd = 0xF;
+    *cd_reg1_b = 0xF;
     return 1;
 }
 
@@ -375,31 +375,31 @@ int CdRead(n, addr, mode)
     int status;
     int cnt;
 
-    if (D_800DEE94 != 0xFFFF || n == 0) {
+    if (cd_cmd != 0xFFFF || n == 0) {
         return 0;
     }
     cnt = n;
-    D_800DEEB4 = cnt;
-    D_800DEEBC = addr;
-    D_800DEEC4 = mode;
-    D_800DEE9C = 0;
-    D_800DEEB8 = cnt;
+    cd_read_sectors_left = cnt;
+    cd_read_dest = addr;
+    cd_read_mode = mode;
+    cd_ready_flag = 0;
+    cd_dma_pending = cnt;
     if (mode & 0x10) {
-        D_800DEEC8 = 0x246;
+        cd_read_sector_words = 0x246;
     } else if (mode & 0x20) {
-        D_800DEEC8 = 0x249;
+        cd_read_sector_words = 0x249;
     } else {
-        D_800DEEC8 = 0x200;
+        cd_read_sector_words = 0x200;
     }
-    status = *D_80079C68;
+    status = *cd_reg0_b;
     if ((status & 8) != 8) {
         return 0;
     }
     cd_clear_param_fifo(n);
-    *D_80079C68 = 0;
-    *D_80079C70 = mode & 0xFF;
-    D_800DEE94 = 0xFE;
-    *D_80079C6C = 0xE;
+    *cd_reg0_b = 0;
+    *cd_reg2_b = mode & 0xFF;
+    cd_cmd = 0xFE;
+    *cd_reg1_b = 0xE;
     return 1;
 }
 
@@ -408,52 +408,52 @@ int CdRead2(mode)
 {
     int status;
 
-    if (D_800DEE94 != 0xFFFF) {
+    if (cd_cmd != 0xFFFF) {
         return 0;
     }
-    D_800DEEC4 = mode;
-    D_800DEEA0 = 0;
-    D_800DEE9C = 0;
+    cd_read_mode = mode;
+    cd_sector_dma_busy = 0;
+    cd_ready_flag = 0;
     if (mode & 0x10) {
-        D_800DEEC8 = 0x246;
+        cd_read_sector_words = 0x246;
     } else if (mode & 0x20) {
-        D_800DEEC8 = 0x249;
+        cd_read_sector_words = 0x249;
     } else {
-        D_800DEEC8 = 0x200;
+        cd_read_sector_words = 0x200;
     }
-    status = *D_80079C68;
+    status = *cd_reg0_b;
     if ((status & 8) != 8) {
         return 0;
     }
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
-    *D_80079C70 = mode & 0xFF;
-    D_800DEE94 = 0xEE;
-    *D_80079C6C = 0xE;
+    *cd_reg0_b = 0;
+    *cd_reg2_b = mode & 0xFF;
+    cd_cmd = 0xEE;
+    *cd_reg1_b = 0xE;
     return 1;
 }
 
 int CdGetSector(a)
     int a;
 {
-    if (D_800DEE94 != 0xEB && D_800DEE94 != 0xE6 && D_800DEE98 != 0xEB && D_800DEE98 != 0xE6) {
+    if (cd_cmd != 0xEB && cd_cmd != 0xE6 && cd_cmd_resume != 0xEB && cd_cmd_resume != 0xE6) {
         return 0;
     }
-    if (D_800DEEA0 != 0) {
+    if (cd_sector_dma_busy != 0) {
         return 0;
     }
-    D_800DEEB8 = 1;
-    D_800DEEA0 = 1;
+    cd_dma_pending = 1;
+    cd_sector_dma_busy = 1;
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
-    *D_80079C68;
-    *D_80079C74 = 0;
-    *D_80079C74;
-    *D_80079C68 = 0;
-    *D_80079C74 = 0x80;
-    *D_80079C60 = 0x20943;
-    *D_80079C64 = 0x132C;
-    cdlib_dma_start(a, D_800DEEC8);
+    *cd_reg0_b = 0;
+    *cd_reg0_b;
+    *cd_reg3_b = 0;
+    *cd_reg3_b;
+    *cd_reg0_b = 0;
+    *cd_reg3_b = 0x80;
+    *cd_delay_reg = 0x20943;
+    *cd_com_delay_reg = 0x132C;
+    cdlib_dma_start(a, cd_read_sector_words);
     return 1;
 }
 
@@ -462,44 +462,44 @@ int cd_cmd_setmode(mode)
 {
     int status;
 
-    if (D_800DEE94 != 0xFFFF && D_800DEE94 != 3) {
+    if (cd_cmd != 0xFFFF && cd_cmd != 3) {
         return 0;
     }
-    D_800DEEC4 = mode;
-    status = *D_80079C68;
+    cd_read_mode = mode;
+    status = *cd_reg0_b;
     if ((status & 8) != 8) {
         return 0;
     }
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
-    *D_80079C70 = mode & 0xFF;
-    D_800DEE98 = D_800DEE94;
-    *D_80079C6C = 0xE;
-    D_800DEE94 = 0xE;
+    *cd_reg0_b = 0;
+    *cd_reg2_b = mode & 0xFF;
+    cd_cmd_resume = cd_cmd;
+    *cd_reg1_b = 0xE;
+    cd_cmd = 0xE;
     return 1;
 }
 
 int cd_cmd_standby()
 {
-    if (D_800DEE94 != 0xFFFF) {
+    if (cd_cmd != 0xFFFF) {
         return 0;
     }
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
-    D_800DEE94 = 7;
-    *D_80079C6C = 7;
+    *cd_reg0_b = 0;
+    cd_cmd = 7;
+    *cd_reg1_b = 7;
     return 1;
 }
 
 int cd_cmd_pause()
 {
-    switch (D_800DEE94) {
+    switch (cd_cmd) {
     case 3:
     case 4:
     case 5:
     case 0xE6:
     case 0xEB:
-        if (D_800DEE9C == 0) {
+        if (cd_ready_flag == 0) {
             return 0;
         }
         break;
@@ -508,13 +508,13 @@ int cd_cmd_pause()
     default:
         return 0;
     }
-    if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB || D_800DEE94 == 3 || D_800DEE94 == 4 || D_800DEE94 == 5) {
-        D_800DEE98 = D_800DEE94;
+    if (cd_cmd == 0xE6 || cd_cmd == 0xEB || cd_cmd == 3 || cd_cmd == 4 || cd_cmd == 5) {
+        cd_cmd_resume = cd_cmd;
     }
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
-    *D_80079C6C = 9;
-    D_800DEE94 = 9;
+    *cd_reg0_b = 0;
+    *cd_reg1_b = 9;
+    cd_cmd = 9;
     return 1;
 }
 
@@ -522,7 +522,7 @@ int cd_cmd_resume_read()
 {
     unsigned char cmd;
 
-    switch (D_800DEE98) {
+    switch (cd_cmd_resume) {
     case 0xE6:
         cmd = 6;
         break;
@@ -532,22 +532,22 @@ int cd_cmd_resume_read()
     default:
         return 0;
     }
-    D_800DEE94 = 0x50;
+    cd_cmd = 0x50;
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
-    *D_80079C6C = cmd;
+    *cd_reg0_b = 0;
+    *cd_reg1_b = cmd;
     return 1;
 }
 
 int cd_cmd_stop()
 {
-    switch (D_800DEE94) {
+    switch (cd_cmd) {
     case 3:
     case 4:
     case 5:
     case 0xE6:
     case 0xEB:
-        if (D_800DEE9C == 0) {
+        if (cd_ready_flag == 0) {
             return 0;
         }
         break;
@@ -556,23 +556,23 @@ int cd_cmd_stop()
     default:
         return 0;
     }
-    if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB || D_800DEE94 == 3 || D_800DEE94 == 4 || D_800DEE94 == 5) {
-        D_800DEE98 = D_800DEE94;
+    if (cd_cmd == 0xE6 || cd_cmd == 0xEB || cd_cmd == 3 || cd_cmd == 4 || cd_cmd == 5) {
+        cd_cmd_resume = cd_cmd;
     }
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
-    *D_80079C6C = 8;
-    D_800DEE94 = 8;
+    *cd_reg0_b = 0;
+    *cd_reg1_b = 8;
+    cd_cmd = 8;
     return 1;
 }
 
 int cd_cmd_mute()
 {
-    switch (D_800DEE94) {
+    switch (cd_cmd) {
     case 3:
     case 0xE6:
     case 0xEB:
-        if (D_800DEE9C == 0) {
+        if (cd_ready_flag == 0) {
             return 0;
         }
         break;
@@ -581,23 +581,23 @@ int cd_cmd_mute()
     default:
         return 0;
     }
-    if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB || D_800DEE94 == 3) {
-        D_800DEE98 = D_800DEE94;
+    if (cd_cmd == 0xE6 || cd_cmd == 0xEB || cd_cmd == 3) {
+        cd_cmd_resume = cd_cmd;
     }
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
-    *D_80079C6C = 0xB;
-    D_800DEE94 = 0xB;
+    *cd_reg0_b = 0;
+    *cd_reg1_b = 0xB;
+    cd_cmd = 0xB;
     return 1;
 }
 
 int cd_cmd_demute()
 {
-    switch (D_800DEE94) {
+    switch (cd_cmd) {
     case 3:
     case 0xE6:
     case 0xEB:
-        if (D_800DEE9C == 0) {
+        if (cd_ready_flag == 0) {
             return 0;
         }
         break;
@@ -606,30 +606,30 @@ int cd_cmd_demute()
     default:
         return 0;
     }
-    if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB || D_800DEE94 == 3) {
-        D_800DEE98 = D_800DEE94;
+    if (cd_cmd == 0xE6 || cd_cmd == 0xEB || cd_cmd == 3) {
+        cd_cmd_resume = cd_cmd;
     }
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
-    *D_80079C6C = 0xC;
-    D_800DEE94 = 0xC;
+    *cd_reg0_b = 0;
+    *cd_reg1_b = 0xC;
+    cd_cmd = 0xC;
     return 1;
 }
 
 int CdMix(p)
     unsigned char *p;
 {
-    if (D_800DEE94 != 0xFFFF) {
+    if (cd_cmd != 0xFFFF) {
         return 0;
     }
     cd_clear_param_fifo();
-    *D_80079C68 = 2;
-    *D_80079C70 = p[0];
-    *D_80079C74 = p[1];
-    *D_80079C68 = 3;
-    *D_80079C6C = p[2];
-    *D_80079C70 = p[3];
-    *D_80079C74 = 0x20;
+    *cd_reg0_b = 2;
+    *cd_reg2_b = p[0];
+    *cd_reg3_b = p[1];
+    *cd_reg0_b = 3;
+    *cd_reg1_b = p[2];
+    *cd_reg2_b = p[3];
+    *cd_reg3_b = 0x20;
     return 1;
 }
 
@@ -641,14 +641,14 @@ int CdGetToc(p)
     unsigned char *q;
     int status;
 
-    if (D_800DEE94 != 0xFFFF) {
+    if (cd_cmd != 0xFFFF) {
         return 0;
     }
-    status = *D_80079C68;
+    status = *cd_reg0_b;
     if ((status & 8) != 8) {
         return 0;
     }
-    D_800DEED4 = p;
+    cd_toc_out = p;
     q = p;
     for (i = 0; i < 100; i++) {
         q[i * 3] = 0;
@@ -656,9 +656,9 @@ int CdGetToc(p)
         q[i * 3 + 2] = 0;
     }
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
-    D_800DEE94 = 0x13;
-    *D_80079C6C = 0x13;
+    *cd_reg0_b = 0;
+    cd_cmd = 0x13;
+    *cd_reg1_b = 0x13;
     return 1;
 }
 
@@ -671,14 +671,14 @@ int CdGetToc2(mode, p)
     unsigned char *q;
     int status;
 
-    if (D_800DEE94 != 0xFFFF) {
+    if (cd_cmd != 0xFFFF) {
         return 0;
     }
-    status = *D_80079C68;
+    status = *cd_reg0_b;
     if ((status & 8) != 8) {
         return 0;
     }
-    D_800DEED4 = p;
+    cd_toc_out = p;
     q = p;
     for (i = 0; i < 100; i++) {
         q[i * 3] = 0;
@@ -686,21 +686,21 @@ int CdGetToc2(mode, p)
         q[i * 3 + 2] = 0;
     }
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
-    *D_80079C70 = mode & 0xFF;
-    D_800DEE94 = 0x12;
-    *D_80079C6C = 0x12;
+    *cd_reg0_b = 0;
+    *cd_reg2_b = mode & 0xFF;
+    cd_cmd = 0x12;
+    *cd_reg1_b = 0x12;
     return 1;
 }
 
 int cd_cmd_forward()
 {
-    switch (D_800DEE94) {
+    switch (cd_cmd) {
     case 3:
     case 5:
     case 0xE6:
     case 0xEB:
-        if (D_800DEE9C == 0) {
+        if (cd_ready_flag == 0) {
             return 0;
         }
         break;
@@ -710,20 +710,20 @@ int cd_cmd_forward()
         return 0;
     }
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
-    *D_80079C6C = 4;
-    D_800DEE94 = 4;
+    *cd_reg0_b = 0;
+    *cd_reg1_b = 4;
+    cd_cmd = 4;
     return 1;
 }
 
 int cd_cmd_backward()
 {
-    switch (D_800DEE94) {
+    switch (cd_cmd) {
     case 3:
     case 4:
     case 0xE6:
     case 0xEB:
-        if (D_800DEE9C == 0) {
+        if (cd_ready_flag == 0) {
             return 0;
         }
         break;
@@ -733,21 +733,21 @@ int cd_cmd_backward()
         return 0;
     }
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
-    *D_80079C6C = 5;
-    D_800DEE94 = 5;
+    *cd_reg0_b = 0;
+    *cd_reg1_b = 5;
+    cd_cmd = 5;
     return 1;
 }
 
 int cd_cmd_play(arg)
     unsigned char arg;
 {
-    switch (D_800DEE94) {
+    switch (cd_cmd) {
     case 4:
     case 5:
     case 0xE6:
     case 0xEB:
-        if (D_800DEE9C == 0) {
+        if (cd_ready_flag == 0) {
             return 0;
         }
         break;
@@ -758,14 +758,14 @@ int cd_cmd_play(arg)
         return 0;
     }
     cd_clear_param_fifo(arg);
-    *D_80079C68 = 0;
+    *cd_reg0_b = 0;
     if (arg != 0) {
-        *D_80079C70 = arg;
+        *cd_reg2_b = arg;
     } else {
-        *D_80079C70 = 0;
+        *cd_reg2_b = 0;
     }
-    *D_80079C6C = 3;
-    D_800DEE94 = 3;
+    *cd_reg1_b = 3;
+    cd_cmd = 3;
     return 1;
 }
 
@@ -773,15 +773,15 @@ int cd_cmd_getid(a, b)
     unsigned char *a;
     unsigned char *b;
 {
-    if (D_800DEE94 != 0xFFFF && D_800DEE94 != 3) {
+    if (cd_cmd != 0xFFFF && cd_cmd != 3) {
         return 0;
     }
-    D_800DEED8 = a;
-    D_800DEEDC = b;
+    cd_getid_out = a;
+    cd_getid_out2 = b;
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
-    *D_80079C6C = 0x1A;
-    D_800DEE94 = 0x1A;
+    *cd_reg0_b = 0;
+    *cd_reg1_b = 0x1A;
+    cd_cmd = 0x1A;
     return 1;
 }
 
@@ -793,28 +793,28 @@ int cd_cmd_test(p, out)
     unsigned char n;
     int status;
 
-    if (D_800DEE94 != 0xFFFF) {
+    if (cd_cmd != 0xFFFF) {
         return 0;
     }
-    status = *D_80079C68;
+    status = *cd_reg0_b;
     if ((status & 8) != 8) {
         return 0;
     }
-    D_800DEEAC = out;
-    D_800DEEB0 = p;
+    cd_test_out = out;
+    cd_test_param = p;
     n = p[1];
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
+    *cd_reg0_b = 0;
     i = 0;
-    *D_80079C70 = p[0];
+    *cd_reg2_b = p[0];
     for (;;) {
         if (n == 0) break;
         n--;
-        *D_80079C70 = p[2 + i];
+        *cd_reg2_b = p[2 + i];
         i++;
     }
-    D_800DEE94 = 0x19;
-    *D_80079C6C = 0x19;
+    cd_cmd = 0x19;
+    *cd_reg1_b = 0x19;
     return 1;
 }
 
@@ -822,11 +822,11 @@ int cd_get_track_range(a, b)
     unsigned char *a;
     unsigned char *b;
 {
-    if (D_800DEE94 != 0xFFFF) {
+    if (cd_cmd != 0xFFFF) {
         return 0;
     }
-    *a = D_800DEEE2;
-    *b = D_800DEEE3;
+    *a = cd_toc_first_track;
+    *b = cd_toc_last_track;
     return 1;
 }
 
@@ -835,14 +835,14 @@ int cd_get_play_report(out)
 {
     int i;
 
-    switch (D_800DEE94) {
+    switch (cd_cmd) {
     default:
         return 0;
     case 3:
     case 4:
     case 5:
         for (i = 0; i < 8; i++) {
-            out[i] = D_800DEEF8[i];
+            out[i] = cd_report_buf[i];
         }
         return 1;
     }
@@ -852,7 +852,7 @@ int cd_get_play_report(out)
 int cd_irq_handler()
 {
     int unused[4];
-    struct IntrRegs *regs = D_80079C84;
+    struct IntrRegs *regs = cd_intr_regs;
     unsigned char saved;
     volatile int i;
     unsigned char irq;
@@ -860,13 +860,13 @@ int cd_irq_handler()
     if (!(regs->mask & 4)) {
         return 0;
     }
-    D_800DEE90 = regs->stat;
-    if (!(D_800DEE90 & 4)) {
+    cd_irq_stat = regs->stat;
+    if (!(cd_irq_stat & 4)) {
         return 0;
     }
-    saved = *D_80079C68 & 3;
-    *D_80079C68 = 1;
-    irq = *D_80079C74 & 7;
+    saved = *cd_reg0_b & 3;
+    *cd_reg0_b = 1;
+    irq = *cd_reg3_b & 7;
     regs->stat = -5;
     switch (irq) {
     case 1:
@@ -885,12 +885,12 @@ int cd_irq_handler()
         cd_int5_handler();
         break;
     }
-    *D_80079C68 = 1;
-    *D_80079C74 = 7;
+    *cd_reg0_b = 1;
+    *cd_reg3_b = 7;
     for (i = 0; i < 4; i++) {
         *(volatile int *)0 = i;
     }
-    *D_80079C68 = saved;
+    *cd_reg0_b = saved;
     return 1;
 }
 
@@ -899,21 +899,21 @@ int cd_dma_irq_handler()
 {
     int v;
 
-    if (!(D_80079C84->mask & 8)) {
+    if (!(cd_intr_regs->mask & 8)) {
         return 0;
     }
-    D_800DEE90 = D_80079C84->stat;
-    if (!(D_800DEE90 & 8)) {
+    cd_irq_stat = cd_intr_regs->stat;
+    if (!(cd_irq_stat & 8)) {
         return 0;
     }
-    D_80079C84->stat = -9;
-    v = *D_80079C7C;
+    cd_intr_regs->stat = -9;
+    v = *cd_dicr_reg;
     v = (v & 0xFFFFFF) | 0x88000000;
-    *D_80079C7C = v;
-    if (--D_800DEEB8 == 0) {
+    *cd_dicr_reg = v;
+    if (--cd_dma_pending == 0) {
         func_8005ABD0(0xF0000003, 0x10);
     }
-    D_800DEEA0 = 0;
+    cd_sector_dma_busy = 0;
     return 1;
 }
 
@@ -929,16 +929,16 @@ void cd_irq_return2()
 
 void cd_enable_irqs_init()
 {
-    *D_80079C68 = 1;
-    *D_80079C70 = 0x1F;
+    *cd_reg0_b = 1;
+    *cd_reg2_b = 0x1F;
 }
 
 void cd_ack_irq_flags_init()
 {
     volatile int i;
 
-    *D_80079C68 = 1;
-    *D_80079C74 = 0x1F;
+    *cd_reg0_b = 1;
+    *cd_reg3_b = 0x1F;
     for (i = 0; i < 4; i++) {
         *(volatile int *)0 = i;
     }
@@ -949,14 +949,14 @@ void cd_int3_handler()
 {
     unsigned char r;
 
-    if (D_800DEE94 == 0x10) {
+    if (cd_cmd == 0x10) {
         cd_getlocl_result();
-    } else if (D_800DEE94 == 0x11) {
+    } else if (cd_cmd == 0x11) {
         cd_getlocp_result();
     } else {
-        r = *D_80079C6C;
-        D_800DEF00 = r;
-        switch (D_800DEE94) {
+        r = *cd_reg1_b;
+        cd_last_stat = r;
+        switch (cd_cmd) {
         case 0xF2:
             cd_start_seek(0);
             break;
@@ -967,12 +967,12 @@ void cd_int3_handler()
         case 0xE6:
         case 0xFB:
         case 0xEB:
-            D_800DEE9C = 1;
+            cd_ready_flag = 1;
             break;
         case 5:
         case 3:
         case 4:
-            D_800DEE9C = 1;
+            cd_ready_flag = 1;
             break;
         case 1:
             cd_getstat_result(r);
@@ -1032,54 +1032,54 @@ void cd_int2_handler()
     unsigned char r;
     int i;
 
-    r = *D_80079C6C;
-    if (D_800DEE94 == 0x12) {
+    r = *cd_reg1_b;
+    if (cd_cmd == 0x12) {
         cd_toc_start_gettd();
         return;
     }
-    switch (D_800DEE94) {
+    switch (cd_cmd) {
     case 0x16:
     case 9:
     case 0x15:
     case 8:
-        if (D_800DEE98 == 0xE6 || D_800DEE98 == 0xEB || D_800DEE98 == 3 || D_800DEE98 == 4 || D_800DEE98 == 5) {
-            D_800DEE98 = 0xFFFF;
+        if (cd_cmd_resume == 0xE6 || cd_cmd_resume == 0xEB || cd_cmd_resume == 3 || cd_cmd_resume == 4 || cd_cmd_resume == 5) {
+            cd_cmd_resume = 0xFFFF;
         }
-        D_800DEE94 = 0xFFFF;
+        cd_cmd = 0xFFFF;
         func_8005ABD0(0xF0000003, 0x20);
         return;
     case 0xFFF:
-        D_800DEE94 = 0xFFFF;
+        cd_cmd = 0xFFFF;
         func_8005ABD0(0xF0000003, 0x20);
         return;
     case 0xDDD:
-        D_800DEEEC = 0;
-        D_800DEE94 = 0xFFFF;
+        cd_toc_busy = 0;
+        cd_cmd = 0xFFFF;
         func_8005ABD0(0xF0000003, 0x8000);
         return;
     case 0xCCC:
-        D_800DEEE8 = 1;
-        D_800DEE94 = 0xFFFF;
+        cd_init_result = 1;
+        cd_cmd = 0xFFFF;
         break;
     case 0x1A:
-        D_800DEED8[0] = r;
+        cd_getid_out[0] = r;
         for (i = 1; i < 8; i++)
-            D_800DEED8[i] = *D_80079C6C;
-        D_800DEE94 = 0xFFFF;
+            cd_getid_out[i] = *cd_reg1_b;
+        cd_cmd = 0xFFFF;
         func_8005ABD0(0xF0000003, 0x20);
         return;
     case 0xFFFF:
         func_8005ABD0(0xF0000003, 0x200);
         return;
     default:
-        D_800DEE94 = 0xFFFF;
+        cd_cmd = 0xFFFF;
         func_8005ABD0(0xF0000003, 0x20);
         return;
     }
 }
 
 /* CD "disk error" (INT5) handler. The three dead locals only size the frame (0x28);
- * D_800DEE94 is promoted to a register, so the resume-command copy is a direct assignment. */
+ * cd_cmd is promoted to a register, so the resume-command copy is a direct assignment. */
 void cd_int5_handler()
 {
     int unused1;
@@ -1087,27 +1087,27 @@ void cd_int5_handler()
     int unused3;
     volatile int i;
 
-    D_800DEEE0 = *D_80079C6C;
-    D_800DEEE1 = *D_80079C6C;
-    if (D_800DEE94 == 0x1A) {
-        D_800DEEDC[0] = D_800DEEE0;
-        D_800DEEDC[1] = D_800DEEE1;
+    cd_error_code0 = *cd_reg1_b;
+    cd_error_code1 = *cd_reg1_b;
+    if (cd_cmd == 0x1A) {
+        cd_getid_out2[0] = cd_error_code0;
+        cd_getid_out2[1] = cd_error_code1;
         for (i = 2; i < 4; i++) {
-            D_800DEEDC[i] = *D_80079C6C;
+            cd_getid_out2[i] = *cd_reg1_b;
         }
-        D_800DEE98 = 0xFFFF;
-        D_800DEE94 = 0xFFFF;
+        cd_cmd_resume = 0xFFFF;
+        cd_cmd = 0xFFFF;
         func_8005ABD0(0xF0000003, 0x8000);
         return;
     }
-    if (D_800DEE94 == 0xCCC) {
-        D_800DEEE8 = 2;
-        D_800DEE94 = 0xFFFF;
+    if (cd_cmd == 0xCCC) {
+        cd_init_result = 2;
+        cd_cmd = 0xFFFF;
         return;
     }
-    D_800DEEEC = 0;
-    D_800DEE94 = D_800DEE98;
-    D_800DEE98 = 0xFFFF;
+    cd_toc_busy = 0;
+    cd_cmd = cd_cmd_resume;
+    cd_cmd_resume = 0xFFFF;
     func_8005ABD0(0xF0000003, 0x8000);
 }
 
@@ -1116,17 +1116,17 @@ void cd_int1_handler()
 {
     unsigned char r;
 
-    r = *D_80079C6C;
-    D_800DEF00 = r;
-    if (D_800DEE94 == 0xF6 || D_800DEE94 == 0xFB || D_800DEE98 == 0xF6 || D_800DEE98 == 0xFB) {
+    r = *cd_reg1_b;
+    cd_last_stat = r;
+    if (cd_cmd == 0xF6 || cd_cmd == 0xFB || cd_cmd_resume == 0xF6 || cd_cmd_resume == 0xFB) {
         cd_read_sector_ready();
         return;
     }
-    if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB || D_800DEE98 == 0xE6 || D_800DEE98 == 0xEB) {
+    if (cd_cmd == 0xE6 || cd_cmd == 0xEB || cd_cmd_resume == 0xE6 || cd_cmd_resume == 0xEB) {
         cd_read2_ready();
         return;
     }
-    if (D_800DEE94 == 3 || D_800DEE94 == 4 || D_800DEE94 == 5 || D_800DEE94 == 9 || D_800DEE94 == 0xFFFF) {
+    if (cd_cmd == 3 || cd_cmd == 4 || cd_cmd == 5 || cd_cmd == 9 || cd_cmd == 0xFFFF) {
         cd_report_ready(r);
         return;
     }
@@ -1136,30 +1136,30 @@ void cd_int1_handler()
 /* CD "data end" (INT4) handler */
 void cd_int4_handler()
 {
-    if (D_800DEE94 == 0xF6 || D_800DEE94 == 0xFB || D_800DEE98 == 0xF6 || D_800DEE98 == 0xFB) {
-        if (D_800DEEB8 >= 0) {
+    if (cd_cmd == 0xF6 || cd_cmd == 0xFB || cd_cmd_resume == 0xF6 || cd_cmd_resume == 0xFB) {
+        if (cd_dma_pending >= 0) {
             func_8005ABD0(0xF0000003, 0x80);
         }
-        if (D_800DEE94 == 0xF6 || D_800DEE94 == 0xFB) {
-            D_800DEE94 = 0xFFFF;
+        if (cd_cmd == 0xF6 || cd_cmd == 0xFB) {
+            cd_cmd = 0xFFFF;
         } else {
-            D_800DEE98 = 0xFFFF;
+            cd_cmd_resume = 0xFFFF;
         }
     }
-    if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB || D_800DEE98 == 0xE6 || D_800DEE98 == 0xEB) {
+    if (cd_cmd == 0xE6 || cd_cmd == 0xEB || cd_cmd_resume == 0xE6 || cd_cmd_resume == 0xEB) {
         func_8005ABD0(0xF0000003, 0x80);
-        if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB) {
-            D_800DEE94 = 0xFFFF;
+        if (cd_cmd == 0xE6 || cd_cmd == 0xEB) {
+            cd_cmd = 0xFFFF;
         } else {
-            D_800DEE98 = 0xFFFF;
+            cd_cmd_resume = 0xFFFF;
         }
     }
-    if (D_800DEE94 == 3 || D_800DEE94 == 4 || D_800DEE94 == 5) {
+    if (cd_cmd == 3 || cd_cmd == 4 || cd_cmd == 5) {
         func_8005ABD0(0xF0000003, 0x80);
-        D_800DEE94 = 0xFFFF;
+        cd_cmd = 0xFFFF;
         return;
     }
-    if (D_800DEE94 == 0xFFFF) {
+    if (cd_cmd == 0xFFFF) {
         func_8005ABD0(0xF0000003, 0x200);
         return;
     }
@@ -1170,29 +1170,29 @@ void cd_start_seek(which)
     int which;
 {
     if (which == 0) {
-        D_800DEE94 = 0x15;
+        cd_cmd = 0x15;
     } else {
-        D_800DEE94 = 0x16;
+        cd_cmd = 0x16;
     }
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
-    *D_80079C6C = D_800DEE94;
+    *cd_reg0_b = 0;
+    *cd_reg1_b = cd_cmd;
 }
 
 void cd_getlocl_result()
 {
     int i;
 
-    D_800DEED0[0] = *D_80079C6C;
-    D_800DEED0[1] = *D_80079C6C;
-    D_800DEED0[2] = *D_80079C6C;
+    cd_getlocl_out[0] = *cd_reg1_b;
+    cd_getlocl_out[1] = *cd_reg1_b;
+    cd_getlocl_out[2] = *cd_reg1_b;
     for (i = 0; i < 5; i++)
-        *D_80079C6C;
-    if (D_800DEE98 != 0xFFFF) {
-        D_800DEE94 = D_800DEE98;
-        D_800DEE98 = 0xFFFF;
+        *cd_reg1_b;
+    if (cd_cmd_resume != 0xFFFF) {
+        cd_cmd = cd_cmd_resume;
+        cd_cmd_resume = 0xFFFF;
     } else {
-        D_800DEE94 = 0xFFFF;
+        cd_cmd = 0xFFFF;
     }
     func_8005ABD0(0xF0000003, 0x20);
 }
@@ -1203,20 +1203,20 @@ void cd_getlocp_result()
     unsigned char *p;
 
     i = 0;
-    p = D_800DEF04;
+    p = cd_getlocp_out;
     do {
         i += 4;
-        p[0] = *D_80079C6C;
-        p[1] = *D_80079C6C;
-        p[2] = *D_80079C6C;
-        p[3] = *D_80079C6C;
+        p[0] = *cd_reg1_b;
+        p[1] = *cd_reg1_b;
+        p[2] = *cd_reg1_b;
+        p[3] = *cd_reg1_b;
         p += 4;
     } while (i != 8);
-    if (D_800DEE98 != 0xFFFF) {
-        D_800DEE94 = D_800DEE98;
-        D_800DEE98 = 0xFFFF;
+    if (cd_cmd_resume != 0xFFFF) {
+        cd_cmd = cd_cmd_resume;
+        cd_cmd_resume = 0xFFFF;
     } else {
-        D_800DEE94 = 0xFFFF;
+        cd_cmd = 0xFFFF;
     }
     func_8005ABD0(0xF0000003, 0x20);
 }
@@ -1224,8 +1224,8 @@ void cd_getlocp_result()
 void cd_getstat_result(r)
     unsigned char r;
 {
-    *D_800DEEA4 = r;
-    D_800DEE94 = 0xFFFF;
+    *cd_getstat_out = r;
+    cd_cmd = 0xFFFF;
     func_8005ABD0(0xF0000003, 0x20);
 }
 
@@ -1234,60 +1234,60 @@ void cd_getparam_result()
     int i;
 
     i = 0;
-    *D_800DEEA8 = *D_80079C6C;
+    *cd_getparam_out = *cd_reg1_b;
     do {
-        *D_80079C6C;
+        *cd_reg1_b;
         i++;
     } while (i != 3);
-    D_800DEE94 = 0xFFFF;
+    cd_cmd = 0xFFFF;
     func_8005ABD0(0xF0000003, 0x20);
 }
 
 void cd_start_read()
 {
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
-    if (!(D_800DEEC4 & 0x100)) {
-        if (D_800DEE94 == 0xFE) {
-            D_800DEE94 = 0xF6;
+    *cd_reg0_b = 0;
+    if (!(cd_read_mode & 0x100)) {
+        if (cd_cmd == 0xFE) {
+            cd_cmd = 0xF6;
         } else {
-            D_800DEE94 = 0xE6;
+            cd_cmd = 0xE6;
         }
-        *D_80079C6C = 6;
+        *cd_reg1_b = 6;
         return;
     }
-    if (D_800DEE94 == 0xFE) {
-        D_800DEE94 = 0xFB;
+    if (cd_cmd == 0xFE) {
+        cd_cmd = 0xFB;
     } else {
-        D_800DEE94 = 0xEB;
+        cd_cmd = 0xEB;
     }
-    *D_80079C6C = 0x1B;
+    *cd_reg1_b = 0x1B;
 }
 
 void cd_read_sector_ready()
 {
-    if (D_800DEEB4 > 0) {
-        D_800DEEC0 = D_800DEEBC;
-        D_800DEEB4--;
+    if (cd_read_sectors_left > 0) {
+        cd_read_last_dest = cd_read_dest;
+        cd_read_sectors_left--;
         cd_clear_param_fifo();
-        *D_80079C68 = 0;
-        *D_80079C68;
-        *D_80079C74 = 0;
-        *D_80079C74;
-        *D_80079C68 = 0;
-        *D_80079C74 = 0x80;
-        *D_80079C60 = 0x20943;
-        *D_80079C64 = 0x132C;
-        cdlib_dma_start(D_800DEEBC, D_800DEEC8);
-        D_800DEEBC += D_800DEEC8 * 4;
-        if (D_800DEEB4 == 0) {
+        *cd_reg0_b = 0;
+        *cd_reg0_b;
+        *cd_reg3_b = 0;
+        *cd_reg3_b;
+        *cd_reg0_b = 0;
+        *cd_reg3_b = 0x80;
+        *cd_delay_reg = 0x20943;
+        *cd_com_delay_reg = 0x132C;
+        cdlib_dma_start(cd_read_dest, cd_read_sector_words);
+        cd_read_dest += cd_read_sector_words * 4;
+        if (cd_read_sectors_left == 0) {
             cd_clear_param_fifo();
-            *D_80079C68 = 0;
-            D_800DEE94 = 0xFFF;
-            *D_80079C6C = 9;
+            *cd_reg0_b = 0;
+            cd_cmd = 0xFFF;
+            *cd_reg1_b = 9;
         }
-    } else if (D_800DEEB4 == 0) {
-        D_800DEEB4 -= 1;
+    } else if (cd_read_sectors_left == 0) {
+        cd_read_sectors_left -= 1;
     }
 }
 
@@ -1303,9 +1303,9 @@ void cd_report_ready(r)
 {
     int i;
 
-    D_800DEEF8[0] = r;
+    cd_report_buf[0] = r;
     for (i = 1; i < 8; i++) {
-        D_800DEEF8[i] = *D_80079C6C;
+        cd_report_buf[i] = *cd_reg1_b;
     }
     func_8005ABD0(0xF0000003, 0x40);
 }
@@ -1316,36 +1316,36 @@ void cd_test_result(r)
     unsigned char n;
     int i;
 
-    D_800DEEAC[0] = r;
-    n = D_800DEEAC[1] - 1;
+    cd_test_out[0] = r;
+    n = cd_test_out[1] - 1;
     i = 0;
     for (;;) {
         if (n == 0) break;
-        D_800DEEAC[i + 2] = *D_80079C6C;
+        cd_test_out[i + 2] = *cd_reg1_b;
         n--;
         i++;
     }
-    D_800DEE94 = 0xFFFF;
+    cd_cmd = 0xFFFF;
     func_8005ABD0(0xF0000003, 0x20);
 }
 
 void cd_mute_done()
 {
-    D_800DEE94 = D_800DEE98;
-    D_800DEE98 = 0xFFFF;
+    cd_cmd = cd_cmd_resume;
+    cd_cmd_resume = 0xFFFF;
     func_8005ABD0(0xF0000003, 0x20);
 }
 
 void cd_setmode_done()
 {
-    D_800DEE94 = D_800DEE98;
+    cd_cmd = cd_cmd_resume;
     func_8005ABD0(0xF0000003, 0x20);
 }
 
 void cd_resume_done()
 {
-    D_800DEE94 = D_800DEE98;
-    D_800DEE98 = 0xFFFF;
+    cd_cmd = cd_cmd_resume;
+    cd_cmd_resume = 0xFFFF;
     func_8005ABD0(0xF0000003, 0x20);
 }
 
@@ -1353,26 +1353,26 @@ void cd_toc_start_gettd()
 {
     int status;
 
-    status = *D_80079C68;
+    status = *cd_reg0_b;
     if ((status & 8) != 8) {
         cdlib_nop();
         return;
     }
-    D_800DEE94 = 0xF14;
+    cd_cmd = 0xF14;
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
-    *D_80079C70 = 0;
-    *D_80079C6C = 0x14;
+    *cd_reg0_b = 0;
+    *cd_reg2_b = 0;
+    *cd_reg1_b = 0x14;
 }
 
 void cd_toc_end_result()
 {
-    D_800DEED4[0] = *D_80079C6C;
-    D_800DEED4[1] = *D_80079C6C;
+    cd_toc_out[0] = *cd_reg1_b;
+    cd_toc_out[1] = *cd_reg1_b;
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
-    D_800DEE94 = 0x13;
-    *D_80079C6C = 0x13;
+    *cd_reg0_b = 0;
+    cd_cmd = 0x13;
+    *cd_reg1_b = 0x13;
 }
 
 /* NON_MATCHING: 62/70 (was 64): ROM keeps the BCD value in $v1 (andi at the assignment, no re-narrowing, v=$3 b=$4 w=$5 st=$6 in definition order) with 4 stack words; ours puts v in $4 and re-narrows it for the +1; size 0x108 vs 0x118 */
@@ -1381,23 +1381,23 @@ void cd_toc_gettn_result()
     unsigned char a, b, v;
     unsigned char bcd;
 
-    a = *D_80079C6C;
+    a = *cd_reg1_b;
     v = ((a >> 4) * 10 & 0xFF) + (a & 0xF);
-    D_800DEEE2 = v;
-    b = *D_80079C6C;
-    D_800DEEE3 = ((b >> 4) * 10 & 0xFF) + (b & 0xF);
-    if ((*D_80079C68 & 8) != 8) {
-        D_800DEEE4 = v;
+    cd_toc_first_track = v;
+    b = *cd_reg1_b;
+    cd_toc_last_track = ((b >> 4) * 10 & 0xFF) + (b & 0xF);
+    if ((*cd_reg0_b & 8) != 8) {
+        cd_toc_cur_track = v;
         cdlib_nop();
         return;
     }
-    D_800DEEE4 = v + 1;
+    cd_toc_cur_track = v + 1;
     bcd = (unsigned char)(v / 10 << 4) + v % 10;
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
-    *D_80079C70 = bcd;
-    D_800DEE94 = 0x14;
-    *D_80079C6C = 0x14;
+    *cd_reg0_b = 0;
+    *cd_reg2_b = bcd;
+    cd_cmd = 0x14;
+    *cd_reg1_b = 0x14;
 }
 
 void cd_toc_gettd_result()
@@ -1405,33 +1405,33 @@ void cd_toc_gettd_result()
     int st;
     unsigned char bcd;
 
-    if (D_800DEEE4 == D_800DEEE3 + 2) {
-        D_800DEED4[0] = *D_80079C6C;
-        D_800DEED4[1] = *D_80079C6C;
+    if (cd_toc_cur_track == cd_toc_last_track + 2) {
+        cd_toc_out[0] = *cd_reg1_b;
+        cd_toc_out[1] = *cd_reg1_b;
     } else {
-        D_800DEED4[D_800DEEE4 * 3 - 3] = *D_80079C6C;
-        D_800DEED4[D_800DEEE4 * 3 - 2] = *D_80079C6C;
+        cd_toc_out[cd_toc_cur_track * 3 - 3] = *cd_reg1_b;
+        cd_toc_out[cd_toc_cur_track * 3 - 2] = *cd_reg1_b;
     }
-    if ((unsigned)(D_800DEEE3 + 1) < D_800DEEE4) {
-        D_800DEE94 = 0xFFFF;
+    if ((unsigned)(cd_toc_last_track + 1) < cd_toc_cur_track) {
+        cd_cmd = 0xFFFF;
         func_8005ABD0(0xF0000003, 0x20);
         return;
     }
-    st = *D_80079C68;
+    st = *cd_reg0_b;
     if ((st & 8) != 8) {
         cdlib_nop();
         return;
     }
-    bcd = (unsigned char)(D_800DEEE4 / 10 << 4) + D_800DEEE4 % 10;
-    if (D_800DEEE4 == D_800DEEE3 + 1) {
+    bcd = (unsigned char)(cd_toc_cur_track / 10 << 4) + cd_toc_cur_track % 10;
+    if (cd_toc_cur_track == cd_toc_last_track + 1) {
         bcd = 0;
     }
-    D_800DEEE4++;
+    cd_toc_cur_track++;
     cd_clear_param_fifo();
-    *D_80079C68 = 0;
-    *D_80079C70 = bcd;
-    D_800DEE94 = 0x14;
-    *D_80079C6C = 0x14;
+    *cd_reg0_b = 0;
+    *cd_reg2_b = bcd;
+    cd_cmd = 0x14;
+    *cd_reg1_b = 0x14;
 }
 
 void cdlib_dma_start(addr, size)
@@ -1440,15 +1440,15 @@ void cdlib_dma_start(addr, size)
 {
     int v;
 
-    v = *D_80079C7C;
+    v = *cd_dicr_reg;
     v = (v & 0xFFFFFF) | 0x880000;
-    *D_80079C7C = v;
-    v = *D_80079C78;
+    *cd_dicr_reg = v;
+    v = *cd_dpcr_reg;
     v |= 0x8000;
-    *D_80079C78 = v;
-    D_80079C80->madr = addr;
-    D_80079C80->bcr = size | 0x10000;
-    D_80079C80->chcr = 0x11000000;
+    *cd_dpcr_reg = v;
+    cd_dma3_regs->madr = addr;
+    cd_dma3_regs->bcr = size | 0x10000;
+    cd_dma3_regs->chcr = 0x11000000;
 
 }
 
@@ -1460,8 +1460,8 @@ void cd_clear_param_fifo()
 {
     volatile int i;
 
-    *D_80079C68 = 1;
-    *D_80079C74 = 0x40;
+    *cd_reg0_b = 1;
+    *cd_reg3_b = 0x40;
     for (i = 0; i < 4; i++) {
         *(volatile int *)0 = i;
     }

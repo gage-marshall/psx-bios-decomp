@@ -1,7 +1,7 @@
 /*
  * shell/libetc: SIO (pad/memory-card serial port) control-register helpers from Sony's libetc,
- * plus the small wrappers that start/read the pad. Three ports (0..2): D_80079CF4 points at an
- * array of 0x10-byte port records; D_80079CF0 at the SIO register block.
+ * plus the small wrappers that start/read the pad. Three ports (0..2): sio_ports points at an
+ * array of 0x10-byte port records; sio_intr_regs at the SIO register block.
  */
 #include "common.h"
 
@@ -26,16 +26,16 @@ extern void func_8005ABF0();
 extern void func_8005AC00();
 
 /* this file's .data (ROM 0x61CF0): register block, port records, per-port enable bits */
-static struct SioRegs *D_80079CF0 = (struct SioRegs *)0x1F801070;
-static struct Port *D_80079CF4 = (struct Port *)0x1F801100;
-static int D_80079CF8[2] = { 0x10, 0x20 };
+static struct SioRegs *sio_intr_regs = (struct SioRegs *)0x1F801070;
+static struct Port *sio_ports = (struct Port *)0x1F801100;
+static int sio_enable_bits[2] = { 0x10, 0x20 };
 
 /* pad.c's data (ROM 0x61D00): two words nothing in the BIOS reads, and its RCS id */
-int D_80079D00[4] = { 0x40, 1, 0, 0 };
+int pad_unused_words[4] = { 0x40, 1, 0, 0 };
 static char rcsid[] = "pad.c,v 1.1 1995/02/15 04:57:45 shima Exp";
-extern int D_80079F70;
-extern int D_800DEF10;
-extern int D_800DEF14;
+extern int pad_init_arg;
+extern int pad_state;
+extern int pad_state_aux;
 
 int sio_init_port(port, baud, flags)
     unsigned short port;
@@ -48,7 +48,7 @@ int sio_init_port(port, baud, flags)
     if ((int)port >= 3) {
         return 0;
     }
-    p = &D_80079CF4[port];
+    p = &sio_ports[port];
     p->ctrl = 0;
     p->baud = baud;
     ctrl = 0x48;
@@ -78,14 +78,14 @@ unsigned short sio_get_status(port)
     if (port >= 3) {
         return 0;
     }
-    return D_80079CF4[port].stat;
+    return sio_ports[port].stat;
 }
 
 int sio_enable_port(port)
     int port;
 {
     port &= 0xFFFF;
-    D_80079CF0->ctrl = D_80079CF0->ctrl | D_80079CF8[port];
+    sio_intr_regs->ctrl = sio_intr_regs->ctrl | sio_enable_bits[port];
     if (port >= 3) {
         return 0;
     }
@@ -96,7 +96,7 @@ int sio_disable_port(port)
     int port;
 {
     port &= 0xFFFF;
-    D_80079CF0->ctrl = D_80079CF0->ctrl & ~D_80079CF8[port];
+    sio_intr_regs->ctrl = sio_intr_regs->ctrl & ~sio_enable_bits[port];
     return 1;
 }
 
@@ -107,18 +107,18 @@ int sio_clear_status(port)
     if (port >= 3) {
         return 0;
     }
-    D_80079CF4[port].stat = 0;
+    sio_ports[port].stat = 0;
     return 1;
 }
 
 void PadInit(arg)
     int arg;
 {
-    D_80079F70 = arg;
-    D_800DEF14 = 0;
-    D_800DEF10 = -1;
+    pad_init_arg = arg;
+    pad_state_aux = 0;
+    pad_state = -1;
     ResetCallback();
-    func_8005A920(0x20000001, &D_800DEF10);
+    func_8005A920(0x20000001, &pad_state);
     func_8005A9C0(0);
 }
 
@@ -126,7 +126,7 @@ int PadRead(arg)
     int arg;
 {
     func_8005ABF0();
-    return ~D_800DEF10;
+    return ~pad_state;
 }
 
 void PadStop()

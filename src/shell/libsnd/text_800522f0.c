@@ -57,37 +57,37 @@ typedef struct {
 
 /* this file's .bss (0x800DEAA0..0x800DEE60). The voice/channel tables and the VAB state in
  * between are used through their extern names; bss_* reserve their place. */
-static signed char D_800DEAA0;          /* number of voices; static: uopt then keeps it in a register across the scans (SpuVmAlloc) */
-extern VOICE D_800DEAA8[];
-extern CHAN D_800DECE8[];
-extern short D_800DEDF0;                /* VABs open */
-extern unsigned char D_800DEDF2[];      /* VAB state: 0 free, 1 loaded, 2 opened */
-extern int D_800DEDF4[];
-extern unsigned short D_800DEDF8;
-static char bss_800DEAA8[0x358];        /* D_800DEAA8 voices .. D_800DEDF8 */
+static signed char snd_voice_count;          /* number of voices; static: uopt then keeps it in a register across the scans (SpuVmAlloc) */
+extern VOICE snd_voices[];
+extern CHAN snd_channels[];
+extern short snd_vab_count;                /* VABs open */
+extern unsigned char snd_vab_state[];      /* VAB state: 0 free, 1 loaded, 2 opened */
+extern int snd_vab_body_src[];
+extern unsigned short snd_adsr2_bias;
+static char bss_800DEAA8[0x358];        /* snd_voices voices .. snd_adsr2_bias */
 /* file-local .bss (static): the stores to both words then share one lui, as in the ROM */
-static int D_800DEE00[2];
-extern int D_800DEE04;
+static int snd_reverb_param[2];
+extern int snd_unused_800dee04;
 /* file-local .bss: the stores to both halves share one lui */
-static short D_800DEE08[2];
+static short snd_main_vol_init[2];
 static int bss_800DEE0C, bss_800DEE10, bss_800DEE14;    /* unreferenced */
 /* file-local .bss: the stores to its fields share one lui, and uopt knows the char stores
    through pointers can't alias it, so it hoists ntones/base/note out of the tone loops
    (snd_vm_collect_tones) */
-static SVMCUR D_800DEE18;
-static char bss_800DEE38[0x28];         /* D_800DEE38 .. D_800DEE50 */
-extern int D_800DEE38[];
-extern int D_800DEE3C[];
-extern int D_800DEE40[];
-extern int D_800DEE44[];
-extern int D_800DEE48[];
-extern char D_800DEE50[];
-extern short D_800797C0;
-extern short D_80079630;   /* the ROM reloads it: not static */                /* programs per VAB: 0x40 or 0x80 */
-extern volatile unsigned short *D_80079634;     /* SPU voice registers */
-extern short D_80079638;
-extern unsigned short D_8007963C[];     /* pitch table, 12 x 16 */
-extern int D_80079F38;
+static SVMCUR snd_vm_cur;
+static char bss_800DEE38[0x28];         /* snd_vab_hdr_tbl .. snd_malloc_tbl */
+extern int snd_vab_hdr_tbl[];
+extern int snd_vab_prog_tbl[];
+extern int snd_vab_tone_tbl[];
+extern int snd_vab_spu_addr[];
+extern int snd_vab_body_size[];
+extern char snd_malloc_tbl[];
+extern short snd_vm_init_flag;
+extern short snd_progs_per_vab;   /* the ROM reloads it: not static */                /* programs per VAB: 0x40 or 0x80 */
+extern volatile unsigned short *snd_spu_regs;     /* SPU voice registers */
+extern short snd_mono_flag;
+extern unsigned short snd_pitch_table[];     /* pitch table, 12 x 16 */
+extern int snd_cur_vab_hdr;
 /* program attributes of the current VAB (0x10 bytes per program) */
 typedef struct {
     unsigned char tones, mvol, prior, mode, mpan, pad5[3];
@@ -95,7 +95,7 @@ typedef struct {
     unsigned short vagend_a;    /* 0x0C */
     unsigned short vagend_b;    /* 0x0E */
 } ProgAtr;
-extern ProgAtr *D_80079F3C;
+extern ProgAtr *snd_cur_prog_tbl;
 /* tone attributes of the current VAB (0x20 bytes per tone) */
 typedef struct {
     unsigned char pri, mode, vol, pan, center, shift, min, max;
@@ -104,13 +104,13 @@ typedef struct {
     short prog, vag;
     short reserved[4];
 } VagAtr;
-extern VagAtr *D_80079F40;
-extern unsigned short D_80079F4C;
-extern unsigned short D_80079F4E;
-extern unsigned short D_80079F50;
-extern unsigned short D_80079F52;
-extern unsigned short D_80079F54;
-extern unsigned short D_80079F56;
+extern VagAtr *snd_cur_tone_tbl;
+extern unsigned short snd_kon_lo;
+extern unsigned short snd_kon_hi;
+extern unsigned short snd_koff_lo;
+extern unsigned short snd_koff_hi;
+extern unsigned short snd_eon_lo;
+extern unsigned short snd_eon_hi;
 
 extern void SpuSetReverb();
 extern void SpuSetReverbModeParam();
@@ -144,48 +144,48 @@ void SpuVmInit(n)
     unsigned short m;
 
     spu_set_transfer_pending(0);
-    D_800797C0 = 0;
-    D_800DEDF8 = 0;
-    SpuInitMalloc(0x20, D_800DEE50);
-    D_800DEDF0 = 0;
+    snd_vm_init_flag = 0;
+    snd_adsr2_bias = 0;
+    SpuInitMalloc(0x20, snd_malloc_tbl);
+    snd_vab_count = 0;
     i = 0;
     do {
-        D_800DEDF2[i] = 0;
+        snd_vab_state[i] = 0;
         i++;
     } while (i == 0);
     m = n;
     if (m >= 0x18)
-        D_800DEAA0 = 0x18;
+        snd_voice_count = 0x18;
     else
-        D_800DEAA0 = m;
-    for (i = 0; i < D_800DEAA0; i++) {
-        D_800DEAA8[i].age = 0x18;
-        D_800DEAA8[i].f00 = 0xFF;
-        D_800DEAA8[i].state = 0;
-        D_800DEAA8[i].pitch = 0;
-        D_800DEAA8[i].spu6 = 0;
-        D_800DEAA8[i].f0A = 0xFF;
-        D_800DEAA8[i].f0C = 0;
-        D_800DEAA8[i].f0E = 0;
-        D_800DEAA8[i].f10 = 0xFF;
-        D_800DEE18.voice = i;
+        snd_voice_count = m;
+    for (i = 0; i < snd_voice_count; i++) {
+        snd_voices[i].age = 0x18;
+        snd_voices[i].f00 = 0xFF;
+        snd_voices[i].state = 0;
+        snd_voices[i].pitch = 0;
+        snd_voices[i].spu6 = 0;
+        snd_voices[i].f0A = 0xFF;
+        snd_voices[i].f0C = 0;
+        snd_voices[i].f0E = 0;
+        snd_voices[i].f10 = 0xFF;
+        snd_vm_cur.voice = i;
     }
     for (i = 0; i < 0x21; i++) {
-        c = &D_800DECE8[i];
+        c = &snd_channels[i];
         c->a = 0x7F;
         c->b = 0x7F;
         c->c = 0x7F;
         c->d = 0x40;
     }
-    D_80079F4C = 0;
-    D_80079F4E = 0;
-    D_80079F50 = 0;
-    D_80079F54 = 0;
-    D_80079F56 = 0;
-    D_800DEE00[0] = 0;
-    D_800DEE08[0] = 0x3FFF;
-    D_800DEE08[1] = 0x3FFF;
-    D_800DEE04 = 0;
+    snd_kon_lo = 0;
+    snd_kon_hi = 0;
+    snd_koff_lo = 0;
+    snd_eon_lo = 0;
+    snd_eon_hi = 0;
+    snd_reverb_param[0] = 0;
+    snd_main_vol_init[0] = 0x3FFF;
+    snd_main_vol_init[1] = 0x3FFF;
+    snd_unused_800dee04 = 0;
 }
 
 /* pick a voice to use: a free one, else steal the best candidate; 0x63 = none */
@@ -201,39 +201,39 @@ int SpuVmAlloc()
     d = 0xFFFF;
     best = 0x63;
     best2 = 0x63;
-    for (i = 0; i < D_800DEAA0; i++) {
-        if (D_800DEAA8[i].state == 0) {
-            if (D_800DEAA8[i].spu6 == 0)
+    for (i = 0; i < snd_voice_count; i++) {
+        if (snd_voices[i].state == 0) {
+            if (snd_voices[i].spu6 == 0)
                 return i;
-            if (D_800DEAA8[i].pri < a) {
-                a = D_800DEAA8[i].pri;
-                c = D_800DEAA8[i].spu6;
+            if (snd_voices[i].pri < a) {
+                a = snd_voices[i].pri;
+                c = snd_voices[i].spu6;
                 best = i;
-            } else if (a == D_800DEAA8[i].pri && D_800DEAA8[i].spu6 < c) {
-                c = D_800DEAA8[i].spu6;
+            } else if (a == snd_voices[i].pri && snd_voices[i].spu6 < c) {
+                c = snd_voices[i].spu6;
                 best = i;
             }
-        } else if (best == 0x63 && D_800DEE18.pri >= D_800DEAA8[i].pri) {
-            if (D_800DEAA8[i].pri < b) {
-                d = D_800DEAA8[i].spu6;
-                b = D_800DEAA8[i].pri;
+        } else if (best == 0x63 && snd_vm_cur.pri >= snd_voices[i].pri) {
+            if (snd_voices[i].pri < b) {
+                d = snd_voices[i].spu6;
+                b = snd_voices[i].pri;
                 best2 = i;
-            } else if (b == D_800DEAA8[i].pri && D_800DEAA8[i].spu6 < d) {
-                d = D_800DEAA8[i].spu6;
+            } else if (b == snd_voices[i].pri && snd_voices[i].spu6 < d) {
+                d = snd_voices[i].spu6;
                 best2 = i;
             }
         }
-        D_800DEAA8[i].age++;
+        snd_voices[i].age++;
     }
     if (best != 0x63)
         return best;
     if (best2 != 0x63)
         return best2;
     d = 0;
-    best2 = D_800DEAA0;
-    for (i = 0; i < D_800DEAA0; i++) {
-        if (D_800DEE18.pri >= D_800DEAA8[i].pri && d < D_800DEAA8[i].age) {
-            d = D_800DEAA8[i].age;
+    best2 = snd_voice_count;
+    for (i = 0; i < snd_voice_count; i++) {
+        if (snd_vm_cur.pri >= snd_voices[i].pri && d < snd_voices[i].age) {
+            d = snd_voices[i].age;
             best2 = i;
         }
     }
@@ -250,42 +250,42 @@ void SpuVmKeyOnNow(nvoices, pitch)
     int vox;
     int voice;
 
-    lv = D_800DECE8[D_800DEE18.ch].b * 0x3FFF * D_800DEE18.vol / 16129;
-    rv = D_800DECE8[D_800DEE18.ch].c * 0x3FFF * D_800DEE18.vol / 16129;
-    lv = lv * D_800DEE18.pvol / 127;
-    rv = rv * D_800DEE18.pvol / 127;
-    if (D_800DEE18.tpan < 0x40) {
+    lv = snd_channels[snd_vm_cur.ch].b * 0x3FFF * snd_vm_cur.vol / 16129;
+    rv = snd_channels[snd_vm_cur.ch].c * 0x3FFF * snd_vm_cur.vol / 16129;
+    lv = lv * snd_vm_cur.pvol / 127;
+    rv = rv * snd_vm_cur.pvol / 127;
+    if (snd_vm_cur.tpan < 0x40) {
         l = lv;
-        r = rv * D_800DEE18.tpan >> 6;
+        r = rv * snd_vm_cur.tpan >> 6;
     } else {
-        l = lv * (0x7F - D_800DEE18.tpan) >> 6;
+        l = lv * (0x7F - snd_vm_cur.tpan) >> 6;
         r = rv;
     }
-    if (D_800DEE18.ppan < 0x40) {
-        r = r * D_800DEE18.ppan >> 6;
+    if (snd_vm_cur.ppan < 0x40) {
+        r = r * snd_vm_cur.ppan >> 6;
     } else {
-        l = l * (0x7F - D_800DEE18.ppan) >> 6;
+        l = l * (0x7F - snd_vm_cur.ppan) >> 6;
     }
-    if (D_800DEE18.pan < 0x40) {
-        r = r * D_800DEE18.pan >> 6;
+    if (snd_vm_cur.pan < 0x40) {
+        r = r * snd_vm_cur.pan >> 6;
     } else {
-        l = l * (0x7F - D_800DEE18.pan) >> 6;
+        l = l * (0x7F - snd_vm_cur.pan) >> 6;
     }
-    if (D_80079638 == 1) {
+    if (snd_mono_flag == 1) {
         if (l < r)
             l = r;
         else
             r = l;
     }
-    voice = (short)D_800DEE18.voice;
+    voice = (short)snd_vm_cur.voice;
     vox = (voice * 8) & 0xFFFF;
-    D_80079634[vox + 2] = pitch;
+    snd_spu_regs[vox + 2] = pitch;
     l = l * l / 0x3FFF;
     r = r * r / 0x3FFF;
-    D_80079634[vox] = l;
-    D_80079634[vox + 1] = r;
-    D_800DEAA8[voice].pitch = pitch;
-    D_800DEAA8[voice].state = 1;
+    snd_spu_regs[vox] = l;
+    snd_spu_regs[vox + 1] = r;
+    snd_voices[voice].pitch = pitch;
+    snd_voices[voice].state = 1;
     if (voice < 0x10) {
         lo = 1 << voice;
         hi = 0;
@@ -293,15 +293,15 @@ void SpuVmKeyOnNow(nvoices, pitch)
         lo = 0;
         hi = 1 << (voice + 0x10);
     }
-    if (D_800DEE18.mode & 4) {
-        D_80079F54 |= lo;
-        D_80079F56 |= hi;
+    if (snd_vm_cur.mode & 4) {
+        snd_eon_lo |= lo;
+        snd_eon_hi |= hi;
     } else {
-        D_80079F54 &= ~lo;
-        D_80079F56 &= ~hi;
+        snd_eon_lo &= ~lo;
+        snd_eon_hi &= ~hi;
     }
-    D_80079F4C |= lo;
-    D_80079F4E |= hi;
+    snd_kon_lo |= lo;
+    snd_kon_hi |= hi;
 }
 
 void SpuVmKeyOffNow(unused)
@@ -310,34 +310,34 @@ void SpuVmKeyOffNow(unused)
     unsigned short lo, hi;
     VOICE *v;
 
-    if (D_800DEE18.voice < 0x10) {
-        lo = 1 << D_800DEE18.voice;
+    if (snd_vm_cur.voice < 0x10) {
+        lo = 1 << snd_vm_cur.voice;
         hi = 0;
     } else {
         lo = 0;
-        hi = 1 << (D_800DEE18.voice + 0x10);
+        hi = 1 << (snd_vm_cur.voice + 0x10);
     }
-    v = &D_800DEAA8[D_800DEE18.voice];
+    v = &snd_voices[snd_vm_cur.voice];
     v->pitch = 0;
     v->state = 0;
     v->f00 = 0;
-    D_80079F50 |= lo;
-    D_80079F52 |= hi;
+    snd_koff_lo |= lo;
+    snd_koff_hi |= hi;
 }
 
 /* pitch table lookup for the current note */
-/* NON_MATCHING: 17/54 differing, same size (unchanged with D_800DEE18 static); only the n/oct temp registers are swapped ($a2/$a3) (ROM: n in $a2, oct in $a3; ours the reverse; reordering/typing/compiled-out uses did not flip it). unsigned short fine gives the ROM's sltiu/andi copies; oct = n / 12 before the fine clamp gives the hoisted div. Also tried: decl orders, int/short n and oct, a separate quotient var, dead `if (n)` uses, 6 compiled-out n forms x 4 positions: none flips them */
+/* NON_MATCHING: 17/54 differing, same size (unchanged with snd_vm_cur static); only the n/oct temp registers are swapped ($a2/$a3) (ROM: n in $a2, oct in $a3; ours the reverse; reordering/typing/compiled-out uses did not flip it). unsigned short fine gives the ROM's sltiu/andi copies; oct = n / 12 before the fine clamp gives the hoisted div. Also tried: decl orders, int/short n and oct, a separate quotient var, dead `if (n)` uses, 6 compiled-out n forms x 4 positions: none flips them */
 unsigned short snd_vm_note_pitch()
 {
     short n, oct;
     unsigned short fine;
     unsigned short p;
-    n = D_800DEE18.note - D_800DEE18.center + 0x3C;
-    fine = D_800DEE18.shift / 8;
+    n = snd_vm_cur.note - snd_vm_cur.center + 0x3C;
+    fine = snd_vm_cur.shift / 8;
     oct = n / 12;
     if (fine >= 0x10)
         fine = 0xF;
-    p = D_8007963C[(short)(n % 12) * 0x10 + fine];
+    p = snd_pitch_table[(short)(n % 12) * 0x10 + fine];
     oct = oct - 5;
     if (oct > 0)
         p = p << oct;
@@ -354,9 +354,9 @@ int snd_vm_collect_tones(prog, tones)
     int n;
     signed char i;
     n = 0;
-    for (i = 0; i < D_800DEE18.ntones; i++) {
-        if (D_80079F40[D_800DEE18.base * 0x10 + i].min <= D_800DEE18.note && D_800DEE18.note <= D_80079F40[D_800DEE18.base * 0x10 + i].max) {
-            tones[n] = D_80079F40[D_800DEE18.base * 0x10 + i].vag;
+    for (i = 0; i < snd_vm_cur.ntones; i++) {
+        if (snd_cur_tone_tbl[snd_vm_cur.base * 0x10 + i].min <= snd_vm_cur.note && snd_vm_cur.note <= snd_cur_tone_tbl[snd_vm_cur.base * 0x10 + i].max) {
+            tones[n] = snd_cur_tone_tbl[snd_vm_cur.base * 0x10 + i].vag;
             prog[n] = i;
             n = (n + 1) & 0xFF;
         }
@@ -369,18 +369,18 @@ void snd_vm_set_voice_regs()
 {
     short v8;
     int tone, vag;
-    v8 = (short)D_800DEE18.voice * 8;
+    v8 = (short)snd_vm_cur.voice * 8;
     if (v8 == 0) ;      /* compiled out: keeps v8 computed at the top */
-    tone = D_800DEE18.base * 0x10 + D_800DEE18.tone;
-    vag = D_800DEE18.vag;
-    D_800DEE18.toneix = tone;
+    tone = snd_vm_cur.base * 0x10 + snd_vm_cur.tone;
+    vag = snd_vm_cur.vag;
+    snd_vm_cur.toneix = tone;
     if ((vag & 1) > 0)
-        D_80079634[v8 + 3] = D_80079F3C[(vag - 1) / 2].vagend_a;
+        snd_spu_regs[v8 + 3] = snd_cur_prog_tbl[(vag - 1) / 2].vagend_a;
     else
-        D_80079634[v8 + 3] = D_80079F3C[(vag - 1) / 2].vagend_b;
-    D_80079634[v8 + 4] = D_80079F40[tone].adsr1;
-    D_80079634[v8 + 5] = D_80079F40[tone].adsr2 + D_800DEDF8;
-    D_800DEE18.regofs = v8;
+        snd_spu_regs[v8 + 3] = snd_cur_prog_tbl[(vag - 1) / 2].vagend_b;
+    snd_spu_regs[v8 + 4] = snd_cur_tone_tbl[tone].adsr1;
+    snd_spu_regs[v8 + 5] = snd_cur_tone_tbl[tone].adsr2 + snd_adsr2_bias;
+    snd_vm_cur.regofs = v8;
 }
 
 /* NON_MATCHING: 9/51 differing, 4 bytes long (was 13/51). The ROM stores vab and prog back to back under one lui (after computing prog*16 first); ours schedules the vab store into the F3C load's delay slot and re-emits the lui for the next store. Store order vab, base, prog is the best of all orders and pointer-local forms tried. */
@@ -389,22 +389,22 @@ int SpuVmVSetUp(vab, prog)
     short vab;
     short prog;
 {
-    if (vab > 0 || vab < 0 || D_800DEDF2[vab] != 1 || prog >= D_80079630)
+    if (vab > 0 || vab < 0 || snd_vab_state[vab] != 1 || prog >= snd_progs_per_vab)
         return -1;
-    D_80079F38 = D_800DEE38[vab];
-    D_80079F3C = (ProgAtr *)D_800DEE3C[vab];
-    D_80079F40 = (VagAtr *)D_800DEE40[vab];
-    D_800DEE18.vab = vab;
-    D_800DEE18.base = D_80079F3C[prog].first;
-    D_800DEE18.prog = prog;
+    snd_cur_vab_hdr = snd_vab_hdr_tbl[vab];
+    snd_cur_prog_tbl = (ProgAtr *)snd_vab_prog_tbl[vab];
+    snd_cur_tone_tbl = (VagAtr *)snd_vab_tone_tbl[vab];
+    snd_vm_cur.vab = vab;
+    snd_vm_cur.base = snd_cur_prog_tbl[prog].first;
+    snd_vm_cur.prog = prog;
     return 0;
 }
 
 /* key on: allocate a voice for every tone of the program that covers the note */
-#define TONE(f) (D_80079F40[(D_800DEE18.base * 0x10 + t) & 0xFFFF].f)
-#define PROG(f) (D_80079F3C[prog].f)
+#define TONE(f) (snd_cur_tone_tbl[(snd_vm_cur.base * 0x10 + t) & 0xFFFF].f)
+#define PROG(f) (snd_cur_prog_tbl[prog].f)
 
-/* NON_MATCHING: 170/187 (positional; most of it is one shift), size 0x2f4 vs 0x2ec, frame matches. tbase/tv locals dropped (static D_800DEE18 is read directly), `ntones = f()` without `& 0xFF` (the extra andi). Remaining: ROM has i in $s0 and t in $s1 (ours reversed; decl order and compiled-out i/t uses do not flip it); the ROM hoists vol/pan loads and the F3C load above the first field stores so all five stores sit under one lui, ours emits ch/note/fine first */
+/* NON_MATCHING: 170/187 (positional; most of it is one shift), size 0x2f4 vs 0x2ec, frame matches. tbase/tv locals dropped (static snd_vm_cur is read directly), `ntones = f()` without `& 0xFF` (the extra andi). Remaining: ROM has i in $s0 and t in $s1 (ours reversed; decl order and compiled-out i/t uses do not flip it); the ROM hoists vol/pan loads and the F3C load above the first field stores so all five stores sit under one lui, ours emits ch/note/fine first */
 int SpuVmSeKeyOn(ch, vab, prog, note, vol, pan)
     short ch, vab, prog;
     unsigned short note;
@@ -418,44 +418,44 @@ int SpuVmSeKeyOn(ch, vab, prog, note, vol, pan)
 
     if (SpuVmVSetUp(vab, prog) != 0)
         return -1;
-    D_800DEE18.ch = ch; D_800DEE18.note = note; D_800DEE18.fine = 0; D_800DEE18.vol = vol; D_800DEE18.pan = pan;
-    D_800DEE18.pvol = PROG(mvol); D_800DEE18.ppan = PROG(mpan); D_800DEE18.ntones = PROG(tones);
+    snd_vm_cur.ch = ch; snd_vm_cur.note = note; snd_vm_cur.fine = 0; snd_vm_cur.vol = vol; snd_vm_cur.pan = pan;
+    snd_vm_cur.pvol = PROG(mvol); snd_vm_cur.ppan = PROG(mpan); snd_vm_cur.ntones = PROG(tones);
     result = 0;
-    if (D_800DEE18.base >= *(unsigned short *)(D_80079F38 + 0x12))
+    if (snd_vm_cur.base >= *(unsigned short *)(snd_cur_vab_hdr + 0x12))
         return -1;
     if (vol == 0) {
         SpuVmSeKeyOff(ch, vab, prog, note);
     } else {
         ntones = snd_vm_collect_tones(progbuf, tonebuf);
         for (i = 0; i < ntones; i++) {
-            D_800DEE18.vag = (unsigned char)tonebuf[i];
+            snd_vm_cur.vag = (unsigned char)tonebuf[i];
             t = progbuf[i];
-            D_800DEE18.pri = TONE(pri);
-            D_800DEE18.f0E = TONE(vol);
-            D_800DEE18.tpan = TONE(pan);
-            D_800DEE18.center = TONE(center);
-            D_800DEE18.shift = TONE(shift);
-            D_800DEE18.mode = TONE(mode);
-            D_800DEE18.lo = TONE(min);
-            D_800DEE18.hi = TONE(max);
-            D_800DEE18.voice = SpuVmAlloc();
-            if ((short)D_800DEE18.voice >= D_800DEAA0) {
-                D_800DEE18.tone = t;
+            snd_vm_cur.pri = TONE(pri);
+            snd_vm_cur.f0E = TONE(vol);
+            snd_vm_cur.tpan = TONE(pan);
+            snd_vm_cur.center = TONE(center);
+            snd_vm_cur.shift = TONE(shift);
+            snd_vm_cur.mode = TONE(mode);
+            snd_vm_cur.lo = TONE(min);
+            snd_vm_cur.hi = TONE(max);
+            snd_vm_cur.voice = SpuVmAlloc();
+            if ((short)snd_vm_cur.voice >= snd_voice_count) {
+                snd_vm_cur.tone = t;
             } else {
-                D_800DEAA8[(short)D_800DEE18.voice].state = 1;
-                D_800DEAA8[(short)D_800DEE18.voice].age = 0;
-                D_800DEAA8[(short)D_800DEE18.voice].f12 = D_800DEE18.vab;
-                D_800DEAA8[(short)D_800DEE18.voice].f0C = D_800DEE18.base;
-                D_800DEAA8[(short)D_800DEE18.voice].f0A = D_800DEE18.ch;
-                D_800DEAA8[(short)D_800DEE18.voice].f10 = t;
-                D_800DEAA8[(short)D_800DEE18.voice].f08 = note;
-                D_800DEAA8[(short)D_800DEE18.voice].f0E = prog;
-                D_800DEAA8[(short)D_800DEE18.voice].pri = D_800DEE18.pri;
-                D_800DEAA8[(short)D_800DEE18.voice].f00 = D_800DEE18.vag;
-                D_800DEE18.tone = t;
+                snd_voices[(short)snd_vm_cur.voice].state = 1;
+                snd_voices[(short)snd_vm_cur.voice].age = 0;
+                snd_voices[(short)snd_vm_cur.voice].f12 = snd_vm_cur.vab;
+                snd_voices[(short)snd_vm_cur.voice].f0C = snd_vm_cur.base;
+                snd_voices[(short)snd_vm_cur.voice].f0A = snd_vm_cur.ch;
+                snd_voices[(short)snd_vm_cur.voice].f10 = t;
+                snd_voices[(short)snd_vm_cur.voice].f08 = note;
+                snd_voices[(short)snd_vm_cur.voice].f0E = prog;
+                snd_voices[(short)snd_vm_cur.voice].pri = snd_vm_cur.pri;
+                snd_voices[(short)snd_vm_cur.voice].f00 = snd_vm_cur.vag;
+                snd_vm_cur.tone = t;
                 snd_vm_set_voice_regs();
                 SpuVmKeyOnNow(ntones, snd_vm_note_pitch() & 0xFFFF);
-                result = (result << 4) | (short)D_800DEE18.voice;
+                result = (result << 4) | (short)snd_vm_cur.voice;
             }
         }
     }
@@ -471,11 +471,11 @@ int SpuVmSeKeyOff(ch, vab, prog, note)
     unsigned char i, count;
     int n;
 
-    n = D_800DEAA0;
+    n = snd_voice_count;
     count = 0;
     for (i = 0; i < n; i++) {
-        if (note == D_800DEAA8[i].f08 && prog == D_800DEAA8[i].f0E && ch == D_800DEAA8[i].f0A && vab == D_800DEAA8[i].f12) {
-            D_800DEE18.voice = i;
+        if (note == snd_voices[i].f08 && prog == snd_voices[i].f0E && ch == snd_voices[i].f0A && vab == snd_voices[i].f12) {
+            snd_vm_cur.voice = i;
             SpuVmKeyOffNow(0);
             count++;
         }
@@ -489,22 +489,22 @@ void SpuVmFlush()
     unsigned char i;
 
     i = 0;
-    while (i < D_800DEAA0) {
-        D_800DEAA8[i].spu6 = D_80079634[i * 8 + 6];
+    while (i < snd_voice_count) {
+        snd_voices[i].spu6 = snd_spu_regs[i * 8 + 6];
         i++;
     }
-    D_80079F50 &= ~D_80079F4C;
-    D_80079F52 &= ~D_80079F4E;
-    D_80079634[0xC6] = D_80079F50;
-    D_80079634[0xC7] = D_80079F52;
-    D_80079634[0xC4] = D_80079F4C;
-    D_80079634[0xC5] = D_80079F4E;
-    D_80079634[0xCC] = D_80079F54;
-    D_80079634[0xCD] = D_80079F56;
-    D_80079F50 = 0;
-    D_80079F52 = 0;
-    D_80079F4C = 0;
-    D_80079F4E = 0;
+    snd_koff_lo &= ~snd_kon_lo;
+    snd_koff_hi &= ~snd_kon_hi;
+    snd_spu_regs[0xC6] = snd_koff_lo;
+    snd_spu_regs[0xC7] = snd_koff_hi;
+    snd_spu_regs[0xC4] = snd_kon_lo;
+    snd_spu_regs[0xC5] = snd_kon_hi;
+    snd_spu_regs[0xCC] = snd_eon_lo;
+    snd_spu_regs[0xCD] = snd_eon_hi;
+    snd_koff_lo = 0;
+    snd_koff_hi = 0;
+    snd_kon_lo = 0;
+    snd_kon_hi = 0;
 }
 
 /* close a VAB */
@@ -512,10 +512,10 @@ void SsVabClose(vab)
     short vab;
 {
     if (vab >= 0 && vab <= 0) {
-        if (D_800DEDF2[vab] == 1) {
-            SpuFree(D_800DEE44[vab]);
-            D_800DEDF2[vab] = 0;
-            D_800DEDF0--;
+        if (snd_vab_state[vab] == 1) {
+            SpuFree(snd_vab_spu_addr[vab]);
+            snd_vab_state[vab] = 0;
+            snd_vab_count--;
         }
     }
 }
@@ -529,7 +529,7 @@ short SsVabOpen(vab, unused)
 
     id = SsVabOpenHead(vab, -1);
     if (id != -1)
-        id = SsVabTransBody(D_800DEDF4[id], id);
+        id = SsVabTransBody(snd_vab_body_src[id], id);
     return id;
 }
 
@@ -557,98 +557,98 @@ short SsVabOpenHead(vab, id)
     }
     if (id == -1) {
         for (i = 0; i < 1; i++) {
-            if (D_800DEDF2[i] == 0) {
-                D_800DEDF2[i] = 1;
-                D_800DEDF0++;
+            if (snd_vab_state[i] == 0) {
+                snd_vab_state[i] = 1;
+                snd_vab_count++;
                 slot = i;
                 break;
             }
         }
     } else {
-        if (D_800DEDF2[id] != 0)
+        if (snd_vab_state[id] != 0)
             ;
         else {
-            D_800DEDF2[id] = 1;
-            D_800DEDF0++;
+            snd_vab_state[id] = 1;
+            snd_vab_count++;
             slot = id;
         }
     }
     if (slot > 0) {
-        D_800DEDF2[id] = 0;
+        snd_vab_state[id] = 0;
         spu_set_transfer_pending(0);
-        D_800DEDF0--;
+        snd_vab_count--;
         return -1;
     }
-    D_800DEE38[slot] = (int)vab;
-    D_80079F38 = (int)vab;
+    snd_vab_hdr_tbl[slot] = (int)vab;
+    snd_cur_vab_hdr = (int)vab;
     magic = *(int *)vab;
     if (magic != 0x56414220 && magic != 0x56414270) {
-        D_800DEDF2[id] = 0;
+        snd_vab_state[id] = 0;
         spu_set_transfer_pending(0);
-        D_800DEDF0--;
+        snd_vab_count--;
         return -1;
     }
     if (magic == 0x56414220 || *(int *)(vab + 4) < 5)
-        D_80079630 = 0x40;
+        snd_progs_per_vab = 0x40;
     else
-        D_80079630 = 0x80;
-    if ((unsigned)D_80079630 < *(unsigned short *)(vab + 0x12)) {
-        D_800DEDF2[id] = 0;
+        snd_progs_per_vab = 0x80;
+    if ((unsigned)snd_progs_per_vab < *(unsigned short *)(vab + 0x12)) {
+        snd_vab_state[id] = 0;
         spu_set_transfer_pending(0);
-        D_800DEDF0--;
+        snd_vab_count--;
         return -1;
     }
     prog = vab + 0x20;
-    D_800DEE3C[slot] = (int)prog;
-    D_80079F3C = (ProgAtr *)prog;
-    vagsz = (unsigned short *)&D_80079F3C[D_80079630];
+    snd_vab_prog_tbl[slot] = (int)prog;
+    snd_cur_prog_tbl = (ProgAtr *)prog;
+    vagsz = (unsigned short *)&snd_cur_prog_tbl[snd_progs_per_vab];
     acc = 0;
-    for (i = 0; i < D_80079630; i++) {
-        D_80079F3C[i].first = acc;
-        if (D_80079F3C[i].tones != 0)
+    for (i = 0; i < snd_progs_per_vab; i++) {
+        snd_cur_prog_tbl[i].first = acc;
+        if (snd_cur_prog_tbl[i].tones != 0)
             acc++;
     }
-    D_800DEE40[slot] = (int)vagsz;
-    D_80079F40 = (VagAtr *)vagsz;
-    ntones = *(unsigned char *)(D_80079F38 + 0x16);
-    vagsz = (unsigned short *)((int)vagsz + (*(unsigned short *)(D_80079F38 + 0x12) << 9));
+    snd_vab_tone_tbl[slot] = (int)vagsz;
+    snd_cur_tone_tbl = (VagAtr *)vagsz;
+    ntones = *(unsigned char *)(snd_cur_vab_hdr + 0x16);
+    vagsz = (unsigned short *)((int)vagsz + (*(unsigned short *)(snd_cur_vab_hdr + 0x12) << 9));
     total = 0;
     for (i = 0; i < 0x100; i++, vagsz++) {
         if (ntones >= i) {
-            if (*(int *)(D_80079F38 + 4) < 5)
+            if (*(int *)(snd_cur_vab_hdr + 4) < 5)
                 sizes[i] = *vagsz * 4;
             else
                 sizes[i] = *vagsz * 8;
             total += sizes[i];
         }
     }
-    D_800DEDF4[slot] = (int)vagsz;
+    snd_vab_body_src[slot] = (int)vagsz;
     body = SpuMalloc(total, total, vagsz, 0x100);
     if (body == -1) {
-        D_800DEDF2[id] = 0;
+        snd_vab_state[id] = 0;
         spu_set_transfer_pending(0);
-        D_800DEDF0--;
+        snd_vab_count--;
         return -1;
     }
     if ((unsigned)(body + total) >= 0x80001) {
-        D_800DEDF2[id] = 0;
+        snd_vab_state[id] = 0;
         spu_set_transfer_pending(0);
-        D_800DEDF0--;
+        snd_vab_count--;
         return -1;
     }
-    D_800DEE44[slot] = body;
+    snd_vab_spu_addr[slot] = body;
     acc = 0;
     i = 0;
     do {
         acc += sizes[i];
         if (i % 2 == 0)
-            D_80079F3C[i / 2].vagend_a = (unsigned)(body + acc) >> 3;
+            snd_cur_prog_tbl[i / 2].vagend_a = (unsigned)(body + acc) >> 3;
         else
-            D_80079F3C[i / 2].vagend_b = (unsigned)(body + acc) >> 3;
+            snd_cur_prog_tbl[i / 2].vagend_b = (unsigned)(body + acc) >> 3;
         i++;
     } while (ntones >= i);
-    D_800DEE48[slot] = acc;
-    D_800DEDF2[slot] = 2;
+    snd_vab_body_size[slot] = acc;
+    snd_vab_state[slot] = 2;
     return slot;
 }
 
@@ -661,14 +661,14 @@ short SsVabTransBody(body, id)
 
     if (id >= 2 || id < 0)
         return -1;
-    if (D_800DEDF2[id] != 2)
+    if (snd_vab_state[id] != 2)
         return -1;
-    addr = D_800DEE44[id];
+    addr = snd_vab_spu_addr[id];
     SpuSetTransferMode(1);
     SpuSetTransferStartAddr(addr);
-    if (SpuWrite(body, D_800DEE48[id]) != D_800DEE48[id])
+    if (SpuWrite(body, snd_vab_body_size[id]) != snd_vab_body_size[id])
         return -1;
-    D_800DEDF2[id] = 1;
+    snd_vab_state[id] = 1;
     return id;
 }
 
@@ -687,16 +687,16 @@ unsigned short snd_vm_note2pitch(n, f)
     int hi;
     unsigned short p;
 
-    t = D_800DEE18.base * 0x10 + D_800DEE18.tone;
-    a = (f + D_80079F40[t].shift) >> 3;
+    t = snd_vm_cur.base * 0x10 + snd_vm_cur.tone;
+    a = (f + snd_cur_tone_tbl[t].shift) >> 3;
     hi = 0;
     if (a >= 0x10) {
         hi = 1;
         a -= 0x10;
     }
-    hi = (short)(hi + (short)(n - D_80079F40[t].center + 0x3C));
+    hi = (short)(hi + (short)(n - snd_cur_tone_tbl[t].center + 0x3C));
     oct = (short)(hi / 12) - 5;
-    p = D_8007963C[(short)(hi % 12) * 0x10 + a];
+    p = snd_pitch_table[(short)(hi % 12) * 0x10 + a];
     if (oct > 0)
         p = p << oct;
     else if (oct < 0)
@@ -713,37 +713,37 @@ short SpuVmKeyOn(vab, prog, tone, note, fine, voll, volr)
 
     if (SpuVmVSetUp(vab, prog) != 0)
         return -1;
-    D_800DEE18.ch = 0x20;
-    D_800DEE18.note = note;
-    D_800DEE18.fine = fine;
-    D_800DEE18.tone = tone;
+    snd_vm_cur.ch = 0x20;
+    snd_vm_cur.note = note;
+    snd_vm_cur.fine = fine;
+    snd_vm_cur.tone = tone;
     if (voll == volr) {
-        D_800DEE18.pan = 0x40;
-        D_800DEE18.vol = voll;
+        snd_vm_cur.pan = 0x40;
+        snd_vm_cur.vol = voll;
     } else if (volr < voll) {
-        D_800DEE18.pan = volr * 64 / voll;
-        D_800DEE18.vol = voll;
+        snd_vm_cur.pan = volr * 64 / voll;
+        snd_vm_cur.vol = voll;
     } else {
-        D_800DEE18.pan = 0x7F - (signed char)(voll * 64 / volr);
-        D_800DEE18.vol = volr;
+        snd_vm_cur.pan = 0x7F - (signed char)(voll * 64 / volr);
+        snd_vm_cur.vol = volr;
     }
-    D_800DEE18.pri = D_80079F40[(short)(D_800DEE18.base * 0x10 + (signed char)tone)].pri;
-    if (D_80079F40[(short)(D_800DEE18.base * 0x10 + (signed char)tone)].vag == 0)
+    snd_vm_cur.pri = snd_cur_tone_tbl[(short)(snd_vm_cur.base * 0x10 + (signed char)tone)].pri;
+    if (snd_cur_tone_tbl[(short)(snd_vm_cur.base * 0x10 + (signed char)tone)].vag == 0)
         return -1;
-    D_800DEE18.vag = D_80079F40[(short)(D_800DEE18.base * 0x10 + (signed char)tone)].vag;
+    snd_vm_cur.vag = snd_cur_tone_tbl[(short)(snd_vm_cur.base * 0x10 + (signed char)tone)].vag;
     v = SpuVmAlloc();
-    if (D_800DEAA0 == v)
+    if (snd_voice_count == v)
         return -1;
-    D_800DEE18.voice = v;
-    D_800DEAA8[v].f0A = 0x20;
-    D_800DEAA8[v].f12 = vab;
-    D_800DEAA8[v].f0C = D_800DEE18.base;
-    D_800DEAA8[v].f0E = prog;
-    D_800DEAA8[v].f10 = (tone << 24) >> 24;
-    D_800DEAA8[v].f00 = D_800DEE18.vag;
-    D_800DEAA8[v].state = 1;
-    D_800DEAA8[v].age = 0;
-    D_800DEAA8[v].f08 = note;
+    snd_vm_cur.voice = v;
+    snd_voices[v].f0A = 0x20;
+    snd_voices[v].f12 = vab;
+    snd_voices[v].f0C = snd_vm_cur.base;
+    snd_voices[v].f0E = prog;
+    snd_voices[v].f10 = (tone << 24) >> 24;
+    snd_voices[v].f00 = snd_vm_cur.vag;
+    snd_voices[v].state = 1;
+    snd_voices[v].age = 0;
+    snd_voices[v].f08 = note;
     snd_vm_set_voice_regs();
     SpuVmKeyOnNow(1, snd_vm_note2pitch((unsigned short)note, (unsigned short)fine));
     return v;
@@ -755,9 +755,9 @@ int SpuVmKeyOff(v, vab, prog, tone, note)
 {
     VOICE *vp;
 
-    vp = &D_800DEAA8[v];
+    vp = &snd_voices[v];
     if (vp->state == 1 && vab == vp->f12 && prog == vp->f0E && tone == vp->f10 && note == vp->f08) {
-        D_800DEE18.voice = v;
+        snd_vm_cur.voice = v;
         SpuVmKeyOffNow(0, vab, prog, tone);
         return 0;
     }
@@ -778,9 +778,9 @@ short SsUtSetReverbType(n)
     short n;
 {
     if (n >= 0 && n < 10) {
-        D_800DEE00[0] = 1;
-        D_800DEE00[1] = n;
-        SpuSetReverbModeParam(D_800DEE00);
+        snd_reverb_param[0] = 1;
+        snd_reverb_param[1] = n;
+        SpuSetReverbModeParam(snd_reverb_param);
         return n;
     }
     return -1;
@@ -790,8 +790,8 @@ short SsUtSetReverbType(n)
 void SsUtSetReverbDepth(l, r)
     short l, r;
 {
-    D_80079634[0xC2] = l * 0x7FFF / 127;
-    D_80079634[0xC3] = r * 0x7FFF / 127;
+    snd_spu_regs[0xC2] = l * 0x7FFF / 127;
+    snd_spu_regs[0xC3] = r * 0x7FFF / 127;
 }
 
 void SsUtFlush()

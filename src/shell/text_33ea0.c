@@ -17,7 +17,7 @@ typedef struct {
 } SVECTOR;
 typedef struct { long vx, vy, vz, pad; } VECTOR;
 
-extern short D_80078710[];      /* quarter-wave sine table */
+extern short gte_sin_table[];      /* quarter-wave sine table */
 extern short D_8007970E[];      /* the same table, read backwards */
 extern short D_80077710[];
 extern short D_8007A70E[];
@@ -234,7 +234,7 @@ int rsin(a)
 int rsin_lookup(int a)
 {
     if (a >= 0 && a < 0x400)
-        return D_80078710[a];
+        return gte_sin_table[a];
     if (a >= 0x400 && a < 0x800)
         return *(short *)((char *)D_8007970E + -2 * a);
     if (a >= 0x800 && a < 0xC00)

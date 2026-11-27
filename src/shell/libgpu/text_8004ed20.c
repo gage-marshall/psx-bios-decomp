@@ -1,8 +1,8 @@
 /*
  * libgpu: Sony's GPU library (ResetGraph, DrawSync, LoadImage/StoreImage, ClearOTag, DrawPrim,
- * PutDrawEnv/PutDispEnv, ...). The GPU is driven through the function table D_8007928C
- * (chosen by the BIOS for the installed GPU type); D_80079294 is the GPU type, D_80079298
- * the "reverse" flag, D_80079290 the debug level.
+ * PutDrawEnv/PutDispEnv, ...). The GPU is driven through the function table gpu_funcs
+ * (chosen by the BIOS for the installed GPU type); gpu_type is the GPU type, gpu_reverse
+ * the "reverse" flag, gpu_debug_level the debug level.
  */
 #include "common.h"
 
@@ -33,33 +33,33 @@ unsigned long _getctl();
 extern void func_8005A950();    /* printf */
 
 /* this file's .data (ROM 0x61220) */
-static char D_80079220[] = "sys.c,v 1.5 1995/06/02 01:51:14 shima Exp";
-static GPUFUNCS D_8007924C = {
-    D_80079220, _addque, _addque2, _clr, _ctl, _cwb,
+static char gpu_sys_rcsid[] = "sys.c,v 1.5 1995/06/02 01:51:14 shima Exp";
+static GPUFUNCS gpu_funcs_default = {
+    gpu_sys_rcsid, _addque, _addque2, _clr, _ctl, _cwb,
     _cwc, _drs, _dws, _exeque, _getctl, _otc,
     _param, _reset, _status, _sync
 };
 /* static: file-local (uopt then allocates its loads from $v0; pattern card 9) */
-static GPUFUNCS *D_8007928C = &D_8007924C;
-int D_80079290 = 0, D_80079294 = 0, D_80079298 = 0;
-void (*D_8007929C)() = 0;
-char D_800792A0[] = "SetGraphDebug:level:%d,type:%d reverse:%d\n";
-char D_800792CC[] = "DrawPrim";
-volatile int D_800792D8 = 0, D_800792DC = 0;     /* GPU queue indices, shared with the DMA/interrupt side */
+static GPUFUNCS *gpu_funcs = &gpu_funcs_default;
+int gpu_debug_level = 0, gpu_type = 0, gpu_reverse = 0;
+void (*gpu_drawsync_callback)() = 0;
+char gpu_setgraphdebug_fmt[] = "SetGraphDebug:level:%d,type:%d reverse:%d\n";
+char gpu_drawprim_name[] = "DrawPrim";
+volatile int gpu_que_wr = 0, gpu_que_rd = 0;     /* GPU queue indices, shared with the DMA/interrupt side */
 /* GPU / DMA registers (pointers held in variables) */
-static volatile unsigned long *D_800792E0 = (volatile unsigned long *)0x1F801810;    /* GP0 */
-static volatile unsigned long *D_800792E4 = (volatile unsigned long *)0x1F801814;    /* GP1 / GPUSTAT */
-static volatile unsigned long *D_800792E8 = (volatile unsigned long *)0x1F8010A0;    /* DMA2 MADR */
-static volatile unsigned long *D_800792EC = (volatile unsigned long *)0x1F8010A4;    /* DMA2 BCR */
-static volatile unsigned long *D_800792F0 = (volatile unsigned long *)0x1F8010A8;    /* DMA2 CHCR */
-static volatile unsigned long *D_800792F4 = (volatile unsigned long *)0x1F8010E0;    /* DMA6 MADR */
-static volatile unsigned long *D_800792F8 = (volatile unsigned long *)0x1F8010E4;    /* DMA6 BCR */
-static volatile unsigned long *D_800792FC = (volatile unsigned long *)0x1F8010E8;    /* DMA6 CHCR */
-static volatile unsigned long *D_80079300 = (volatile unsigned long *)0x1F8010F0;    /* DPCR */
-int D_80079304 = 0;
-char D_80079308[] = "GPU timeout:QUE=(%2d,%2d),CODE=(%d,%d,%08X)\n";
-void (*D_80079338)() = func_8005A950;    /* library printf hook */
-extern char D_800DDE60[], D_800DDEC0[];
+static volatile unsigned long *gpu_gp0_reg = (volatile unsigned long *)0x1F801810;    /* GP0 */
+static volatile unsigned long *gpu_gp1_reg = (volatile unsigned long *)0x1F801814;    /* GP1 / GPUSTAT */
+static volatile unsigned long *gpu_dma2_madr_reg = (volatile unsigned long *)0x1F8010A0;    /* DMA2 MADR */
+static volatile unsigned long *gpu_dma2_bcr_reg = (volatile unsigned long *)0x1F8010A4;    /* DMA2 BCR */
+static volatile unsigned long *gpu_dma2_chcr_reg = (volatile unsigned long *)0x1F8010A8;    /* DMA2 CHCR */
+static volatile unsigned long *gpu_dma6_madr_reg = (volatile unsigned long *)0x1F8010E0;    /* DMA6 MADR */
+static volatile unsigned long *gpu_dma6_bcr_reg = (volatile unsigned long *)0x1F8010E4;    /* DMA6 BCR */
+static volatile unsigned long *gpu_dma6_chcr_reg = (volatile unsigned long *)0x1F8010E8;    /* DMA6 CHCR */
+static volatile unsigned long *gpu_dpcr_reg = (volatile unsigned long *)0x1F8010F0;    /* DPCR */
+int gpu_in_drain = 0;
+char gpu_timeout_fmt[] = "GPU timeout:QUE=(%2d,%2d),CODE=(%d,%d,%08X)\n";
+void (*gpu_printf)() = func_8005A950;    /* library printf hook */
+extern char gpu_drawenv_save[], gpu_dispenv_save[];
 
 extern void func_8005ABB0(), ResetCallback(), DMACallback();
 extern void gpu_clear_ctl_shadow(), gpu_copy_bytes(), CheckPrim(), gpu_draw_otag_checked();
@@ -79,24 +79,24 @@ int ResetGraph(mode)
     switch (mode & 3) {
     case 0:
         ResetCallback();
-        DMACallback(2, D_8007928C->f9);
-        gpu_cw_masked(D_8007928C);
-        D_80079294 = D_8007928C->f13(0);
+        DMACallback(2, gpu_funcs->f9);
+        gpu_cw_masked(gpu_funcs);
+        gpu_type = gpu_funcs->f13(0);
         gpu_clear_ctl_shadow();
         break;
     case 1:
     case 2:
-        D_80079294 = D_8007928C->f13(1);
+        gpu_type = gpu_funcs->f13(1);
         break;
     case 3:
-        D_80079294 = D_8007928C->f13(1);
+        gpu_type = gpu_funcs->f13(1);
         break;
     }
-    v = D_80079298 ? 0x80 : 0;
-    D_8007928C->f4(v | D_8007928C->f10(8) | 0x08000000);
+    v = gpu_reverse ? 0x80 : 0;
+    gpu_funcs->f4(v | gpu_funcs->f10(8) | 0x08000000);
     if (mode & 8) {
-        D_80079294 = 2;
-        D_8007928C->f4(D_80079298 ? 0x20000501 : 0x20000504);
+        gpu_type = 2;
+        gpu_funcs->f4(gpu_reverse ? 0x20000501 : 0x20000504);
     }
 }
 
@@ -105,13 +105,13 @@ int SetGraphReverse(arg0)
 {
     int old, v;
 
-    old = D_80079298;
-    D_80079298 = arg0;
+    old = gpu_reverse;
+    gpu_reverse = arg0;
     v = arg0 ? 0x80 : 0;
-    D_8007928C->f4(v | D_8007928C->f10(8) | 0x08000000);
-    if (D_80079294 == 2) {
-        v = D_80079298 ? 0x20000501 : 0x20000504;
-        D_8007928C->f4(v);
+    gpu_funcs->f4(v | gpu_funcs->f10(8) | 0x08000000);
+    if (gpu_type == 2) {
+        v = gpu_reverse ? 0x20000501 : 0x20000504;
+        gpu_funcs->f4(v);
     }
     return old;
 }
@@ -121,22 +121,22 @@ int SetGraphDebug(arg0)
 {
     int old;
 
-    old = D_80079290;
-    D_80079290 = arg0;
+    old = gpu_debug_level;
+    gpu_debug_level = arg0;
     if (arg0 != 0) {
-        D_80079338(D_800792A0, arg0, D_80079294, D_80079298);
+        gpu_printf(gpu_setgraphdebug_fmt, arg0, gpu_type, gpu_reverse);
     }
     return old;
 }
 
 int GetGraphType()
 {
-    return D_80079294;
+    return gpu_type;
 }
 
 int GetGraphDebug()
 {
-    return D_80079290;
+    return gpu_debug_level;
 }
 
 void (*DrawSyncCallback(arg0))()
@@ -144,39 +144,39 @@ void (*DrawSyncCallback(arg0))()
 {
     void (*old)();
 
-    old = D_8007929C;
-    D_8007929C = arg0;
+    old = gpu_drawsync_callback;
+    gpu_drawsync_callback = arg0;
     return old;
 }
 
 void SetDispMask(arg0)
     int arg0;
 {
-    D_8007928C->f4(arg0 ? 0x03000000 : 0x03000001);
+    gpu_funcs->f4(arg0 ? 0x03000000 : 0x03000001);
 }
 
 void DrawSync()
 {
-    D_8007928C->f15();
+    gpu_funcs->f15();
 }
 
 void ClearImage(arg0, r, g, b)
     int arg0;
     unsigned char r, g, b;
 {
-    D_8007928C->f2(D_8007928C->f3, arg0, 8, (b << 16) | (g << 8) | r);
+    gpu_funcs->f2(gpu_funcs->f3, arg0, 8, (b << 16) | (g << 8) | r);
 }
 
 void LoadImage(arg0, arg1)
     int arg0, arg1;
 {
-    D_8007928C->f2(D_8007928C->f8, arg0, 8, arg1);
+    gpu_funcs->f2(gpu_funcs->f8, arg0, 8, arg1);
 }
 
 void StoreImage(arg0, arg1)
     int arg0, arg1;
 {
-    D_8007928C->f2(D_8007928C->f7, arg0, 8, arg1);
+    gpu_funcs->f2(gpu_funcs->f7, arg0, 8, arg1);
 }
 
 void MoveImage(rect, x, y)
@@ -190,7 +190,7 @@ void MoveImage(rect, x, y)
     cmd[2] = rect[0];
     cmd[3] = (y << 16) | (x & 0xFFFF);
     cmd[4] = rect[1];
-    D_8007928C->f2(D_8007928C->f6, cmd, 0x14, 0);
+    gpu_funcs->f2(gpu_funcs->f6, cmd, 0x14, 0);
 }
 
 typedef struct {
@@ -241,27 +241,27 @@ unsigned long *ClearOTag(ot, n)
 int ClearOTagR(arg0)
     int arg0;
 {
-    D_8007928C->f11(arg0);
+    gpu_funcs->f11(arg0);
     return arg0;
 }
 
 void DrawPrim(p)
     unsigned long *p;
 {
-    if (D_80079290 != 0) {
-        CheckPrim(D_800792CC, p);
+    if (gpu_debug_level != 0) {
+        CheckPrim(gpu_drawprim_name, p);
     }
-    D_8007928C->f15(0);
-    D_8007928C->f5(p + 1, (*p >> 24) & 0xFF);
+    gpu_funcs->f15(0);
+    gpu_funcs->f5(p + 1, (*p >> 24) & 0xFF);
 }
 
 void DrawOTag(ot)
     unsigned long *ot;
 {
-    if (D_80079290 != 0) {
+    if (gpu_debug_level != 0) {
         gpu_draw_otag_checked(ot);
     } else {
-        D_8007928C->f1(D_8007928C->f6, ot, 0);
+        gpu_funcs->f1(gpu_funcs->f6, ot, 0);
     }
 }
 
@@ -270,15 +270,15 @@ DRAWENV *PutDrawEnv(env)
 {
     SetDrawEnv(env->dr_env, env);
     *env->dr_env = (*env->dr_env & 0xFF000000) | 0xFFFFFF;
-    D_8007928C->f1(D_8007928C->f6, env->dr_env, 0);
-    gpu_copy_bytes(D_800DDE60, env, 0x5C);
+    gpu_funcs->f1(gpu_funcs->f6, env->dr_env, 0);
+    gpu_copy_bytes(gpu_drawenv_save, env, 0x5C);
     return env;
 }
 
 DRAWENV *GetDrawEnv(env)
     DRAWENV *env;
 {
-    gpu_copy_bytes(env, D_800DDE60, 0x5C);
+    gpu_copy_bytes(env, gpu_drawenv_save, 0x5C);
     return env;
 }
 
@@ -296,12 +296,12 @@ DISPENV *PutDispEnv(env)
     int x1, y1, x2, y2, w, h, lim;
 
     cmd = 0x08000000;
-    if (D_80079294 != 0) {
+    if (gpu_type != 0) {
         c = ((env->disp.y & 0xFFF) << 12) | (gpu_disp_start_x(env) & 0xFFF);
     } else {
         c = ((env->disp.y & 0x1FF) << 10) | (env->disp.x & 0x3FF);
     }
-    D_8007928C->f4(c | 0x05000000);
+    gpu_funcs->f4(c | 0x05000000);
     x1 = env->screen.x * 10 + 0x260;
     y1 = env->screen.y + 0x10;
     w = env->screen.w ? env->screen.w : 0x100;
@@ -312,8 +312,8 @@ DISPENV *PutDispEnv(env)
     x2 = x2 < x1 + 0x50 ? x1 + 0x50 : (x2 > 0xCDA ? 0xCDA : x2);
     y1 = y1 < 0 ? 0 : (y1 > 0x137 ? 0x137 : y1);
     y2 = y2 < y1 ? y1 : (y2 > 0x137 ? 0x137 : y2);
-    D_8007928C->f4(((x2 & 0xFFF) << 12) | 0x06000000 | (x1 & 0xFFF));
-    D_8007928C->f4(((y2 & 0x3FF) << 10) | 0x07000000 | (y1 & 0x3FF));
+    gpu_funcs->f4(((x2 & 0xFFF) << 12) | 0x06000000 | (x1 & 0xFFF));
+    gpu_funcs->f4(((y2 & 0x3FF) << 10) | 0x07000000 | (y1 & 0x3FF));
     if (env->pad0 == 1) {
         cmd = 0x08000008;
     }
@@ -323,7 +323,7 @@ DISPENV *PutDispEnv(env)
     if (env->isinter) {
         cmd |= 0x20;
     }
-    if (D_80079298) {
+    if (gpu_reverse) {
         cmd |= 0x80;
     }
     if (env->disp.w < 0x119) {
@@ -339,21 +339,21 @@ DISPENV *PutDispEnv(env)
     }
     lim = env->pad0 ? 0x120 : 0x100;
     if (lim >= env->disp.h) cmd |= GP1_VRES_240; else cmd |= GP1_VRES_480 | GP1_INTERLACE_V;
-    D_8007928C->f4(cmd);
-    gpu_copy_bytes(D_800DDEC0, env, 0x14);
+    gpu_funcs->f4(cmd);
+    gpu_copy_bytes(gpu_dispenv_save, env, 0x14);
     return env;
 }
 
 DISPENV *GetDispEnv(env)
     DISPENV *env;
 {
-    gpu_copy_bytes(env, D_800DDEC0, 0x14);
+    gpu_copy_bytes(env, gpu_dispenv_save, 0x14);
     return env;
 }
 
 int GetODE()
 {
-    return (D_8007928C->f14() & 0x80000000) ? 1 : 0;
+    return (gpu_funcs->f14() & 0x80000000) ? 1 : 0;
 }
 
 void SetTexWindow(p, tw)
@@ -432,7 +432,7 @@ void SetDrawEnv(dr, env)
         r.w = env->clip.w;
         r.h = env->clip.h;
         r.w = r.w < 0 ? 0 : (r.w > 0x3FF ? 0x3FF : r.w);
-        r.h = r.h < 0 ? 0 : ((D_80079294 ? 0x3FF : 0x1FF) < r.h ? (D_80079294 ? 0x3FF : 0x1FF) : r.h);
+        r.h = r.h < 0 ? 0 : ((gpu_type ? 0x3FF : 0x1FF) < r.h ? (gpu_type ? 0x3FF : 0x1FF) : r.h);
         if ((r.x & 0x3F) == 0 && (r.w & 0x3F) == 0) {
             *p++ = (env->b0 << 16) | 0x02000000 | (env->g0 << 8) | env->r0;
             len++;
@@ -461,19 +461,19 @@ int gpu_cmd_drawmode(dfe, dtd, tpage)
     int dfe, dtd;
     unsigned short tpage;
 {
-    if (D_80079294 != 0) {
+    if (gpu_type != 0) {
         return (dtd ? 0x800 : 0) | 0xE1000000 | (dfe ? 0x1000 : 0) | (tpage & 0x27FF);
     }
     return (dtd ? 0x200 : 0) | 0xE1000000 | (dfe ? 0x400 : 0) | (tpage & 0x1FF);
 }
 
-/* NON_MATCHING: 11 diffs; D_80079294 copied into g first (18 -> 11). Left: ROM's x-clamp temp is v0, y clamp uses lim=v1 and a separate result temp a2, mine v1/a1/v1 */
+/* NON_MATCHING: 11 diffs; gpu_type copied into g first (18 -> 11). Left: ROM's x-clamp temp is v0, y clamp uses lim=v1 and a separate result temp a2, mine v1/a1/v1 */
 int gpu_cmd_drawarea_tl(x, y)
     short x, y;
 {
     int g;
 
-    g = D_80079294;
+    g = gpu_type;
     x = x < 0 ? 0 : (x > 0x3FF ? 0x3FF : x);
     y = y < 0 ? 0 : ((g ? 0x3FF : 0x1FF) < y ? (g ? 0x3FF : 0x1FF) : y);
     if (g != 0) {
@@ -488,7 +488,7 @@ int gpu_cmd_drawarea_br(x, y)
 {
     int g;
 
-    g = D_80079294;
+    g = gpu_type;
     x = x < 0 ? 0 : (x > 0x3FF ? 0x3FF : x);
     y = y < 0 ? 0 : ((g ? 0x3FF : 0x1FF) < y ? (g ? 0x3FF : 0x1FF) : y);
     if (g != 0) {
@@ -500,7 +500,7 @@ int gpu_cmd_drawarea_br(x, y)
 int gpu_cmd_drawoffset(x, y)
     short x, y;
 {
-    if (D_80079294 != 0) {
+    if (gpu_type != 0) {
         return ((y & 0xFFF) << 12) | 0xE5000000 | (x & 0xFFF);
     }
     return ((y & 0x7FF) << 11) | 0xE5000000 | (x & 0x7FF);
@@ -521,14 +521,14 @@ int gpu_cmd_texwindow(tw)
     return 0;
 }
 
-extern int D_80079DDC;
+extern int vsync_count;
 typedef struct { unsigned long a[2], b[2], c, d, e[2], f, g, h, i; } PKT12;
 /* this file's .bss (0x800DE9D0); file-local, so as1 shares a lui between the two words of a pair */
-static int D_800DE9D0[2];               /* unreferenced */
-static PKT12 D_800DE9D8;
-static int D_800DEA08[4];               /* unreferenced */
-static unsigned long D_800DEA18[33];
-static int D_800DEA9C;
+static int gpu_unused_800de9d0[2];               /* unreferenced */
+static PKT12 gpu_clear_pkt;
+static int gpu_unused_800dea08[4];               /* unreferenced */
+static unsigned long gpu_param_cache[33];
+static int gpu_timeout_limit;
 extern void func_8005ABC0(), _cwc(), gpu_timeout_arm();
 extern int gpu_timeout_check(), _param(), _addque(), _exeque(), _reset();
 
@@ -538,37 +538,37 @@ typedef struct {
     char saved[0x20];   /* 0x2C bytes in all */
 } DRAWQ;
 
-extern DRAWQ D_800DDED8[];
+extern DRAWQ gpu_drawq[];
 
 int gpu_disp_start_x(rect)
     RECT *rect;
 {
-    switch (D_80079294) {
+    switch (gpu_type) {
     case 0:
         return rect->x;
     case 1:
-        return D_80079298 ? 0x400 - rect->x - rect->w : rect->x;
+        return gpu_reverse ? 0x400 - rect->x - rect->w : rect->x;
     case 2:
-        return D_80079298 ? 0x400 - rect->x - rect->w / 2 : rect->x / 2;
+        return gpu_reverse ? 0x400 - rect->x - rect->w / 2 : rect->x / 2;
     }
 }
 
 unsigned long _status()
 {
-    return *D_800792E4;
+    return *gpu_gp1_reg;
 }
 
 int _otc(a, n)
     int a, n;
 {
-    *D_80079300;
-    *D_80079300 |= 0x08000000;
-    *D_800792FC = 0;
-    *D_800792F4 = a + n * 4 - 4;
-    *D_800792F8 = n;
-    *D_800792FC = 0x11000002;
+    *gpu_dpcr_reg;
+    *gpu_dpcr_reg |= 0x08000000;
+    *gpu_dma6_chcr_reg = 0;
+    *gpu_dma6_madr_reg = a + n * 4 - 4;
+    *gpu_dma6_bcr_reg = n;
+    *gpu_dma6_chcr_reg = 0x11000002;
     gpu_timeout_arm();
-    while (*D_800792FC & 0x01000000) {
+    while (*gpu_dma6_chcr_reg & 0x01000000) {
         if (gpu_timeout_check()) {
             return -1;
         }
@@ -590,30 +590,30 @@ int _clr(rect, rgb)
     r.w = rect->w;
     r.h = rect->h;
     r.w = r.w < 0 ? 0 : (r.w > 0x3FF ? 0x3FF : r.w);
-    r.h = r.h < 0 ? 0 : ((D_80079294 ? 0x3FF : 0x1FF) < r.h ? (D_80079294 ? 0x3FF : 0x1FF) : r.h);
+    r.h = r.h < 0 ? 0 : ((gpu_type ? 0x3FF : 0x1FF) < r.h ? (gpu_type ? 0x3FF : 0x1FF) : r.h);
     if ((r.x & 0x3F) != 0 || (r.w & 0x3F) != 0) {
         m = 0xFFFFFF;
-        D_800DE9D8.a[0] = ((unsigned long)&D_800DE9D8.f & m) | 0x07000000;
-        D_800DE9D8.a[1] = 0xE3000000;
-        D_800DE9D8.b[0] = 0xE4FFFFFF;
-        D_800DE9D8.b[1] = 0xE5000000;
-        D_800DE9D8.c = 0xE6000000;
-        D_800DE9D8.d = (rgb & m) | 0x60000000;
-        D_800DE9D8.e[0] = *(unsigned long *)&r.x;
-        D_800DE9D8.e[1] = *(unsigned long *)&r.w;
-        D_800DE9D8.f = 0x03FFFFFF;
-        D_800DE9D8.g = _param(3) | 0xE3000000;
-        D_800DE9D8.h = _param(4) | 0xE4000000;
-        D_800DE9D8.i = _param(5) | 0xE5000000;
+        gpu_clear_pkt.a[0] = ((unsigned long)&gpu_clear_pkt.f & m) | 0x07000000;
+        gpu_clear_pkt.a[1] = 0xE3000000;
+        gpu_clear_pkt.b[0] = 0xE4FFFFFF;
+        gpu_clear_pkt.b[1] = 0xE5000000;
+        gpu_clear_pkt.c = 0xE6000000;
+        gpu_clear_pkt.d = (rgb & m) | 0x60000000;
+        gpu_clear_pkt.e[0] = *(unsigned long *)&r.x;
+        gpu_clear_pkt.e[1] = *(unsigned long *)&r.w;
+        gpu_clear_pkt.f = 0x03FFFFFF;
+        gpu_clear_pkt.g = _param(3) | 0xE3000000;
+        gpu_clear_pkt.h = _param(4) | 0xE4000000;
+        gpu_clear_pkt.i = _param(5) | 0xE5000000;
     } else {
         m = 0xFFFFFF;
-        D_800DE9D8.a[0] = 0x04FFFFFF;
-        D_800DE9D8.a[1] = 0xE6000000;
-        D_800DE9D8.b[0] = (rgb & m) | 0x02000000;
-        D_800DE9D8.b[1] = *(unsigned long *)&r.x;
-        D_800DE9D8.c = *(unsigned long *)&r.w;
+        gpu_clear_pkt.a[0] = 0x04FFFFFF;
+        gpu_clear_pkt.a[1] = 0xE6000000;
+        gpu_clear_pkt.b[0] = (rgb & m) | 0x02000000;
+        gpu_clear_pkt.b[1] = *(unsigned long *)&r.x;
+        gpu_clear_pkt.c = *(unsigned long *)&r.w;
     }
-    _cwc(&D_800DE9D8);
+    _cwc(&gpu_clear_pkt);
     return 0;
 }
 
@@ -634,36 +634,36 @@ int _dws(rect, p)
     r.w = rect->w;
     r.h = rect->h;
     r.w = r.w < 0 ? 0 : (r.w > 0x3FF ? 0x3FF : r.w);
-    r.h = r.h < 0 ? 0 : ((D_80079294 ? 0x3FF : 0x1FF) < r.h ? (D_80079294 ? 0x3FF : 0x1FF) : r.h);
+    r.h = r.h < 0 ? 0 : ((gpu_type ? 0x3FF : 0x1FF) < r.h ? (gpu_type ? 0x3FF : 0x1FF) : r.h);
     if (r.x >= 0x400) {
         r.x = (r.x - 0x400) / 2;
         hi = 1;
     }
     cnt = (r.w * r.h + 1) / 2;
     gpu_timeout_arm();
-    while (!(*D_800792E4 & 0x04000000)) {
+    while (!(*gpu_gp1_reg & 0x04000000)) {
         if (gpu_timeout_check()) {
             break;
         }
     }
-    *D_800792E0 = 0x01000000;
+    *gpu_gp0_reg = 0x01000000;
     if (hi != 0) {
-        *D_800792E0 = 0xB0000000;
+        *gpu_gp0_reg = 0xB0000000;
     } else {
-        *D_800792E0 = 0xA0000000;
+        *gpu_gp0_reg = 0xA0000000;
     }
-    *D_800792E0 = *(unsigned long *)&r.x;
-    *D_800792E0 = *(unsigned long *)&r.w;
+    *gpu_gp0_reg = *(unsigned long *)&r.x;
+    *gpu_gp0_reg = *(unsigned long *)&r.w;
     n = cnt % 16;
     while (n--) {
-        *D_800792E0 = *p++;
+        *gpu_gp0_reg = *p++;
     }
     if (cnt / 16 != 0) {
-        *D_800792E4 = 0x04000002;
-        *D_80079300 |= 0x800;
-        *D_800792E8 = (unsigned long)p;
-        *D_800792EC = ((cnt / 16) << 16) | 0x10;
-        *D_800792F0 = 0x01000201;
+        *gpu_gp1_reg = 0x04000002;
+        *gpu_dpcr_reg |= 0x800;
+        *gpu_dma2_madr_reg = (unsigned long)p;
+        *gpu_dma2_bcr_reg = ((cnt / 16) << 16) | 0x10;
+        *gpu_dma2_chcr_reg = 0x01000201;
     }
     return 0;
 }
@@ -683,52 +683,52 @@ int _drs(rect, p)
     r.w = rect->w;
     r.h = rect->h;
     r.w = r.w < 0 ? 0 : (r.w > 0x3FF ? 0x3FF : r.w);
-    r.h = r.h < 0 ? 0 : ((D_80079294 ? 0x3FF : 0x1FF) < r.h ? (D_80079294 ? 0x3FF : 0x1FF) : r.h);
+    r.h = r.h < 0 ? 0 : ((gpu_type ? 0x3FF : 0x1FF) < r.h ? (gpu_type ? 0x3FF : 0x1FF) : r.h);
     cnt = (r.w * r.h + 1) / 2;
     if (cnt == 0) {
         return -1;
     }
-    while (!(*D_800792E4 & 0x04000000)) {
+    while (!(*gpu_gp1_reg & 0x04000000)) {
         if (gpu_timeout_check()) {
             break;
         }
     }
-    *D_800792E0 = 0x01000000;
-    *D_800792E0 = 0xC0000000;
-    *D_800792E0 = *(unsigned long *)&r.x;
-    *D_800792E0 = *(unsigned long *)&r.w;
-    while (!(*D_800792E4 & 0x08000000)) {
+    *gpu_gp0_reg = 0x01000000;
+    *gpu_gp0_reg = 0xC0000000;
+    *gpu_gp0_reg = *(unsigned long *)&r.x;
+    *gpu_gp0_reg = *(unsigned long *)&r.w;
+    while (!(*gpu_gp1_reg & 0x08000000)) {
     }
     n = cnt % 16;
     while (n--) {
-        *p++ = *D_800792E0;
+        *p++ = *gpu_gp0_reg;
     }
     if (cnt / 16 != 0) {
-        *D_800792E4 = 0x04000003;
-        *D_80079300 |= 0x800;
-        *D_800792E8 = (unsigned long)p;
-        *D_800792EC = ((cnt / 16) << 16) | 0x10;
-        *D_800792F0 = 0x01000200;
+        *gpu_gp1_reg = 0x04000003;
+        *gpu_dpcr_reg |= 0x800;
+        *gpu_dma2_madr_reg = (unsigned long)p;
+        *gpu_dma2_bcr_reg = ((cnt / 16) << 16) | 0x10;
+        *gpu_dma2_chcr_reg = 0x01000200;
     }
     return 0;
 }
 
 void gpu_clear_ctl_shadow()
 {
-    func_8005ABC0(D_800DEA18, 0x84);
+    func_8005ABC0(gpu_param_cache, 0x84);
 }
 
 void _ctl(v)
     unsigned long v;
 {
-    *D_800792E4 = v;
-    D_800DEA18[v >> 24] = v & 0xFFFFFF;
+    *gpu_gp1_reg = v;
+    gpu_param_cache[v >> 24] = v & 0xFFFFFF;
 }
 
 unsigned long _getctl(i)
     int i;
 {
-    return D_800DEA18[i] | (i << 24);
+    return gpu_param_cache[i] | (i << 24);
 }
 
 int _cwb(p, n)
@@ -736,32 +736,32 @@ int _cwb(p, n)
     int n;
 {
     while (n--)
-        *D_800792E0 = *p++;
+        *gpu_gp0_reg = *p++;
     return 0;
 }
 
 void _cwc(p)
     unsigned long *p;
 {
-    *D_800792E4 = 0x04000002;
-    *D_80079300 |= 0x800;
-    *D_800792E8 = (unsigned long)p;
-    *D_800792EC = 0;
-    *D_800792F0 = 0x01000401;
+    *gpu_gp1_reg = 0x04000002;
+    *gpu_dpcr_reg |= 0x800;
+    *gpu_dma2_madr_reg = (unsigned long)p;
+    *gpu_dma2_bcr_reg = 0;
+    *gpu_dma2_chcr_reg = 0x01000401;
 }
 
 int _param(v)
     int v;
 {
-    *D_800792E4 = v | 0x10000000;
-    return *D_800792E0 & 0xFFFFFF;
+    *gpu_gp1_reg = v | 0x10000000;
+    return *gpu_gp0_reg & 0xFFFFFF;
 }
 
 int _param_dup(v)
     int v;
 {
-    *D_800792E4 = v | 0x10000000;
-    return *D_800792E0 & 0xFFFFFF;
+    *gpu_gp1_reg = v | 0x10000000;
+    return *gpu_gp0_reg & 0xFFFFFF;
 }
 
 void gpu_nop()
@@ -772,8 +772,8 @@ int _addque2(fn, a1, a2, a3)
     int (*fn)();
     int a1, a2, a3;
 {
-    gpu_copy_bytes(D_800DDED8[D_800792D8].saved, a1, a2);
-    _addque(fn, D_800DDED8[D_800792D8].saved, a3);
+    gpu_copy_bytes(gpu_drawq[gpu_que_wr].saved, a1, a2);
+    _addque(fn, gpu_drawq[gpu_que_wr].saved, a3);
 }
 
 /* NON_MATCHING: 41 diffs, size now equal (0x144): left is the frame, ROM 0x20 vs mine 0x28 (ROM has no stack slot for `next`; nolocal/block-scope forms change the code). The DRAWQ a1/a2 fields are volatile (that is what matched _exeque) */
@@ -783,58 +783,58 @@ int _addque(fn, a1, a2)
 {
     int next;
 
-    next = (D_800792D8 + 1) & 0x3F;
+    next = (gpu_que_wr + 1) & 0x3F;
     gpu_timeout_arm();
-    if (next == D_800792DC) {
+    if (next == gpu_que_rd) {
         while (1) {
             if (gpu_timeout_check()) {
                 return -1;
             }
-            if (next != D_800792DC) {
+            if (next != gpu_que_rd) {
                 break;
             }
         }
     }
-    D_800DDED8[D_800792D8].fn = fn;
-    D_800DDED8[D_800792D8].a1 = a1;
-    D_800DDED8[D_800792D8].a2 = a2;
-    D_800792D8 = next;
-    if (!(*D_800792F0 & 0x01000000)) {
+    gpu_drawq[gpu_que_wr].fn = fn;
+    gpu_drawq[gpu_que_wr].a1 = a1;
+    gpu_drawq[gpu_que_wr].a2 = a2;
+    gpu_que_wr = next;
+    if (!(*gpu_dma2_chcr_reg & 0x01000000)) {
         _exeque();
     }
-    return (D_800792D8 - D_800792DC) & 0x3F;
+    return (gpu_que_wr - gpu_que_rd) & 0x3F;
 }
 
 int _exeque()
 {
     int busy;
 
-    if (D_80079304 != 0) {
+    if (gpu_in_drain != 0) {
         return -1;
     }
-    D_80079304 = 1;
+    gpu_in_drain = 1;
     gpu_timeout_arm();
     for (;;) {
-        if (*D_800792F0 & 0x01000000) {
+        if (*gpu_dma2_chcr_reg & 0x01000000) {
             busy = 1;
             break;
         }
-        if (D_800792D8 == D_800792DC) {
+        if (gpu_que_wr == gpu_que_rd) {
             busy = 0;
             break;
         }
-        while (!(*D_800792E4 & 0x10000000)) {
+        while (!(*gpu_gp1_reg & 0x10000000)) {
             if (gpu_timeout_check()) {
                 break;
             }
         }
-        *D_800792E4 = 0x04000000;
-        D_800DDED8[D_800792DC].fn(D_800DDED8[D_800792DC].a1, D_800DDED8[D_800792DC].a2);
-        D_800792DC = (D_800792DC + 1) & 0x3F;
+        *gpu_gp1_reg = 0x04000000;
+        gpu_drawq[gpu_que_rd].fn(gpu_drawq[gpu_que_rd].a1, gpu_drawq[gpu_que_rd].a2);
+        gpu_que_rd = (gpu_que_rd + 1) & 0x3F;
     }
-    D_80079304 = 0;
-    if (busy == 0 && D_8007929C != NULL) {
-        D_8007929C();
+    gpu_in_drain = 0;
+    if (busy == 0 && gpu_drawsync_callback != NULL) {
+        gpu_drawsync_callback();
     }
     return busy;
 }
@@ -844,23 +844,23 @@ int _reset(mode)
 {
     switch (mode) {
     case 0:
-        *D_800792F0 = 0x401;
-        *D_800792E4 = 0;
-        D_800792DC = 0;
-        D_800792D8 = D_800792DC;
+        *gpu_dma2_chcr_reg = 0x401;
+        *gpu_gp1_reg = 0;
+        gpu_que_rd = 0;
+        gpu_que_wr = gpu_que_rd;
         break;
     case 1:
-        *D_800792F0 = 0x401;
-        *D_800792E4 = 0x04000000;
-        *D_800792E4 = 0x02000000;
-        *D_800792E4 = 0x01000000;
-        D_800792DC = 0;
-        D_800792D8 = D_800792DC;
+        *gpu_dma2_chcr_reg = 0x401;
+        *gpu_gp1_reg = 0x04000000;
+        *gpu_gp1_reg = 0x02000000;
+        *gpu_gp1_reg = 0x01000000;
+        gpu_que_rd = 0;
+        gpu_que_wr = gpu_que_rd;
         break;
     }
-    *D_800792E0 = (*D_800792E4 & 0x3FFF) | 0xE1001000;
-    *D_800792E0;
-    return (*D_800792E4 & 0x1000) ? 1 : 0;
+    *gpu_gp0_reg = (*gpu_gp1_reg & 0x3FFF) | 0xE1001000;
+    *gpu_gp0_reg;
+    return (*gpu_gp1_reg & 0x1000) ? 1 : 0;
 }
 
 int _sync(mode)
@@ -868,11 +868,11 @@ int _sync(mode)
 {
     if (mode == 0) {
         gpu_timeout_arm();
-        while (D_800792D8 != D_800792DC) {
+        while (gpu_que_wr != gpu_que_rd) {
             if (gpu_timeout_check()) {
                 return -1;
             }
-            if (!(*D_800792F0 & 0x01000000)) {
+            if (!(*gpu_dma2_chcr_reg & 0x01000000)) {
                 _exeque();
             }
         }
@@ -880,30 +880,30 @@ int _sync(mode)
             if (gpu_timeout_check()) {
                 return -1;
             }
-            if (!(*D_800792E4 & 0x60000000)) {
-                if (*D_800792E4 & 0x10000000) {
+            if (!(*gpu_gp1_reg & 0x60000000)) {
+                if (*gpu_gp1_reg & 0x10000000) {
                     break;
                 }
                 continue;
             }
-            if (!(*D_800792F0 & 0x01000000)) {
-                *D_800792E4 = 0x04000000;
+            if (!(*gpu_dma2_chcr_reg & 0x01000000)) {
+                *gpu_gp1_reg = 0x04000000;
                 break;
             }
         }
-        while (!(*D_800792E4 & 0x04000000)) {
+        while (!(*gpu_gp1_reg & 0x04000000)) {
             if (gpu_timeout_check()) {
                 return -1;
             }
         }
     } else {
-        if (D_800792D8 != D_800792DC) {
-            return (D_800792D8 - D_800792DC) & 0x3F;
+        if (gpu_que_wr != gpu_que_rd) {
+            return (gpu_que_wr - gpu_que_rd) & 0x3F;
         }
-        if (!(*D_800792E4 & 0x10000000)) {
+        if (!(*gpu_gp1_reg & 0x10000000)) {
             return 1;
         }
-        if (*D_800792E4 & 0x04000000) {
+        if (*gpu_gp1_reg & 0x04000000) {
             return 1;
         }
         return 0;
@@ -912,18 +912,18 @@ int _sync(mode)
 
 void gpu_timeout_arm()
 {
-    D_800DEA9C = D_80079DDC + 0xF0;
+    gpu_timeout_limit = vsync_count + 0xF0;
 }
 
 int gpu_timeout_check()
 {
     unsigned long s;            /* GPU status, read once for the busy flag */
 
-    if (D_800DEA9C < D_80079DDC) {
-        s = *D_800792E4;
-        func_8005A950(D_80079308, D_800792D8, D_800792DC,
+    if (gpu_timeout_limit < vsync_count) {
+        s = *gpu_gp1_reg;
+        func_8005A950(gpu_timeout_fmt, gpu_que_wr, gpu_que_rd,
                       (s & 0x04000000) ? 1 : 0,
-                      (*D_800792F0 & 0x01000000) ? 1 : 0, *D_800792E8);
+                      (*gpu_dma2_chcr_reg & 0x01000000) ? 1 : 0, *gpu_dma2_madr_reg);
         _reset(1);
         return -1;
     }
