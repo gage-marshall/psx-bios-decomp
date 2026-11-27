@@ -49,6 +49,7 @@ atcons_dcb = 0xBFC15CEC;
 atcons_port = 0xA000A270;
 atcons_ctl = 0xA000A274;
 atcons_ttybuf = 0xA000BFF0; // size:0x10C
+B_putc = 0xBFC11BA0; // type:func  stub B(3Bh)
 
 // CCS target mode and the file loader (fiload.c)
 ccs_init_ports = 0xBFC0FFB0; // type:func

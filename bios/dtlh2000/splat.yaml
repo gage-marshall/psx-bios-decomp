@@ -76,7 +76,7 @@ segments:
       - [0xFF30, c, dtlh2000/rom/mwin]
       - [0xFFB0, c, dtlh2000/rom/fiload]
       - [0x116C0, c, dtlh2000/rom/atcons]
-      - [0x11B80, asm, dtlh2000/rom/text_11b80]
+      - [0x11B80, asm, dtlh2000/rom/stub/EnterCriticalSection]   # + ExitCriticalSection, B_putc
       - [0x11BB0, asm, rom/stub/B_putchar]
       - [0x11BC0, asm, rom/stub/B_getchar]
       - [0x11BD0, asm, dtlh2000/rom/text_11bd0]
