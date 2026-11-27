@@ -27,6 +27,16 @@ rfe_return = 0xBFC08BB8; // type:func
 get_dip_switch = 0xBFC08BC0; // type:func
 print_dip_switch = 0xBFC08BD0; // type:func
 
+// SN debugger entry (sndebug.s), the mwin device (mwin.c)
+sn_debug_init = 0xBFC0FEA0; // type:func  init the SN target stub, then trap to the debugger
+sn_debug_halt = 0xBFC0FF1C; // type:func
+sn_debug_ra = 0xA000A1B0;
+mwin_open = 0xBFC0FF30; // type:func
+mwin_write = 0xBFC0FF5C; // type:func
+mwin_close = 0xBFC0FF84; // type:func
+add_mwin_driver = 0xBFC0FF8C; // type:func
+mwin_dcb = 0xBFC15AB0;
+
 // ---- from tools/xmap.py dtlh2000 --symbols (SCPH-5501 functions found unchanged, and the symbols they use) ----
 SysInitKernelVariables = 0x00000500; // type:func
 AdjustA0Table = 0x00000540; // type:func
