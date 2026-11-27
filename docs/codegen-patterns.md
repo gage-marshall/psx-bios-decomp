@@ -632,6 +632,17 @@ it to a fresh agent with minimal context; record what it finds here.
   explains it; compiled-out debug code is a guess). A dead `int[3]` declared first reproduced
   func_80042510's 12-byte gap above its arrays (4 mod 8).
 
+### Typed array index vs `base + n*size`
+- `&T[idx]` on a struct-typed extern (`E8 T[]`, `Spr T[][99]`) is one index-address op: the
+  multiply is redone at each use and not CSE'd or strength-reduced. Two `sll ...,3` for the same
+  `mode*8` in the ROM, or a loop that recomputes `i*0x70` each pass, mean the original indexed
+  a typed array where we wrote `(char *)T + i * size` (func_8003A938, func_80039510; also fixed
+  saved-register roles in func_8003B584). Locals that only hold such addresses cost frame slots.
+- An extra `sw $a0, G` in a `jal` delay slot means we pass a promoted global to a callee that
+  takes no arguments: check the callee's real arity.
+- Unsolved: `G = 0` on a promoted global goes through a register (`addu $v1,$zero,$zero; sw $v1`)
+  in the ROM, `sw $zero` in ours (func_8003BD9C).
+
 ### Arguments already in place; dead K&R parameters
 - When the ROM sets only `$a0` before a call, the other arguments may already sit in
   `$a1..$a3` and cost nothing. Each call's arity decides whether uopt keeps values in argument

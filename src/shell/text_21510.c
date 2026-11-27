@@ -77,7 +77,7 @@ extern char D_8007A5D8[];
 extern char D_8007A818[], D_8007A888[];
 extern s8 D_8007A8E8;
 extern int D_8007A8EC;
-extern char D_8007A8F8[];
+extern Spr D_8007A8F8[][99];
 extern int D_8007FF98;
 extern int D_8007FFA0[];
 extern char D_8007FFA8[];
@@ -86,7 +86,8 @@ extern char D_800E86E8[];
 extern SaveEnt D_800EDBE0[2][16];
 extern CardSlot D_800F0EC0[];
 extern int D_800F0ED0, D_800F0EE4;
-extern char D_800F0EE8[], D_800F0EF8[];
+typedef struct { int a, b; } E8;
+extern E8 D_800F0EE8[], D_800F0EF8[];
 extern char D_800EE760[];
 extern char D_800EE144[];
 
@@ -177,7 +178,6 @@ extern int func_8003D210();
 extern void func_8003D2CC();
 extern void func_8003D32C();
 
-/* NON_MATCHING: 79/263; only the sprite loop differs: the ROM keeps `i` alone ($v0, spilled around the call, i*0x70 recomputed each pass) where we strength-reduce into a second induction register */
 /* per-frame update of the memory card screen */
 void func_80039510(pad)
     int pad;
@@ -206,8 +206,8 @@ void func_80039510(pad)
             return;
     }
     for (i = 0; i < D_8007FF98; i++) {
-        if (*(int *)(D_8007A8F8 + D_80079E64 * 0x2B50 + i * 0x70 + 0x6C) != 0x3FE)
-            func_80044BB0(D_8005AE5C, D_8007A8F8 + D_80079E64 * 0x2B50 + i * 0x70);
+        if (*(int *)((char *)&D_8007A8F8[D_80079E64][i] + 0x6C) != 0x3FE)
+            func_80044BB0(D_8005AE5C, &D_8007A8F8[D_80079E64][i]);
     }
     if (D_80066BF0 == 3)
         func_8003992C(pad);
@@ -216,7 +216,7 @@ void func_80039510(pad)
             func_80039AFC(1);
     } else if (D_80066BF0 != 0 && D_80066BEC != 0) {
         if (D_8007A1C0 != 0) {
-            func_8003E580(D_80066BF0);
+            func_8003E580();
             func_80044A80(func_8004668C(0xA), 2);
             func_80044A80(func_8004668C(0xB), 2);
             func_80044A80(func_8004668C(0x11), 3);
@@ -247,7 +247,7 @@ void func_80039510(pad)
             D_8007A1C0 = 0;
             D_80066BF0 = 0;
         } else {
-            func_800465E4(D_80066BF0);
+            func_800465E4();
             func_8004647C(D_80066BF0);
             D_80066BE8 = D_80066BF0;
             D_80066BEC = 0;
@@ -296,7 +296,7 @@ void func_8003999C(slot)
     D_8007FFA0[slot] = n;
 }
 
-/* NON_MATCHING: 339/434 (was 432; HDR() was an undeclared function call, CF10 lacked its slot arg). ROM keeps the header pointer as a stack temp (100($sp)) and has no 6th saved register: we promote it to $s4 and cs lands in $s5; 14 instructions too long */
+/* NON_MATCHING: 338/434. blk is no longer a named local (HDR(slot, last) at each use; slightly closer). ROM keeps the header pointer as a stack temp (100($sp)) and has no 6th saved register: we promote it to $s4 and cs lands in $s5; 13 instructions too long */
 /* per-frame handler while loading the file headers of card `slot` */
 int func_80039AFC(slot)
     int slot;
@@ -306,7 +306,6 @@ int func_80039AFC(slot)
     int period;
     int last;
     CardSlot *cs;
-    CardBlock *blk;
     int *count;
     int i;
     int nspr;
@@ -341,35 +340,34 @@ int func_80039AFC(slot)
         }
         last = cs->f04 - 1;
         func_8005AA90(path, D_800EDBE0[slot][cs->f10].name);
-        blk = HDR(slot, last);
-        if (func_8003AE7C(path, blk) != 0) {
+        if (func_8003AE7C(path, HDR(slot, last)) != 0) {
             for (i = cs->f10; i < *count; i++)
                 func_8005AA60(D_800EDBE0[slot][i].name, D_800EDBE0[slot][i + 1].name);
             func_8005AA60(D_800EDBE0[slot][i].name, D_80066A50);
             *count -= 1;
             return;
         }
-        if (blk->nblk < 0x11 || blk->nblk >= 0x14) {
+        if (HDR(slot, last)->nblk < 0x11 || HDR(slot, last)->nblk >= 0x14) {
             for (i = cs->f10; i < *count; i++)
                 func_8005AA60(D_800EDBE0[slot][i].name, D_800EDBE0[slot][i + 1].name);
             func_8005AA60(D_800EDBE0[slot][i].name, D_80066A54);
             *count -= 1;
             return;
         }
-        blk->icons = D_800EDBE0[slot][cs->f10].blocks;
-        if (blk->icons <= 0 || blk->icons >= 0x10) {
+        HDR(slot, last)->icons = D_800EDBE0[slot][cs->f10].blocks;
+        if (HDR(slot, last)->icons <= 0 || HDR(slot, last)->icons >= 0x10) {
             for (i = cs->f10; i < *count; i++)
                 func_8005AA60(D_800EDBE0[slot][i].name, D_800EDBE0[slot][i + 1].name);
             func_8005AA60(D_800EDBE0[slot][i].name, D_80066A58);
             *count -= 1;
             return;
         }
-        D_800EDBE0[slot][cs->f10].blocks = blk->icons;
-        D_8007A1B8[slot] += blk->icons;
-        nspr = blk->nblk - 0x10;
+        D_800EDBE0[slot][cs->f10].blocks = HDR(slot, last)->icons;
+        D_8007A1B8[slot] += HDR(slot, last)->icons;
+        nspr = HDR(slot, last)->nblk - 0x10;
         spr = D_800EE760 + slot * 0x13B0 + cs->f08 * 0x70;
         for (i = 0; i < nspr; i++, spr += 0x70) {
-            func_80047CF4(0x80020000, 4, 0x10, 0, (char *)blk + 0x80 + i * 0x80, blk->data);
+            func_80047CF4(0x80020000, 4, 0x10, 0, (char *)HDR(slot, last) + 0x80 + i * 0x80, HDR(slot, last)->data);
             func_80044320(spr, 0x80020000, 1);
             func_800449B8(spr, 0x20, 0x20);
             func_80044A80(spr, 0x203);
@@ -384,7 +382,7 @@ int func_80039AFC(slot)
     }
 }
 
-/* NON_MATCHING: 329/347 instructions; the ROM's save-entry rectangle stores (q[]) and prologue allocation differ slightly (size 0x558 vs 0x56c) */
+/* NON_MATCHING: 329/347 instructions; the ROM's save-entry rectangle stores (q[]) and prologue allocation differ slightly (size 0x558 vs 0x56c). The ROM keeps `slot` in $s5 from entry (move $s5,$a0) and recomputes slot*0x1E00 each use; a `sl = slot` copy as first statement reproduces the $s5 but CSEs the address math (0x528, too short), and merging x1/y1 into x0/y0 trims the frame by 8 */
 /* build the two title-line strings for card `slot` and fill its 16 save-icon entries (ent[0..15]; ent[k] is offset k*16 in y).
    The ROM loop writes 15 entries unrolled by hand 3x (the compiler's own 4x unroll gives a different shape). */
 void func_8003A1C4(slot)
@@ -476,7 +474,7 @@ void func_8003A1C4(slot)
             D_8007FF98 += 2;
             func_8004322C(spr, D_8007A818 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70, 0x70);
             func_8004322C(D_8007A5D8 + D_80079E64 * 0x1C0, D_8007A888 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70, 0x70);
-            q = D_8007A8F8 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70;
+            q = (char *)D_8007A8F8 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70;
             x0 = ent->f00;
             q[-0xBC] = x0;
             y0 = ent->f08;
@@ -543,13 +541,11 @@ void func_8003A730(pad)
     }
 }
 
-/* NON_MATCHING: 56/170 (e0 before e1 helps), frame 8 bytes larger: the ROM copies `mode` to $t0 at entry (ours spills $a0 to its home slot at entry) and keeps i out of the frame */
 /* initialise the card screen (full init when mode == 0) */
 void func_8003A938(mode)
     int mode;
 {
-    char *e0, *e1;
-
+    
     D_80079E64 = 0;
     if (mode == 0) {
         D_8007A1C0 = 0;
@@ -594,13 +590,11 @@ void func_8003A938(mode)
     else
         D_80066BF0 = 0;
     D_80066BE8 = 3;
-    e0 = D_800F0EE8 + mode * 8;
-    e1 = D_800F0EF8 + mode * 8;
-    if (func_80049A1C(0x40, 0x100, 0x10, 1, e0, e1) != 0) {
-        func_80049C94(e0);
-        func_80049D44(e1);
+    if (func_80049A1C(0x40, 0x100, 0x10, 1, &D_800F0EE8[mode], &D_800F0EF8[mode]) != 0) {
+        func_80049C94(&D_800F0EE8[mode]);
+        func_80049D44(&D_800F0EF8[mode]);
     }
-    if (e1 != D_800F0EF8) {
+    if (D_800F0EF8 != &D_800F0EF8[mode]) {
         func_8005AAE0(D_80066B10);
         return;
     }
@@ -696,7 +690,7 @@ int func_8003AE7C(path, buf)
     return 0;
 }
 
-/* NON_MATCHING: 104/120; menu is 15 words (a = slot + 3, b = x0 + blkno as in the ROM) but our frame is 16 bytes bigger (ROM 160): the original has 2 fewer slots among its locals; also cs/spr land in s4/s5 swapped */
+/* NON_MATCHING: same code shape and size as the ROM (spr computed before the icons test, as in the ROM), but our frame is 16 bytes bigger (ROM 160: two fewer local slots; removing any one local gives 160 or 168 but they are all needed) and cs/spr/k land in $s4/$s5/$s6 where the ROM has spr $s4, cs $s5, k $s6 (spr outranks cs here) */
 /* open the icon animation sprites of a file in the list */
 void func_8003AEF0(slot, x0, blkno)
     int slot, x0, blkno;
@@ -735,8 +729,8 @@ void func_8003AEF0(slot, x0, blkno)
     cs = &D_800F0EC0[slot];
     k = 0;
     w = blk->nblk - 0x10;
+    spr = D_800EE760 + slot * 0x13B0 + cs->f08 * 0x70;
     if (blk->icons > 0) {
-        spr = D_800EE760 + slot * 0x13B0 + cs->f08 * 0x70;
         do {
             pos = (short *)((char *)D_80066BF4 + slot * 0x3C + cs->f00 * 4);
             n = 1;
@@ -826,8 +820,8 @@ int func_8003B33C(tex, text, x)
     func_80042510(text, tex, 0, 0, 0, 0, 0xFFFF, 0, 1);
     if (D_8007A8E8 < 2) {
         D_8007A8E8 = D_8007A8E8;
-        func_80049DF4(D_800F0EE8 + D_8007A8E8 * 8);
-        func_80049DF4(D_800F0EF8 + D_8007A8E8 * 8);
+        func_80049DF4((char *)D_800F0EE8 + D_8007A8E8 * 8);
+        func_80049DF4((char *)D_800F0EF8 + D_8007A8E8 * 8);
         func_80044320(CUR_SPR, tex, 1);
         func_80044824(CUR_SPR, (x << 8) - 0x540, 0x19B);
         func_800449B8(CUR_SPR, 0x100, 0x20);
@@ -845,13 +839,16 @@ void func_8003B560(mode)
 }
 
 /* sprite of the current display buffer (0x2B50 bytes per buffer, 0x70 per sprite) */
-#define SPR(n) ((Spr *)(D_8007A8F8 + D_80079E64 * 0x2B50 + (n) * 0x70))
+#define SPR(n) (&D_8007A8F8[D_80079E64][n])
 /* one of the 4 template sprites of the current buffer */
 #define TPL(n) ((Spr *)(D_8007A568 + D_80079E64 * 0x1C0 + (n) * 0x70))
 
 /* NON_MATCHING: 517/518 instructions but registers differ: first/second are spilled instead of
- * living in s1/s2, and the ROM re-evaluates the template-sprite addresses inside the copy loop
- * where we hoist them (see report) */
+ * living in s1/s2 (we CSE first*0x70 into a temp that outranks `first`). Typing the template
+ * sprites as `extern Spr D_8007A568[][4]` with TPL(n) = &D_8007A568[D_80079E64][n] and dropping
+ * the `v` local puts first/second in $s1/$s2 as in the ROM (E64 $s3, cur $s4) but the function
+ * grows to ~525 instructions and the frame is 128 vs 160 (ROM has ~8 more local words: card at
+ * 0x98, rect at 0x70, list at 0x40), so it is not applied */
 /* move the cursor to entry `sel` of the file list and update the highlighted sprites */
 void func_8003B584(sel)
     int sel;
@@ -959,7 +956,7 @@ void func_8003B584(sel)
     SPR(D_8007FF98 - 1)->u1 = SPR(D_8007FF98 - 1)->u3 = cur->f04 + 0xFF;
 }
 
-/* NON_MATCHING: same logic and frame as the ROM, but uopt allocates $s1 (name, -1, &D_8007A558) where the ROM keeps name/nblk in memory and uses only $s0 (364 vs 339 instructions) */
+/* NON_MATCHING: same logic and frame as the ROM, but uopt allocates $s1 (name, -1, &D_8007A558) where the ROM keeps name/nblk in memory and uses only $s0 (364 vs 339 instructions). The ROM also routes every `D_80066B30 = 0` / `D_80066B34 = 0` through the promoted global's temp ($v1/$a3: `addu $v1,$zero; sw $v1`), ours stores $zero; for(;;){ if (f() != -1) break; ... } loops drop the $s1 -1 but give a different loop shape */
 /* copy a file between the cards: name != NULL opens source and creates the destination and reads the first
    0x80-byte header; later calls (name == NULL) copy one 0x80-byte sector per call, alternating read and write */
 int func_8003BD9C(slot, name, nblk)
