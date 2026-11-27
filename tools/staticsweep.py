@@ -53,27 +53,37 @@ def main():
     ap.add_argument("asm")
     ap.add_argument("--cflags", default="-O2 -G 0 -signed -Iinclude")
     ap.add_argument("--write", action="store_true")
+    ap.add_argument("--volatile", action="store_true",
+                    help="instead: try `volatile` on scalar extern/static data declarations")
     a = ap.parse_args()
     src_text[0] = open(a.src).read()
     best = score(a.src, a.asm, a.cflags)
     print(f"start: {best[0]} match, {-best[1]} insns differ")
-    cands = [m for m in re.finditer(r"(?m)^extern ([^;(]*?)\b(D_[0-9A-F]+|[A-Za-z_]\w*)(\s*\[[^\]]*\])*;", src_text[0])]
+    if a.volatile:
+        # scalar globals (no arrays, pointers or structs): `extern int x;` -> `extern volatile int x;`
+        cands = [m for m in re.finditer(
+            r"(?m)^(extern|static) ((?:unsigned |signed )?(?:int|short|char|long))\s+(D_[0-9A-F]+|[A-Za-z_]\w*);", src_text[0])]
+    else:
+        cands = [m for m in re.finditer(r"(?m)^extern ([^;(]*?)\b(D_[0-9A-F]+|[A-Za-z_]\w*)(\s*\[[^\]]*\])*;", src_text[0])]
     kept = []; tried = 0
     for m in cands:
-        name = m.group(2)
-        if used_elsewhere(name, a.src, a.asm):
+        name = m.group(3) if a.volatile else m.group(2)
+        if not a.volatile and used_elsewhere(name, a.src, a.asm):
             continue
         tried += 1
         old = src_text[0]
         line = m.group(0)
         if line not in old:
             continue
-        src_text[0] = old.replace(line, "static" + line[len("extern"):], 1)
+        if a.volatile:
+            src_text[0] = old.replace(line, f"{m.group(1)} volatile {m.group(2)} {name};", 1)
+        else:
+            src_text[0] = old.replace(line, "static" + line[len("extern"):], 1)
         s = score(a.src, a.asm, a.cflags)
         if s and s > best:
             best = s
             kept.append(name)
-            print(f"  static {name}: {s[0]} match, {-s[1]} insns differ")
+            print(f"  {'volatile' if a.volatile else 'static'} {name}: {s[0]} match, {-s[1]} insns differ")
         else:
             src_text[0] = old
     print(f"tried {tried} of {len(cands)} externs; kept {len(kept)}: {' '.join(kept)}")

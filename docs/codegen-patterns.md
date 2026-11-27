@@ -349,6 +349,13 @@ it to a fresh agent with minimal context; record what it finds here.
   are `return;`, cases branching to the end of the switch are `break;`. Found: libcd interrupt
   handler func_800587E8 (ten empty cases; 45 instructions short -> match).
 
+### `volatile` sweep (2026-11-27): no further cases
+- `tools/staticsweep.py --volatile` tried `volatile` on every scalar global declared in the
+  unintegrated shell files. No function newly matched; four declarations only shrank diffs in
+  still-non-matching functions (D_80079E64, the display-buffer index used by 10 files; D_80079E5C;
+  D_80066CA8; D_800DEE64) and were rejected. Real cases make a function match outright and are
+  values an interrupt changes (D_800DFF4C, D_80079DDC, the GPU queue indices).
+
 ### Global re-read at every use (function too short): `volatile`
 - A queue index shared with the DMA/interrupt side is reloaded in every expression in the
   ROM (three separate loads for three array indexes); ours loads it once and comes out ~17
