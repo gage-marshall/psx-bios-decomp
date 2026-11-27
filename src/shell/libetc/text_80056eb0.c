@@ -131,16 +131,16 @@ void func_80056F14()
     *D_80079C58 = 0x18;
 }
 
-/* NON_MATCHING: 15/29 words differ: registers: the ROM hoists the register pointers into $a0-$a2 and keeps raw/status in $v0/$v1; ours allocates pointers first */
+/* NON_MATCHING: 2/29 (was 15): only the status spill slot differs (ROM sp+28, ours sp+24 at the same frame size 40); raw read into a local first and the compiled-out `if (status == 0) ;` rank raw/status above the register pointers, as in the ROM */
 int func_80056F38()
 {
-    int r;
-    int unused[2];
-    int status;
+    int r, raw, status;
 
     do {
         *D_80079C50 = 1;
-        status = *D_80079C5C & 7;
+        raw = *D_80079C5C;
+        status = raw & 7;
+        if (status == 0) ;
     } while (status == 0);
     func_80056EB0();
     r = *D_80079C54;
@@ -150,16 +150,16 @@ int func_80056F38()
     return r;
 }
 
-/* NON_MATCHING: 15/29 words differ: identical code to func_80056F38 in the ROM (same residue) */
+/* NON_MATCHING: 2/29 (was 15): same residue as func_80056F38 (status spill slot sp+28 vs sp+24) */
 int func_80056FAC()
 {
-    int r;
-    int unused[2];
-    int status;
+    int r, raw, status;
 
     do {
         *D_80079C50 = 1;
-        status = *D_80079C5C & 7;
+        raw = *D_80079C5C;
+        status = raw & 7;
+        if (status == 0) ;
     } while (status == 0);
     func_80056EB0();
     r = *D_80079C54;
