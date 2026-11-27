@@ -158,7 +158,7 @@ SVMCUR D_800DEE18 = { 0 };
 extern int D_800DEE38[], D_800DEE3C[], D_800DEE40[], D_800DEE44[], D_800DEE48[];
 extern char D_800DEE50[];
 extern short D_800797C0;
-extern short D_80079630;                /* programs per VAB: 0x40 or 0x80 */
+static short D_80079630;                /* programs per VAB: 0x40 or 0x80 */
 extern volatile unsigned short *D_80079634;     /* SPU voice registers */
 extern short D_80079638;
 extern unsigned short D_8007963C[];     /* pitch table, 12 x 16 */

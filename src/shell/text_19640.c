@@ -89,7 +89,7 @@ extern char D_800666D4[];
 extern char D_800666EC[];
 extern int D_800666F0;
 extern int D_80066728;
-extern int D_80066970;
+static int D_80066970;
 extern int D_80066974;
 extern int D_80066978;
 extern int D_8006697C;

@@ -55,7 +55,7 @@ extern char D_80138208[];
 extern OBJ D_80110F08[NOBJ];
 extern MOVE D_800ED2E0[NOBJ];
 extern char D_8013E3E8[NOBJ];
-extern int D_80078360, D_80078364, D_80078388;
+static int D_80078360, D_80078364, D_80078388;
 extern int D_80079E64;
 extern int D_80089DB0[];
 
@@ -164,7 +164,7 @@ extern int D_80066BF4[];
 extern int D_80078368, D_8007836C, D_80078370, D_80078374, D_80078378, D_8007837C, D_80078384;
 extern int D_8007838C;
 extern int D_80079E28, D_80079F08, D_80079F0C, D_80079F10, D_80079F14;
-extern int D_80089DF0;
+static int D_80089DF0;
 extern char D_800EDBE0[];
 
 /*

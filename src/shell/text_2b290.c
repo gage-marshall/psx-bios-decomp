@@ -43,7 +43,7 @@ extern void func_800441F4();
 extern FONTADJ D_80078240[];            /* adjust for glyph indices 0x93..0xD0 */
 extern unsigned short D_80078338, D_8007833A;
 extern char D_8007833C[];               /* "bad sjis code" */
-extern int D_80078350, D_80078354, D_80078358, D_8007835C;
+static int D_80078350, D_80078354, D_80078358, D_8007835C;
 extern int D_80089DAC;
 
 /* NON_MATCHING: 763 diffs (same size as the ROM function); structure recovered from the asm but the code shape/registers differ (ROM has hand-looking unrolled shift loops and its own stack layout: widths at sp+0xA0, tex at sp+0x1C4, glyphs at sp+0x101C4) */

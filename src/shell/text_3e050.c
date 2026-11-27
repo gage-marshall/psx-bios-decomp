@@ -57,8 +57,8 @@ typedef struct {
 #define BLK_MASK 0x0FFFFFFF
 #define BLK_DEAD 0x2FFFFFFF
 
-extern int D_80079C34, D_80079C38;
-extern BLK *D_800DEE84;
+static int D_80079C34, D_80079C38;
+static BLK *D_800DEE84;
 extern int D_800DEE80;
 extern unsigned short *D_80079C30;
 

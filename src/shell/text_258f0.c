@@ -130,7 +130,7 @@ extern char D_80083CA0[];
 extern int D_80083D0C;
 extern short D_80083D52;
 extern short D_80083D54;
-extern struct Sprite *D_80083D80;
+static struct Sprite *D_80083D80;
 extern struct Sprite *D_80083D84;
 extern int D_80083D88;
 extern char D_80083D90[];

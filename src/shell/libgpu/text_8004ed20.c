@@ -23,7 +23,8 @@ typedef struct {
     void (*f15)();
 } GPUFUNCS;
 
-extern GPUFUNCS *D_8007928C;
+/* static: file-local (uopt then allocates its loads from $v0; pattern card 9) */
+static GPUFUNCS *D_8007928C;
 extern int D_80079290, D_80079294, D_80079298;
 extern void (*D_8007929C)();
 extern char D_800792A0[], D_800792CC[];

@@ -8,8 +8,8 @@
 
 #define SPU_POLL_LIMIT 0x1389   /* "SPU : Timeout" after this many polls */
 
-extern volatile unsigned short *D_800797E0;     /* SPU registers */
-extern volatile unsigned long *D_800797F0;      /* DMA/bus delay control */
+static volatile unsigned short *D_800797E0;     /* SPU registers */
+static volatile unsigned long *D_800797F0;      /* DMA/bus delay control */
 extern unsigned short D_800797FC[];             /* initial sound-RAM block */
 extern char D_800797D4[];
 extern int D_800797D0;
