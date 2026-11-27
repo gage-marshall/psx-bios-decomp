@@ -57,10 +57,13 @@ typedef struct {
 #define BLK_MASK 0x0FFFFFFF
 #define BLK_DEAD 0x2FFFFFFF
 
-static int D_80079C34, D_80079C38;
-static BLK *D_800DEE84;
+/* this file's .data (ROM 0x61C30) */
+static unsigned short *D_80079C30 = (unsigned short *)0x1F801C00;   /* SPU registers */
+static int D_80079C34 = 0, D_80079C38 = 0;
+static char D_80079C3C[] = "[%d] %08x / %08x\n";
+
 static int D_800DEE80;
-extern unsigned short *D_80079C30;
+static BLK *D_800DEE84;
 
 /* NON_MATCHING: 79/133 (was 125). Unrotated skip loop (while(1){b=p->addr; if (b != DEAD) break; p++;}), `break` out of the swap loop with i = i + 1, swap through a temp t = cur->addr, mirrored size compare. Remaining: in the merge loop the ROM indexes p with the copy j ($7) and sets i from the shared i+1 temp ($8); ours does the opposite; constant-first bne on BLK_DEAD; 0x40000000 const in $16 */
 void func_80056140()
@@ -167,7 +170,6 @@ int func_80056354(n, tbl)
 extern int D_80079F6C;
 extern int D_8013E44C;
 extern int D_80079950[];
-extern char D_80079C3C[];
 extern int func_80056664();
 extern void func_8005A950();
 
