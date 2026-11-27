@@ -4,6 +4,12 @@
  */
 #include "common.h"
 
+#ifdef BIOS_DTLH2000
+/* RCS ident, kept in the DTL-H2000 and v1.0-v2.0 kernels (ROM data before kmem_initialized);
+ * gone from v2.1 on */
+static char rcsid[] = "$Id: kmem.c,v 1.1 1994/01/24 09:25:31 kaol Exp $ : \tCopyright (C) by 1993, 1994 Sony Computer Entertainment Inc.";
+#endif
+
 /*
  * Kernel memory (SysInitMemory / alloc_kernel_memory / free_kernel_memory): the same
  * allocator as the ROM heap. Each block has a header word: size | 1 while free; -2 marks

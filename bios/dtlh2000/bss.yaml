@@ -7,3 +7,8 @@ rom:
     - [0xA0009280, 0x10, rom/heap]
     - [0xA0009290, 0x4, rom/rand]
     - [0xA00092B0, 0x104, rom/string]
+kernel:
+  vram: 0x00005BD0   # clear_kernel_bss: 0x5BD0-0x7140
+  end: 0x00007140
+  owners:
+    - [0x00005BD0, 0xc, kernel/kmem]
