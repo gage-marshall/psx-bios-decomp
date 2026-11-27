@@ -491,7 +491,8 @@ static volatile unsigned long *D_800792F4;     /* DMA6 MADR */
 static volatile unsigned long *D_800792F8;     /* DMA6 BCR */
 static volatile unsigned long *D_800792FC;     /* DMA6 CHCR */
 static volatile unsigned long *D_80079300;     /* DPCR */
-extern int D_800792D8, D_800792DC, D_80079304, D_80079DDC;
+extern volatile int D_800792D8, D_800792DC;      /* GPU queue indices, shared with the DMA/interrupt side */
+extern int D_80079304, D_80079DDC;
 extern int D_800DEA9C;
 extern unsigned long D_800DEA18[];
 unsigned long D_800DE9D8[12] = { 0 };
@@ -769,10 +770,13 @@ int func_80050C98(fn, a1, a2)
     return (D_800792D8 - D_800792DC) & 0x3F;
 }
 
-/* NON_MATCHING: 48 diffs; loop/exit structure differs (size 0x19c vs 0x1e0) */
+/* NON_MATCHING: 55 diffs; same logic and size within 2 insns (0x1d8 vs 0x1e0): as1 hoists the three
+   volatile reloads of D_800792DC above the entry loads, ROM keeps them interleaved. The queue
+   indices D_800792D8/D_800792DC are volatile (shared with the DMA/IRQ side). */
 int func_80050DDC()
 {
     int busy;
+    int unused;
 
     if (D_80079304 != 0) {
         return -1;
