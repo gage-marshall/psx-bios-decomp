@@ -6,6 +6,7 @@ rom/main: -signed
 kernel/krom: -signed
 rom/loader: -signed
 kernel/tty: -signed
+kernel/cdev: -signed
 rom/cdexec: -signed
 kernel/event: -signed
 rom/doprnt: -signed

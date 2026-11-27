@@ -8,7 +8,8 @@ rom:
     - [0xA0009290, 0x4, rom/rand]
     - [0xA00092B0, 0x104, rom/string]
 kernel:
-  vram: 0x00005BD0   # clear_kernel_bss: 0x5BD0-0x7140
-  end: 0x00007140
+  vram: 0x00005BD0   # clear_kernel_bss clears 0x5BD0-0x7140
+  end: 0x000070F0    # the linker puts commons (pad.c's PAD reply buffers) after this
   owners:
     - [0x00005BD0, 0xc, kernel/kmem]
+    - [0x00005C50, 0x54, kernel/pad]

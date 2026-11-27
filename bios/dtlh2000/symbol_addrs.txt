@@ -18,6 +18,14 @@ _cdevinput = 0x00004154; // type:func
 A_longjmp = 0x00005350; // type:func  stub A(14h)
 tty_abort_jmpbuf = 0x00006E30;
 tty_ignore_xoff = 0x000070E8;
+tty_column = 0x000070EC;
+kdelay_scratch = 0x00006D1C;
+
+// shared code whose DTL-H2000 addresses the generated part lacks
+get_sp = 0xBFC08B80; // type:func
+rfe_return = 0xBFC08BB8; // type:func
+get_dip_switch = 0xBFC08BC0; // type:func
+print_dip_switch = 0xBFC08BD0; // type:func
 
 // ---- from tools/xmap.py dtlh2000 --symbols (SCPH-5501 functions found unchanged, and the symbols they use) ----
 SysInitKernelVariables = 0x00000500; // type:func

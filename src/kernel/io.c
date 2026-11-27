@@ -55,7 +55,7 @@ extern int card_find_mode;              /* card find mode */
 extern struct FCB fcbs[16];
 extern int ktty_flag;              /* tty flag */
 extern int tty_ignore_xoff;
-extern int D_8910;
+extern int tty_column;
 extern char kctype[];       /* ctype */
 
 extern struct DCB device_table[];     /* device table (defined at the end: its .data follows the strings) */
@@ -97,7 +97,7 @@ void InstallDevices(int ttyflag)
 void KernelRedirect(int ttyflag)
 {
     post_tty_putc(3);
-    D_8910 = 0;
+    tty_column = 0;
     tty_ignore_xoff = 0;
     DelDrv("tty");
     post_tty_putc(4);

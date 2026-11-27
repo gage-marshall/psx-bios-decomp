@@ -1,15 +1,6 @@
-/* Kernel console I/O: character devices, getchar/putchar/gets/puts. */
+/* Kernel console I/O: getchar/putchar/gets/puts (_cdevscan/_cdevinput are cdev.c). */
 #include "common.h"
-
-/* Kernel console I/O: character devices, getchar/putchar/gets/puts. */
-
-struct FCB {
-    unsigned long status, unit;
-    char *taddr;
-    unsigned long tlen, pos, flags, errno;
-    void *dcb;
-    unsigned long size, lba, fileid;
-};
+#include "devboard.h"
 
 struct ttybuf {
     long flags;
@@ -19,57 +10,12 @@ struct ttybuf {
 
 extern int read(int fd, void *buf, int n);
 extern int write(int fd, void *buf, int n);
-extern int ioctl(int fd, int cmd, int arg);
-extern void _circputc(int c, struct ttybuf *q);
-extern void A_ioabort_raw(int code);
 extern void delay4();
 
-extern struct FCB fcbs[16];
-extern int tty_ignore_xoff;              /* ignore ^S */
-extern int D_8910;              /* output column */
+extern int tty_column;              /* output column */
 extern char kctype_1[];       /* ctype table + 1 */
 
 #define isprint(c) (kctype_1[(unsigned char)(c)] & 0x97)
-
-void _cdevscan(void)
-{
-    struct FCB *f;
-
-    for (f = fcbs; f < &fcbs[16]; f++)
-        if (f->status & 0x1000)
-            ioctl(f - fcbs, 0x6602, 0);
-}
-
-#ifdef BIOS_DTLH2000
-extern long tty_abort_jmpbuf[];       /* the kernel's own ^C jump buffer */
-extern void A_longjmp(long *jb, int v);
-#endif
-
-void _cdevinput(struct ttybuf *q, char c)
-{
-#ifdef BIOS_DTLH2000
-    /* ^C aborts first, whatever the mode; flow control only with flag 1 set */
-    if ((c & 0xFF) == 3 && (q->flags & 4))
-        A_longjmp(tty_abort_jmpbuf, 1);
-    if (c != 0 && (q->flags & 1)) {
-#else
-    if (c != 0 && !(q->flags & 1)) {
-        if ((c & 0xFF) == 3 && (q->flags & 4))
-            A_ioabort_raw(1);
-#endif
-        if ((c & 0x7F) == 0x13) {           /* ^S */
-            if (tty_ignore_xoff == 0)
-                q->flags |= 2;
-            return;
-        }
-        if ((c & 0x7F) == 0x11) {           /* ^Q */
-            q->flags &= ~2;
-            return;
-        }
-    }
-    if (!(q->flags & 2))
-        _circputc(c, q);
-}
 
 char getchar(void)
 {
@@ -95,16 +41,16 @@ void putchar(char c)
     switch (c) {
     case '\n':
         putchar('\r');
-        D_8910 = 0;
+        tty_column = 0;
         break;
     case '\t':
         do
             putchar(' ');
-        while (D_8910 % 8 != 0);
+        while (tty_column % 8 != 0);
         return;
     default:
         if (isprint(c))
-            D_8910++;
+            tty_column++;
         break;
     }
     write(1, &c, 1);
@@ -173,6 +119,6 @@ void puts(char *s)
 
 void post_tty_putc(unsigned char c)
 {
-    *(volatile unsigned char *)0x1F802041 = c;
+    *(volatile unsigned char *)POST_ADDR = c;
     delay4(c);
 }

@@ -36,7 +36,13 @@ int sio_card_vblank(void);
 
 static char *pad_version = "PS-X Control PAD Driver  Ver 3.0";
 static volatile struct sio *sio_regs = (struct sio *)0x1F801040;
+#ifdef BIOS_DTLH2000
+static volatile struct sio *sio1_regs = (struct sio *)0x1F801050;   /* SIO1, set up with SIO0 */
+#endif
 static volatile long *sio_irq_regs = (long *)0x1F801070;
+#ifdef BIOS_DTLH2000
+static volatile long *pad_rcnt_regs = (long *)0x1F801100;   /* unreferenced */
+#endif
 
 extern long pad_autoclear;                 /* auto-clear PAD irq */
 extern void A_bufs_cb_4(void);
@@ -52,12 +58,22 @@ static long sio_card_unused_74a4;
 static struct INTRQ pad_intrq;
 static long pads_enabled;             /* pads enabled */
 static long cards_enabled;             /* cards enabled */
+#ifndef BIOS_DTLH2000
 static long sio_new_card;
+#endif
 static unsigned short *pad_result;   /* PAD_dr result: buttons of pad 1, pad 2 */
 static unsigned char *pad_bufs[2];
 static char *pad_buf[2];
 static long pad_buf_sizes[2];
 static long pad_buflen[2];
+#ifdef BIOS_DTLH2000
+/* the DTL-H2000 kernel has no memory card driver: no card statics; the PAD replies are
+ * plain globals there (common, at the end of the kernel bss) */
+static unsigned long pad_status[2];
+static long sio_new_card;
+unsigned char pad1_reply[34];           /* pad 1 reply */
+unsigned char pad2_reply[34];           /* pad 2 reply */
+#else
 static long unused_000074E8[4];
 static unsigned long pad_status[2];
 static long sio_card_chan[2];          /* card: channel per port */
@@ -79,6 +95,7 @@ static volatile unsigned char sio_card_status[2]; /* (updated by the SIO interru
 static long sio_card_flag;
 static unsigned char pad1_reply[34];    /* pad 1 reply */
 static unsigned char pad2_reply[34];    /* pad 2 reply */
+#endif
 extern int sio_fast_xfer_install(void);
 extern int sio_fast_xfer_active(void);
 int sio_card_handler(void);
@@ -94,6 +111,7 @@ int pad_set_buffers(char *b0, int n0, char *b1, int n1);
 void pad_enable(void);
 void pad_disable(void);
 
+#ifndef BIOS_DTLH2000
 long ChangeClearPAD(long flag)
 {
     long old;
@@ -102,6 +120,7 @@ long ChangeClearPAD(long flag)
     pad_autoclear = flag;
     return old;
 }
+#endif
 
 void pad_sio_init(void)
 {
@@ -109,7 +128,12 @@ void pad_sio_init(void)
 
     s = sio_regs;
     s->ctrl = 0x40;
+#ifdef BIOS_DTLH2000
+    sio1_regs->ctrl = 0x40;
+    s->baud = 0x43;
+#else
     s->baud = 0x88;
+#endif
     s->mode = 0x0D;
     s->ctrl = 0;
     pad_delay(10);
@@ -118,7 +142,9 @@ void pad_sio_init(void)
     s->ctrl = 0x2002;
     pad_delay(10);
     s->ctrl = 0;
+#ifndef BIOS_DTLH2000
     sio_new_card = 0;
+#endif
 }
 
 /* busy-wait */
@@ -165,7 +191,9 @@ int pad_poll(int port)
     in = pad_bufs[port] + 1;
     if (*out != 0 && out != NULL)
         enable = -1;
+#ifndef BIOS_DTLH2000
     sio_regs->data;
+#endif
     out++;
     pad_delay(40);
     sio_regs->ctrl = sel | 0x1003;
@@ -240,6 +268,15 @@ fail:
 
 int pad_vblank_handler(void)
 {
+#ifdef BIOS_DTLH2000
+    if (pads_enabled) {
+        pad_poll(0);
+        pad_poll(1);
+    }
+    if (pad_result != NULL)
+        PAD_dr();
+    *sio_irq_regs = ~1;
+#else
     if (pads_enabled) {
         pad_poll(0);
         pad_poll(1);
@@ -250,6 +287,7 @@ int pad_vblank_handler(void)
         *sio_irq_regs = ~1;
     if (cards_enabled)
         sio_card_vblank();
+#endif
     return 0;
 }
 
@@ -272,6 +310,9 @@ int InitPAD2(unsigned char *buf0, int n0, unsigned char *buf1, int n1)
 {
     A_printf("%s\n", pad_version);
     pad_result = NULL;
+#ifdef BIOS_DTLH2000
+    pad_sio_init();
+#endif
     pad_disable();
     pad_set_buffers(NULL, 0, NULL, 0);
     pad_bufs[0] = buf0;
@@ -285,7 +326,9 @@ int InitPAD2(unsigned char *buf0, int n0, unsigned char *buf1, int n1)
     return 1;
 }
 
+#ifndef BIOS_DTLH2000
 volatile unsigned char sio_card_cur_port = 0;
+#endif
 
 int pad_set_buffers(char *b0, int n0, char *b1, int n1)
 {
@@ -304,7 +347,9 @@ int StartPAD2(void)
     SysEnqIntRP(2, &pad_intrq);
     sio_irq_regs[0] = ~1;
     sio_irq_regs[1] |= 1;
+#ifndef BIOS_DTLH2000
     ChangeClearPAD(1);
+#endif
     ChangeClearRCnt(3, 0);
     k_ExitCriticalSection();
     return 1;
@@ -328,6 +373,7 @@ void pad_disable(void)
     pads_enabled = 0;
 }
 
+#ifndef BIOS_DTLH2000   /* the memory card driver (not in the DTL-H2000 kernel) */
 int StartCARD2(void)
 {
     pad_sio_init();
@@ -942,6 +988,7 @@ unsigned char _card_wait(int port)
     while (!(c & 1));
     return *st;
 }
+#endif
 
 long PAD_init2(unsigned long type, unsigned short *buf, long a, long b)
 {
@@ -952,7 +999,11 @@ long PAD_init2(unsigned long type, unsigned short *buf, long a, long b)
         return 0;
     }
     if (type == 0x20000000 || type == 0x20000001) {
+#ifdef BIOS_DTLH2000
+        A_printf("TYPE : 6 free button\n");
+#else
         A_printf("TYPE : 6 free button or flying-V form\n");
+#endif
         for (i = 0; i < 34; i++) {
             pad2_reply[i] = 0xFF;
             pad1_reply[i] = 0xFF;
@@ -969,6 +1020,13 @@ long PAD_init2(unsigned long type, unsigned short *buf, long a, long b)
 long PAD_dr(void)
 {
     *(long *)pad_result = -1;
+#ifdef BIOS_DTLH2000
+    /* digital pads only */
+    if (pad1_reply[0] == 0)
+        pad_result[0] = (pad1_reply[2] << 8) | (pad1_reply[3] & 0xFF);
+    if (pad2_reply[0] == 0)
+        pad_result[1] = (pad2_reply[2] << 8) | (pad2_reply[3] & 0xFF);
+#else
     if (pad1_reply[0] == 0 && (pad1_reply[1] == 0x41 || 0x23 == pad1_reply[1])) {
         pad_result[0] = (pad1_reply[2] << 8) | (pad1_reply[3] & 0xFF);
         if (0x23 == pad1_reply[1]) {
@@ -989,6 +1047,7 @@ long PAD_dr(void)
                 pad_result[1] &= ~0x80;
         }
     }
+#endif
     return *(long *)pad_result;
 }
 

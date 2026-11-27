@@ -2019,3 +2019,5 @@ a_table_rom = 0xBFC04300; // ROM copy of the A(00h-B4h) function table
 a_table_rom_end = 0xBFC04604; // end of the ROM A table
 delay_scratch = 0xA000B068; // uncached RAM word delay4_rom writes to
 tty_ignore_xoff = 0x0000890C; // absolute:True  nonzero - ^S does not stop console output
+kdelay_scratch = 0x0000863C; // absolute:True  word the kernel delay4 writes to
+tty_column = 0x00008910; // absolute:True  console output column (tab expansion)

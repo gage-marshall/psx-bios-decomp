@@ -61,7 +61,7 @@ extern unsigned long evcb_size;
 
 extern long rcnt_autoack[4];          /* root counter auto-ack */
 extern long irq_autoack[11];         /* IRQ auto-ack */
-extern volatile long D_863C;
+extern volatile long kdelay_scratch;
 
 void DeliverEvent(unsigned long class, long spec);
 void delay4(void);
@@ -223,7 +223,11 @@ int restart_timer(int n)
     n &= 0xFFFF;
     if (n >= 3)
         return 0;
+#ifdef BIOS_DTLH2000
+    rcnt_regs[n].target = 0;    /* the DTL-H2000 kernel clears the target, not the count */
+#else
     rcnt_regs[n].count = 0;
+#endif
     return 1;
 }
 
@@ -602,14 +606,16 @@ void SetIrqAutoAck(int irq, long flag)
     irq_autoack[irq] = flag;
 }
 
+#ifndef BIOS_DTLH2000   /* the DTL-H2000 links delay4 in another object, after this one */
 /* short delay: four writes */
 void delay4(void)
 {
     volatile long *p;
 
-    p = &D_863C;
+    p = &kdelay_scratch;
     *p = 0;
     *p = 0;
     *p = 0;
     *p = 0;
 }
+#endif
