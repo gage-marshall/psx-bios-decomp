@@ -2,7 +2,8 @@
  * DTL-H2000 kernel: the serial console device "sio" on SIO1 (0x1F801050), which the C
  * table's C(0Eh)..C(11h) slots point to (dev_sio_init/open/in_out/ioctl; retail has io_nop
  * there). Input goes through the kernel's character-device queue (_cdevinput/_circgetc), with
- * ^S/^Q flow control. Also the kernel's delay4, which on retail ends event.c.
+ * ^S/^Q flow control. (The kernel's delay4 before it is
+ * src/kernel/delay4.c.)
  */
 #include "common.h"
 
@@ -50,7 +51,6 @@ extern int AddDrv();
 extern int io_nop();
 extern int C_0F();
 
-extern long kdelay_scratch;
 extern struct ttybuf siocons_ttybuf;   /* input queue */
 
 static volatile struct sio *siocons_regs = (struct sio *)0x1F801050;
@@ -62,17 +62,6 @@ int dev_sio_open(struct FCB *f);
 int dev_sio_in_out(struct FCB *f, int mode);
 int dev_sio_ioctl(struct FCB *f, int cmd, int arg);
 
-/* short delay: four writes */
-void delay4(void)
-{
-    volatile long *p;
-
-    p = &kdelay_scratch;
-    *p = 0;
-    *p = 0;
-    *p = 0;
-    *p = 0;
-}
 
 int dev_sio_init(void)
 {
@@ -87,7 +76,7 @@ int dev_sio_init(void)
     siocons_mode = 0xCE;
     siocons_regs->ctrl = 0x225;
     siocons_ctrl = 0x225;
-    siocons_ttybuf.tail = siocons_ttybuf.head = NULL;
+    siocons_ttybuf.head = siocons_ttybuf.tail = NULL;
     kbzero(siocons_ttybuf.buf, sizeof(siocons_ttybuf.buf));
 }
 
@@ -107,7 +96,7 @@ void sio_set_baud(int baud)
     while (--k > 0)
         ;
     siocons_regs->ctrl = siocons_ctrl;
-    siocons_ttybuf.tail = siocons_ttybuf.head = siocons_ttybuf.buf;
+    siocons_ttybuf.head = siocons_ttybuf.tail = siocons_ttybuf.buf;
 }
 
 int dev_sio_open(struct FCB *f)
@@ -126,8 +115,9 @@ void sio_putc();
 
 int dev_sio_in_out(struct FCB *f, int mode)
 {
-    int n;
     int c;
+    int unused;
+    int n;
 
     n = f->tlen;
     if (mode == 1) {
@@ -141,16 +131,16 @@ int dev_sio_in_out(struct FCB *f, int mode)
                 if (siocons_ttybuf.tail == siocons_ttybuf.head)
                     return n - f->tlen;
                 *f->taddr = _circgetc(&siocons_ttybuf);
-                f->tlen--;
                 f->taddr++;
+                f->tlen--;
             }
         } else {
             while (f->tlen > 0) {
                 while ((c = sio_getc()) == 0)
                     ;
                 *f->taddr = c;
-                f->tlen--;
                 f->taddr++;
+                f->tlen--;
             }
         }
         return n;
@@ -163,6 +153,8 @@ int dev_sio_in_out(struct FCB *f, int mode)
     return _ioabort("siocons bad function");
 }
 
+/* NON_MATCHING: the ROM's frame is 8 bytes bigger and it keeps the shadow values in $v0
+   ($v1 here); the logic is the same. */
 int dev_sio_ioctl(struct FCB *f, int cmd, int arg)
 {
     int r;
@@ -188,25 +180,25 @@ int dev_sio_ioctl(struct FCB *f, int cmd, int arg)
         break;
     case 0x7406:
         if (arg != 0)
-            siocons_ctrl = siocons_regs->ctrl = siocons_ctrl | 2;
+            siocons_regs->ctrl = siocons_ctrl |= 2;
         else
-            siocons_ctrl = siocons_regs->ctrl = siocons_ctrl & ~2;
+            siocons_regs->ctrl = siocons_ctrl &= ~2;
         break;
     case 0x7407:
         if (arg != 0)
-            siocons_ctrl = siocons_regs->ctrl = siocons_ctrl | 0x20;
+            siocons_regs->ctrl = siocons_ctrl |= 0x20;
         else
-            siocons_ctrl = siocons_regs->ctrl = siocons_ctrl & ~0x20;
+            siocons_regs->ctrl = siocons_ctrl &= ~0x20;
         break;
-    case 0x7408:
-        if ((arg & 0xF) < 9)
-            siocons_mode = (siocons_mode & ~0xCC) | (((arg & 0xF) - 5) << 2) | (((arg >> 16) & 3) << 6);
+    case 0x7408:                /* character length (5..8) and stop bits */
+        if ((c = arg & 0xF) < 9)
+            siocons_ctrl = (siocons_ctrl & ~0xCC) | ((c - 5) << 2) | (((arg >> 16) & 3) << 6);
         break;
-    case 0x7409:
-        siocons_mode = (siocons_mode & ~0x30) | ((arg & 3) << 4);
+    case 0x7409:                /* parity */
+        siocons_ctrl = (siocons_ctrl & ~0x30) | ((arg & 3) << 4);
         break;
     case 0x7402:
-        siocons_ttybuf.tail = siocons_ttybuf.head = siocons_ttybuf.buf;
+        siocons_ttybuf.head = siocons_ttybuf.tail = siocons_ttybuf.buf;
         break;
     case 0x7403:
         r = C_0F();

@@ -172,7 +172,8 @@ segments:
       - [0x30000, asm, kernel/entry]
       - [0x306A0, c, kernel/kmem]
       - [0x30A90, c, kernel/event]
-      - [0x31E00, asm, dtlh2000/kernel/text_31e00]
+      - [0x31E00, c, kernel/delay4]
+      - [0x31E20, c, dtlh2000/kernel/siocons]
       - [0x32720, c, kernel/io]
       - [0x33BD0, c, kernel/cdev]
       - [0x33D40, c, kernel/tty]
@@ -197,7 +198,7 @@ segments:
       - [0x34F60, data, kernel/entry]
       - [0x34FA0, .data, kernel/kmem]
       - [0x35020, .data, kernel/event]
-      - [0x350A0, data, dtlh2000/kernel/text_31e00]   # the serial console device's data
+      - [0x350A0, .data, dtlh2000/kernel/siocons]
       - [0x35120, .data, kernel/io]
       - [0x35230, .data, kernel/devtab]
       - [0x35560, .data, kernel/tty]

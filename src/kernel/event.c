@@ -606,16 +606,6 @@ void SetIrqAutoAck(int irq, long flag)
     irq_autoack[irq] = flag;
 }
 
-#ifndef BIOS_DTLH2000   /* the DTL-H2000 links delay4 in another object, after this one */
-/* short delay: four writes */
-void delay4(void)
-{
-    volatile long *p;
-
-    p = &kdelay_scratch;
-    *p = 0;
-    *p = 0;
-    *p = 0;
-    *p = 0;
-}
+#ifndef BIOS_DTLH2000
+#include "delay4.c"     /* retail: delay4 ends this object */
 #endif
