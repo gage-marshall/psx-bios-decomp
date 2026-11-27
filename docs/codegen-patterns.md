@@ -655,6 +655,15 @@ it to a fresh agent with minimal context; record what it finds here.
   func_800500C0, getTexWindow-style). A one-expression return is forward-substituted and as1
   interleaves the loads. Both the load order and the statement order matter: brute-force both.
 
+### File-local aggregate: loads hoisted past char stores
+- If the ROM hoists struct-field loads (loop bound, invariants) out of a loop that stores
+  through `char *` and ours reloads them each pass, the struct is `static` in its file (uopt
+  proves no alias). Named locals only approximate it. Once it is static, locals that forced a
+  load order stop working: use statement order and compiled-out uses instead (libsnd
+  `static SVMCUR D_800DEE18 = { 0 };` matched func_80052AF4 and func_80052BA0).
+- Mirrored compares set temp numbering: `min <= note && note <= max` matched where
+  `note >= min && max >= note` didn't. Compute order of two temps (`tone` before `vag`) too.
+
 ### Arguments already in place; dead K&R parameters
 - When the ROM sets only `$a0` before a call, the other arguments may already sit in
   `$a1..$a3` and cost nothing. Each call's arity decides whether uopt keeps values in argument
