@@ -1,6 +1,5 @@
 /*
- * shell/libapi/EnterCriticalSection: libapi BIOS call stub (load the function number and jump through the A0/B0/C0 vector).
- * Functions: SYS_EnterCriticalSection, B_erase
+ * libapi: kernel entry stubs. Neither can be written in C.
  */
 #include "regdef.h"
 
@@ -8,6 +7,7 @@
 	.set	noat
 	.text
 
+/* SYS_EnterCriticalSection: syscall 0 with a0 = 1 */
 	.ent	SYS_EnterCriticalSection
 	.globl	SYS_EnterCriticalSection
 SYS_EnterCriticalSection:
@@ -17,6 +17,7 @@ SYS_EnterCriticalSection:
 	nop
 	.end	SYS_EnterCriticalSection
 
+/* B_erase: BIOS B0 table jump stub, function 0x45: t2 = 0xB0, t1 = 0x45 */
 	.ent	B_erase
 	.globl	B_erase
 B_erase:

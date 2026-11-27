@@ -1,6 +1,7 @@
 /*
- * shell/libgte/regs: Sony libgte: GTE register wrappers (load/store vectors, set matrices and control registers).
- * Functions: gte_ldv0, gte_ldv1, gte_ldv2, gte_ldv3, gte_ldrgbc, gte_ldrgb3, gte_ldir3, gte_ldir0, SetBackColor, SetFarColor, gte_ldsz3, gte_ldsz4, gte_ldsxy3, gte_ldrtdiag, gte_ldmac3, gte_ldlzcs, SetGeomOffset, SetGeomScreen, gte_lddqa, gte_lddqb, gte_rdotz, gte_rdir0, gte_stir3, gte_stsz, gte_stsz3, gte_stsz4, gte_stsxy3, gte_strgb3, gte_rdmac0, gte_stmac3, gte_storgb, gte_rdlzcr, gte_rdflag, ReadGeomOffset, ReadGeomScreen
+ * Sony libgte: the GTE register wrappers (one- to few-instruction functions that load and
+ * store vectors and set GTE data and control registers). The library's C part follows in
+ * libgte/regmat.c.
  */
 #include "regdef.h"
 
@@ -8,6 +9,7 @@
 	.set	noat
 	.text
 
+/* gte_ldv0: lwc2: load vector V0 (SVECTOR) into GTE data regs 0,1 */
 	.ent	gte_ldv0
 	.globl	gte_ldv0
 gte_ldv0:
@@ -17,6 +19,7 @@ gte_ldv0:
 	nop
 	.end	gte_ldv0
 
+/* gte_ldv1: lwc2: load vector V1 into GTE data regs 2,3 */
 	.ent	gte_ldv1
 	.globl	gte_ldv1
 gte_ldv1:
@@ -26,6 +29,7 @@ gte_ldv1:
 	nop
 	.end	gte_ldv1
 
+/* gte_ldv2: lwc2: load vector V2 into GTE data regs 4,5 */
 	.ent	gte_ldv2
 	.globl	gte_ldv2
 gte_ldv2:
@@ -35,6 +39,7 @@ gte_ldv2:
 	nop
 	.end	gte_ldv2
 
+/* gte_ldv3: lwc2: load vectors V0,V1,V2 into GTE data regs 0-5 */
 	.ent	gte_ldv3
 	.globl	gte_ldv3
 gte_ldv3:
@@ -48,6 +53,7 @@ gte_ldv3:
 	nop
 	.end	gte_ldv3
 
+/* gte_ldrgbc: lwc2: load GTE data reg 6 (RGBC) */
 	.ent	gte_ldrgbc
 	.globl	gte_ldrgbc
 gte_ldrgbc:
@@ -56,6 +62,7 @@ gte_ldrgbc:
 	nop
 	.end	gte_ldrgbc
 
+/* gte_ldrgb3: lwc2: load GTE screen Z FIFO regs 20-22 */
 	.ent	gte_ldrgb3
 	.globl	gte_ldrgb3
 gte_ldrgb3:
@@ -66,6 +73,7 @@ gte_ldrgb3:
 	nop
 	.end	gte_ldrgb3
 
+/* gte_ldir3: mtc2: write GTE IR1-IR3 */
 	.ent	gte_ldir3
 	.globl	gte_ldir3
 gte_ldir3:
@@ -76,6 +84,7 @@ gte_ldir3:
 	nop
 	.end	gte_ldir3
 
+/* gte_ldir0: mtc2: write GTE IR0 */
 	.ent	gte_ldir0
 	.globl	gte_ldir0
 gte_ldir0:
@@ -84,6 +93,7 @@ gte_ldir0:
 	nop
 	.end	gte_ldir0
 
+/* SetBackColor: ctc2: write GTE rotation-translation TR regs 13-15 (shifted) */
 	.ent	SetBackColor
 	.globl	SetBackColor
 SetBackColor:
@@ -97,6 +107,7 @@ SetBackColor:
 	nop
 	.end	SetBackColor
 
+/* SetFarColor: ctc2: write GTE control regs 21-23 (shifted) */
 	.ent	SetFarColor
 	.globl	SetFarColor
 SetFarColor:
@@ -110,6 +121,7 @@ SetFarColor:
 	nop
 	.end	SetFarColor
 
+/* gte_ldsz3: mtc2: write GTE MAC1-MAC3 */
 	.ent	gte_ldsz3
 	.globl	gte_ldsz3
 gte_ldsz3:
@@ -120,6 +132,7 @@ gte_ldsz3:
 	nop
 	.end	gte_ldsz3
 
+/* gte_ldsz4: mtc2: write GTE data regs 16-19 (SZ FIFO) */
 	.ent	gte_ldsz4
 	.globl	gte_ldsz4
 gte_ldsz4:
@@ -131,6 +144,7 @@ gte_ldsz4:
 	nop
 	.end	gte_ldsz4
 
+/* gte_ldsxy3: mtc2: write GTE RGB FIFO regs 12-14 */
 	.ent	gte_ldsxy3
 	.globl	gte_ldsxy3
 gte_ldsxy3:
@@ -141,6 +155,7 @@ gte_ldsxy3:
 	nop
 	.end	gte_ldsxy3
 
+/* gte_ldrtdiag: ctc2: write GTE control regs 0,2,4 */
 	.ent	gte_ldrtdiag
 	.globl	gte_ldrtdiag
 gte_ldrtdiag:
@@ -151,6 +166,7 @@ gte_ldrtdiag:
 	nop
 	.end	gte_ldrtdiag
 
+/* gte_ldmac3: mtc2: write GTE IR/MAC regs 25-27 */
 	.ent	gte_ldmac3
 	.globl	gte_ldmac3
 gte_ldmac3:
@@ -161,6 +177,7 @@ gte_ldmac3:
 	nop
 	.end	gte_ldmac3
 
+/* gte_ldlzcs: mtc2: write GTE LZCS (reg 30) */
 	.ent	gte_ldlzcs
 	.globl	gte_ldlzcs
 gte_ldlzcs:
@@ -169,6 +186,7 @@ gte_ldlzcs:
 	nop
 	.end	gte_ldlzcs
 
+/* SetGeomOffset: ctc2: write GTE OFX/OFY (control 24,25) */
 	.ent	SetGeomOffset
 	.globl	SetGeomOffset
 SetGeomOffset:
@@ -180,6 +198,7 @@ SetGeomOffset:
 	nop
 	.end	SetGeomOffset
 
+/* SetGeomScreen: ctc2: write GTE H (control 26) */
 	.ent	SetGeomScreen
 	.globl	SetGeomScreen
 SetGeomScreen:
@@ -188,6 +207,7 @@ SetGeomScreen:
 	nop
 	.end	SetGeomScreen
 
+/* gte_lddqa: ctc2: write GTE DQA (control 27) */
 	.ent	gte_lddqa
 	.globl	gte_lddqa
 gte_lddqa:
@@ -196,6 +216,7 @@ gte_lddqa:
 	nop
 	.end	gte_lddqa
 
+/* gte_lddqb: ctc2: write GTE DQB (control 28) */
 	.ent	gte_lddqb
 	.globl	gte_lddqb
 gte_lddqb:
@@ -204,6 +225,7 @@ gte_lddqb:
 	nop
 	.end	gte_lddqb
 
+/* gte_rdotz: mfc2: read GTE SZ (data reg 7) */
 	.ent	gte_rdotz
 	.globl	gte_rdotz
 gte_rdotz:
@@ -212,6 +234,7 @@ gte_rdotz:
 	nop
 	.end	gte_rdotz
 
+/* gte_rdir0: mfc2: read GTE IR0 (data reg 8) */
 	.ent	gte_rdir0
 	.globl	gte_rdir0
 gte_rdir0:
@@ -220,6 +243,7 @@ gte_rdir0:
 	nop
 	.end	gte_rdir0
 
+/* gte_stir3: swc2: store GTE IR1-IR3 */
 	.ent	gte_stir3
 	.globl	gte_stir3
 gte_stir3:
@@ -230,6 +254,7 @@ gte_stir3:
 	nop
 	.end	gte_stir3
 
+/* gte_stsz: swc2: store GTE data reg 19 */
 	.ent	gte_stsz
 	.globl	gte_stsz
 gte_stsz:
@@ -238,6 +263,7 @@ gte_stsz:
 	nop
 	.end	gte_stsz
 
+/* gte_stsz3: swc2: store GTE MAC regs 17-19 */
 	.ent	gte_stsz3
 	.globl	gte_stsz3
 gte_stsz3:
@@ -248,6 +274,7 @@ gte_stsz3:
 	nop
 	.end	gte_stsz3
 
+/* gte_stsz4: swc2: store GTE data regs 16-19 */
 	.ent	gte_stsz4
 	.globl	gte_stsz4
 gte_stsz4:
@@ -259,6 +286,7 @@ gte_stsz4:
 	nop
 	.end	gte_stsz4
 
+/* gte_stsxy3: swc2: store GTE RGB FIFO regs 12-14 */
 	.ent	gte_stsxy3
 	.globl	gte_stsxy3
 gte_stsxy3:
@@ -269,6 +297,7 @@ gte_stsxy3:
 	nop
 	.end	gte_stsxy3
 
+/* gte_strgb3: swc2: store GTE regs 20-22 */
 	.ent	gte_strgb3
 	.globl	gte_strgb3
 gte_strgb3:
@@ -279,6 +308,7 @@ gte_strgb3:
 	nop
 	.end	gte_strgb3
 
+/* gte_rdmac0: mfc2: read GTE control/data reg 24 */
 	.ent	gte_rdmac0
 	.globl	gte_rdmac0
 gte_rdmac0:
@@ -287,6 +317,7 @@ gte_rdmac0:
 	nop
 	.end	gte_rdmac0
 
+/* gte_stmac3: swc2: store GTE regs 25-27 */
 	.ent	gte_stmac3
 	.globl	gte_stmac3
 gte_stmac3:
@@ -297,6 +328,7 @@ gte_stmac3:
 	nop
 	.end	gte_stmac3
 
+/* gte_storgb: mfc2: read GTE color reg, split 5:5:5 into three words */
 	.ent	gte_storgb
 	.globl	gte_storgb
 gte_storgb:
@@ -314,6 +346,7 @@ gte_storgb:
 	nop
 	.end	gte_storgb
 
+/* gte_rdlzcr: mfc2: read GTE data reg 31 (LZCR) */
 	.ent	gte_rdlzcr
 	.globl	gte_rdlzcr
 gte_rdlzcr:
@@ -322,6 +355,7 @@ gte_rdlzcr:
 	nop
 	.end	gte_rdlzcr
 
+/* gte_rdflag: cfc2: read GTE FLAG (control 31) */
 	.ent	gte_rdflag
 	.globl	gte_rdflag
 gte_rdflag:
@@ -330,6 +364,7 @@ gte_rdflag:
 	nop
 	.end	gte_rdflag
 
+/* ReadGeomOffset: cfc2: read GTE OFX/OFY (control 24,25) */
 	.ent	ReadGeomOffset
 	.globl	ReadGeomOffset
 ReadGeomOffset:
@@ -343,6 +378,7 @@ ReadGeomOffset:
 	nop
 	.end	ReadGeomOffset
 
+/* ReadGeomScreen: cfc2: read GTE control reg */
 	.ent	ReadGeomScreen
 	.globl	ReadGeomScreen
 ReadGeomScreen:

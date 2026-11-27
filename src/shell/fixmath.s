@@ -1,6 +1,7 @@
 /*
- * shell/fixmath: Fixed-point vector/matrix helpers built on the GTE (setup, weighted sums, normalise, square roots).
- * Functions: fx_init_gte, fx_vec32_weighted_sum, fx_vec32_weighted_sum_raw, fx_vec16_weighted_sum, fx_vec16_weighted_sum_raw, fx_vec2_u8_weighted_sum, fx_vec3_u8_weighted_sum, fx_vec32_normalize, fx_vec16_normalize, fx_sqrt_int, fx_sqrt_fixed, fx_rsqrt_setup, fx_vec16_add_scaled_array, fx_vec16_lerp, fx_vec2_u8_lerp
+ * shell: fixed-point vector/matrix math helpers (GTE based: matrix setup, vector ops, square
+ * root, normalise). Every function here uses cop2 registers or hand-scheduled integer code, so
+ * none can be expressed in C.
  */
 #include "regdef.h"
 #include "gte.h"
@@ -9,6 +10,7 @@
 	.set	noat
 	.text
 
+/* fx_init_gte: GTE / hand-scheduled integer code */
 	.ent	fx_init_gte
 	.globl	fx_init_gte
 fx_init_gte:
@@ -40,6 +42,7 @@ fx_init_gte:
 	nop
 	.end	fx_init_gte
 
+/* fx_vec32_weighted_sum: GTE / hand-scheduled integer code */
 	.ent	fx_vec32_weighted_sum
 	.globl	fx_vec32_weighted_sum
 fx_vec32_weighted_sum:
@@ -66,6 +69,7 @@ fx_vec32_weighted_sum:
 	nop
 	.end	fx_vec32_weighted_sum
 
+/* fx_vec32_weighted_sum_raw: GTE / hand-scheduled integer code */
 	.ent	fx_vec32_weighted_sum_raw
 	.globl	fx_vec32_weighted_sum_raw
 fx_vec32_weighted_sum_raw:
@@ -92,6 +96,7 @@ fx_vec32_weighted_sum_raw:
 	nop
 	.end	fx_vec32_weighted_sum_raw
 
+/* fx_vec16_weighted_sum: GTE / hand-scheduled integer code */
 	.ent	fx_vec16_weighted_sum
 	.globl	fx_vec16_weighted_sum
 fx_vec16_weighted_sum:
@@ -132,6 +137,7 @@ fx_vec16_weighted_sum:
 	nop
 	.end	fx_vec16_weighted_sum
 
+/* fx_vec16_weighted_sum_raw: GTE / hand-scheduled integer code */
 	.ent	fx_vec16_weighted_sum_raw
 	.globl	fx_vec16_weighted_sum_raw
 fx_vec16_weighted_sum_raw:
@@ -172,6 +178,7 @@ fx_vec16_weighted_sum_raw:
 	nop
 	.end	fx_vec16_weighted_sum_raw
 
+/* fx_vec2_u8_weighted_sum: GTE / hand-scheduled integer code */
 	.ent	fx_vec2_u8_weighted_sum
 	.globl	fx_vec2_u8_weighted_sum
 fx_vec2_u8_weighted_sum:
@@ -201,6 +208,7 @@ fx_vec2_u8_weighted_sum:
 	nop
 	.end	fx_vec2_u8_weighted_sum
 
+/* fx_vec3_u8_weighted_sum: GTE / hand-scheduled integer code */
 	.ent	fx_vec3_u8_weighted_sum
 	.globl	fx_vec3_u8_weighted_sum
 fx_vec3_u8_weighted_sum:
@@ -236,6 +244,7 @@ fx_vec3_u8_weighted_sum:
 	nop
 	.end	fx_vec3_u8_weighted_sum
 
+/* fx_vec32_normalize: GTE / hand-scheduled integer code */
 	.ent	fx_vec32_normalize
 	.globl	fx_vec32_normalize
 fx_vec32_normalize:
@@ -285,6 +294,7 @@ fx_vec32_normalize:
 	sw	t2, 0x8(t8)
 	.end	fx_vec32_normalize
 
+/* fx_vec16_normalize: GTE / hand-scheduled integer code */
 	.ent	fx_vec16_normalize
 	.globl	fx_vec16_normalize
 fx_vec16_normalize:
@@ -334,6 +344,7 @@ fx_vec16_normalize:
 	sh	t2, 0x4(t8)
 	.end	fx_vec16_normalize
 
+/* fx_sqrt_int: GTE / hand-scheduled integer code */
 	.ent	fx_sqrt_int
 	.globl	fx_sqrt_int
 fx_sqrt_int:
@@ -375,6 +386,7 @@ L8004BC2C:
 	li	v0, 0x0
 	.end	fx_sqrt_int
 
+/* fx_sqrt_fixed: GTE / hand-scheduled integer code */
 	.ent	fx_sqrt_fixed
 	.globl	fx_sqrt_fixed
 fx_sqrt_fixed:
@@ -421,6 +433,7 @@ L8004BCC0:
 	li	v0, 0x0
 	.end	fx_sqrt_fixed
 
+/* fx_rsqrt_setup: GTE / hand-scheduled integer code */
 	.ent	fx_rsqrt_setup
 	.globl	fx_rsqrt_setup
 fx_rsqrt_setup:
@@ -464,6 +477,7 @@ L8004BD4C:
 	li	v0, -0x1
 	.end	fx_rsqrt_setup
 
+/* fx_vec16_add_scaled_array: GTE / hand-scheduled integer code */
 	.ent	fx_vec16_add_scaled_array
 	.globl	fx_vec16_add_scaled_array
 fx_vec16_add_scaled_array:
@@ -502,6 +516,7 @@ L8004BD60:
 	nop
 	.end	fx_vec16_add_scaled_array
 
+/* fx_vec16_lerp: GTE / hand-scheduled integer code */
 	.ent	fx_vec16_lerp
 	.globl	fx_vec16_lerp
 fx_vec16_lerp:
@@ -538,6 +553,7 @@ fx_vec16_lerp:
 	nop
 	.end	fx_vec16_lerp
 
+/* fx_vec2_u8_lerp: GTE / hand-scheduled integer code */
 	.ent	fx_vec2_u8_lerp
 	.globl	fx_vec2_u8_lerp
 fx_vec2_u8_lerp:

@@ -1,6 +1,11 @@
 /*
- * shell/libgte/transform: Sony libgte: matrix and vector routines (RotTransPers and friends, the matrix stack, normal colour, depth cue).
- * Functions: CompMatrix, MulMatrix0, MulRotMatrix0, MulMatrix, MulMatrix2, MulRotMatrix, gte_MulMatrixToRot, ApplyMatrix, ApplyRotMatrix, TransMatrix, ScaleMatrixL, ScaleMatrix, SetRotMatrix, SetLightMatrix, SetColorMatrix, SetTransMatrix, PushMatrix, PopMatrix, ReadRotMatrix, ReadLightMatrix, ReadColorMatrix, RotTransPers, RotTransPers3, RotTrans, gte_RotTransRaw, LocalLight, LightColor, DpqColorLight, DpqColor, DpqColor3, Intpl, Square12, Square0, NormalColor, NormalColor3, NormalColorDpq, NormalColorDpq3, NormalColorCol, NormalColorCol3, ColorDpq, ColorCol, NormalClip, gte_nclip_packed4, gte_nclip_packed8, gte_nclip_packed12, gte_nclip, AverageSZ3, gte_avsz3, AverageSZ4, gte_avsz4, OuterProduct12, OuterProduct0, gte_lzc, RotTransPersN, RotTransPers3N, RotTransPers4, RotAverage3, RotAverage4, gte_RotTransPersNclip, gte_RotNclip3, gte_RotNclip4, RotAverageNclip3, gte_RotAverageNclip3Cull, RotAverageNclip4, RotColorDpq, RotColorDpq3, RotAverageNclipColorDpq3, RotAverageNclipColorCol3, RotColorMatDpq, ColorMatDpq, ColorMatCol
+ * shell: Sony libgte (geometry transformation engine library), second part: matrix and vector
+ * routines written in assembly (hand-written asm, see the per-function comments): matrix
+ * multiply / compose (MulMatrix, MulMatrix0, ApplyMatrix), scale and rotate, perspective
+ * transformation (RotTransPers & friends), the matrix stack (PushMatrix/PopMatrix, "Can't pop
+ * matrix"), and vector helpers (OuterProduct, SquareRoot, ...). All of it uses GTE (cop2)
+ * instructions or is hand-scheduled, so none of it can be written as C for this compiler;
+ * nothing here is compiled from C.
  */
 #include "regdef.h"
 #include "gte.h"
@@ -9,6 +14,7 @@
 	.set	noat
 	.text
 
+/* CompMatrix: GTE cop2: ctc2, mfc2, mtc2, mvmva, swc2 */
 	.ent	CompMatrix
 	.globl	CompMatrix
 CompMatrix:
@@ -112,6 +118,7 @@ CompMatrix:
 	nop
 	.end	CompMatrix
 
+/* MulMatrix0: GTE cop2: ctc2, mfc2, mtc2, mvmva, swc2 */
 	.ent	MulMatrix0
 	.globl	MulMatrix0
 MulMatrix0:
@@ -190,6 +197,7 @@ MulMatrix0:
 	nop
 	.end	MulMatrix0
 
+/* MulRotMatrix0: GTE cop2: ctc2, mfc2, mtc2, mvmva, swc2 */
 	.ent	MulRotMatrix0
 	.globl	MulRotMatrix0
 MulRotMatrix0:
@@ -258,6 +266,7 @@ MulRotMatrix0:
 	nop
 	.end	MulRotMatrix0
 
+/* MulMatrix: GTE cop2: ctc2, mfc2, mtc2, mvmva, swc2 */
 	.ent	MulMatrix
 	.globl	MulMatrix
 MulMatrix:
@@ -337,6 +346,7 @@ MulMatrix:
 	nop
 	.end	MulMatrix
 
+/* MulMatrix2: GTE cop2: ctc2, mfc2, mtc2, mvmva, swc2 */
 	.ent	MulMatrix2
 	.globl	MulMatrix2
 MulMatrix2:
@@ -416,6 +426,7 @@ MulMatrix2:
 	nop
 	.end	MulMatrix2
 
+/* MulRotMatrix: GTE cop2: ctc2, mfc2, mtc2, mvmva, swc2 */
 	.ent	MulRotMatrix
 	.globl	MulRotMatrix
 MulRotMatrix:
@@ -485,6 +496,7 @@ MulRotMatrix:
 	nop
 	.end	MulRotMatrix
 
+/* gte_MulMatrixToRot: GTE cop2: ctc2, mfc2, mtc2, mvmva */
 	.ent	gte_MulMatrixToRot
 	.globl	gte_MulMatrixToRot
 gte_MulMatrixToRot:
@@ -565,6 +577,7 @@ gte_MulMatrixToRot:
 	nop
 	.end	gte_MulMatrixToRot
 
+/* ApplyMatrix: GTE cop2: ctc2, mtc2, mvmva, swc2 */
 	.ent	ApplyMatrix
 	.globl	ApplyMatrix
 ApplyMatrix:
@@ -596,6 +609,7 @@ ApplyMatrix:
 	nop
 	.end	ApplyMatrix
 
+/* ApplyRotMatrix: GTE cop2: ctc2, mtc2, mvmva, swc2 */
 	.ent	ApplyRotMatrix
 	.globl	ApplyRotMatrix
 ApplyRotMatrix:
@@ -617,6 +631,7 @@ ApplyRotMatrix:
 	nop
 	.end	ApplyRotMatrix
 
+/* TransMatrix: hand-scheduled */
 	.ent	TransMatrix
 	.globl	TransMatrix
 TransMatrix:
@@ -631,6 +646,7 @@ TransMatrix:
 	nop
 	.end	TransMatrix
 
+/* ScaleMatrixL: hand-scheduled */
 	.ent	ScaleMatrixL
 	.globl	ScaleMatrixL
 ScaleMatrixL:
@@ -709,6 +725,7 @@ ScaleMatrixL:
 	sw	t1, 0x10(a0)
 	.end	ScaleMatrixL
 
+/* ScaleMatrix: hand-scheduled */
 	.ent	ScaleMatrix
 	.globl	ScaleMatrix
 ScaleMatrix:
@@ -787,6 +804,7 @@ ScaleMatrix:
 	sw	t1, 0x10(a0)
 	.end	ScaleMatrix
 
+/* SetRotMatrix: GTE cop2: ctc2 */
 	.ent	SetRotMatrix
 	.globl	SetRotMatrix
 SetRotMatrix:
@@ -804,6 +822,7 @@ SetRotMatrix:
 	nop
 	.end	SetRotMatrix
 
+/* SetLightMatrix: GTE cop2: ctc2 */
 	.ent	SetLightMatrix
 	.globl	SetLightMatrix
 SetLightMatrix:
@@ -821,6 +840,7 @@ SetLightMatrix:
 	nop
 	.end	SetLightMatrix
 
+/* SetColorMatrix: GTE cop2: ctc2 */
 	.ent	SetColorMatrix
 	.globl	SetColorMatrix
 SetColorMatrix:
@@ -838,6 +858,7 @@ SetColorMatrix:
 	nop
 	.end	SetColorMatrix
 
+/* SetTransMatrix: GTE cop2: ctc2 */
 	.ent	SetTransMatrix
 	.globl	SetTransMatrix
 SetTransMatrix:
@@ -851,6 +872,7 @@ SetTransMatrix:
 	nop
 	.end	SetTransMatrix
 
+/* PushMatrix: GTE cop2: cfc2; calls func_8005A950 */
 	.ent	PushMatrix
 	.globl	PushMatrix
 PushMatrix:
@@ -893,6 +915,7 @@ L8004DBF4:
 	nop
 	.end	PushMatrix
 
+/* PopMatrix: GTE cop2: ctc2; calls func_8005A950 */
 	.ent	PopMatrix
 	.globl	PopMatrix
 PopMatrix:
@@ -935,6 +958,7 @@ L8004DC90:
 	nop
 	.end	PopMatrix
 
+/* ReadRotMatrix: GTE cop2: cfc2 */
 	.ent	ReadRotMatrix
 	.globl	ReadRotMatrix
 ReadRotMatrix:
@@ -958,6 +982,7 @@ ReadRotMatrix:
 	nop
 	.end	ReadRotMatrix
 
+/* ReadLightMatrix: GTE cop2: cfc2 */
 	.ent	ReadLightMatrix
 	.globl	ReadLightMatrix
 ReadLightMatrix:
@@ -981,6 +1006,7 @@ ReadLightMatrix:
 	nop
 	.end	ReadLightMatrix
 
+/* ReadColorMatrix: GTE cop2: cfc2 */
 	.ent	ReadColorMatrix
 	.globl	ReadColorMatrix
 ReadColorMatrix:
@@ -1004,6 +1030,7 @@ ReadColorMatrix:
 	nop
 	.end	ReadColorMatrix
 
+/* RotTransPers: GTE cop2: cfc2, lwc2, mfc2, swc2 */
 	.ent	RotTransPers
 	.globl	RotTransPers
 RotTransPers:
@@ -1022,6 +1049,7 @@ RotTransPers:
 	nop
 	.end	RotTransPers
 
+/* RotTransPers3: GTE cop2: cfc2, lwc2, mfc2, swc2 */
 	.ent	RotTransPers3
 	.globl	RotTransPers3
 RotTransPers3:
@@ -1050,6 +1078,7 @@ RotTransPers3:
 	nop
 	.end	RotTransPers3
 
+/* RotTrans: GTE cop2: cfc2, lwc2, mvmva, swc2 */
 	.ent	RotTrans
 	.globl	RotTrans
 RotTrans:
@@ -1068,6 +1097,7 @@ RotTrans:
 	nop
 	.end	RotTrans
 
+/* gte_RotTransRaw: GTE cop2: cfc2, lwc2, mvmva, swc2 */
 	.ent	gte_RotTransRaw
 	.globl	gte_RotTransRaw
 gte_RotTransRaw:
@@ -1086,6 +1116,7 @@ gte_RotTransRaw:
 	nop
 	.end	gte_RotTransRaw
 
+/* LocalLight: GTE cop2: lwc2, mvmva, swc2 */
 	.ent	LocalLight
 	.globl	LocalLight
 LocalLight:
@@ -1101,6 +1132,7 @@ LocalLight:
 	nop
 	.end	LocalLight
 
+/* LightColor: GTE cop2: lwc2, mvmva, swc2 */
 	.ent	LightColor
 	.globl	LightColor
 LightColor:
@@ -1117,6 +1149,7 @@ LightColor:
 	nop
 	.end	LightColor
 
+/* DpqColorLight: GTE cop2: lwc2, mtc2, swc2 */
 	.ent	DpqColorLight
 	.globl	DpqColorLight
 DpqColorLight:
@@ -1133,6 +1166,7 @@ DpqColorLight:
 	nop
 	.end	DpqColorLight
 
+/* DpqColor: GTE cop2: lwc2, mtc2, swc2 */
 	.ent	DpqColor
 	.globl	DpqColor
 DpqColor:
@@ -1146,6 +1180,7 @@ DpqColor:
 	nop
 	.end	DpqColor
 
+/* DpqColor3: GTE cop2: lwc2, mtc2, swc2 */
 	.ent	DpqColor3
 	.globl	DpqColor3
 DpqColor3:
@@ -1167,6 +1202,7 @@ DpqColor3:
 	nop
 	.end	DpqColor3
 
+/* Intpl: GTE cop2: lwc2, mtc2, swc2 */
 	.ent	Intpl
 	.globl	Intpl
 Intpl:
@@ -1182,6 +1218,7 @@ Intpl:
 	nop
 	.end	Intpl
 
+/* Square12: GTE cop2: lwc2, swc2 */
 	.ent	Square12
 	.globl	Square12
 Square12:
@@ -1199,6 +1236,7 @@ Square12:
 	nop
 	.end	Square12
 
+/* Square0: GTE cop2: lwc2, swc2 */
 	.ent	Square0
 	.globl	Square0
 Square0:
@@ -1216,6 +1254,7 @@ Square0:
 	nop
 	.end	Square0
 
+/* NormalColor: GTE cop2: lwc2, swc2 */
 	.ent	NormalColor
 	.globl	NormalColor
 NormalColor:
@@ -1230,6 +1269,7 @@ NormalColor:
 	nop
 	.end	NormalColor
 
+/* NormalColor3: GTE cop2: lwc2, swc2 */
 	.ent	NormalColor3
 	.globl	NormalColor3
 NormalColor3:
@@ -1252,6 +1292,7 @@ NormalColor3:
 	nop
 	.end	NormalColor3
 
+/* NormalColorDpq: GTE cop2: lwc2, mtc2, swc2 */
 	.ent	NormalColorDpq
 	.globl	NormalColorDpq
 NormalColorDpq:
@@ -1268,6 +1309,7 @@ NormalColorDpq:
 	nop
 	.end	NormalColorDpq
 
+/* NormalColorDpq3: GTE cop2: lwc2, swc2 */
 	.ent	NormalColorDpq3
 	.globl	NormalColorDpq3
 NormalColorDpq3:
@@ -1292,6 +1334,7 @@ NormalColorDpq3:
 	nop
 	.end	NormalColorDpq3
 
+/* NormalColorCol: GTE cop2: lwc2, swc2 */
 	.ent	NormalColorCol
 	.globl	NormalColorCol
 NormalColorCol:
@@ -1306,6 +1349,7 @@ NormalColorCol:
 	nop
 	.end	NormalColorCol
 
+/* NormalColorCol3: GTE cop2: lwc2, swc2 */
 	.ent	NormalColorCol3
 	.globl	NormalColorCol3
 NormalColorCol3:
@@ -1329,6 +1373,7 @@ NormalColorCol3:
 	nop
 	.end	NormalColorCol3
 
+/* ColorDpq: GTE cop2: lwc2, mtc2, swc2 */
 	.ent	ColorDpq
 	.globl	ColorDpq
 ColorDpq:
@@ -1345,6 +1390,7 @@ ColorDpq:
 	nop
 	.end	ColorDpq
 
+/* ColorCol: GTE cop2: lwc2, swc2 */
 	.ent	ColorCol
 	.globl	ColorCol
 ColorCol:
@@ -1360,6 +1406,7 @@ ColorCol:
 	nop
 	.end	ColorCol
 
+/* NormalClip: GTE cop2: mfc2, mtc2 */
 	.ent	NormalClip
 	.globl	NormalClip
 NormalClip:
@@ -1376,6 +1423,7 @@ NormalClip:
 	nop
 	.end	NormalClip
 
+/* gte_nclip_packed4: GTE cop2: lwc2, mfc2 */
 	.ent	gte_nclip_packed4
 	.globl	gte_nclip_packed4
 gte_nclip_packed4:
@@ -1391,6 +1439,7 @@ gte_nclip_packed4:
 	nop
 	.end	gte_nclip_packed4
 
+/* gte_nclip_packed8: GTE cop2: lwc2, mfc2 */
 	.ent	gte_nclip_packed8
 	.globl	gte_nclip_packed8
 gte_nclip_packed8:
@@ -1406,6 +1455,7 @@ gte_nclip_packed8:
 	nop
 	.end	gte_nclip_packed8
 
+/* gte_nclip_packed12: GTE cop2: lwc2, mfc2 */
 	.ent	gte_nclip_packed12
 	.globl	gte_nclip_packed12
 gte_nclip_packed12:
@@ -1421,6 +1471,7 @@ gte_nclip_packed12:
 	nop
 	.end	gte_nclip_packed12
 
+/* gte_nclip: GTE cop2: mfc2 */
 	.ent	gte_nclip
 	.globl	gte_nclip
 gte_nclip:
@@ -1432,6 +1483,7 @@ gte_nclip:
 	nop
 	.end	gte_nclip
 
+/* AverageSZ3: GTE cop2: mfc2, mtc2 */
 	.ent	AverageSZ3
 	.globl	AverageSZ3
 AverageSZ3:
@@ -1446,6 +1498,7 @@ AverageSZ3:
 	nop
 	.end	AverageSZ3
 
+/* gte_avsz3: GTE cop2: mfc2 */
 	.ent	gte_avsz3
 	.globl	gte_avsz3
 gte_avsz3:
@@ -1456,6 +1509,7 @@ gte_avsz3:
 	nop
 	.end	gte_avsz3
 
+/* AverageSZ4: GTE cop2: mfc2, mtc2 */
 	.ent	AverageSZ4
 	.globl	AverageSZ4
 AverageSZ4:
@@ -1471,6 +1525,7 @@ AverageSZ4:
 	nop
 	.end	AverageSZ4
 
+/* gte_avsz4: GTE cop2: mfc2 */
 	.ent	gte_avsz4
 	.globl	gte_avsz4
 gte_avsz4:
@@ -1481,6 +1536,7 @@ gte_avsz4:
 	nop
 	.end	gte_avsz4
 
+/* OuterProduct12: GTE cop2: cfc2, ctc2, lwc2, swc2 */
 	.ent	OuterProduct12
 	.globl	OuterProduct12
 OuterProduct12:
@@ -1509,6 +1565,7 @@ OuterProduct12:
 	nop
 	.end	OuterProduct12
 
+/* OuterProduct0: GTE cop2: cfc2, ctc2, lwc2, swc2 */
 	.ent	OuterProduct0
 	.globl	OuterProduct0
 OuterProduct0:
@@ -1537,6 +1594,7 @@ OuterProduct0:
 	nop
 	.end	OuterProduct0
 
+/* gte_lzc: GTE cop2: mfc2, mtc2 */
 	.ent	gte_lzc
 	.globl	gte_lzc
 gte_lzc:
@@ -1548,6 +1606,7 @@ gte_lzc:
 	nop
 	.end	gte_lzc
 
+/* RotTransPersN: GTE cop2: cfc2, lwc2, swc2 */
 	.ent	RotTransPersN
 	.globl	RotTransPersN
 RotTransPersN:
@@ -1574,6 +1633,7 @@ L8004E3D8:
 	nop
 	.end	RotTransPersN
 
+/* RotTransPers3N: GTE cop2: cfc2, lwc2, swc2 */
 	.ent	RotTransPers3N
 	.globl	RotTransPers3N
 RotTransPers3N:
@@ -1606,6 +1666,7 @@ L8004E428:
 	nop
 	.end	RotTransPers3N
 
+/* RotTransPers4: GTE cop2: cfc2, lwc2, mfc2, swc2 */
 	.ent	RotTransPers4
 	.globl	RotTransPers4
 RotTransPers4:
@@ -1644,6 +1705,7 @@ RotTransPers4:
 	nop
 	.end	RotTransPers4
 
+/* RotAverage3: GTE cop2: cfc2, lwc2, mfc2, swc2 */
 	.ent	RotAverage3
 	.globl	RotAverage3
 RotAverage3:
@@ -1673,6 +1735,7 @@ RotAverage3:
 	nop
 	.end	RotAverage3
 
+/* RotAverage4: GTE cop2: cfc2, lwc2, mfc2, swc2 */
 	.ent	RotAverage4
 	.globl	RotAverage4
 RotAverage4:
@@ -1712,6 +1775,7 @@ RotAverage4:
 	nop
 	.end	RotAverage4
 
+/* gte_RotTransPersNclip: GTE cop2: cfc2, lwc2, mfc2 */
 	.ent	gte_RotTransPersNclip
 	.globl	gte_RotTransPersNclip
 gte_RotTransPersNclip:
@@ -1730,6 +1794,7 @@ gte_RotTransPersNclip:
 	nop
 	.end	gte_RotTransPersNclip
 
+/* gte_RotNclip3: GTE cop2: cfc2, lwc2, mfc2, swc2 */
 	.ent	gte_RotNclip3
 	.globl	gte_RotNclip3
 gte_RotNclip3:
@@ -1772,6 +1837,7 @@ L8004E6AC:
 	nop
 	.end	gte_RotNclip3
 
+/* gte_RotNclip4: GTE cop2: cfc2, lwc2, mfc2, swc2 */
 	.ent	gte_RotNclip4
 	.globl	gte_RotNclip4
 gte_RotNclip4:
@@ -1826,6 +1892,7 @@ L8004E768:
 	nop
 	.end	gte_RotNclip4
 
+/* RotAverageNclip3: GTE cop2: cfc2, lwc2, mfc2, swc2 */
 	.ent	RotAverageNclip3
 	.globl	RotAverageNclip3
 RotAverageNclip3:
@@ -1870,6 +1937,7 @@ L8004E7FC:
 	nop
 	.end	RotAverageNclip3
 
+/* gte_RotAverageNclip3Cull: GTE cop2: cfc2, lwc2, mfc2, swc2 */
 	.ent	gte_RotAverageNclip3Cull
 	.globl	gte_RotAverageNclip3Cull
 gte_RotAverageNclip3Cull:
@@ -1920,6 +1988,7 @@ L8004E8A8:
 	nop
 	.end	gte_RotAverageNclip3Cull
 
+/* RotAverageNclip4: GTE cop2: cfc2, lwc2, mfc2, swc2 */
 	.ent	RotAverageNclip4
 	.globl	RotAverageNclip4
 RotAverageNclip4:
@@ -1975,6 +2044,7 @@ L8004E968:
 	nop
 	.end	RotAverageNclip4
 
+/* RotColorDpq: GTE cop2: cfc2, lwc2, mfc2, swc2 */
 	.ent	RotColorDpq
 	.globl	RotColorDpq
 RotColorDpq:
@@ -2002,6 +2072,7 @@ RotColorDpq:
 	nop
 	.end	RotColorDpq
 
+/* RotColorDpq3: GTE cop2: cfc2, lwc2, mfc2, swc2 */
 	.ent	RotColorDpq3
 	.globl	RotColorDpq3
 RotColorDpq3:
@@ -2048,6 +2119,7 @@ RotColorDpq3:
 	nop
 	.end	RotColorDpq3
 
+/* RotAverageNclipColorDpq3: GTE cop2: cfc2, lwc2, mfc2, swc2 */
 	.ent	RotAverageNclipColorDpq3
 	.globl	RotAverageNclipColorDpq3
 RotAverageNclipColorDpq3:
@@ -2109,6 +2181,7 @@ L8004EB3C:
 	nop
 	.end	RotAverageNclipColorDpq3
 
+/* RotAverageNclipColorCol3: GTE cop2: cfc2, lwc2, mfc2, swc2 */
 	.ent	RotAverageNclipColorCol3
 	.globl	RotAverageNclipColorCol3
 RotAverageNclipColorCol3:
@@ -2170,6 +2243,7 @@ L8004EC14:
 	nop
 	.end	RotAverageNclipColorCol3
 
+/* RotColorMatDpq: GTE cop2: cfc2, lwc2, mfc2, mvmva, swc2 */
 	.ent	RotColorMatDpq
 	.globl	RotColorMatDpq
 RotColorMatDpq:
@@ -2205,6 +2279,7 @@ L8004EC54:
 	nop
 	.end	RotColorMatDpq
 
+/* ColorMatDpq: GTE cop2: lwc2, mtc2, mvmva, swc2 */
 	.ent	ColorMatDpq
 	.globl	ColorMatDpq
 ColorMatDpq:
@@ -2228,6 +2303,7 @@ L8004ECA4:
 	nop
 	.end	ColorMatDpq
 
+/* ColorMatCol: GTE cop2: lwc2, mvmva, swc2 */
 	.ent	ColorMatCol
 	.globl	ColorMatCol
 ColorMatCol:

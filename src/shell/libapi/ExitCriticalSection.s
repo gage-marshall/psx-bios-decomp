@@ -1,6 +1,5 @@
 /*
- * shell/libapi/ExitCriticalSection: libapi BIOS call stub (load the function number and jump through the A0/B0/C0 vector).
- * Functions: SYS_ExitCriticalSection, A_strcpy
+ * libapi: kernel entry stubs. Neither can be written in C.
  */
 #include "regdef.h"
 
@@ -8,6 +7,7 @@
 	.set	noat
 	.text
 
+/* SYS_ExitCriticalSection: syscall 0 with a0 = 2 */
 	.ent	SYS_ExitCriticalSection
 	.globl	SYS_ExitCriticalSection
 SYS_ExitCriticalSection:
@@ -17,6 +17,7 @@ SYS_ExitCriticalSection:
 	nop
 	.end	SYS_ExitCriticalSection
 
+/* A_strcpy: BIOS A0 table jump stub, function 0x19: t2 = 0xA0, t1 = 0x19 */
 	.ent	A_strcpy
 	.globl	A_strcpy
 A_strcpy:
