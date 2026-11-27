@@ -1170,25 +1170,26 @@ typedef struct {
 
 extern IconAnim D_800ED2E0[];
 
-/* NON_MATCHING: first draft; icon-animation loop compiled with different structure */
+/* NON_MATCHING: 2 instructions (frame 0xC8 vs 0xC0, the sp adjust only); locals layout tuned so path is at sp+0x60 and s3 saves at 0x3C */
 /* copy: look for a free slot on the other card */
 void func_8003C650(void)
 {
-    char path[0x40];
     int src, dst;
     int idx, base;
     int i, off, n;
     int file;
-    int a, v, k, dist;
+    int a, v;
+    char path[0x40];
+    int k;
     short *p;
-    IconAnim *an;
+    int unused;
 
     func_8004325C(D_8007A178, 0x40);
     if (D_80066BEC < 0x3C) {
         src = 0;
         dst = 1;
         idx = D_80066BEC - 0x1E;
-        if (func_8003B2AC(D_800EDBE0[0][D_80066BEC].name, 1) == -1)
+        if (func_8003B2AC(D_800EDBE0[0][idx + 1].name, 1) == -1)
             return;
         func_8005AA60(path, D_800EDBE0[0][idx + 1].name);
         base = 0x3C;
@@ -1196,15 +1197,14 @@ void func_8003C650(void)
         src = 1;
         dst = 0;
         idx = D_80066BEC - 0x3C;
-        if (func_8003B2AC(D_800EDBE0[0][D_80066BEC].name, 0) == -1)
+        if (func_8003B2AC(D_800EDBE0[1][idx + 1].name, 0) == -1)
             return;
         func_8005AA60(path, D_800EDBE0[1][idx + 1].name);
         base = 0x1E;
     }
-    if (D_8007A1B8[dst] + D_800EDBE0[src][idx].blocks >= 0x10)
+    if (D_8007A1B8[dst] + D_800EDBE0[src][idx + 1].blocks >= 0x10)
         return;
-    off = 0;
-    for (i = 0; i != 0xF; i++) {
+    for (i = 0, off = 0; i != 0xF; i++) {
         n = func_80046EF0(base + i);
         if (n == 0)
             break;
@@ -1212,24 +1212,23 @@ void func_8003C650(void)
     }
     if (i == 0xF)
         return;
-    func_8004322C(&D_800EDBE0[src][idx], &D_800EDBE0[dst][i], 0x5C);
+    func_8004322C(&D_800EDBE0[src][idx + 1], &D_800EDBE0[dst][i + 1], 0x5C);
     file = func_80046F70(D_80066BEC, i);
-    p = (short *)((char *)D_80066BF4 + dst * 0x3C + off * 4);
-    for (k = 0; k < func_80046F30(file); k++, p += 2) {
+    for (k = 0; k < func_80046F30(file); k++) {
         a = func_80046E9C(file, k);
+        p = (short *)((char *)D_80066BF4 + dst * 0x3C + off * 4 + k * 4);
         D_800ED2E0[a].dx = p[0] + 0x19;
         D_800ED2E0[a].dy = p[1] + 0x19;
-        an = &D_800ED2E0[a];
-        dist = func_8005A9F0(an->dx - an->sx) + func_8005A9F0(an->dy - an->sy);
-        v = dist / 128 + 1;
-        if (an->sx < an->dx)
-            an->vx = v;
+        v = (func_8005A9F0(D_800ED2E0[a].dx - D_800ED2E0[a].sx) +
+             func_8005A9F0(D_800ED2E0[a].dy - D_800ED2E0[a].sy)) / 128 + 1;
+        if (D_800ED2E0[a].dx > D_800ED2E0[a].sx)
+            D_800ED2E0[a].vx = v;
         else
-            an->vx = -v;
-        if (an->sy < an->dy)
-            an->vy = v;
+            D_800ED2E0[a].vx = -v;
+        if (D_800ED2E0[a].dy > D_800ED2E0[a].sy)
+            D_800ED2E0[a].vy = v;
         else
-            an->vy = -v;
+            D_800ED2E0[a].vy = -v;
     }
     func_80046CC0(file, 0x20);
     D_80079F08 = 1;
