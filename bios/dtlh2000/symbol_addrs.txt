@@ -13,6 +13,12 @@ PCread = 0xBFC0ACA8; // type:func  in chunks of at most 32 KB
 pc_read1 = 0xBFC0AD4C; // type:func
 PClseek = 0xBFC0AD64; // type:func
 
+// kernel tty (_cdevinput differs from SCPH-5501's)
+_cdevinput = 0x00004154; // type:func
+A_longjmp = 0x00005350; // type:func  stub A(14h)
+tty_abort_jmpbuf = 0x00006E30;
+tty_ignore_xoff = 0x000070E8;
+
 // ---- from tools/xmap.py dtlh2000 --symbols (SCPH-5501 functions found unchanged, and the symbols they use) ----
 SysInitKernelVariables = 0x00000500; // type:func
 AdjustA0Table = 0x00000540; // type:func

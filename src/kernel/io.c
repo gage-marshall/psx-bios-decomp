@@ -54,7 +54,7 @@ extern int kerrno;              /* errno */
 extern int card_find_mode;              /* card find mode */
 extern struct FCB fcbs[16];
 extern int ktty_flag;              /* tty flag */
-extern int D_890C;
+extern int tty_ignore_xoff;
 extern int D_8910;
 extern char kctype[];       /* ctype */
 
@@ -98,7 +98,7 @@ void KernelRedirect(int ttyflag)
 {
     post_tty_putc(3);
     D_8910 = 0;
-    D_890C = 0;
+    tty_ignore_xoff = 0;
     DelDrv("tty");
     post_tty_putc(4);
     switch (ttyflag) {
@@ -348,7 +348,7 @@ struct DCB *find_dcb(char *name)
     for (d = device_table; d < &device_table[device_slots]; d++)
         if (d->name != NULL && A_strcmp(d->name, name) == 0)
             return d;
-    D_890C = 0;
+    tty_ignore_xoff = 0;
     A_printf("%s is not known device\n", name);
     A_printf("Known devices are:\n");
     PrintInstalledDevices();

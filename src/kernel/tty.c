@@ -25,7 +25,7 @@ extern void A_ioabort_raw(int code);
 extern void delay4();
 
 extern struct FCB fcbs[16];
-extern int D_890C;              /* ignore ^S */
+extern int tty_ignore_xoff;              /* ignore ^S */
 extern int D_8910;              /* output column */
 extern char kctype_1[];       /* ctype table + 1 */
 
@@ -40,13 +40,25 @@ void _cdevscan(void)
             ioctl(f - fcbs, 0x6602, 0);
 }
 
+#ifdef BIOS_DTLH2000
+extern long tty_abort_jmpbuf[];       /* the kernel's own ^C jump buffer */
+extern void A_longjmp(long *jb, int v);
+#endif
+
 void _cdevinput(struct ttybuf *q, char c)
 {
+#ifdef BIOS_DTLH2000
+    /* ^C aborts first, whatever the mode; flow control only with flag 1 set */
+    if ((c & 0xFF) == 3 && (q->flags & 4))
+        A_longjmp(tty_abort_jmpbuf, 1);
+    if (c != 0 && (q->flags & 1)) {
+#else
     if (c != 0 && !(q->flags & 1)) {
         if ((c & 0xFF) == 3 && (q->flags & 4))
             A_ioabort_raw(1);
+#endif
         if ((c & 0x7F) == 0x13) {           /* ^S */
-            if (D_890C == 0)
+            if (tty_ignore_xoff == 0)
                 q->flags |= 2;
             return;
         }
