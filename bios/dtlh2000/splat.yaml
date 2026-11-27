@@ -76,6 +76,7 @@ segments:
       - [0xA8E0, c, rom/padtest]
       - [0xAB90, asm, dtlh2000/rom/pcfile]   # host file calls (BREAK), hand-written
       - [0xAD90, asm, dtlh2000/rom/text_ad90]
+      - [0xAF80, c, rom/cdrom]
       - [0xE0F0, c, rom/main]
       - [0xE8E0, c, rom/cdfs]
       - [0xFE70, c, rom/nullcon]
@@ -132,7 +133,7 @@ segments:
       - [0x121C0, .rodata, dtlh2000/rom/bp]
       - [0x122F0, .rodata, rom/stdlib]
       - [0x12300, rodata, dtlh2000/rom/text_8c20]
-      - [0x12340, rodata, dtlh2000/rom/text_ad90]
+      - [0x12340, .rodata, rom/cdrom]
       # .data of the objects in 0x0-0x5980 (string literals and tables), in object order
       - [0x12360, .rodata, rom/main]
       - [0x12370, data, dtlh2000/rom/text]
@@ -153,6 +154,7 @@ segments:
       - [0x155A0, .data, rom/alloc]
       - [0x155D0, .data, rom/padtest]
       - [0x15650, data, dtlh2000/rom/data_15650]
+      - [0x156B0, .data, rom/cdrom]
       - [0x15710, .data, rom/main]
       - [0x15980, .data, rom/cdfs]
       - [0x15A50, .data, rom/nullcon]

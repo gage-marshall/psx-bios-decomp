@@ -43,17 +43,17 @@ static long cd_data_ready;     /* data ready */
 static long cd_dma_flag;
 static unsigned char *cd_status_ptr;   /* CdAsyncGetStatus result */
 static unsigned char *cd_resp_first_buf;
-static long cd_unused_16c;     /* unused */
+static long cd_xfer_buf;       /* CdAsyncXfer buffer (DTL-H2000; unused in retail) */
 static long cd_unused_170;     /* unused */
 static unsigned char *cd_resp_bytes_buf;
-static long cd_unused_178;     /* unused */
+static unsigned char *cd_test_param;   /* CdAsyncTest parameters (DTL-H2000) */
 static long cd_sectors_left;     /* sectors left to transfer */
 static long cd_dma_sectors_left;     /* sectors left (DMA) */
-static long cd_unused_184;     /* unused */
+static long cd_xfer_busy;      /* CdAsyncXfer in progress (DTL-H2000; unused in retail) */
 static long cd_xfer_addr;     /* transfer address */
 static long cd_dma_last_addr;
 static long cd_mode;     /* mode */
-static long cd_unused_194;     /* unused */
+static long cd_xfer_count;     /* CdAsyncXfer sectors (DTL-H2000) */
 static long cd_sector_words;     /* sector size, words */
 static long cd_unused_19c;     /* unused */
 static unsigned char *cd_getloc_buf;
@@ -66,7 +66,9 @@ static unsigned char cd_first_track, cd_last_track, cd_cur_track;   /* first/las
 static long cd_unused_1bc;     /* unused */
 static long cd_unused_1c0;     /* unused */
 static long cd_init_state, cd_init_busy, cd_unused_91cc;
+#ifndef BIOS_DTLH2000   /* the DTL-H2000's cdfs.c sets up the CD interrupts itself */
 static struct INTRQ cd_intrq[2];   /* CD, DMA */
+#endif
 extern unsigned char cd_resp_dr8_buf[8];
 extern long cd_auto_abort[2];  /* auto-abort: CD, DMA */
 
@@ -118,7 +120,13 @@ void cd_undeliver_comp(void);
 void cd_undeliver_all(void);
 void cd_dma_start(long addr, long words);
 void cd_send_init(void);
+#ifdef BIOS_DTLH2000
+void cd_undeliver_nodr(void);
+void cd_xfer_start(void);
+void cd_xfer_sector(int last);
+#endif
 
+#ifndef BIOS_DTLH2000
 void EnqueueCdIntr(void)
 {
     struct INTRQ *q;
@@ -144,6 +152,7 @@ void DequeueCdIntr(void)
     q++;
     C_SysDeqIntRP(0, q);
 }
+#endif
 
 int CdInitSubFunc(void)
 {
@@ -221,6 +230,85 @@ int CdAsyncSeekL(unsigned char *msf)
     return 1;
 }
 
+#ifdef BIOS_DTLH2000
+/* the DTL-H2000 driver also has the rest of the libcd command set (retail keeps only what the
+ * file system needs; the shell's libcd has them all) */
+int CdAsyncSeekP(unsigned char *msf)
+{
+    unsigned char st;
+
+    switch (cd_state) {
+    case 0xE6:
+    case 0xEB:
+        if (cd_data_ready == 0)
+            return 0;
+        break;
+    case 0xFFFF:
+        break;
+    default:
+        return 0;
+    }
+    if (((st = *CD_INDEX) & 0x10) != 0x10)
+        return 0;
+    cd_undeliver_comp();
+    if (cd_state == 0xE6 || cd_state == 0xEB)
+        cd_pending_state = cd_state;
+    *CD_INDEX = 0;
+    *CD_REG2 = msf[0];
+    *CD_REG2 = msf[1];
+    *CD_REG2 = msf[2];
+    *CD_REG1 = 2;       /* Setloc */
+    cd_state = 0xE2;
+    return 1;
+}
+
+int CdAsyncGetLocL(unsigned char *buf)
+{
+    switch (cd_state) {
+    case 0xE6:
+    case 0xEB:
+        if (cd_data_ready == 0)
+            return 0;
+        break;
+    case 0xFFFF:
+        break;
+    default:
+        return 0;
+    }
+    cd_undeliver_comp();
+    if (cd_state == 0xE6 || cd_state == 0xEB)
+        cd_pending_state = cd_state;
+    cd_getloc_buf = buf;
+    *CD_INDEX = 0;
+    *CD_REG1 = 0x10;            /* GetlocL */
+    cd_state = 0x10;
+    return 1;
+}
+
+int CdAsyncGetLocP(unsigned char *buf)
+{
+    switch (cd_state) {
+    case 0xE6:
+    case 0xEB:
+        if (cd_data_ready == 0)
+            return 0;
+        break;
+    case 0xFFFF:
+        break;
+    default:
+        return 0;
+    }
+    cd_undeliver_comp();
+    if (cd_state == 0xE6 || cd_state == 0xEB)
+        cd_pending_state = cd_state;
+    cd_getloc_buf = buf;
+    *CD_INDEX = 0;
+    *CD_REG1 = 0x11;            /* GetlocP */
+    cd_state = 0x11;
+    return 1;
+}
+#endif
+
 int CdAsyncGetStatus(unsigned char *status)
 {
     if (cd_state != 0xFFFF)
@@ -232,6 +320,20 @@ int CdAsyncGetStatus(unsigned char *status)
     *CD_REG1 = 1;               /* Getstat */
     return 1;
 }
+
+#ifdef BIOS_DTLH2000
+int CdAsyncGetParam(unsigned char *buf)
+{
+    if (cd_state != 0xFFFF)
+        return 0;
+    cd_undeliver_all();
+    cd_resp_first_buf = buf;
+    *CD_INDEX = 0;
+    cd_state = 0x0F;
+    *CD_REG1 = 0x0F;            /* Getparam */
+    return 1;
+}
+#endif
 
 int CdAsyncReadSector(int count, long addr, int mode)
 {
@@ -260,6 +362,55 @@ int CdAsyncReadSector(int count, long addr, int mode)
     return 1;
 }
 
+#ifdef BIOS_DTLH2000
+/* start continuous reading; CdAsyncGetSector then fetches each sector */
+int CdAsyncReadSector2(int mode)
+{
+    unsigned char st;
+
+    if (cd_state != 0xFFFF)
+        return 0;
+    cd_undeliver_all();
+    cd_mode = mode;
+    cd_dma_flag = 0;
+    cd_data_ready = 0;
+    if (mode & 0x10)
+        cd_sector_words = 0x246;
+    else if (mode & 0x20)
+        cd_sector_words = 0x249;
+    else
+        cd_sector_words = 0x200;
+    if (((st = *CD_INDEX) & 0x10) != 0x10)
+        return 0;
+    *CD_INDEX = 0;
+    *CD_REG2 = mode & 0xFF;
+    cd_state = 0xEE;
+    *CD_REG1 = 0x0E;            /* Setmode */
+    return 1;
+}
+
+int CdAsyncGetSector(long addr)
+{
+    if (cd_state != 0xEB && cd_state != 0xE6 && cd_pending_state != 0xEB && cd_pending_state != 0xE6)
+        return 0;
+    if (cd_dma_flag != 0)
+        return 0;
+    cd_undeliver_nodr();
+    cd_dma_sectors_left = 1;
+    cd_dma_flag = 1;
+    *CD_INDEX = 0;
+    *CD_INDEX;
+    *CD_REG3 = 0;
+    *CD_REG3;
+    *CD_INDEX = 0;
+    *CD_REG3 = 0x80;
+    *DMA3_MADR = 0x20943;
+    *DMA3_BCR = 0x132C;
+    cd_dma_start(addr, cd_sector_words);
+    return 1;
+}
+#endif
+
 int CdAsyncSetMode(int mode)
 {
     unsigned char st;
@@ -277,9 +428,364 @@ int CdAsyncSetMode(int mode)
     return 1;
 }
 
+#ifdef BIOS_DTLH2000
+int CdAsyncStandby(void)
+{
+    if (cd_state != 0xFFFF)
+        return 0;
+    cd_undeliver_all();
+    *CD_INDEX = 0;
+    cd_state = 7;
+    *CD_REG1 = 7;               /* Standby */
+    return 1;
+}
+
+int CdAsyncStop(void)
+{
+    switch (cd_state) {
+    case 3:
+    case 4:
+    case 5:
+    case 0xE6:
+    case 0xEB:
+        if (cd_data_ready == 0)
+            return 0;
+        break;
+    case 0xFFFF:
+        break;
+    default:
+        return 0;
+    }
+    cd_undeliver_comp();
+    if (cd_state == 0xE6 || cd_state == 0xEB || cd_state == 3 || cd_state == 4 || cd_state == 5)
+        cd_pending_state = cd_state;
+    *CD_INDEX = 0;
+    *CD_REG1 = 9;               /* Stop */
+    cd_state = 9;
+    return 1;
+}
+
+/* resume the read that a Pause interrupted */
+int CdAsyncResume(void)
+{
+    unsigned char cmd;
+
+    switch (cd_pending_state) {
+    case 0xE6:
+        cmd = 6;                /* ReadN */
+        break;
+    case 0xEB:
+        cmd = 0x1B;             /* ReadS */
+        break;
+    default:
+        return 0;
+    }
+    cd_undeliver_comp();
+    cd_state = 0x50;
+    *CD_INDEX = 0;
+    *CD_REG1 = cmd;
+    return 1;
+}
+
+int CdAsyncPause(void)
+{
+    switch (cd_state) {
+    case 3:
+    case 4:
+    case 5:
+    case 0xE6:
+    case 0xEB:
+        if (cd_data_ready == 0)
+            return 0;
+        break;
+    case 0xFFFF:
+        break;
+    default:
+        return 0;
+    }
+    cd_undeliver_comp();
+    if (cd_state == 0xE6 || cd_state == 0xEB || cd_state == 3 || cd_state == 4 || cd_state == 5)
+        cd_pending_state = cd_state;
+    *CD_INDEX = 0;
+    *CD_REG1 = 8;               /* Pause */
+    cd_state = 8;
+    return 1;
+}
+
+int CdAsyncMute(void)
+{
+    switch (cd_state) {
+    case 3:
+    case 0xE6:
+    case 0xEB:
+        if (cd_data_ready == 0)
+            return 0;
+        break;
+    case 0xFFFF:
+        break;
+    default:
+        return 0;
+    }
+    cd_undeliver_comp();
+    if (cd_state == 0xE6 || cd_state == 0xEB || cd_state == 3)
+        cd_pending_state = cd_state;
+    *CD_INDEX = 0;
+    *CD_REG1 = 0x0B;               /* Mute */
+    cd_state = 0x0B;
+    return 1;
+}
+
+int CdAsyncDemute(void)
+{
+    switch (cd_state) {
+    case 3:
+    case 0xE6:
+    case 0xEB:
+        if (cd_data_ready == 0)
+            return 0;
+        break;
+    case 0xFFFF:
+        break;
+    default:
+        return 0;
+    }
+    cd_undeliver_comp();
+    if (cd_state == 0xE6 || cd_state == 0xEB || cd_state == 3)
+        cd_pending_state = cd_state;
+    *CD_INDEX = 0;
+    *CD_REG1 = 0x0C;               /* Demute */
+    cd_state = 0x0C;
+    return 1;
+}
+
+/* CD audio volume to the SPU: vol[0] L->L, vol[1] L->R, vol[2] R->R, vol[3] R->L */
+int CdMix(unsigned char *vol)
+{
+    if (cd_state != 0xFFFF)
+        return 0;
+    *CD_INDEX = 2;
+    *CD_REG2 = vol[0];
+    *CD_REG3 = vol[1];
+    *CD_INDEX = 3;
+    *CD_REG1 = vol[2];
+    *CD_REG2 = vol[3];
+    *CD_REG3 = 0x20;            /* apply */
+    return 1;
+}
+
+int CdAsyncGetToc(unsigned char *toc)
+{
+    unsigned char st;
+    int i;
+
+    if (cd_state != 0xFFFF)
+        return 0;
+    if (((st = *CD_INDEX) & 0x10) != 0x10)
+        return 0;
+    cd_undeliver_all();
+    cd_toc_buf = toc;
+    for (i = 0; i < 99; i++) {
+        toc[i * 3] = 0;
+        toc[i * 3 + 1] = 0;
+        toc[i * 3 + 2] = 0;
+    }
+    *CD_INDEX = 0;
+    *CD_REG2 = 1;
+    cd_state = 0x12;
+    *CD_REG1 = 0x12;            /* SetSession 1, then the TOC */
+    return 1;
+}
+
+int CdAsyncGetToc2(int session, unsigned char *toc)
+{
+    unsigned char st;
+    int i;
+
+    if (cd_state != 0xFFFF)
+        return 0;
+    if (((st = *CD_INDEX) & 0x10) != 0x10)
+        return 0;
+    cd_undeliver_all();
+    cd_toc_buf = toc;
+    for (i = 0; i < 99; i++) {
+        toc[i * 3] = 0;
+        toc[i * 3 + 1] = 0;
+        toc[i * 3 + 2] = 0;
+    }
+    *CD_INDEX = 0;
+    *CD_REG2 = session & 0xFF;
+    cd_state = 0x12;
+    *CD_REG1 = 0x12;            /* SetSession */
+    return 1;
+}
+
+int CdAsyncForward(void)
+{
+    switch (cd_state) {
+    case 3:
+    case 5:
+    case 0xE6:
+    case 0xEB:
+        if (cd_data_ready == 0)
+            return 0;
+        break;
+    case 0xFFFF:
+        break;
+    default:
+        return 0;
+    }
+    cd_undeliver_comp();
+    *CD_INDEX = 0;
+    *CD_REG1 = 4;               /* Forward */
+    cd_state = 4;
+    return 1;
+}
+
+int CdAsyncBackward(void)
+{
+    switch (cd_state) {
+    case 3:
+    case 4:
+    case 0xE6:
+    case 0xEB:
+        if (cd_data_ready == 0)
+            return 0;
+        break;
+    case 0xFFFF:
+        break;
+    default:
+        return 0;
+    }
+    cd_undeliver_comp();
+    *CD_INDEX = 0;
+    *CD_REG1 = 5;               /* Backward */
+    cd_state = 5;
+    return 1;
+}
+
+int CdAsyncPlay(void)
+{
+    switch (cd_state) {
+    case 4:
+    case 5:
+    case 0xE6:
+    case 0xEB:
+        if (cd_data_ready == 0)
+            return 0;
+        break;
+    case 0xFFFF:
+        break;
+    default:
+        return 0;
+    }
+    cd_undeliver_comp();
+    *CD_INDEX = 0;
+    *CD_REG1 = 3;               /* Play */
+    cd_state = 3;
+    return 1;
+}
+
+/* (purpose unknown: Getstat in state 0x100, size a multiple of 0x920-byte sectors) */
+int CdAsyncXfer(long buf, int size)
+{
+    if (cd_state != 0xFFFF)
+        return 0;
+    if (size % 0x920 != 0)
+        return 0;
+    cd_undeliver_all();
+    cd_xfer_count = size / 0x920;
+    cd_xfer_buf = buf;
+    *CD_INDEX = 0;
+    cd_state = 0x100;
+    *CD_REG1 = 1;
+    return 1;
+}
+
+int CdAsyncXferEnd(void)
+{
+    if (cd_state != 0x100 || cd_state != 0xFFFF)   /* (sic): never true */
+        return 0;
+    *CD_INDEX = 1;
+    *CD_REG3 = 0x20;
+    cd_state = 0xFFFF;
+    return 1;
+}
+
+int CdAsyncGetID(unsigned char *buf, unsigned char *err)
+{
+    if (cd_state != 0xFFFF)
+        return 0;
+    cd_undeliver_all();
+    cd_int2_resp_buf = buf;
+    cd_int5_resp_buf = err;
+    *CD_INDEX = 0;
+    cd_state = 0x1A;
+    *CD_REG1 = 0x1A;            /* GetID */
+    return 1;
+}
+
+/* param: sub-function, count, parameters */
+int CdAsyncTest(unsigned char *param, unsigned char *resp)
+{
+    unsigned char st;
+    unsigned char n;
+    int i;
+
+    if (cd_state != 0xFFFF)
+        return 0;
+    if (((st = *CD_INDEX) & 0x10) != 0x10)
+        return 0;
+    cd_undeliver_all();
+    cd_resp_bytes_buf = resp;
+    cd_test_param = param;
+    n = param[1];
+    *CD_INDEX = 0;
+    *CD_REG2 = param[0];
+    i = 0;
+    for (;;) {
+        if (n == 0)
+            break;
+        *CD_REG2 = param[i + 2];
+        n--;
+        i++;
+    }
+    cd_state = 0x19;
+    *CD_REG1 = 0x19;            /* Test */
+    return 1;
+}
+
+int CdGetTrackRange(unsigned char *first, unsigned char *last)
+{
+    if (cd_state != 0xFFFF)
+        return 0;
+    *first = cd_first_track;
+    *last = cd_last_track;
+    return 1;
+}
+
+int CdGetReport(unsigned char *buf)
+{
+    int i;
+
+    if (cd_state != 0xFFFF)
+        return 0;
+    for (i = 0; i < 8; i++)
+        buf[i] = cd_resp_dr8_buf[i];
+    return 1;
+}
+#endif
+
+#ifdef BIOS_DTLH2000
+/* NON_MATCHING: the ROM's spill area is 8 bytes smaller, so the volatile counter sits at
+   0x28($sp) instead of 0x30 (frame size and code are the same) */
+#endif
 int CdromIoIrqFunc1(void)
 {
+#ifdef BIOS_DTLH2000
+    int unused[5];
+#else
     int unused[7];
+#endif
     volatile int i;
     int st;
     unsigned char irq, bits;
@@ -302,6 +808,36 @@ int CdromIoIrqFunc1(void)
         for (i = 0; i < 4; i++)
             *(volatile int *)0 = i;
     }
+#ifdef BIOS_DTLH2000
+    switch (irq) {
+    case 1:
+        cd_int1();
+        break;
+    case 2:
+        cd_int2();
+        break;
+    case 3:
+        cd_int3();
+        break;
+    case 4:
+        cd_int4();
+        break;
+    case 5:
+        cd_int5();
+        break;
+    default:
+        if (bits == 0)
+            break;
+        break;
+    }
+    if (bits != 0) {            /* CdAsyncXfer: the drive wants the next sector */
+        if (bits & 0x10)
+            cd_xfer_sector(0);
+        else
+            cd_xfer_sector(1);
+    }
+    return 1;
+#else
     switch (irq) {
     case 1:
         cd_int1();
@@ -323,6 +859,7 @@ int CdromIoIrqFunc1(void)
         return 1;
     /* unhandled interrupt bits: reported only in a debug build */
     return 1;
+#endif
 }
 
 
@@ -447,6 +984,11 @@ void cd_int3(void)
     case 0x13:
         cd_toc_gettn();
         break;
+#ifdef BIOS_DTLH2000
+    case 0x100:
+        cd_xfer_start();
+        break;
+#endif
     case 0x19:
         cd_resp_bytes(c);
         break;
@@ -862,6 +1404,68 @@ void cd_toc_gettd(void)
     *CD_REG1 = 0x14;
 }
 
+#ifdef BIOS_DTLH2000
+void cd_xfer_start(void)
+{
+    *CD_INDEX = 1;
+    *CD_REG3 = 0x20;
+    *CD_INDEX = 3;
+    *CD_REG3 = 0;
+    cd_xfer_busy = 1;
+    *CD_INDEX = 0;
+    *CD_REG3 = 0;
+    *CD_INDEX = 0;
+    *CD_REG3 = 0x20;
+    *CD_INDEX = 2;
+    *CD_REG1 = *(unsigned char *)cd_xfer_buf;
+    cd_irq_enable();
+    cd_irq_ack_all();
+    I_REG[0] = ~4;
+    cd_xfer_sector(0);
+}
+
+/* send the next sector (0x900 bytes after an 8-byte header) through the parameter FIFO */
+void cd_xfer_sector(int last)
+{
+    int i, n;
+    unsigned char st;
+
+    if (cd_xfer_count > 0) {
+        cd_xfer_buf += 8;
+        *CD_INDEX = 0;
+        *CD_REG3 = 0;
+        *CD_INDEX = 0;
+        *CD_REG3 = 0x60;
+        *CD_INDEX = 1;
+        cd_xfer_count--;
+        for (i = 0; i < 0x900; i++) {
+            n = 30000;
+            while (((st = *CD_INDEX) & 0x40) != 0x40) {
+                if (n == 0) {
+                    cd_send_init();
+                    return;
+                }
+                n--;
+            }
+            *CD_REG1 = ((unsigned char *)cd_xfer_buf)[i];
+        }
+        cd_xfer_buf += 0x918;
+        return;
+    }
+    if (last) {
+        *CD_INDEX = 0;
+        *CD_REG3 = 0;
+    }
+    if (cd_xfer_count == 0 && cd_xfer_busy == 1) {
+        *CD_INDEX = 0;
+        *CD_REG3 = 0;
+        cd_xfer_busy = 0;
+        cd_state = 0xFFFF;
+        B_DeliverEvent(HwCdRom, EvSpCOMP);
+    }
+}
+#endif
+
 void cd_undeliver_comp(void)
 {
     B_UnDeliverEvent(HwCdRom, EvSpCOMP);
@@ -871,9 +1475,21 @@ void cd_undeliver_comp(void)
     B_UnDeliverEvent(HwCdRom, EvSpUNKNOWN);
 }
 
-void cd_nop(void)
+#ifdef BIOS_DTLH2000
+void cd_undeliver_nodr(void)
+{
+    B_UnDeliverEvent(HwCdRom, EvSpDACK);
+    B_UnDeliverEvent(HwCdRom, EvSpCOMP);
+    B_UnDeliverEvent(HwCdRom, EvSpDE);
+    B_UnDeliverEvent(HwCdRom, EvSpERROR);
+    B_UnDeliverEvent(HwCdRom, EvSpTIMOUT);
+    B_UnDeliverEvent(HwCdRom, EvSpUNKNOWN);
+}
+#else
+void cd_nop(void)       /* emptied: the DTL-H2000 has cd_undeliver_nodr here */
 {
 }
+#endif
 
 void cd_undeliver_all(void)
 {
