@@ -25,6 +25,10 @@ it to a fresh agent with minimal context; record what it finds here.
 - **cnf_get_hex (card cnf-hex):** fresh `*p` in all five compares, `x = *++p` as the only copy (the
   ctype index), and a compiled-out `if (x) ;` before the printf, which keeps `x` live so `v`
   ranks into `$s1` as in the ROM. startup.c is now fully C.
+- **Rule of thumb:** constant-first compares with no extra copies mean the original had no
+  character local at all, just `*p` at every use (uopt CSEs the reads into one load that serves
+  the compares, the arithmetic and the ctype index). strtod: deleting `char c` entirely matched
+  (card strtod-cmp); any `c` copy, whatever its type, adds a move or a sign re-extension.
 
 ### Global loaded before an unrelated pointer store
 - **Symptom:** a global is loaded *before* a store through a pointer even though the C reads

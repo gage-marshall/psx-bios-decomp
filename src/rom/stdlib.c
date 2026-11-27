@@ -37,50 +37,47 @@ unsigned long todigit(int c)
     return d;
 }
 
-/* NON_MATCHING: compare operand order only */
 double strtod(char *s, char **endp)
 {
     double val, scale;
     int flags, exp, e;
-    char c;
 
     flags = 0;
     exp = 0;
     val = 0.0;
-    c = *s;
-    while (isspace(c))
-        c = *++s;
-    if (c == '+') {
-        c = *++s;
-    } else if (c == '-') {
-        c = *++s;
+    while (isspace(*s))
+        ++s;
+    if (*s == '+') {
+        ++s;
+    } else if (*s == '-') {
+        ++s;
         flags = 1;
     }
     for (;;) {
-        if (isdigit(c)) {
-            val = val * 10.0 + (c - '0');
+        if (isdigit(*s)) {
+            val = val * 10.0 + (*s - '0');
             if (flags & 4)
                 exp--;
-        } else if (c == '.') {
+        } else if (*s == '.') {
             flags |= 4;
         } else {
             break;
         }
-        c = *++s;
+        ++s;
     }
-    if (c == 'e' || c == 'E') {
+    if (*s == 'e' || *s == 'E') {
         e = 0;
-        c = *++s;
-        if (c == '+') {
-            c = *++s;
-        } else if (c == '-') {
-            c = *++s;
+        ++s;
+        if (*s == '+') {
+            ++s;
+        } else if (*s == '-') {
+            ++s;
             flags |= 2;
         }
-        while (isdigit(c)) {
+        while (isdigit(*s)) {
             if (e < 1000)
-                e = e * 10 + c - '0';
-            c = *++s;
+                e = e * 10 + *s - '0';
+            ++s;
         }
         if (flags & 2)
             exp -= e;
