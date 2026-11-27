@@ -910,12 +910,14 @@ void cd_toc_gettn(void)
     cd_cur_track = first + 1;
 }
 
-/* NON_MATCHING: 7 words: the ROM narrows the BCD value in place in $v0 (`andi $2,$2`) and keeps the
- * CD_REG1 pointer in $a0; ours copies it into another register (`move`/`andi $4`) */
+/* NON_MATCHING: 7 words, one register swap: `unsigned char bcd` gives the ROM's `andi`, but it
+ * lands in $a0 where the ROM narrows in place in $v0 and keeps the CD_REG1 pointer in $a0 (ours
+ * $a2). Tried: no local / cast store (16), check after the store (19), bcd before the index
+ * store (11), cd_cur_track++ moved (7-9), no st (20) */
 void cd_toc_gettd(void)
 {
     unsigned char st;
-    unsigned bcd;
+    unsigned char bcd;
 
     /* cd_cur_track is used directly (no local copy): uopt keeps it in a register and
      * writes it back last */

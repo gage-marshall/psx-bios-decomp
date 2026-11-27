@@ -65,11 +65,12 @@ def main():
             r"(?m)^(extern|static) ((?:unsigned |signed )?(?:int|short|char|long))\s+(D_[0-9A-F]+|[A-Za-z_]\w*);", src_text[0])]
     else:
         cands = [m for m in re.finditer(r"(?m)^extern ([^;(]*?)\b(D_[0-9A-F]+|[A-Za-z_]\w*)(\s*\[[^\]]*\])*;", src_text[0])]
-    kept = []; tried = 0
+    kept = []; tried = 0; tried = 0
     for m in cands:
         name = m.group(3) if a.volatile else m.group(2)
         if not a.volatile and used_elsewhere(name, a.src, a.asm):
             continue
+        tried += 1
         tried += 1
         old = src_text[0]
         line = m.group(0)
