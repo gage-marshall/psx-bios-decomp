@@ -767,6 +767,20 @@ it to a fresh agent with minimal context; record what it finds here.
 - `switch (++x)` with merged `case 0: default:` gives the ROM's compare chain (shell CD player).
 - SDK macros (`setXYWH`, `setlen`, `setaddr`, `setSemiTrans`) reproduce libgpu code exactly.
 
+- **Top-tested loop that uopt doesn't rotate** (DTL-H2000 CdAsyncTest: `beqz n` at the top,
+  `b` back from the bottom): `for (;;) { if (n == 0) break; ...; n--; i++; }`. `while (n)`,
+  `while (n != 0)`, `for (...; n != 0; ...)` and comma forms are all rotated.
+- **One constant register for several stores** (DTL-H2000 mon_loop, four globals = 0xA0040000):
+  the stored objects must have the same type; a pointer global among ints gets its own `lui`.
+  Separate statements or a chain both work once the types agree.
+- **Store hoisted out of a loop, base in a register** (DTL-H2000 cmd_load, `*p = 0` with p
+  never advanced, sic): the pointer is a local (`p = (char *)exec.b_addr;` before the loop);
+  `*(char *)exec.b_addr = 0` in the loop reloads the field and keeps the store inside.
+- **Common code after an if/else duplicated into both arms** (DTL-H2000 cmd_readfile: the same
+  `lw` in each arm, one in a delay slot): write it once after the if/else.
+- **BCD/`n *= 10` through as1's `mul` macro** is the same unsolved case on the DTL-H2000
+  (cd_toc_gettn); see Unsolved.
+
 ## Patterns that don't matter
 Identifier names (local, global, function), commutative operand order, `register`,
 K&R vs ANSI definitions, per-file flags (all alternatives are worse). Usually but not always:
@@ -811,3 +825,8 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   register-resident variable; parameters reproduce the macro but get stored (card 5).
 - **Divide order:** 2.11 hoists `mflo` above the checks only in some contexts; checks-first is
   produced by both 2.10 and 2.11, so it is not a compiler fingerprint.
+- **Temporaries area 8 bytes bigger than the ROM's** (DTL-H2000 CdromIoIrqFunc1, cmd_dir):
+  frame size equal once a dead array is shortened, but every local sits 8 bytes higher (the
+  first local at 0x30/0x54 instead of 0x28/0x4C). Local order, types, dead locals in between,
+  and the tail structure don't move it. Both functions have calls with a register live across
+  them (spilled at 0x18) and printf/ternary; candidate for a pattern card.
