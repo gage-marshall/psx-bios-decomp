@@ -64,8 +64,11 @@ allocation) has since turned out to have a source cause (dead locals, line layou
 variable reuse, alias vs direct indexing, declaration order), which suggests 2.11 is the actual
 compiler and the residue is source not yet reconstructed:
 
-- **Compare operand order only** (`beq $17,$x` in the ROM, `beq $x,$17` here): func_BFC00944,
-  func_BFC00B7C, strtod. Every source arrangement tried gives the same canonical order.
+- **Compare operand order** (`beq $17,$x` in the ROM, `beq $x,$17` here): func_BFC00944,
+  func_BFC00B7C, strtod, dev_card_erase, dev_card_undelete, malloc. In func_BFC00B7C the register is
+  the constant '\n' hoisted into $s1 (identical in both builds); `c == '\n'`, `'\n' == c`, casts, an
+  `int c`, and a `switch` all give the same operand order (a switch reorders the tests but still puts
+  c first). Tested 2026-11-26; the strongest compiler-side class.
 - **Frame 8 bytes larger, everything else identical** (offsets shift by a constant): func_00004498
   (pad), func_BFC0D11C (duart).
 - **malloc / alloc_kernel_memory**: the ROM heap and kernel heap are the same source compiled twice

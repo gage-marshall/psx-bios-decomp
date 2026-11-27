@@ -574,7 +574,7 @@ int dev_card_open(struct FCB *f, char *name, int mode)
             if (f->size & 0x1FFF)
                 blocks++;
             used = 0;
-            for (i = 0, e = D_A000BA88[port]; i != 15; e++) {
+            for (i = 0, e = D_A000BA88[port]; i != 15; i++, e++) {
                 if ((e->attr & 0xF0) == 0xA0) {
                     if (used == 0) {
                         e->attr = 0x51;
@@ -592,7 +592,6 @@ int dev_card_open(struct FCB *f, char *name, int mode)
                             attr[i] = 0x52;
                     }
                     used++;
-                    i++;
                     if (used >= blocks) {
                         e->next = 0xFFFF;
                         if (used >= 2)
@@ -610,8 +609,6 @@ int dev_card_open(struct FCB *f, char *name, int mode)
                         }
                         break;
                     }
-                } else {
-                    i++;
                 }
             }
         } else {
