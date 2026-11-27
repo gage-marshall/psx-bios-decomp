@@ -2,3 +2,5 @@
 // of a table that is also the next function's start). Read by tools/mkexterns.py, not by splat.
 a_table_rom_end = 0xBFC0A6A0; // read from copy_a_table: the A table is 0x280 bytes here, 0x304 on SCPH-5501
 kernel_bss_end = 0x00007140; // end of the kernel bss clear_kernel_bss zeroes
+D_A0009000 = 0xA0009000; // boot_init clears the ROM data from here (heap_top is 0xA0009280 here)
+D_1FA00000 = 0x1FA00000; // copy_kernel copies the SN target stub here (expansion RAM)

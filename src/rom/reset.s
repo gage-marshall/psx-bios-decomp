@@ -29,8 +29,14 @@ reset:
 	ori	t0, t0, (0x13243F & 0xFFFF)
 	sw	t0, D_1F801010		/* BIOS_ROM (0x1F801010): ROM access timing */
 	nop
+#ifdef BIOS_DTLH2000
+	nop		/* RAM_SIZE is set later, in boot_init (8MB) */
+	nop
+	nop
+#else
 	li	t0, 0xB88		/* RAM_SIZE value: 2MB RAM config (standard PSX value) */
 	sw	t0, D_1F801060		/* RAM_SIZE (0x1F801060) */
+#endif
 	nop		/* nops from here on: let the bus-timing change take effect */
 	nop
 	nop

@@ -51,8 +51,13 @@ boot_init:
 	lui	t0, (0x1F802000 >> 16)
 	ori	t0, t0, (0x1F802000 & 0xFFFF)
 	sw	t0, 0x4(t1)		/* EXP2 base address */
+#ifdef BIOS_DTLH2000
+	lui	t0, (0x132777 >> 16)
+	ori	t0, t0, (0x132777 & 0xFFFF)
+#else
 	lui	t0, (0x13243F >> 16)
 	ori	t0, t0, (0x13243F & 0xFFFF)
+#endif
 	sw	t0, 0x8(t1)		/* EXP1 delay/size */
 	lui	t0, (0x200931E1 >> 16)
 	ori	t0, t0, (0x200931E1 & 0xFFFF)
@@ -60,11 +65,26 @@ boot_init:
 	lui	t0, (0x20843 >> 16)
 	ori	t0, t0, (0x20843 & 0xFFFF)
 	sw	t0, 0x18(t1)		/* CDROM delay/size */
+#ifdef BIOS_DTLH2000
+	lui	t0, (0x143433 >> 16)
+	ori	t0, t0, (0x143433 & 0xFFFF)
+	sw	t0, 0xC(t1)		/* EXP3 delay/size */
+	lui	t0, (0x71011 >> 16)
+	ori	t0, t0, (0x71011 & 0xFFFF)
+	sw	t0, 0x1C(t1)		/* EXP2 delay/size (the dev board's expansion hardware) */
+	lui	t1, (0x1F801C00 >> 16)		/* SPU register base: mute it now */
+	ori	t1, t1, (0x1F801C00 & 0xFFFF)
+	sh	zero, 0x180(t1)
+	sh	zero, 0x182(t1)
+	sh	zero, 0x184(t1)
+	sh	zero, 0x186(t1)
+#else
 	li	t0, 0x3022
 	sw	t0, 0xC(t1)		/* EXP3 delay/size */
 	lui	t0, (0x70777 >> 16)
 	ori	t0, t0, (0x70777 & 0xFFFF)
 	sw	t0, 0x1C(t1)		/* EXP2 delay/size */
+#endif
 	or	$at, zero, zero		/* clear every general register (this is a cold start) */
 	or	v0, zero, zero
 	or	v1, zero, zero
@@ -212,20 +232,40 @@ LBFC002A0:
 	nop
 	mtc0	zero, $13		/* Cause = 0 */
 	nop
+#ifdef BIOS_DTLH2000
+	la	v0, D_A0009000		/* start of the area to clear */
+	la	v1, D_A000C100		/* end of the cleared area */
+#else
 	la	v0, heap_top		/* start of the area to clear (0xA0009000) */
 	la	v1, D_A000C160		/* end of the cleared area */
+#endif
 LBFC003B8:
 	sw	zero, 0x0(v0)
 	addi	v0, v0, 0x4
 	sltu	$at, v0, v1
 	bnez	$at, LBFC003B8		/* zero the BIOS data/bss words */
 	nop
+#ifdef BIOS_DTLH2000
+	lw	sp, D_BFC12370		/* initial stack: from a ROM word (0xA000B280) */
+#else
 	lui	sp, (0x801FFF00 >> 16)		/* initial stack: top of 2MB RAM minus 0x100 */
 	ori	sp, sp, (0x801FFF00 & 0xFFFF)
+#endif
 	/* gp for the ROM C code (uncached RAM, 0xA0010FF0) */
 	lui	gp, (0xA0010000 >> 16)
 	addiu	gp, gp, 0xFF0
 	move	fp, sp
+#ifdef BIOS_DTLH2000
+	li	t0, 0xB80		/* RAM_SIZE value: 8MB */
+	sw	t0, D_1F801060		/* RAM_SIZE (0x1F801060) */
+	li	t0, 0x8
+	sw	t0, 0x60(zero)		/* word at 0x60 = 8 (RAM size in MB) */
+	li	v0, 0x0
+	li	t0, 0xFF
+	sw	v0, 0x64(zero)
+	j	boot_main		/* C boot (rom/main.c); the SPU was muted above */
+	sw	t0, 0x68(zero)
+#else
 	li	t0, 0xB88		/* RAM_SIZE value (as in reset) */
 	sw	t0, D_1F801060		/* RAM_SIZE (0x1F801060) */
 	li	t0, 0x2
@@ -242,6 +282,7 @@ LBFC003B8:
 	sh	zero, 0x184(t1)		/* SPU reverb output volume left = 0 */
 	j	boot_main		/* C boot (rom/main.c) */
 	sh	zero, 0x186(t1)		/* (delay slot) SPU reverb output volume right = 0 */
+#endif
 	.end	boot_init
 
 /*
@@ -259,9 +300,25 @@ LBFC003B8:
 	.set	at
 	.globl	copy_kernel
 copy_kernel:
+#ifdef BIOS_DTLH2000
+	la	a0, D_BFC20000		/* first the SN target stub, to 0x1FA00000 (expansion RAM) */
+	la	a1, D_1FA00000
+	li	a2, 0x1D00
+LBFC00428:
+	lw	a3, 0x0(a0)
+	addi	a2, a2, -0x4
+	addi	a0, a0, 0x4
+	addi	a1, a1, 0x4
+	sw	a3, -0x4(a1)
+	bnez	a2, LBFC00428
+	la	a0, D_BFC30000
+	la	a1, D_A0000500
+	ori	a2, zero, 0x8B00		/* byte count */
+#else
 	la	a0, D_BFC10000
 	ori	a2, zero, 0x8BF0		/* byte count */
 	la	a1, D_A0000500
+#endif
 LBFC00434:
 	lw	a3, 0x0(a0)
 	addi	a2, a2, -0x4

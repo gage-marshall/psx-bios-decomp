@@ -39,7 +39,10 @@ segments:
     subsegments:
       # the header (0x100-0x13C) is followed directly by code, so it's part of the first object
       # SCPH-5501's files where they reappear whole (tools/xmap.py dtlh2000 --yaml / --data)
-      - [0x0, asm, dtlh2000/rom/text]
+      - [0x0, asm, rom/reset]
+      - [0x80, textbin, rom/header]
+      - [0x140, asm, rom/boot]
+      - [0x480, asm, dtlh2000/rom/text]
       - [0xE20, c, dtlh2000/rom/monitor]      # ROM monitor: command parser, line editor, commands
       - [0x23C0, c, dtlh2000/rom/memreg]      # ROM monitor: register and memory commands
       - [0x39F0, asm, dtlh2000/rom/moncall]   # ROM monitor: call/resume with stored registers (hand-written)

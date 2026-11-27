@@ -1,5 +1,6 @@
 // DTL-H2000 symbols (addresses are this BIOS's). Names follow SCPH-5501's where the code is the same.
 reset = 0xBFC00000; // type:func
+boot_init = 0xBFC00140; // type:func
 sn_entry = 0x1FA00000; // type:func
 exec_record = 0xA000BF08; // ambiguous for xmap, LoadExec uses this one (loader.c)
 // host file server calls (BREAK 0x101-0x107, serviced by the PC through the SN target stub); names as in Psy-Q libsn
