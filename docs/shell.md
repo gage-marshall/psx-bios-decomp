@@ -66,49 +66,23 @@ The `.data` also carries RCS ident strings of Sony's libraries: libetc `intr.c`,
 and libgpu `ext.c`, `font.c`, `prim.c`, `sys.c`, `otag.c` (authors suzu, shima, noda, 1994-96), and
 the kernel's `kmem.c` (kaol, 1994-01-24).
 
-## Two toolchains: developers on NEWS, graphics on IRIX? (theory, 2026-11-26)
+## Two toolchains? (theory, 2026-11-26; evidence withdrawn the same day)
 
-The BIOS core (ROM + kernel) is built with Sony NEWS-OS's MIPS compilers 2.11 in every version
-(see `toolchain.md`). The shells are mostly 2.11 code too, but a minority of their functions were
-compiled with MIPS compilers 2.10, the version SGI shipped with IRIX 4.0. The fingerprint is the
-divide expansion: 2.10's `as1` places the zero/overflow checks before `mflo`, 2.11's after.
+The theory: system and library developers worked on Sony NEWS workstations (MIPS 2.11), the
+graphics people on SGI IRIX (MIPS 2.10), and their objects were linked into the shell. Its only
+evidence was the divide expansion order, and that evidence turned out to be invalid:
 
-| BIOS | 2.10-built functions found (by divides) | 2.11 |
-|---|---|---|
-| v1.0-v1.1 | 3 divides | rest |
-| v2.0-v3.0 | 5 divides, two functions | rest |
-| v4.x | 16-17 divides, a self-contained block | rest |
+- MIPS 2.10's `as1` always puts the zero/overflow checks before `mflo`.
+- MIPS 2.11's `as1` hoists `mflo` above the checks **only in some contexts** (e.g. `return y / s
+  + 1`); for a quotient passed to a call, a loaded operand or a local it emits the same
+  checks-first order as 2.10 (tested with both compilers on the same source).
 
-What the 2.10 code is:
-
-- in SCPH-5501, the "NotPS" screen (draws the "Please insert PlayStation CD-ROM." image) and a
-  second display function, both on the boot path, called from the shell entry;
-- in v4.x, a self-contained block (0x80041840-0x8004A620 in SCPH-9001) entered from shell main
-  right after startup, with two 10-11 KB functions that build GPU primitives at about 15 times
-  the shell's average rate, full of screen-coordinate constants (320, 240, 200, 576...);
-- none of it touches hardware directly or uses the GTE; it is display layout and drawing code.
-
-What is 2.11 (where a divide shows the style): the core, Sony's libraries (libgpu, libspu), the
-memory card and file code, the menu logic.
-
-**Theory:** system and library developers worked on Sony NEWS workstations with NEWS-OS's 2.11
-compilers, while the graphics people (boot screens, menu artwork and its drawing code) worked on
-SGI IRIX workstations with 2.10, and their objects were linked into the shell. The growing 2.10
-share would then be more graphics code over time, not a regression to an older compiler.
-
-**Caveats:** 2.10 and 2.11 differ in very few places (divide/remainder order, `short` argument
-sign extension twice, a switch-table offset), so only functions with a variable divide can be
-assigned today: 2-5 functions per shell. "All graphics code is 2.10" is not shown yet.
-
-**How to prove or refute it:**
-
-1. Decompile shell files and match each against both compilers (both run natively here): the
-   compiler that matches labels the file. If the drawing/screen files consistently need 2.10 and
-   the rest 2.11, the theory holds.
-2. Compare what the 2.10 code does across versions (v1.0 -> v4.x): if what was added in v4.x is
-   graphics (boot screen, menu effects), that supports it.
-3. IRIX defaults to unsigned `char`, NEWS-OS to signed: a 2.10 file using plain `char` should
-   show `lbu` where 2.11 files show `lb`, independent of divides.
+So `mflo`-first proves 2.11, but checks-first proves nothing. The shells' checks-first divides
+are compatible with 2.11, and SCPH-5501's func at 0x800417A0 has both orders in one function. The
+v4.x "2.10 block" and the NotPS screen code therefore show no 2.10 fingerprint either. Nothing
+currently requires a second compiler for the shells; per-file matching remains the way to find
+out. (The NotPS screen's run-time divides of constants, `li $v1,1; li $t7,0x122; div`, are a
+separate open puzzle: the same code is in SCPH-9001's shell, so it is a source construct.)
 
 One 2.10-style divide in the SCPH-5501 shell (0x800419B8) tests overflow on the destination
 register instead of the dividend; neither compiler reproduces that in a quick test. Open.

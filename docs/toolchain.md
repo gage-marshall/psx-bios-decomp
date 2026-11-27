@@ -44,13 +44,11 @@ ROM + kernel images below 0x18000; shells unpacked for v4.x):
   constant, which needs no check, so they say nothing about the compiler); the 7 unsigned divides
   are 2.11-style (`mflo` before the zero check) in every version, v1.0 included. Nothing in the core
   of any version needs a compiler other than NEWS-OS 2.11.
-- **Shells:** mostly 2.11-style too (46 signed `mflo`-first divides in SCPH-5501), plus a minority
-  of functions whose sequence is exactly IRIX 2.10's (`div`, one scheduled filler, zero check,
-  `-1`/`0x80000000` overflow check, `break 6`, then `mflo`): 3 divides in v1.0/1.1, 5 in v2.0-v3.0
-  (two functions, at 0x8003F414 and 0x800417A0 in SCPH-5501), 16-17 in v4.x. So the shells link
-  objects from two compilers, 2.11 and 2.10 (perhaps a library built earlier), and the amount of
-  2.10 code grows across versions. An earlier note here claimed a "third as1 build"; that came
-  from counting totals instead of per function and is wrong.
+- **Shells:** mostly `mflo`-first (2.11-only) divides, plus a minority with the checks first. That
+  minority was first read as IRIX 2.10 code, but **2.11 also emits checks-first divides** in many
+  contexts (it hoists `mflo` only sometimes, e.g. for `return y / s + 1`; tested), so checks-first
+  is not a 2.10 fingerprint. Nothing in the shells requires a compiler other than 2.11. (An
+  earlier "third as1 build" note was also wrong.)
 - One 2.10-style sequence in the 5501 shell (0x800419B8) tests the overflow case on the destination
   register instead of the dividend; neither 2.10 nor 2.11 reproduces that in a quick test. Open.
 
