@@ -1,5 +1,5 @@
 /*
- * WIP: replaces asm/kernel/text_10b30.s (kernel memory; same allocator as the ROM heap).
+ * kernel memory; same allocator as the ROM heap.
  * 4/4 match (alloc_kernel_memory: no local for *kmem_rover, fresh load at each use).
  */
 #include "common.h"

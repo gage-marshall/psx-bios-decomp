@@ -3,7 +3,7 @@
  * kanji_render_string renders a string ("bad sjis code" is its error message) from the 16x15 kanji
  * and kana fonts stored in the BIOS ROM (0xBFC66000 kana/symbols, 0xBFC69D68 level-1 kanji,
  * 0x1E bytes per glyph) into a 4bpp TIM image with a 2-entry palette; tim_upload_to_vram uploads a
- * TIM to VRAM using the page allocator in text_31800.c, tim_parse_header is its TIM header parser.
+ * TIM to VRAM using the page allocator in vram.c, tim_parse_header is its TIM header parser.
  */
 #include "common.h"
 

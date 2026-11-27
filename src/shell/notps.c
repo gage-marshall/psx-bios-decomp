@@ -1,5 +1,5 @@
 /*
- * shell: "please insert a PlayStation disc" (NotPS) screen. Replaces asm/shell/text_271c0.s
+ * shell: "please insert a PlayStation disc" (NotPS) screen. Was asm/shell/text_271c0.s
  * (not linked yet). See docs/shell.md.
  *
  * notps_draw_text matches with NEWS-OS 2.11 (also IRIX 2.10 with -signed; IRIX's default

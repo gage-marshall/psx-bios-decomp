@@ -79,7 +79,7 @@ the VSync hook (0x8005A570, data 0x80079DD0 incl. the VSync counter, .bss 0x800D
 DMA dispatcher (0x8005A670, data 0x80079DE0, .bss 0x800DFF90). Each is now its own C file and
 owns its .data and .bss (bss.yaml lists the owners; .lcomm placeholders fill the rest). The data
 at 0x80079D00 is pad.c's (two unused words + "pad.c,v 1.1 1995/02/15 shima") and is emitted by
-text_80059e60.c with the SIO data before it. String literals of these files are in .data, in
+pad.c with the SIO data before it. String literals of these files are in .data, in
 source order, among the variables. Commons start at 0x800DFFB0, right after the DMA .bss.
 
 ## Data split per object (2026-11-26)

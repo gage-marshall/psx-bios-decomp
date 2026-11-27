@@ -1,6 +1,6 @@
 /*
  * shell/libetc: CD-ROM driver of Sony's libcd (cdrom.c/intr.c); VSync (vsync.c) follows
- * in its own object, text_80059cb0.c.
+ * in its own object, vsync.c.
  * cd_reg0..C5C are the four CD controller registers (index/status, command/response,
  * parameter/irq-enable, request/irq-flag...), cd_cmd is the command in progress
  * (0xFFFF = idle), cd_cmd_resume the command to resume after a nested one, cd_ready_flag the

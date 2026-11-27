@@ -1,5 +1,5 @@
 /*
- * Kernel PAD + memory-card SIO driver (-signed); replaces asm/kernel/text_13e90.s from
+ * Kernel PAD + memory-card SIO driver (-signed); from
  * 0x13ED0 on (pad_irq_regs/pad_wait_vblank are padvbl.c). Owns .rdata 0x16770, .data
  * 0x16D30..0x16DF0 and the kernel .bss 0x74A0..0x75BA (bss.yaml). The unused_* statics
  * fill gaps of the ROM layout (unreferenced statics, which the compiler still emits).

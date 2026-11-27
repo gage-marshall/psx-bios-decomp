@@ -1,5 +1,5 @@
 /*
- * WIP: replaces asm/rom/text_71a0.s (CD file system + nullcon DCBs; needs -signed) and owns
+ * CD file system + nullcon DCBs; needs -signed and owns
  * its .data (strings, then the two DCBs with their names after them).
  * Open: cdfs_read_pvd (constant-1 register sharing), cdfs_load_dir, dev_cd_open (5, tail
  * scheduling), CdReadSector, dev_cd_nextfile (ROM recomputes i*24 for the name),

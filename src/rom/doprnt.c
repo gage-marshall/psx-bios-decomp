@@ -1,5 +1,5 @@
 /*
- * WIP: replaces asm/rom/text_0da0.s (printf core) and owns .data 0xDD60..0xDDB0 (digit strings,
+ * printf core and owns .data 0xDD60..0xDDB0 (digit strings,
  * "(null)"). 4.3BSD-Tahoe _doprnt without floating point. Frame (0x230), spill slots and prologue
  * match; the dead _double/softsign/unused[] locals stand for the compiled-out FP code.
  * Matches under the genuine 2.11 compiler (flags = 0 is part of the per-conversion

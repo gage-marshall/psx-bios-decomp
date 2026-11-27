@@ -1,6 +1,6 @@
 /*
- * WIP: replaces asm/kernel/text_10f20.s (interrupt queues, root counters, events, threads,
- * syscall + default IRQ handlers; -signed) and owns kernel .data 0x6D40..0x6DC0.
+ * interrupt queues, root counters, events, threads,
+ * syscall + default IRQ handlers; -signed and owns kernel .data 0x6D40..0x6DC0.
  * 39/39 match with the 2.11 compiler (init_timer: unsigned short params, signed test of n).
  * Lessons: file-only data must be static (uopt then keeps it in a variable register);
  * $v0/$v1 in the ROM usually means a local variable, $t6+ an expression temp.

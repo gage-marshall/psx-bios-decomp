@@ -1,5 +1,5 @@
 /*
- * shell: CD player screen and CD-ROM layer (asm/shell/text_19640.s, shell 0x80031640).
+ * shell: CD player screen and CD-ROM layer (shell 0x80031640).
  *
  * Screen setup (menu_setup_screen builds the sprites of a screen from the Screen/Btn tables),
  * the button handlers of the audio CD player (track keys, number pad, program list, shuffle,

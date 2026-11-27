@@ -1,7 +1,7 @@
 /*
  * libgpu otag.c ("otag.c,v 1.1 1995/02/15"): ordering-table debug helpers (primitive code ->
  * name/length lookup, DrawOTag and DumpOTag with packet length checking). libsnd follows in
- * its own object (src/shell/libsnd/text_800522f0.c).
+ * its own object (src/shell/libsnd/voice.c).
  */
 #include "common.h"
 

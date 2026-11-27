@@ -1,5 +1,5 @@
 /*
- * WIP: replaces asm/kernel/text_122c0.s (kernel file I/O; -signed) and owns kernel .data
+ * kernel file I/O; -signed and owns kernel .data
  * 0x6DC0..0x7204 (strings, then the 10-slot DCB table + count). ff_fcb is a file static
  * in the kernel BSS (0x7460..), which still has to be laid out like the ROM BSS.
  * 26/36. Open: open (scheduling), read/write, split_path (path parser), _is_samedev,

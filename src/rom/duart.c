@@ -1,5 +1,5 @@
 /*
- * WIP: replaces asm/rom/text_c890.s (DTL-H SCN2681 DUART tty; needs -signed); owns its .data
+ * DTL-H SCN2681 DUART tty; needs -signed; owns its .data
  * (DUART base, baud table {110..19200} at 0xE54C, strings, DCB, GetSystemInfo short table)
  * and the GetSystemInfo jump table in .rdata.
  * 8/11 match. Open: CD80, D11C, D34C.

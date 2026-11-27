@@ -1,5 +1,5 @@
 /*
- * WIP: replaces asm/rom/text_4610.s (kernel table setup + low-level CD-ROM driver) and owns
+ * kernel table setup + low-level CD-ROM driver and owns
  * its .data (strings, register pointers, an unreferenced table) and BSS 0xA0009150..0xA00091F0
  * (driver state, file statics). Also needs the empty function at 0xBFC06540 split out.
  */

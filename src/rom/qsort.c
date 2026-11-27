@@ -1,5 +1,5 @@
 /*
- * WIP: replaces asm/rom/text_2f20.s (qsort). 2/3 match (qsort, swap helper).
+ * qsort. 2/3 match (qsort, swap helper).
  * qsort_sub: written with two recursive calls (second one is a tail call that uopt turns
  * into the loop). Matches except $21/$22 (hi/compar) callee-saved numbering swapped. Globals at 0xA0009020/24 are likely statics.
  */

@@ -1,5 +1,5 @@
 /*
- * WIP: replaces asm/rom/text_1b80.s (heap: InitHeap/malloc/free/realloc/calloc).
+ * heap: InitHeap/malloc/free/realloc/calloc.
  * 6/7 match (all but heap_resize); malloc has no local for *D_A000B064 (fresh load at each use, constant-first compare). Heap globals at 0xA0009000-0xA000900C are
  * file-statics (uopt keeps them in registers); 0xA000B060/64 are separate globals.
  * heap_grow (grow): 18 instructions off, tail scheduling. 01C8C: size now matches (61/102 off, register numbering + -4 constant hoisting; the three exits each reload *hdr, hence the gotos). 01E5C: rough draft. Both round sizes with WORDALIGN (three increments).

@@ -1,5 +1,5 @@
 /*
- * WIP: replaces asm/rom/text_8720.s (memory card file system; needs -signed) and owns its .data
+ * memory card file system; needs -signed and owns its .data
  * (unreferenced 5-word table, the "bu" DCB, test strings).
  * 50/56 match (genuine BIOS compiler, -O2 -G 0 -signed). Remaining: card_mount, card_check_chain,
  * card_replace_sector, card_write_dir_frames (4 off), dev_card_open, card_find_file (6 off), dev_card_erase,

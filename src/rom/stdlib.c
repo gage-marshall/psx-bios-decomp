@@ -1,5 +1,5 @@
 /*
- * WIP: replaces asm/rom/text_22c0.s (needs -signed); owns the .rdata double at 0xDC60.
+ * needs -signed; owns the .rdata double at 0xDC60.
  * 6/10 match. strtoul/strtol/atoi: same code shape, but uopt gives the $s registers to the
  *   variables in a different order (permuter running on strtoul). strtol needs a volatile
  *   `cutoff` (the ROM reloads it each iteration and never uses it). atoi also keeps a dead
