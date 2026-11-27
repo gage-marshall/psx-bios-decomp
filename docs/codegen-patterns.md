@@ -532,6 +532,17 @@ it to a fresh agent with minimal context; record what it finds here.
   it `unsigned short` (a `(unsigned short)` cast is dropped when the store narrows); pass it as
   `(short)` where the ROM reads it signed. Found: func_80043FA4 (URECT w/h).
 
+### libcd shapes (13 functions matched by one switch form)
+- "b dispatch; bodies first; dispatch at the end": a `switch` with stacked cases that return
+  or break, an empty `case 0xFFFF: break; default: return 0;`, and the body AFTER the switch.
+- A non-rotated loop (test at top, `b top` at the bottom) over volatile stores is
+  `for (;;) { if (n == 0) break; n--; ... }`; `while (n--)`/`while (n != 0)`/`for (i...)` rotate.
+- A register read into a local first (`status = *REG; if ((status & 8) != 8)`) puts the load in
+  `$v0` and the test in another register; read-modify-write through a local temp
+  (`v = *P; v = (v & m) | k; *P = v;`) reuses the register in place.
+- Found: libcd 34 -> 57 of 67 (also: a byte buffer written to [0] only, a spurious `a = 0xE6`,
+  wrong argument counts in six functions).
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list

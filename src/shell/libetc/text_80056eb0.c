@@ -131,12 +131,12 @@ void func_80056F14()
     *D_80079C58 = 0x18;
 }
 
-/* NON_MATCHING: 17/29 words differ: register allocation/scheduling of the ROM not reproduced */
+/* NON_MATCHING: 15/29 words differ: registers: the ROM hoists the register pointers into $a0-$a2 and keeps raw/status in $v0/$v1; ours allocates pointers first */
 int func_80056F38()
 {
-    int status;
-    int unused[2];
     int r;
+    int unused[2];
+    int status;
 
     do {
         *D_80079C50 = 1;
@@ -150,11 +150,12 @@ int func_80056F38()
     return r;
 }
 
-/* NON_MATCHING: 20/29 words differ, size 0x6c vs 0x74: register allocation/scheduling of the ROM not reproduced */
+/* NON_MATCHING: 15/29 words differ: identical code to func_80056F38 in the ROM (same residue) */
 int func_80056FAC()
 {
+    int r;
+    int unused[2];
     int status;
-    unsigned char r;
 
     do {
         *D_80079C50 = 1;
@@ -163,7 +164,7 @@ int func_80056FAC()
     func_80056EB0();
     r = *D_80079C54;
     if (status == 5) {
-        r = -1;
+        return -1;
     }
     return r;
 }
@@ -192,9 +193,11 @@ int func_80057020()
     return 0;
 }
 
-/* NON_MATCHING: 47/67 words differ, size 0x114 vs 0x10c: register allocation/scheduling of the ROM not reproduced */
+/* NON_MATCHING: 41/67 words differ: registers: the -5/-9 constants should sit in $a1/$a2 as call arguments (no moves); regs pointer lands in $v0 not $v1 */
 void func_800570C0()
 {
+    int v;
+
     D_800DEEE8 = 0;
     D_800DEEEC = 0;
     D_800DEEF0 = 0;
@@ -203,7 +206,9 @@ void func_800570C0()
     D_80079C84->stat = -5;
     D_80079C84->stat = -9;
     *D_80079C78 = 0x9099;
-    *D_80079C7C = (*D_80079C7C & 0xFFFFFF) | 0x88000000;
+    v = *D_80079C7C;
+    v = (v & 0xFFFFFF) | 0x88000000;
+    *D_80079C7C = v;
     D_800DEE98 = 0xFFFF;
     D_800DEE94 = 0xCCC;
     D_800DEEA0 = 0;
@@ -226,40 +231,45 @@ void func_800571CC(a, b)
 }
 
 /* CdlSetloc-style commands: 3 parameter bytes from `p` */
-/* NON_MATCHING: 62/63 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_800571E8(p)
     unsigned char *p;
 {
+    int status;
+
     switch (D_800DEE94) {
     case 0xE6:
     case 0xEB:
         if (D_800DEE9C == 0) {
             return 0;
         }
+        break;
     case 0xFFFF:
-        if ((*D_80079C68 & 8) != 8) {
-            return 0;
-        }
-        if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB) {
-            D_800DEE98 = D_800DEE94;
-        }
-        func_80059C3C(D_800DEE94, p);
-        *D_80079C68 = 0;
-        *D_80079C70 = p[0];
-        *D_80079C70 = p[1];
-        *D_80079C70 = p[2];
-        *D_80079C6C = 2;
-        D_800DEE94 = 0xF2;
-        return 1;
+        break;
     default:
         return 0;
     }
+    status = *D_80079C68;
+    if ((status & 8) != 8) {
+        return 0;
+    }
+    if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB) {
+        D_800DEE98 = D_800DEE94;
+    }
+    func_80059C3C(D_800DEE94, p);
+    *D_80079C68 = 0;
+    *D_80079C70 = p[0];
+    *D_80079C70 = p[1];
+    *D_80079C70 = p[2];
+    *D_80079C6C = 2;
+    D_800DEE94 = 0xF2;
+    return 1;
 }
 
-/* NON_MATCHING: 75/76 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_800572E4(p)
     unsigned char *p;
 {
+    int status;
+
     switch (D_800DEE94) {
     case 3:
     case 4:
@@ -269,27 +279,29 @@ int func_800572E4(p)
         if (D_800DEE9C == 0) {
             return 0;
         }
+        break;
     case 0xFFFF:
-        if ((*D_80079C68 & 8) != 8) {
-            return 0;
-        }
-        if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB || D_800DEE94 == 3 || D_800DEE94 == 4 || D_800DEE94 == 5) {
-            D_800DEE98 = D_800DEE94;
-        }
-        func_80059C3C(D_800DEE94, p);
-        *D_80079C68 = 0;
-        *D_80079C70 = p[0];
-        *D_80079C70 = p[1];
-        *D_80079C70 = p[2];
-        *D_80079C6C = 2;
-        D_800DEE94 = 0xE2;
-        return 1;
+        break;
     default:
         return 0;
     }
+    status = *D_80079C68;
+    if ((status & 8) != 8) {
+        return 0;
+    }
+    if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB || D_800DEE94 == 3 || D_800DEE94 == 4 || D_800DEE94 == 5) {
+        D_800DEE98 = D_800DEE94;
+    }
+    func_80059C3C(D_800DEE94, p);
+    *D_80079C68 = 0;
+    *D_80079C70 = p[0];
+    *D_80079C70 = p[1];
+    *D_80079C70 = p[2];
+    *D_80079C6C = 2;
+    D_800DEE94 = 0xE2;
+    return 1;
 }
 
-/* NON_MATCHING: 37/40 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_80057414(p)
     unsigned char *p;
 {
@@ -299,18 +311,20 @@ int func_80057414(p)
         if (D_800DEE9C == 0) {
             return 0;
         }
+        break;
     case 0xFFFF:
-        if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB) {
-            D_800DEE98 = D_800DEE94;
-        }
-        D_800DEED0 = p;
-        *D_80079C68 = 0;
-        *D_80079C6C = 0x10;
-        D_800DEE94 = 0x10;
-        return 1;
+        break;
     default:
         return 0;
     }
+    if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB) {
+        D_800DEE98 = D_800DEE94;
+    }
+    D_800DEED0 = p;
+    *D_80079C68 = 0;
+    *D_80079C6C = 0x10;
+    D_800DEE94 = 0x10;
+    return 1;
 }
 
 int func_800574B4(p)
@@ -358,21 +372,23 @@ int func_800575A0(p)
     return 1;
 }
 
-/* NON_MATCHING: 61/70 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_80057608(n, addr, mode)
-    int n;
+    unsigned char n;
     int addr;
     int mode;
 {
-    n &= 0xFF;
+    int status;
+    int cnt;
+
     if (D_800DEE94 != 0xFFFF || n == 0) {
         return 0;
     }
-    D_800DEEB4 = n;
+    cnt = n;
+    D_800DEEB4 = cnt;
     D_800DEEBC = addr;
     D_800DEEC4 = mode;
     D_800DEE9C = 0;
-    D_800DEEB8 = n;
+    D_800DEEB8 = cnt;
     if (mode & 0x10) {
         D_800DEEC8 = 0x246;
     } else if (mode & 0x20) {
@@ -380,7 +396,8 @@ int func_80057608(n, addr, mode)
     } else {
         D_800DEEC8 = 0x200;
     }
-    if ((*D_80079C68 & 8) != 8) {
+    status = *D_80079C68;
+    if ((status & 8) != 8) {
         return 0;
     }
     func_80059C3C(n);
@@ -391,10 +408,11 @@ int func_80057608(n, addr, mode)
     return 1;
 }
 
-/* NON_MATCHING: 16/62 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_80057720(mode)
     int mode;
 {
+    int status;
+
     if (D_800DEE94 != 0xFFFF) {
         return 0;
     }
@@ -408,7 +426,8 @@ int func_80057720(mode)
     } else {
         D_800DEEC8 = 0x200;
     }
-    if ((*D_80079C68 & 8) != 8) {
+    status = *D_80079C68;
+    if ((status & 8) != 8) {
         return 0;
     }
     func_80059C3C();
@@ -419,22 +438,18 @@ int func_80057720(mode)
     return 1;
 }
 
-/* NON_MATCHING: 49/63 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_80057818(a)
     int a;
 {
-    if (D_800DEE94 != 0xEB) {
-        a = 0xE6;
-        if (D_800DEE94 != 0xE6 && D_800DEE98 != 0xEB && D_800DEE98 != 0xE6) {
-            return 0;
-        }
+    if (D_800DEE94 != 0xEB && D_800DEE94 != 0xE6 && D_800DEE98 != 0xEB && D_800DEE98 != 0xE6) {
+        return 0;
     }
     if (D_800DEEA0 != 0) {
         return 0;
     }
     D_800DEEB8 = 1;
     D_800DEEA0 = 1;
-    func_80059C3C(a);
+    func_80059C3C();
     *D_80079C68 = 0;
     *D_80079C68;
     *D_80079C74 = 0;
@@ -447,15 +462,17 @@ int func_80057818(a)
     return 1;
 }
 
-/* NON_MATCHING: 14/50 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_80057914(mode)
     int mode;
 {
+    int status;
+
     if (D_800DEE94 != 0xFFFF && D_800DEE94 != 3) {
         return 0;
     }
     D_800DEEC4 = mode;
-    if ((*D_80079C68 & 8) != 8) {
+    status = *D_80079C68;
+    if ((status & 8) != 8) {
         return 0;
     }
     func_80059C3C();
@@ -479,7 +496,6 @@ int func_800579DC()
     return 1;
 }
 
-/* NON_MATCHING: 32/55 words differ, size 0xe0 vs 0xdc: register allocation/scheduling of the ROM not reproduced */
 int func_80057A40()
 {
     switch (D_800DEE94) {
@@ -491,18 +507,20 @@ int func_80057A40()
         if (D_800DEE9C == 0) {
             return 0;
         }
+        break;
     case 0xFFFF:
-        if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB || D_800DEE94 == 3 || D_800DEE94 == 4 || D_800DEE94 == 5) {
-            D_800DEE98 = D_800DEE94;
-        }
-        func_80059C3C();
-        *D_80079C68 = 0;
-        *D_80079C6C = 9;
-        D_800DEE94 = 9;
-        return 1;
+        break;
     default:
         return 0;
     }
+    if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB || D_800DEE94 == 3 || D_800DEE94 == 4 || D_800DEE94 == 5) {
+        D_800DEE98 = D_800DEE94;
+    }
+    func_80059C3C();
+    *D_80079C68 = 0;
+    *D_80079C6C = 9;
+    D_800DEE94 = 9;
+    return 1;
 }
 
 int func_80057B1C()
@@ -526,7 +544,6 @@ int func_80057B1C()
     return 1;
 }
 
-/* NON_MATCHING: 32/55 words differ, size 0xe0 vs 0xdc: register allocation/scheduling of the ROM not reproduced */
 int func_80057BA4()
 {
     switch (D_800DEE94) {
@@ -538,21 +555,22 @@ int func_80057BA4()
         if (D_800DEE9C == 0) {
             return 0;
         }
+        break;
     case 0xFFFF:
-        if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB || D_800DEE94 == 3 || D_800DEE94 == 4 || D_800DEE94 == 5) {
-            D_800DEE98 = D_800DEE94;
-        }
-        func_80059C3C();
-        *D_80079C68 = 0;
-        *D_80079C6C = 8;
-        D_800DEE94 = 8;
-        return 1;
+        break;
     default:
         return 0;
     }
+    if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB || D_800DEE94 == 3 || D_800DEE94 == 4 || D_800DEE94 == 5) {
+        D_800DEE98 = D_800DEE94;
+    }
+    func_80059C3C();
+    *D_80079C68 = 0;
+    *D_80079C6C = 8;
+    D_800DEE94 = 8;
+    return 1;
 }
 
-/* NON_MATCHING: 28/47 words differ, size 0xc0 vs 0xbc: register allocation/scheduling of the ROM not reproduced */
 int func_80057C80()
 {
     switch (D_800DEE94) {
@@ -562,21 +580,22 @@ int func_80057C80()
         if (D_800DEE9C == 0) {
             return 0;
         }
+        break;
     case 0xFFFF:
-        if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB || D_800DEE94 == 3) {
-            D_800DEE98 = D_800DEE94;
-        }
-        func_80059C3C();
-        *D_80079C68 = 0;
-        *D_80079C6C = 0xB;
-        D_800DEE94 = 0xB;
-        return 1;
+        break;
     default:
         return 0;
     }
+    if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB || D_800DEE94 == 3) {
+        D_800DEE98 = D_800DEE94;
+    }
+    func_80059C3C();
+    *D_80079C68 = 0;
+    *D_80079C6C = 0xB;
+    D_800DEE94 = 0xB;
+    return 1;
 }
 
-/* NON_MATCHING: 28/47 words differ, size 0xc0 vs 0xbc: register allocation/scheduling of the ROM not reproduced */
 int func_80057D3C()
 {
     switch (D_800DEE94) {
@@ -586,18 +605,20 @@ int func_80057D3C()
         if (D_800DEE9C == 0) {
             return 0;
         }
+        break;
     case 0xFFFF:
-        if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB || D_800DEE94 == 3) {
-            D_800DEE98 = D_800DEE94;
-        }
-        func_80059C3C();
-        *D_80079C68 = 0;
-        *D_80079C6C = 0xC;
-        D_800DEE94 = 0xC;
-        return 1;
+        break;
     default:
         return 0;
     }
+    if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB || D_800DEE94 == 3) {
+        D_800DEE98 = D_800DEE94;
+    }
+    func_80059C3C();
+    *D_80079C68 = 0;
+    *D_80079C6C = 0xC;
+    D_800DEE94 = 0xC;
+    return 1;
 }
 
 int func_80057DF8(p)
@@ -677,7 +698,6 @@ int func_80057F70(mode, p)
     return 1;
 }
 
-/* NON_MATCHING: 41/42 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_80058064()
 {
     switch (D_800DEE94) {
@@ -688,18 +708,19 @@ int func_80058064()
         if (D_800DEE9C == 0) {
             return 0;
         }
+        break;
     case 0xFFFF:
-        func_80059C3C();
-        *D_80079C68 = 0;
-        *D_80079C6C = 4;
-        D_800DEE94 = 4;
-        return 1;
+        break;
     default:
         return 0;
     }
+    func_80059C3C();
+    *D_80079C68 = 0;
+    *D_80079C6C = 4;
+    D_800DEE94 = 4;
+    return 1;
 }
 
-/* NON_MATCHING: 41/42 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_8005810C()
 {
     switch (D_800DEE94) {
@@ -710,23 +731,22 @@ int func_8005810C()
         if (D_800DEE9C == 0) {
             return 0;
         }
+        break;
     case 0xFFFF:
-        func_80059C3C();
-        *D_80079C68 = 0;
-        *D_80079C6C = 5;
-        D_800DEE94 = 5;
-        return 1;
+        break;
     default:
         return 0;
     }
+    func_80059C3C();
+    *D_80079C68 = 0;
+    *D_80079C6C = 5;
+    D_800DEE94 = 5;
+    return 1;
 }
 
-/* NON_MATCHING: 58/55 words differ, size 0xe8 vs 0xdc: register allocation/scheduling of the ROM not reproduced */
 int func_800581B4(arg)
     unsigned char arg;
 {
-    unsigned char a = arg & 0xFF;
-
     switch (D_800DEE94) {
     case 4:
     case 5:
@@ -735,22 +755,23 @@ int func_800581B4(arg)
         if (D_800DEE9C == 0) {
             return 0;
         }
+        break;
     case 3:
     case 0xFFFF:
-        arg = a;
-        func_80059C3C(a);
-        *D_80079C68 = 0;
-        if (arg != 0) {
-            *D_80079C70 = arg;
-        } else {
-            *D_80079C70 = 0;
-        }
-        *D_80079C6C = 3;
-        D_800DEE94 = 3;
-        return 1;
+        break;
     default:
         return 0;
     }
+    func_80059C3C(arg);
+    *D_80079C68 = 0;
+    if (arg != 0) {
+        *D_80079C70 = arg;
+    } else {
+        *D_80079C70 = 0;
+    }
+    *D_80079C6C = 3;
+    D_800DEE94 = 3;
+    return 1;
 }
 
 int func_80058290(a, b)
@@ -769,28 +790,30 @@ int func_80058290(a, b)
     return 1;
 }
 
-/* NON_MATCHING: 19/58 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_8005830C(p, out)
     unsigned char *p;
     unsigned char *out;
 {
-    unsigned char n;
     int i;
+    unsigned char n;
+    int status;
 
     if (D_800DEE94 != 0xFFFF) {
         return 0;
     }
-    if ((*D_80079C68 & 8) != 8) {
+    status = *D_80079C68;
+    if ((status & 8) != 8) {
         return 0;
     }
     D_800DEEAC = out;
     D_800DEEB0 = p;
     n = p[1];
-    func_80059C3C(p);
+    func_80059C3C();
     *D_80079C68 = 0;
     i = 0;
     *D_80079C70 = p[0];
-    while (n != 0) {
+    for (;;) {
+        if (n == 0) break;
         n--;
         *D_80079C70 = p[2 + i];
         i++;
@@ -831,13 +854,13 @@ int func_80058434(out)
 }
 
 /* CD interrupt: acknowledge it and dispatch on the irq type (1..5) */
-/* NON_MATCHING: 82/105 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_800584B4()
 {
+    int unused[4];
     struct IntrRegs *regs = D_80079C84;
     unsigned char saved;
     volatile int i;
-    int irq;
+    unsigned char irq;
 
     if (!(regs->mask & 4)) {
         return 0;
@@ -848,8 +871,8 @@ int func_800584B4()
     }
     saved = *D_80079C68 & 3;
     *D_80079C68 = 1;
-    regs->stat = -5;
     irq = *D_80079C74 & 7;
+    regs->stat = -5;
     switch (irq) {
     case 1:
         func_80058F64();
@@ -877,9 +900,10 @@ int func_800584B4()
 }
 
 /* DMA3 (CD) interrupt */
-/* NON_MATCHING: 16/46 words differ: register allocation/scheduling of the ROM not reproduced */
 int func_80058658()
 {
+    int v;
+
     if (!(D_80079C84->mask & 8)) {
         return 0;
     }
@@ -888,7 +912,9 @@ int func_80058658()
         return 0;
     }
     D_80079C84->stat = -9;
-    *D_80079C7C = (*D_80079C7C & 0xFFFFFF) | 0x88000000;
+    v = *D_80079C7C;
+    v = (v & 0xFFFFFF) | 0x88000000;
+    *D_80079C7C = v;
     if (--D_800DEEB8 == 0) {
         func_8005ABD0(0xF0000003, 0x10);
     }
@@ -1006,14 +1032,15 @@ void func_800587E8()
 }
 
 /* CD "complete" (INT2) handler */
-/* NON_MATCHING: 94/160 words differ: register allocation/scheduling of the ROM not reproduced */
+/* NON_MATCHING: 11/160 words differ: the case 0x1A byte `r` is in $a2 here, $v1 in the ROM */
 void func_80058B98()
 {
+    unsigned char r;
     int i;
-    unsigned char *p;
 
+    r = *D_80079C6C;
     if (D_800DEE94 == 0x12) {
-        func_80059878(D_80079C6C);
+        func_80059878();
         return;
     }
     switch (D_800DEE94) {
@@ -1039,22 +1066,20 @@ void func_80058B98()
     case 0xCCC:
         D_800DEEE8 = 1;
         D_800DEE94 = 0xFFFF;
-        return;
+        break;
     case 0x1A:
-        D_800DEED8[0] = *D_80079C6C;
+        D_800DEED8[0] = r;
         D_800DEED8[1] = *D_80079C6C;
         D_800DEED8[2] = *D_80079C6C;
         D_800DEED8[3] = *D_80079C6C;
-        p = D_800DEED8 + 4;
         for (i = 4; i != 8; i += 4) {
-            p[0] = *D_80079C6C;
-            p[1] = *D_80079C6C;
-            p[2] = *D_80079C6C;
-            p[3] = *D_80079C6C;
-            p += 4;
+            D_800DEED8[i] = *D_80079C6C;
+            D_800DEED8[i + 1] = *D_80079C6C;
+            D_800DEED8[i + 2] = *D_80079C6C;
+            D_800DEED8[i + 3] = *D_80079C6C;
         }
         D_800DEE94 = 0xFFFF;
-        func_8005ABD0(0xF0000003, 0x20, D_800DEED8);
+        func_8005ABD0(0xF0000003, 0x20);
         return;
     case 0xFFFF:
         func_8005ABD0(0xF0000003, 0x200);
@@ -1100,7 +1125,6 @@ void func_80058E18()
 }
 
 /* CD "data ready" (INT1) handler */
-/* NON_MATCHING: 51/62 words differ, size 0x110 vs 0xf8: register allocation/scheduling of the ROM not reproduced */
 void func_80058F64()
 {
     unsigned char r;
@@ -1108,22 +1132,22 @@ void func_80058F64()
     r = *D_80079C6C;
     D_800DEF00 = r;
     if (D_800DEE94 == 0xF6 || D_800DEE94 == 0xFB || D_800DEE98 == 0xF6 || D_800DEE98 == 0xFB) {
-        func_80059550(0xF6, 0xFB, r);
+        func_80059550();
         return;
     }
     if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB || D_800DEE98 == 0xE6 || D_800DEE98 == 0xEB) {
-        func_80059678(0xE6, 0xEB, r);
+        func_80059678();
         return;
     }
     if (D_800DEE94 == 3 || D_800DEE94 == 4 || D_800DEE94 == 5 || D_800DEE94 == 9 || D_800DEE94 == 0xFFFF) {
-        func_800596A0(r, 0xEB, r);
+        func_800596A0(r);
         return;
     }
-    func_8005ABD0(0xF0000003, 0x200, r);
+    func_8005ABD0(0xF0000003, 0x200);
 }
 
 /* CD "data end" (INT4) handler */
-/* NON_MATCHING: 106/117 words differ, size 0x1b4 vs 0x1d4: register allocation/scheduling of the ROM not reproduced */
+/* NON_MATCHING: 107/117 words differ: ROM stores D_800DEE94 = state in each arm of the E6/EB and 3/4/5 chains (delay-slot fills); not reproduced */
 void func_8005905C()
 {
     int state;
@@ -1164,7 +1188,6 @@ void func_8005905C()
     func_8005ABD0(0xF0000003, 0x200);
 }
 
-/* NON_MATCHING: 8/22 words differ: register allocation/scheduling of the ROM not reproduced */
 void func_80059230(which)
     int which;
 {
@@ -1178,7 +1201,7 @@ void func_80059230(which)
     *D_80079C6C = D_800DEE94;
 }
 
-/* NON_MATCHING: 19/45 words differ: register allocation/scheduling of the ROM not reproduced */
+/* NON_MATCHING: 19/45 words differ: register colouring: ROM puts the D_800DEED0 pointer and the loop counter in $v0 (shared), D_80079C6C in $v1 */
 void func_80059288()
 {
     int i;
@@ -1228,11 +1251,10 @@ void func_8005933C()
     func_8005ABD0(0xF0000003, 0x20);
 }
 
-/* NON_MATCHING: 14/17 words differ: register allocation/scheduling of the ROM not reproduced */
 void func_800593E0(r)
     unsigned char r;
 {
-    *D_800DEEA4 = r & 0xFF;
+    *D_800DEEA4 = r;
     D_800DEE94 = 0xFFFF;
     func_8005ABD0(0xF0000003, 0x20);
 }
@@ -1272,16 +1294,12 @@ void func_80059488()
     *D_80079C6C = 0x1B;
 }
 
-/* NON_MATCHING: 69/74 words differ, size 0x130 vs 0x128: register allocation/scheduling of the ROM not reproduced */
 void func_80059550()
 {
-    int n;
-
     if (D_800DEEB4 > 0) {
         D_800DEEC0 = D_800DEEBC;
-        n = D_800DEEB4 - 1;
-        D_800DEEB4 = n;
-        func_80059C3C(n);
+        D_800DEEB4--;
+        func_80059C3C();
         *D_80079C68 = 0;
         *D_80079C68;
         *D_80079C74 = 0;
@@ -1290,7 +1308,7 @@ void func_80059550()
         *D_80079C74 = 0x80;
         *D_80079C60 = 0x20943;
         *D_80079C64 = 0x132C;
-        func_80059BD8(D_800DEEBC, D_800DEEC8, D_800DEEB4);
+        func_80059BD8(D_800DEEBC, D_800DEEC8);
         D_800DEEBC += D_800DEEC8 * 4;
         if (D_800DEEB4 == 0) {
             func_80059C3C();
@@ -1308,41 +1326,39 @@ void func_80059678()
     func_8005ABD0(0xF0000003, 0x40);
 }
 
-/* NON_MATCHING: 24/38 words differ: register allocation/scheduling of the ROM not reproduced */
+/* NON_MATCHING: 3/38 words differ: ROM has a dead `li $a0,4` (loop variable in the parameter register) before the loop */
 void func_800596A0(r)
     unsigned char r;
 {
-    unsigned char *p;
+    int i = 4;
 
-    D_800DEEF8[0] = r & 0xFF;
-    D_800DEEF8[0] = *D_80079C6C;
-    D_800DEEF8[0] = *D_80079C6C;
-    p = D_800DEEF8 + 4;
-    D_800DEEF8[0] = *D_80079C6C;
-    do {
-        p += 4;
-        p[-4] = *D_80079C6C;
-        p[-3] = *D_80079C6C;
-        p[-2] = *D_80079C6C;
-        p[-1] = *D_80079C6C;
-    } while (p != D_800DEEF8 + 8);
+    D_800DEEF8[0] = r;
+    D_800DEEF8[1] = *D_80079C6C;
+    D_800DEEF8[2] = *D_80079C6C;
+    D_800DEEF8[3] = *D_80079C6C;
+    for (; i < 8; i += 4) {
+        D_800DEEF8[i] = *D_80079C6C;
+        D_800DEEF8[i + 1] = *D_80079C6C;
+        D_800DEEF8[i + 2] = *D_80079C6C;
+        D_800DEEF8[i + 3] = *D_80079C6C;
+    }
     func_8005ABD0(0xF0000003, 0x40);
 }
 
-/* NON_MATCHING: 17/32 words differ: register allocation/scheduling of the ROM not reproduced */
 void func_80059738(r)
     unsigned char r;
 {
-    int n;
+    unsigned char n;
     int i;
 
-    D_800DEEAC[0] = r & 0xFF;
-    n = (D_800DEEAC[1] - 1) & 0xFF;
+    D_800DEEAC[0] = r;
+    n = D_800DEEAC[1] - 1;
     i = 0;
-    while (n != 0) {
-        n = (n - 1) & 0xFF;
+    for (;;) {
+        if (n == 0) break;
+        D_800DEEAC[i + 2] = *D_80079C6C;
+        n--;
         i++;
-        D_800DEEAC[i + 1] = *D_80079C6C;
     }
     D_800DEE94 = 0xFFFF;
     func_8005ABD0(0xF0000003, 0x20);
@@ -1368,10 +1384,12 @@ void func_80059834()
     func_8005ABD0(0xF0000003, 0x20);
 }
 
-/* NON_MATCHING: 16/31 words differ: register allocation/scheduling of the ROM not reproduced */
 void func_80059878()
 {
-    if ((*D_80079C68 & 8) != 8) {
+    int status;
+
+    status = *D_80079C68;
+    if ((status & 8) != 8) {
         func_80059C34();
         return;
     }
@@ -1392,7 +1410,7 @@ void func_800598F4()
     *D_80079C6C = 0x13;
 }
 
-/* NON_MATCHING: 64/70 words differ, size 0x10c vs 0x118: register allocation/scheduling of the ROM not reproduced */
+/* NON_MATCHING: 64/70 words differ: ROM keeps D_800DEEE2 in $v1 across the function and has 3 more instructions (moves); not reproduced */
 void func_8005995C()
 {
     unsigned char a, b, st;
@@ -1417,7 +1435,7 @@ void func_8005995C()
     *D_80079C6C = 0x14;
 }
 
-/* NON_MATCHING: 51/89 words differ: register allocation/scheduling of the ROM not reproduced */
+/* NON_MATCHING: 52/89 words differ: register colouring (D_800DEEE4 in $a0 in the ROM) */
 void func_80059A74()
 {
     unsigned char bcd;
@@ -1452,20 +1470,23 @@ void func_80059A74()
     *D_80079C6C = 0x14;
 }
 
-/* NON_MATCHING: 18/23 words differ: register allocation/scheduling of the ROM not reproduced */
+/* NON_MATCHING: 2/23 words differ: one `lui` (0x1100 constant) scheduled one slot later in the ROM */
 void func_80059BD8(addr, size)
     int addr;
     int size;
 {
-    volatile int *p7c = D_80079C7C;
-    volatile int *p78 = D_80079C78;
-    struct DmaChan *dma = D_80079C80;
+    int v;
 
-    *p7c = (*p7c & 0xFFFFFF) | 0x880000;
-    *p78 |= 0x8000;
-    dma->madr = addr;
-    dma->bcr = size | 0x10000;
-    dma->chcr = 0x11000000;
+    v = *D_80079C7C;
+    v = (v & 0xFFFFFF) | 0x880000;
+    *D_80079C7C = v;
+    v = *D_80079C78;
+    v |= 0x8000;
+    *D_80079C78 = v;
+    D_80079C80->madr = addr;
+    D_80079C80->bcr = size | 0x10000;
+    D_80079C80->chcr = 0x11000000;
+
 }
 
 void func_80059C34()
@@ -1484,7 +1505,6 @@ void func_80059C3C()
 }
 
 /* VSync(mode): <0 = frame count, 1 = hblank count since last call, else wait n frames */
-/* NON_MATCHING: 5/73 words: at the second func_80059DD4 call the ROM loads stat before the D_80079DDC arg, stores the spill before the jal and puts the `+ 1` addiu in the delay slot; ours has them the other way round */
 int func_80059CB0(mode)
     int mode;
 {
@@ -1512,7 +1532,6 @@ int func_80059CB0(mode)
 }
 
 /* wait until the frame counter reaches `target` ("VSync: timeout") */
-/* NON_MATCHING: 27/35 words differ: register allocation/scheduling of the ROM not reproduced */
 void func_80059DD4(target)
     int target;
 {
@@ -1521,7 +1540,7 @@ void func_80059DD4(target)
     timeout = 0x8000;
     if (D_80079DDC < target) {
         while (1) {
-            if (--timeout == 0) {
+            if (timeout-- == 0) {
                 func_8005A950(D_80079CCC, target, D_80079DDC);
                 return;
             }
