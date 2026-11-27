@@ -736,6 +736,11 @@ declaration order (it moves stack slots), compound vs expanded assignment (`x -=
 differently from `x = x - e` in func_80034BBC).
 
 ## Unsolved
+- **libcd func_80056F38/56FAC status spill at 0x1C (ours 0x18), frame 0x28:** card spill-slot,
+  ~900 compiles. Three live locals always put the spill in the bottom slot; 0x1C only comes with
+  a 4th slot (frame 0x30) or with two locals plus a temp (`return *REG` directly, but then the
+  load moves after the compare). Frame ~ align8(0x18 + 4 * (declared locals + ?:/switch/
+  return-of-load temps)). Files: build/cards/work-spill-slot/.
 - **Callee-saved register swaps** (libsnd func_80053084 $s2/$s3, qsort_sub $s5/$s6, and
   others): card sreg-swap (~60 variants). The allocator seems to rank saved-register
   candidates by use weight relative to live-range length: i, count, then the table base (range
