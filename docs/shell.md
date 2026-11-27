@@ -46,6 +46,24 @@ compressed twice: the ROM loader's copy routine (func_BFC02B50) unpacks a GCC-bu
 Unpacked (by emulating both stages), the v4.1 shell is MIPS 2.11 code and contains 74% of
 SCPH-5501's shell code unchanged; it is ~0x5AD39 bytes. SCPH-18000 has a different layout.
 
+## DTL-H2000 (development board) BIOS (2026-11-27)
+
+`BOOTSTRAP LOADER Type C Ver 2.1 03-JUL-1994`, MIPS 2.11 core. It predates SCPH-1000 and is an
+ancestor of it: of SCPH-5501's functions, almost everything the DTL ROM contains SCPH-1000 also
+contains (one 0x28-byte routine is DTL-only), while SCPH-1000 adds ~24 KB of ROM and ~14 KB of
+kernel code the DTL lacks. Layout differs from retail:
+- 0x00000-0x10000: the ROM core. vs SCPH-1000: 206 of 389 functions identical, 31 changed
+  (>60% similar; e.g. CdGetStatus, cdfs_wait_ready), ~150 on each side unmatched. Absent from
+  the DTL: the whole memory-card driver (card_mount, dev_card_open/read/write, ...), i.e. the
+  card support came with retail.
+- 0x10000-: `PS-X ROM monitor Ver.2.3`, a command-line debug monitor ("load and execute a PS-X
+  EXE file", "display/change kernel configuration", "reset debug monitor") and an S N Systems
+  PSY-Q 1994 stub (part GCC-built); no consumer shell.
+- 0x30000-0x35000: the kernel (`PS-X Realtime Kernel Ver.2.5`): 100 of 139 functions identical
+  to SCPH-1000's (heap, interrupt queues, events, threads, TTY, device table, basic pad setup).
+Tools: build/exp/romdiff.py (SCPH-5501 functions present per ROM), build/exp/dtldiff.py
+(boundaries from calls/returns, pairing by masked identity then similarity).
+
 ## Built from C
 
 Fully matching shell files linked into the byte-exact build (cflags `-signed`): text_30990,
