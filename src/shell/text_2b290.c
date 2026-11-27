@@ -45,10 +45,23 @@ extern void func_8004F124();
 extern short func_80051660();
 extern void func_800441F4();
 
-extern FONTADJ D_80078240[];            /* adjust for glyph indices 0x93..0xD0 */
-extern unsigned short D_80078338, D_8007833A;
-extern char D_8007833C[];               /* "bad sjis code" */
-static int D_80078350, D_80078354, D_80078358, D_8007835C;
+/* this file's .data (ROM 0x60240) */
+FONTADJ D_80078240[62] = {            /* adjust for glyph indices 0x93..0xD0 */
+    { 0, 16 }, { 2, 8 }, { 0, 16 }, { 0, 16 }, { 0, 16 }, { 0, 16 },
+    { 0, 16 }, { 0, 16 }, { 0, 16 }, { 0, 16 }, { 0, 16 }, { 0, 16 },
+    { 0, 16 }, { 0, 16 }, { 0, 16 }, { 0, 16 }, { 0, 16 }, { 0, 16 },
+    { 5, 8 }, { 1, 12 }, { 0, 16 }, { 0, 16 }, { 0, 16 }, { 0, 16 },
+    { 0, 16 }, { 0, 16 }, { 0, 16 }, { 0, 16 }, { 0, 16 }, { 0, 16 },
+    { 0, 16 }, { 0, 16 }, { 0, 16 }, { 0, 16 }, { 0, 16 }, { 0, 16 },
+    { 2, 12 }, { 2, 12 }, { 2, 12 }, { 1, 12 }, { 2, 12 }, { 2, 12 },
+    { 1, 12 }, { 2, 12 }, { 4, 8 }, { 3, 8 }, { 2, 12 }, { 5, 8 },
+    { 0, 16 }, { 2, 12 }, { 1, 12 }, { 2, 12 }, { 1, 12 }, { 4, 8 },
+    { 2, 12 }, { 2, 12 }, { 2, 12 }, { 0, 16 }, { 0, 16 }, { 2, 12 },
+    { 2, 12 }, { 2, 12 }
+};
+FONTADJ D_80078338 = { 5, 4 };     /* shift and width for codes outside the table */
+char D_8007833C[] = "bad sjis code 0x%x\n";
+static int D_80078350 = 640, D_80078354 = 0, D_80078358 = 0, D_8007835C = 480;
 extern int D_80089DAC;
 
 /* one byte of a bold glyph row: two halfwords; each macro use is its own block */
@@ -121,11 +134,11 @@ int func_80043290(str, out, a2, a3, x, y, c1, c0, bold)
                         glyph[n * 16 + k] = SWAP16(v);
                     }
                 } else if (font == (unsigned char *)0xBFC66000 && idx == 0) {
-                    width[n] = D_8007833A;
+                    width[n] = D_80078338.width;
                     func_8004322C(font + idx * 0x1E, dst, 0x1E);
                     for (k = 0; k < 15; k++) {
                         v = SWAP16(glyph[n * 16 + k]);
-                        v = (v << D_80078338) & 0xFFFF;
+                        v = (v << D_80078338.shift) & 0xFFFF;
                         glyph[n * 16 + k] = SWAP16(v);
                     }
                 } else {
