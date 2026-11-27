@@ -8,6 +8,7 @@ rom:
     - [0xA0009280, 0x10, rom/heap]
     - [0xA0009290, 0x4, rom/rand]
     - [0xA00092B0, 0x104, rom/string]
+    - [0xA000A060, 0x150, rom/cdfs]
     - [0xA000A240, 0x30, dtlh2000/rom/fiload]  # CCS target mode state, host link port pointers
     - [0xA000A270, 0x8, dtlh2000/rom/atcons]   # data and control port pointers
 kernel:

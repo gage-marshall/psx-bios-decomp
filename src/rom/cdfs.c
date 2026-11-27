@@ -67,6 +67,28 @@ extern int A_CdAsyncReadSector(int count, void *buf, int mode);
 extern int A_CdAsyncGetStatus(unsigned char *status);
 extern int A_85(void);
 extern int dev_ok();             /* return 0 */
+#ifdef BIOS_DTLH2000
+/* SPU registers (control, main volume, CD volume): unreferenced, the first data of this file */
+static volatile unsigned short *spu_ctrl_reg = (unsigned short *)0x1F801DAA;
+static volatile unsigned short *spu_mvol_reg = (unsigned short *)0x1F801D80;
+static volatile unsigned short *spu_cdvol_reg = (unsigned short *)0x1F801DB0;
+/* the DTL-H2000's cdfs.c sets up the CD interrupt handlers itself and calls the driver directly */
+struct INTRQ {
+    struct INTRQ *next;
+    int (*func2)();
+    int (*func1)();
+    int pad;
+};
+extern int printf();
+extern void C_SysEnqIntRP(int prio, struct INTRQ *q);
+extern void C_SysDeqIntRP(int prio, struct INTRQ *q);
+extern void CdromIoIrqFunc1(), CdromIoIrqFunc2(), CdromDmaIrqFunc1(), CdromDmaIrqFunc2();
+extern int CdAsyncSeekL(unsigned char *msf);
+extern int CdAsyncReadSector(int count, void *buf, int mode);
+extern int CdAsyncGetStatus(unsigned char *status);
+extern int CdInitSubFunc(void);
+void _96_remove(void);
+#endif
 
 extern struct cddir cd_dir[40];     /* current directory */
 extern struct cdpath cd_path_table[45];    /* path table */
@@ -80,6 +102,12 @@ extern int cd_path_entries;                  /* path table entries */
  * their extern names */
 static int bss_A0009E00;                    /* cd_path_entries */
 static int cd_dir_entries;                  /* directory entries (file-static: 0xA0009E04) */
+#ifdef BIOS_DTLH2000
+/* the rest of this file's .bss, used through the extern names below (cd_dir_loaded ..
+ * cd_ff_pattern), then the CD interrupt handlers' queue entries */
+static char cdfs_bss[0x120];
+static struct INTRQ cd_intrq[2];   /* CD, DMA */
+#endif
 extern int cd_dir_loaded;                  /* directory loaded in cd_dir */
 extern int cd_ff_active;                  /* firstfile in progress */
 extern int cd_last_found;                  /* last file found */
@@ -97,7 +125,23 @@ int cdfs_lookup(int start, char *name);
 
 void cd_open_events(void)
 {
+#ifdef BIOS_DTLH2000
+    static struct INTRQ *q;
+
+    _96_remove();
+    q = cd_intrq;
+    q->next = NULL;
+    q->func2 = (int (*)())CdromIoIrqFunc2;
+    q->func1 = (int (*)())CdromIoIrqFunc1;
+    C_SysEnqIntRP(0, q);
+    q++;
+    q->next = NULL;
+    q->func2 = (int (*)())CdromDmaIrqFunc2;
+    q->func1 = (int (*)())CdromDmaIrqFunc1;
+    C_SysEnqIntRP(0, q);
+#else
     A_EnqueueCdIntr();
+#endif
     cd_ev_ready = B_OpenEvent(0xF0000003, 0x10, 0x2000, 0);
     cd_ev_complete = B_OpenEvent(0xF0000003, 0x20, 0x2000, 0);
     cd_ev_end = B_OpenEvent(0xF0000003, 0x40, 0x2000, 0);
@@ -109,7 +153,9 @@ void cd_open_events(void)
     B_EnableEvent(cd_ev_error);
     B_EnableEvent(cd_ev_timeout);
     ExitCriticalSection();
+#ifndef BIOS_DTLH2000
     cd_cwd[0] = '\0';
+#endif
 }
 
 void _96_remove(void)
@@ -120,14 +166,30 @@ void _96_remove(void)
     B_CloseEvent(cd_ev_end);
     B_CloseEvent(cd_ev_error);
     B_CloseEvent(cd_ev_timeout);
+#ifdef BIOS_DTLH2000
+    {
+        static struct INTRQ *q;
+
+        q = cd_intrq;
+        C_SysDeqIntRP(0, q);
+        q++;
+        C_SysDeqIntRP(0, q);
+    }
+#else
     A_DequeueCdIntr();
+#endif
 }
 
 void cd_init(void)
 {
     cd_open_events();
+#ifdef BIOS_DTLH2000
+    while (CdInitSubFunc() == 0)
+        ;
+#else
     while (A_CdInitSubFunc() == 0)
         ;
+#endif
 }
 
 void cdfs_init(void)
@@ -365,7 +427,59 @@ int CdReadSector(int count, int sector, void *buf)
     unsigned char msf[3];
     int tries, i, r;
     int unused2;
+#ifdef BIOS_DTLH2000
+    int n;                      /* events seen */
+#endif
     volatile int t;
+#ifdef BIOS_DTLH2000
+
+    tries = 0;
+    sector += 150;
+retry:
+    if (tries++ >= 10)
+        return -1;
+    t = sector / 4500;
+    msf[0] = t % 10 + (t / 10) * 16;
+    sector -= t * 4500;
+    t = sector / 75;
+    msf[1] = t % 10 + (t / 10) * 16;
+    t = sector - t * 75;
+    msf[2] = t % 10 + (t / 10) * 16;
+    while (CdAsyncSeekL(msf) == 0)
+        ;
+    for (;;) {
+        if (B_TestEvent(cd_ev_complete) == 1)
+            break;
+        if (B_TestEvent(cd_ev_timeout) == 1) {
+            printf(" ERROR\n");
+            goto retry;
+        }
+    }
+    i = 99999;
+    n = 0;
+    while ((r = CdAsyncReadSector(count, buf, 0x80)) == 0)
+        if (--i <= 0)
+            break;
+    while (i > 0) {
+        if (B_TestEvent(cd_ev_complete) == 1 && ++n >= 2) {     /* two events: completion */
+            r = count;
+            break;
+        }
+        if (B_TestEvent(cd_ev_ready) == 1 && ++n >= 2) {        /* or data ready */
+            r = count;
+            break;
+        }
+        if (B_TestEvent(cd_ev_timeout) == 1) {
+            printf(" ERROR\n");
+            goto retry;
+        }
+        if (B_TestEvent(cd_ev_error) == 1) {
+            printf(" DATA END\n");
+            return -1;
+        }
+    }
+    return r;
+#else
 
     tries = 0;
     sector += 150;
@@ -420,6 +534,7 @@ retry:
         }
     }
     return r;
+#endif
 }
 
 int CdGetStatus(void)
@@ -430,6 +545,19 @@ int CdGetStatus(void)
 
     status = 0;
     i = 9;
+#ifdef BIOS_DTLH2000
+    while ((r = CdAsyncGetStatus(&status)) == 0)
+        if (--i <= 0)
+            break;
+    while (i > 0) {
+        if ((r = B_TestEvent(cd_ev_complete)) == 1)
+            break;
+        if ((r = B_TestEvent(cd_ev_timeout)) == 1) {
+            printf(" ERROR\n");
+            return -1;
+        }
+    }
+#else
     while ((r = A_CdAsyncGetStatus(&status)) == 0)
         if (--i <= 0)
             break;
@@ -445,6 +573,7 @@ int CdGetStatus(void)
             return -1;
         }
     }
+#endif
     return status;
 }
 
@@ -592,7 +721,17 @@ int cdfs_lookup(int start, char *name)
     return -1;
 }
 
+#ifdef BIOS_DTLH2000
+struct DCB cdrom_dcb = {
+    "cdrom", 0x14, 0x800, "CD-ROM",
+    dev_ok, dev_cd_open, dev_ok, dev_cd_close, dev_ok, dev_cd_read,
+    dev_ok, dev_ok, dev_ok,
+    dev_cd_firstfile, dev_cd_nextfile, dev_ok, dev_cd_chdir, dev_ok,
+    (int (*)())_96_remove, dev_ok,
+};
+#else
 extern struct DCB cdrom_dcb;
+#endif
 
 void AddCDROMDevice(void)
 {
@@ -605,6 +744,23 @@ int cdfs_wait_ready(void)
     int i;
 
     ExitCriticalSection();
+#ifdef BIOS_DTLH2000
+    printf("\nCdStop() ... ");
+    i = 9;
+    while (A_85() == 0)
+        if (--i <= 0)
+            break;
+    while (i > 0) {
+        if (B_TestEvent(cd_ev_complete) == 1) {
+            printf(" COMPLETE\n");
+            break;
+        }
+        if (B_TestEvent(cd_ev_timeout) == 1) {
+            printf(" ERROR\n");
+            break;
+        }
+    }
+#else
     i = 9;
     while (A_85() == 0)
         if (--i <= 0)
@@ -621,9 +777,11 @@ int cdfs_wait_ready(void)
             break;
         }
     }
+#endif
 }
 
 
+#ifndef BIOS_DTLH2000   /* defined before AddCDROMDevice on the DTL-H2000 */
 struct DCB cdrom_dcb = {
     "cdrom", 0x14, 0x800, "CD-ROM",
     dev_ok, dev_cd_open, dev_ok, dev_cd_close, dev_ok, dev_cd_read,
@@ -631,3 +789,4 @@ struct DCB cdrom_dcb = {
     dev_cd_firstfile, dev_cd_nextfile, dev_ok, dev_cd_chdir, dev_ok,
     (int (*)())_96_remove, dev_ok,
 };
+#endif
