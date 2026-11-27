@@ -1,7 +1,7 @@
 /*
  * WIP: replaces asm/rom/text_8720.s (memory card file system; needs -signed) and owns its .data
  * (unreferenced 5-word table, the "bu" DCB, test strings).
- * 46/56 match (genuine BIOS compiler, -O2 -G 0 -signed). Remaining: card_mount, card_check_chain,
+ * 50/56 match (genuine BIOS compiler, -O2 -G 0 -signed). Remaining: card_mount, card_check_chain,
  * card_replace_sector, card_write_dir_frames (4 off), dev_card_open, card_find_file (6 off), dev_card_erase,
  * dev_card_undelete, card_format, card_ev_done (completion state machine, jump table at 0xDC90).
  */
@@ -300,7 +300,7 @@ clear:
 
 /* check the block chain of directory entry n; if it runs into another file's first block,
    free the whole chain and return 1 */
-/* NON_MATCHING: register allocation / frame layout */
+/* NON_MATCHING: register allocation (ROM: want=$v0 shares the attr temp, dir=$v1, e=$a2) */
 int card_check_chain(int port, int n)
 {
     struct cardent *dir, *e, *b;
@@ -457,10 +457,8 @@ int card_remap_sector(int port, int sector)
 }
 
 /* allocate a replacement for broken sector `sector`, write buf there, record it */
-/* NON_MATCHING: stack slot assignment only (the port spill at sp+76 in the ROM, sp+72 here) */
 int card_replace_sector(int chan, int sector, unsigned char *buf)
 {
-    unsigned char *tmp;
     int i;
     int port;
 
@@ -476,11 +474,10 @@ int card_replace_sector(int chan, int sector, unsigned char *buf)
             break;
     }
     card_broken_list[chan / 16][i] = sector;
-    tmp = card_sector_buf[chan / 16];
-    bzero(tmp, 128);
-    memcpy(tmp, &card_broken_list[chan / 16][i], 4);
-    card_set_checksum(tmp);
-    if (B__card_write(chan, i + 0x10, tmp) != 1)
+    bzero(card_sector_buf[chan / 16], 128);
+    memcpy(card_sector_buf[chan / 16], &card_broken_list[chan / 16][i], 4);
+    card_set_checksum(card_sector_buf[chan / 16]);
+    if (B__card_write(chan, i + 0x10, card_sector_buf[chan / 16]) != 1)
         return 0;
     return card_wait_done();
 }
@@ -866,25 +863,27 @@ struct DIRENTRY *dev_card_firstfile(struct FCB *f, char *pattern, struct DIRENTR
     return dev_card_nextfile(f, d);
 }
 
-/* NON_MATCHING: register allocation / frame layout */
+/* NON_MATCHING: frame is 8 bytes too big (88 vs 80); the dead local u is what places the saved registers */
 int card_find_file(int chan, int start, char *name)
 {
     struct cardent *dir, *e;
+    int u;
+    int i;
 
     dir = card_dir[chan / 16];
-    for (; start < 15; start++) {
-        e = &dir[start];
+    for (i = start; i < 15; i++) {
+        e = &dir[i];
         if (C_get_card_find_mode() == 0) {
             if (e->attr == 0x51) {
                 if (strlen(e->name) != 0 && card_match_name(e->name, name) != 0) {
-                    card_last_found = start;
-                    return start;
+                    card_last_found = i;
+                    return i;
                 }
             }
         } else if (e->attr == 0xA1) {
             if (strlen(e->name) != 0 && card_match_name(e->name, name) != 0) {
-                card_last_found = start;
-                return start;
+                card_last_found = i;
+                return i;
             }
         }
     }
