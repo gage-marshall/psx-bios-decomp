@@ -53,7 +53,7 @@ extern void C__cdevscan(void);
 extern int C__circgetc(struct ttybuf *q);
 extern int C__ioabort(char *msg);
 extern void post_code(int step);
-extern void func_BFC03990();            /* bus settle delay after a DUART access */
+extern void delay4_rom();            /* bus settle delay after a DUART access */
 extern int dev_ok();
 extern long rom_header[];               /* ROM header: date, version */
 extern char rom_banner[];               /* "CEX-3000/1001/1002 by K.S." */
@@ -77,34 +77,34 @@ int dev_tty_init(void)
     volatile struct duart *u;
 
     D_BFC0E530->acr = 0x80;
-    func_BFC03990();
+    delay4_rom();
     ((volatile unsigned char *)D_BFC0E530)[13] = 0;
-    func_BFC03990();
+    delay4_rom();
     D_BFC0E530->imr = 0;
-    func_BFC03990();
+    delay4_rom();
     duart_regs[0] = u = D_BFC0E530;
     u->cr = 0x0A;
-    func_BFC03990();
+    delay4_rom();
     u->cr = 0x20;
-    func_BFC03990();
+    delay4_rom();
     u->cr = 0x30;
-    func_BFC03990();
+    delay4_rom();
     u->cr = 0x40;
-    func_BFC03990();
+    delay4_rom();
     u->cr = 0x50;
-    func_BFC03990();
+    delay4_rom();
     duart_regs[1] = D_BFC0E530 + 1;
     u = duart_regs[1];
     u->cr = 0x0A;
-    func_BFC03990();
+    delay4_rom();
     u->cr = 0x20;
-    func_BFC03990();
+    delay4_rom();
     u->cr = 0x30;
-    func_BFC03990();
+    delay4_rom();
     u->cr = 0x40;
-    func_BFC03990();
+    delay4_rom();
     u->cr = 0x50;
-    func_BFC03990();
+    delay4_rom();
     duart_ttybuf[0].tail = 0;
     duart_ttybuf[0].head = 0;
     bzero(duart_ttybuf[0].buf, 256);
@@ -129,17 +129,17 @@ int dev_tty_open(struct FCB *fcb)
     fcb->status |= 0x1000;
     u = duart_regs[ch];
     u->cr = 0x0A;
-    func_BFC03990();
+    delay4_rom();
     u->cr = 0x20;
-    func_BFC03990();
+    delay4_rom();
     u->cr = 0x30;
-    func_BFC03990();
+    delay4_rom();
     u->cr = 0x40;
-    func_BFC03990();
+    delay4_rom();
     u->cr = 0x50;
-    func_BFC03990();
+    delay4_rom();
     u->cr = 0x05;
-    func_BFC03990();
+    delay4_rom();
     duart_baud[ch] = 9600;
     duart_set_baud(ch);
     D_A000A030 = 1;
@@ -234,15 +234,15 @@ int duart_set_baud(unsigned int ch)
         mr2 = 0x07;
     mr1 = 0x93;
     u->sr = sr;
-    func_BFC03990();
+    delay4_rom();
     u->cr = 0x10;
-    func_BFC03990();
+    delay4_rom();
     u->mr = mr1;
-    func_BFC03990();
+    delay4_rom();
     u->mr = mr2;
-    func_BFC03990();
+    delay4_rom();
     ((volatile unsigned char *)D_BFC0E530)[14] = 1;
-    func_BFC03990();
+    delay4_rom();
     post_code(ch + 10);
     for (d1 = 30000; --d1 > 0; )
         ;
@@ -255,9 +255,9 @@ int duart_set_baud(unsigned int ch)
             break;
     }
     u->cr = 0x50;
-    func_BFC03990();
+    delay4_rom();
     u->cr = 0x40;
-    func_BFC03990();
+    delay4_rom();
     duart_ttybuf[ch].tail = duart_ttybuf[ch].head = duart_ttybuf[ch].buf;
     post_code(0xB);
 }
@@ -353,17 +353,17 @@ int duart_getc(unsigned int ch)
                 break;
         }
         u->cr = 0x40;
-        func_BFC03990();
+        delay4_rom();
         return 0;
     }
     if (sr & 0xC0) {            /* break / framing error: next baud rate */
         u->cr = 0x50;
-        func_BFC03990();
+        delay4_rom();
         u->cr = 0x40;
-        func_BFC03990();
+        delay4_rom();
         baud = &duart_baud[ch];
         *baud = duart_prev_baud(*baud);
-        func_BFC03990();
+        delay4_rom();
         D_A000A030 = 1;
         duart_set_baud(ch);
         printf(" \n\n%s baud rate set to %d\n\n", baud != duart_baud ? "s2681(1)" : "s2681(0)", *baud);
@@ -393,7 +393,7 @@ void duart_putc(char c, unsigned int ch)
         for (d1 = 30; --d1 > 0; )
             ;
         u->data = c;
-        func_BFC03990();
+        delay4_rom();
         for (d2 = 30; --d2 > 0; )
             ;
     }

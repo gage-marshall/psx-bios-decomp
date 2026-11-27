@@ -18,7 +18,7 @@ extern void SendGP1Command(unsigned long cmd);
 extern void GPU_cw(unsigned long cmd);
 extern void GPU_cwp(unsigned long *p, int n);
 extern void wait_vblank(void);
-extern void func_BFC03990(void);
+extern void delay4_rom(void);
 extern char ctype[];           /* ctype */
 
 #define isspace(c) ((ctype + 1)[(unsigned char)(c)] & 8)
@@ -35,28 +35,28 @@ void cnf_get_boot(char *p, char *boot, char *arg, char *key);
 int color_bars(void)
 {
     SendGP1Command(0x00000000);
-    func_BFC03990();
+    delay4_rom();
     SendGP1Command(0x03000000);
-    func_BFC03990();
+    delay4_rom();
     SendGP1Command(0x06C60260);
-    func_BFC03990();
+    delay4_rom();
     SendGP1Command(0x07040010);
-    func_BFC03990();
+    delay4_rom();
     GPU_cw(0xE1000400);
-    func_BFC03990();
+    delay4_rom();
     GPU_cw(0xE3000000);
-    func_BFC03990();
+    delay4_rom();
     GPU_cw(0xE407FFFF);
-    func_BFC03990();
+    delay4_rom();
     GPU_cw(0xE5000000);
-    func_BFC03990();
+    delay4_rom();
     SendGP1Command(0x08000000);
-    func_BFC03990();
+    delay4_rom();
     SendGP1Command(0x08000000);
-    func_BFC03990();
+    delay4_rom();
     clear_vram();
     SendGP1Command(0x08000000);
-    func_BFC03990();
+    delay4_rom();
     clear_vram();
     fill_rect(0x00, 0, 0x20, 0xF1, 0xFF, 0xFF, 0xFF);
     fill_rect(0x20, 0, 0x20, 0xF1, 0xFF, 0xFF, 0x00);

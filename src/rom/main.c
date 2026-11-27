@@ -39,16 +39,16 @@ extern void C_EnqueueSyscallHandler(int prio);
 extern void C_InitDefInt(int prio);
 extern void C_EnqueueTimerAndVblankIrqs(int prio);
 extern void post_code(int step);         /* boot progress (POST) */
-extern unsigned long func_BFC03968(void);
-extern void func_BFC03978(unsigned long sr);
-extern void func_BFC00420(void);
-extern void func_BFC042D0(void);
+extern unsigned long get_sr(void);
+extern void set_sr(unsigned long sr);
+extern void copy_kernel(void);
+extern void copy_a_table(void);
 extern void alloc_excb(int n);
 extern void alloc_evcb(int n);
 extern void alloc_pcb_tcb(int a, int n);
 extern void parse_system_cnf(char *cnf, int *conf, char *bootfile);
 extern void cd_open_events(void);
-extern void func_BFC0D850(void);
+extern void clear_user_ram(void);
 extern void cd_reset_exec(struct EXEC *exec, int a, int b);
 
 extern char cd_sector_buf[0x800];      /* SYSTEM.CNF buffer */
@@ -149,12 +149,12 @@ void boot_system(char *cnf, char *exe)
     int fd, n;
 
     post_code(1);
-    func_BFC03978(func_BFC03968() & ~0x401);
+    set_sr(get_sr() & ~0x401);
     SPU_MUTE();
     post_code(2);
-    func_BFC00420();
+    copy_kernel();
     post_code(3);
-    func_BFC042D0();
+    copy_a_table();
     init_a0_b0_c0_vectors();
     C_AdjustA0Table();
     C_InstallExceptionHandlers();
@@ -221,7 +221,7 @@ void boot_system(char *cnf, char *exe)
     printf(boot_file_msg, boot_file);
     if (setjmp(ioabort_jmpbuf))
         boot_error(0x389);
-    func_BFC0D850();
+    clear_user_ram();
     if (Load(boot_file, &exec_record) == 0)
         boot_error(0x38A);
     printf("EXEC:PC0(%08x)  T_ADDR(%08x)  T_SIZE(%08x)\n", exec_record.pc0, exec_record.t_addr, exec_record.t_size);
@@ -240,9 +240,9 @@ void boot_system(char *cnf, char *exe)
 void _boot(void)
 {
     SPU_MUTE();
-    func_BFC03978(func_BFC03968() & ~0x401);
-    func_BFC00420();
-    func_BFC042D0();
+    set_sr(get_sr() & ~0x401);
+    copy_kernel();
+    copy_a_table();
     init_a0_b0_c0_vectors();
     C_AdjustA0Table();
     C_InstallExceptionHandlers();
@@ -263,7 +263,7 @@ void _boot(void)
     _96_init();
     if (setjmp(ioabort_jmpbuf))
         boot_error(0x389);
-    func_BFC0D850();
+    clear_user_ram();
     if (Load(boot_file, &exec_record) == 0)
         boot_error(0x38A);
     printf("EXEC:PC0(%08x)  T_ADDR(%08x)  T_SIZE(%08x)\n", exec_record.pc0, exec_record.t_addr, exec_record.t_size);

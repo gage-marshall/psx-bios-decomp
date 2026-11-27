@@ -50,7 +50,7 @@ struct rcnt {                   /* root counter registers, 0x10 apart */
 
 extern void ReturnFromException(void);
 extern void A_SystemErrorUnresolvedException(void);
-extern void func_00000650(int n, struct TCB *tcb);
+extern void k_syscall0(int n, struct TCB *tcb);
 
 extern struct INTRQ **excb_table;   /* ExCB: queue heads, 8 bytes per priority */
 extern struct PCB *pcb_table;
@@ -501,7 +501,7 @@ int CloseTh(unsigned long th)
 void ChangeTh(unsigned long th)
 {
     th &= 0xFFFF;
-    func_00000650(3, &tcb_table[th]);
+    k_syscall0(3, &tcb_table[th]);
 }
 
 /* kernel-private memcpy / bzero */

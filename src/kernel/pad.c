@@ -30,8 +30,8 @@ extern void ChangeClearRCnt(int n, int flag);
 extern struct INTRQ *SysDeqIntRP(int prio, struct INTRQ *q);
 extern int SysEnqIntRP(int prio, struct INTRQ *q);
 extern char *kbzero(void *p, int n);     /* kernel bzero */
-extern void func_00006B80(void);                /* enter critical */
-extern void func_00006B90(void);                /* exit critical */
+extern void k_EnterCriticalSection(void);                /* enter critical */
+extern void k_ExitCriticalSection(void);                /* exit critical */
 long PAD_dr(void);
 int sio_card_vblank(void);
 
@@ -309,23 +309,23 @@ int pad_set_buffers(char *b0, int n0, char *b1, int n1)
 int StartPAD2(void)
 {
     pad_sio_init();
-    func_00006B80();
+    k_EnterCriticalSection();
     SysDeqIntRP(2, &pad_intrq);
     SysEnqIntRP(2, &pad_intrq);
     sio_irq_regs[0] = ~1;
     sio_irq_regs[1] |= 1;
     ChangeClearPAD(1);
     ChangeClearRCnt(3, 0);
-    func_00006B90();
+    k_ExitCriticalSection();
     return 1;
 }
 
 void StopPAD2(void)
 {
-    func_00006B80();
+    k_EnterCriticalSection();
     ChangeClearRCnt(3, 1);
     SysDeqIntRP(2, &pad_intrq);
-    func_00006B90();
+    k_ExitCriticalSection();
 }
 
 void pad_enable(void)
@@ -341,24 +341,24 @@ void pad_disable(void)
 int StartCARD2(void)
 {
     pad_sio_init();
-    func_00006B80();
+    k_EnterCriticalSection();
     SysDeqIntRP(2, &pad_intrq);
     SysEnqIntRP(2, &pad_intrq);
     sio_irq_regs[1] |= 1;
     ChangeClearPAD(1);
     ChangeClearRCnt(3, 0);
     cards_enabled = 1;
-    func_00006B90();
+    k_ExitCriticalSection();
     return 1;
 }
 
 int StopCARD2(void)
 {
-    func_00006B80();
+    k_EnterCriticalSection();
     ChangeClearRCnt(3, 1);
     SysDeqIntRP(2, &pad_intrq);
     cards_enabled = 0;
-    func_00006B90();
+    k_ExitCriticalSection();
     return 1;
 }
 

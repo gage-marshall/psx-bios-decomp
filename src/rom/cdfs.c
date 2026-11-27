@@ -65,7 +65,7 @@ extern int A_CdInitSubFunc(void);
 extern int A_CdAsyncSeekL(unsigned char *msf);
 extern int A_CdAsyncReadSector(int count, void *buf, int mode);
 extern int A_CdAsyncGetStatus(unsigned char *status);
-extern int func_BFC0DC50(void);
+extern int A_85(void);
 extern int dev_ok();             /* return 0 */
 
 extern struct cddir cd_dir[40];     /* current directory */
@@ -604,7 +604,7 @@ int cdfs_wait_ready(void)
 
     ExitCriticalSection();
     i = 9;
-    while (func_BFC0DC50() == 0)
+    while (A_85() == 0)
         if (--i <= 0)
             break;
     if (i <= 0) {
