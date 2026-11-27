@@ -905,8 +905,9 @@ void func_8003B584(sel)
     func_800308C4(D_8007A568 + D_80079E64 * 0x1C0 + second * 0x70, D_8007A888 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70, 0x70);
 }
 
-/* NON_MATCHING: first draft; locals/stack layout and retry loops differ (308/339) */
-/* copy one block of a file between the cards (called repeatedly until done) */
+/* NON_MATCHING: same logic and frame as the ROM, but uopt allocates $s1 (name, -1, &D_8007A558) where the ROM keeps name/nblk in memory and uses only $s0 (364 vs 339 instructions) */
+/* copy a file between the cards: name != NULL opens source and creates the destination and reads the first
+   0x80-byte header; later calls (name == NULL) copy one 0x80-byte sector per call, alternating read and write */
 int func_8003BD9C(slot, name, nblk)
     int slot;
     char *name;
@@ -914,7 +915,7 @@ int func_8003BD9C(slot, name, nblk)
 {
     char dst[0x40];
     char tmp[0x40];
-    char path[0x40];
+    char path[8];
     int retry;
     int fd;
 
