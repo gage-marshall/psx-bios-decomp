@@ -1,6 +1,6 @@
 /*
  * WIP: replaces asm/kernel/text_10b30.s (kernel memory; same allocator as the ROM heap).
- * 2/4. kmem_grow is 18 off exactly like the ROM heap grow function (heap_grow).
+ * 4/4 match (alloc_kernel_memory: no local for *kmem_rover, fresh load at each use).
  */
 #include "common.h"
 
@@ -58,11 +58,9 @@ void SysInitMemory(unsigned long *head, unsigned long size)
 
 #define WORDALIGN(n) ((n)++, (n)++, (n)++, (n) &= ~3)   /* see the ROM heap */
 
-/* NON_MATCHING: register numbering only (same source as the ROM heap's malloc) */
 void *alloc_kernel_memory(unsigned long size)
 {
     int tries = 2;
-    unsigned long h, next;
     unsigned long *p;
 
     WORDALIGN(size);
@@ -78,33 +76,31 @@ void *alloc_kernel_memory(unsigned long size)
         D_00006D30 = 1;
     }
     for (;;) {
-        h = *kmem_rover;
-        if (h & 1) {                    /* free block */
-            if ((size | 1) == h) {
-                *kmem_rover = h & ~1;
+        if (*kmem_rover & 1) {                    /* free block */
+            if (*kmem_rover == (size | 1)) {
+                *kmem_rover = *kmem_rover & ~1;
                 break;
             }
-            if ((size | 1) < h) {       /* split */
-                kmem_rover[(int)size / 4 + 1] = h - size - 4;
+            if ((size | 1) < *kmem_rover) {       /* split */
+                kmem_rover[(int)size / 4 + 1] = *kmem_rover - size - 4;
                 *kmem_rover = size;
                 break;
             }
-            if (h < size) {             /* too small: merge with the next block or move on */
-                p = kmem_rover + (h >> 2) + 1;
-                next = *p;
-                if (next == (unsigned long)-2) {
+            if (*kmem_rover < size) {             /* too small: merge with the next block or move on */
+                p = kmem_rover + (*kmem_rover >> 2) + 1;
+                if (*p == (unsigned long)-2) {
                     if (--tries <= 0) {
                         if (kmem_grow(size) != 0)
                             return 0;
                     } else
                         kmem_rover = kmem_first;
-                } else if (next & 1)
-                    *kmem_rover = h + (next & ~1) + 4;
+                } else if (*p & 1)
+                    *kmem_rover = *kmem_rover + (*p & ~1) + 4;
                 else
                     kmem_rover = p;
             }
-        } else if (h != (unsigned long)-2)
-            kmem_rover += (h >> 2) + 1;
+        } else if (*kmem_rover != (unsigned long)-2)
+            kmem_rover += (*kmem_rover >> 2) + 1;
         else {                          /* end of the arena */
             if (--tries <= 0) {
                 if ((p = (unsigned long *)kmem_grow(size)) != 0)

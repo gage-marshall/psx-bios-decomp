@@ -1,6 +1,6 @@
 /*
  * WIP: replaces asm/rom/text_1b80.s (heap: InitHeap/malloc/free/realloc/calloc).
- * 4/7 match (InitHeap, free, realloc, calloc). Heap globals at 0xA0009000-0xA000900C are
+ * 6/7 match (all but heap_resize); malloc has no local for *D_A000B064 (fresh load at each use, constant-first compare). Heap globals at 0xA0009000-0xA000900C are
  * file-statics (uopt keeps them in registers); 0xA000B060/64 are separate globals.
  * heap_grow (grow): 18 instructions off, tail scheduling. 01C8C: size now matches (61/102 off, register numbering + -4 constant hoisting; the three exits each reload *hdr, hence the gotos). 01E5C: rough draft. Both round sizes with WORDALIGN (three increments).
  */
@@ -114,11 +114,9 @@ void InitHeap(unsigned long *head, unsigned long size)
     heap_initialized = 0;
 }
 
-/* NON_MATCHING: register numbering only (h&1 / size|1 temps in $2/$3 in the ROM) */
 void *malloc(unsigned long size)
 {
     int tries = 2;
-    unsigned long h, next;
     unsigned long *p;
 
     WORDALIGN(size);
@@ -134,33 +132,31 @@ void *malloc(unsigned long size)
         heap_initialized = 1;
     }
     for (;;) {
-        h = *D_A000B064;
-        if (h & 1) {                    /* free block */
-            if ((size | 1) == h) {
-                *D_A000B064 = h & ~1;
+        if (*D_A000B064 & 1) {                    /* free block */
+            if (*D_A000B064 == (size | 1)) {
+                *D_A000B064 = *D_A000B064 & ~1;
                 break;
             }
-            if ((size | 1) < h) {       /* split */
-                D_A000B064[(int)size / 4 + 1] = h - size - 4;
+            if ((size | 1) < *D_A000B064) {       /* split */
+                D_A000B064[(int)size / 4 + 1] = *D_A000B064 - size - 4;
                 *D_A000B064 = size;
                 break;
             }
-            if (h < size) {             /* too small: merge with the next block or move on */
-                p = D_A000B064 + (h >> 2) + 1;
-                next = *p;
-                if (next == (unsigned long)-2) {
+            if (*D_A000B064 < size) {             /* too small: merge with the next block or move on */
+                p = D_A000B064 + (*D_A000B064 >> 2) + 1;
+                if (*p == (unsigned long)-2) {
                     if (--tries <= 0) {
                         if (heap_grow(size) != 0)
                             return 0;
                     } else
                         D_A000B064 = D_A000B060;
-                } else if (next & 1)
-                    *D_A000B064 = h + (next & ~1) + 4;
+                } else if (*p & 1)
+                    *D_A000B064 = *D_A000B064 + (*p & ~1) + 4;
                 else
                     D_A000B064 = p;
             }
-        } else if (h != (unsigned long)-2)
-            D_A000B064 += (h >> 2) + 1;
+        } else if (*D_A000B064 != (unsigned long)-2)
+            D_A000B064 += (*D_A000B064 >> 2) + 1;
         else {                          /* end of the arena */
             if (--tries <= 0) {
                 if ((p = (unsigned long *)heap_grow(size)) != 0)

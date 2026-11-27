@@ -10,7 +10,6 @@
 # Each residual function is marked in its source with a NON_MATCHING comment saying why.
 
 files:
-  kernel/kmem:  {asm: kernel/text_10b30, dropin: true}
   rom/heap:     {asm: rom/text_1b80, dropin: true}
   rom/qsort:    {asm: rom/text_2f20, dropin: true}
   rom/cdfs:     {asm: rom/text_71a0, dropin: false}       # .data strings in a different order
@@ -26,4 +25,3 @@ bss:
     - [0xA0009150, 0xa0, rom/cdrom]     # CD-ROM driver state
     - [0xA0009F20, 0x8, rom/card]       # async operation state per port
   kernel:
-    - [0x00007460, 0xc, kernel/kmem]    # arena top/size/end
