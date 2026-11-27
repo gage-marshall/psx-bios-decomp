@@ -153,12 +153,14 @@ it to a fresh agent with minimal context; record what it finds here.
   static struct IntrRegs *regs;
   regs->mask = regs->mask & ~4; regs->stat = -5;   /* one pointer register */
   ```
-- **Found:** shell libcd register pointers and state (20 -> 28 functions), intr, SIO (pass 2).
+- **Found:** shell libcd register pointers and state (20 -> 28 functions), intr, SIO, libgpu's
+  `static volatile unsigned long *` GP0/DMA pointers, text_31800's `static RECT`s (pass 2).
 
 ### Negative constant multiplier
 - **Symptom:** `negu` in place on a product (`negu $t6,$t6`) where ours negates into a new temp.
 - **Cause:** the source multiplies by a negative constant (`-320 * a / b`); `-(a * 320) / b`
-  gives the fresh temp. Found: libgte-area matrix helpers (text_33ea0).
+  gives the fresh temp. Table reads likewise: `*(short *)((char *)T + -2 * a)` (ugly but
+  followable; kept by decision). Found: libgte-area matrix helpers (text_33ea0).
 
 ### Parameter advanced or reused directly
 - **Cause:** the original advances or reuses the parameter itself (`ot = nextprim(ot)`,
@@ -180,13 +182,30 @@ it to a fresh agent with minimal context; record what it finds here.
 ### Function matches alone but not in its file: position-dependent CSE
 - **Symptom:** a function matches when compiled alone or after only some of its neighbours.
 - **Cause:** uopt's reload-vs-CSE choice depends on what was compiled before it in the unit,
-  so the original file boundary is elsewhere. Bisect the preceding functions: the first prefix
-  that still matches marks a candidate boundary. Found: func_80035C04 matches only when the
-  unit starts at func_80034DE8 or later, so 0x34DE8 likely starts an original file.
+  so either the original file boundary is elsewhere or an earlier function's source differs
+  from the original. Bisect the preceding functions, then check the candidate boundary is
+  16-byte aligned: the linker pads each object's .text to 16, so every real boundary is.
+- **Found:** func_80035C04 matches only when its unit starts at func_80034DE8. That address is
+  not 16-aligned (the only such boundary in the ROM), and every aligned start before it
+  (func_80034DA0, ...D90, ...D80, ...D50, ...B00) breaks the match: so it is NOT a file
+  boundary. Suspect our func_80034DA0 (D_80079FF0 index, /10 and %10) differs from the
+  original in a way that changes uopt's treatment of a later function. Unresolved.
 
 ### Dead locals: position among the live ones
 - A dead local's place in the declaration list moves both the locals and a lazily saved
   register's slot; brute-force permutations with 1-3 dead ints (cheap, worked twice: text_19640).
+
+### Braced vs unbraced loop body
+- `while (n--) *GP0 = *p++;` unbraced puts the `n` decrement before the pointer increment, as
+  in the ROM; braces add a line boundary. Varies by function: try both. Found: libgpu func_80050B20.
+
+### Clamp as nested ternary
+- `x = x < 0 ? 0 : (x > 0x3FF ? 0x3FF : x);` gives one result temp and one store; if/else
+  stores in each branch. Found: libgpu.
+
+### Statement order feeds as1's load hoisting
+- Storing x, y, w, h in that order let as1 hoist an `lh` into a load delay slot; x, w, y, h
+  left a `nop`. Found: text_31800 func_80049A1C.
 
 ### Other levers that matter
 - Dead locals (`int unused[2]`) for frame gaps; declaration order for some slot layouts.
@@ -201,6 +220,9 @@ declaration order (it moves stack slots), compound vs expanded assignment (`x -=
 differently from `x = x - e` in func_80034BBC).
 
 ## Unsolved
+- **CSE'd value allocated to `$v0`/an argument register where ours picks a `$t`:** function-
+  table pointer D_8007928C (libgpu func_8004F0D0 family), GP0/count registers, colour pointers.
+  Instruction order, frame and branches otherwise identical. Candidate for a pattern card.
 - **Run-time divide of constants** (`li $v1,1; li $t7,0x122; div`): NotPS screen, same code in
   SCPH-5501 and SCPH-9001. ~40 forms fold (pattern card 1); closest: dividing through `*p` of a
   local keeps only the first divide.

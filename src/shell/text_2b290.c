@@ -11,6 +11,8 @@ typedef struct {
     short x, y, w, h;
 } RECT;
 
+#define setRECT(r, _x, _y, _w, _h) ((r)->x = (_x), (r)->y = (_y), (r)->w = (_w), (r)->h = (_h))
+
 typedef struct {            /* parsed TIM, like libgpu's TIM_IMAGE with the rects inline */
     unsigned long mode;
     RECT prect;             /* pixel rectangle */
@@ -191,29 +193,23 @@ void func_80043F40(arg0)
     D_80089DAC = arg0;
 }
 
-/* NON_MATCHING: 2 diffs; the three RECT stores b.y/b.w/b.h come out in forward order, the ROM stores them h,w,y (constants loaded y,w,h in both) */
 void func_80043F4C()
 {
     RECT a, b;
 
-    a.x = 0;
-    a.y = 0;
-    b.x = 0;
-    a.w = 0x280;
-    a.h = 0x1E0;
-    b.y = 0x1E0;
-    b.w = 0x280;
-    b.h = 0x20;
+    setRECT(&a, 0, 0, 0x280, 0x1E0);
+    setRECT(&b, 0, 0x1E0, 0x280, 0x20);
     func_80049800(&a, &b);
 }
 
-/* NON_MATCHING: 118 diffs; same calls/stores, ROM evaluates the Rect copies and mode mask in a different order (size 0x25c vs 0x250) */
+/* NON_MATCHING: 49 diffs; layout, locals and branches match; ROM allocates v0/v1 for the globals read after the helper calls where mine picks t5/t6 (register numbering only) */
 int func_80043FA4(tim, info, out)
     unsigned long *tim;
     TIMIMG *info;
     short *out;
 {
-    RECT ra, rb, r;
+    int unused;
+    RECT r, ra, rb;
 
     if (*tim != 0x10) {
         return -1;
@@ -224,16 +220,17 @@ int func_80043FA4(tim, info, out)
         info->crect.h = 0;
     }
     info->mode &= 3;
-    if (func_80049A1C(info->prect.w, info->prect.h, info->crect.w, info->crect.h, &ra, &rb) == 0) {
+    if (func_80049A1C(info->prect.w, info->prect.h, info->crect.w, info->crect.h, &ra, &rb) != 0) {
+        D_80078350 = ra.x;
+        D_80078354 = ra.y;
+        func_80049C94(&ra);
+        if ((unsigned short)info->crect.w != 0 && (unsigned short)info->crect.h != 0) {
+            D_80078358 = rb.x;
+            D_8007835C = rb.y;
+            func_80049D44(&rb);
+        }
+    } else {
         return -1;
-    }
-    D_80078350 = ra.x;
-    D_80078354 = ra.y;
-    func_80049C94(&ra);
-    if ((unsigned short)info->crect.w != 0 && (unsigned short)info->crect.h != 0) {
-        D_80078358 = rb.x;
-        D_8007835C = rb.y;
-        func_80049D44(&rb);
     }
     out[0] = func_80051660(info->mode & 7, 0, D_80078350, D_80078354);
     out[1] = D_80078350 % 64;
@@ -248,16 +245,14 @@ int func_80043FA4(tim, info, out)
     info->prect.y = D_80078354;
     r.x = info->prect.x;
     r.y = info->prect.y;
-    r.w = info->prect.w;
-    r.h = info->prect.h;
+    r.w = (unsigned short)info->prect.w;
+    r.h = (unsigned short)info->prect.h;
     func_8004F124(&r, info->paddr);
     if (info->mode < 2) {
-        info->crect.x = D_80078358;
-        r.x = D_80078358;
-        info->crect.y = D_8007835C;
-        r.y = D_8007835C;
-        r.w = info->crect.w;
-        r.h = info->crect.h;
+        info->crect.x = r.x = D_80078358;
+        info->crect.y = r.y = D_8007835C;
+        r.w = (unsigned short)info->crect.w;
+        r.h = (unsigned short)info->crect.h;
         func_8004F124(&r, info->caddr);
     }
     return 0;

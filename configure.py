@@ -302,7 +302,13 @@ def main():
         w(f"build {ext_s}: externs | {B}/layout.json tools/mkexterns.py ALLSYMS\n  seg = {seg['name']}\n")
         w(f"build {ext_o}: mas {ext_s} | {tool_dep}\n")
         data_vram = vram + ((data_start if data_start is not None else end) - start)
-        entry = open(os.path.join(ROOT, asm_path(subs[0][1], subs[0][2]))).read().split("glabel ")[1].split()[0]
+        # entry: the function at the segment start (named func_<vram> or in symbol_addrs.txt)
+        if subs[0][1] != "c":
+            entry = open(os.path.join(ROOT, asm_path(subs[0][1], subs[0][2]))).read().split("glabel ")[1].split()[0]
+        else:
+            entry = next((l.split("=")[0].strip() for l in open(os.path.join(ROOT, "symbol_addrs.txt"))
+                          if "=" in l and l.split("=")[1].split(";")[0].strip().lower() == f"{vram:#x}"),
+                         f"func_{vram:08X}")
         out, bin_ = f"{B}/{seg['name']}.out", f"{B}/{seg['name']}.bin"
         bssflag = f" -B {bss['vram']:x}" if bss else ""
         w(f"build {out}: mld {' '.join(objs)} {ext_o} | {tool_dep}\n  text = {vram:x}\n  data = {data_vram:x}{bssflag}\n"

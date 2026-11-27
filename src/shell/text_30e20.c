@@ -38,7 +38,7 @@ typedef struct {
     short data[1];
 } TIM;      /* simplified 16-bit image: header + pixels at +0x14 */
 
-/* NON_MATCHING: 137 diffs; ROM keeps the noise-dot count test in s0 (move s0,s5 / bnez s0) with s0 saved in the prologue, mine uses $v0 and spills s0 around the second loop; size 0x3b0 vs 0x3a4 */
+/* NON_MATCHING: 137 diffs; ROM keeps the `n--` test copy in s0, shared with rx (`while ((rx = n--) != 0)` gives 26 diffs but is not natural C); mine uses v0 and spills s0 around the second loop; size 0x3b0 vs 0x3a4 */
 void func_80048E20(tim, w, h, n)
     TIM *tim;
     int w, h;
@@ -234,14 +234,17 @@ void func_800495B0(ring)
     } while (a < 0x1000);
 }
 
-/* NON_MATCHING: 71 diffs; same calls/order and size, but ROM frame is 104 bytes (a 24-byte hole between its locals at sp+0x40 and sp+0x5C..0x64) and its colour pointers live in a1/a2 instead of v0/v1 */
+/* NON_MATCHING: 62 diffs; frame size matches (dead int unused[2]); remaining: ROM keeps the colour pointers in a1/a2 where mine uses v0/v1, a2 spill slot is 4 bytes off */
 void func_80049668(p, ang, cx, cy, rx, ry, ox, oy, c1, c2, step)
     POLY_G3 *p;
     int ang, cx, cy, rx, ry, ox, oy;
     unsigned char *c1, *c2;
     int step;
 {
-    int x1, y1, x2, y2, a2;
+    int x1, y1, x2;
+    int unused[2];
+    int a2;
+    int y2;
 
     func_800519CC(p);
     p->r0 = c2[0];

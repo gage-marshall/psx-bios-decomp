@@ -18,7 +18,7 @@ typedef struct {
 #define PAGES(n) ((n) / 64 + ((n) % 64 != 0 ? 1 : 0))
 
 extern BITMAP D_800DDE30, D_800DDE40;
-extern RECT D_800DDE50, D_800DDE58;
+static RECT D_800DDE50, D_800DDE58;
 extern char D_800CDE30[], D_800D5E30[];
 extern char D_800783C0[], D_800783C4[];
 
@@ -27,7 +27,6 @@ extern int func_8004A480(), func_8004A130();
 extern void func_8005A950();
 extern void func_80049998();
 
-/* NON_MATCHING: 52 diffs; ROM emits one lui for the first RECT's x/y/w stores (nop in the delay slot), mine re-emits it for y */
 void func_80049800(a, b)
     RECT *a, *b;
 {
@@ -54,18 +53,18 @@ void func_80049998()
     func_8004A070(&D_800DDE40);
 }
 
-/* NON_MATCHING: 119 diffs; ROM stores area.x/area.y after the (w % 64) test and has its RECT 8 bytes lower in the frame; calls and logic are the same */
+/* NON_MATCHING: 3 diffs; ROM fills the blez delay slot with li $3,1 (ok2 = 1 hoisted), mine fills it with the epilogue lw $ra */
 int func_80049A1C(w1, h1, w2, h2, r1, r2)
     short w1, h1, w2, h2;
     RECT *r1, *r2;
 {
     short px, py;
-    RECT area;
     int ok1, ok2;
+    RECT area;
 
+    w1 = PAGES(w1);
     area.x = 0;
     area.y = 0;
-    w1 = PAGES(w1);
     area.w = 0x10;
     area.h = 0x100;
     ok1 = func_8004A480(&D_800DDE30, &area, w1, h1, &px, &py, 0);
@@ -77,15 +76,15 @@ int func_80049A1C(w1, h1, w2, h2, r1, r2)
         ok1 = func_8004A480(&D_800DDE30, &area, w1, h1, &px, &py, 0);
     }
     r1->x = px << 6;
-    r1->w = w1 << 6;
     r1->y = py;
+    r1->w = w1 << 6;
     r1->h = h1;
     if (w2 > 0) {
         ok2 = 1;
         if (h2 > 0) {
+            w2 = PAGES(w2);
             area.x = 0;
             area.y = 0;
-            w2 = PAGES(w2);
             area.w = 0x10;
             area.h = 0x100;
             ok2 = func_8004A480(&D_800DDE40, &area, w2, h2, &px, &py, 0);
@@ -97,8 +96,8 @@ int func_80049A1C(w1, h1, w2, h2, r1, r2)
                 ok2 = func_8004A480(&D_800DDE40, &area, w2, h2, &px, &py, 0);
             }
             r2->x = px << 6;
-            r2->w = w2 << 6;
             r2->y = py;
+            r2->w = w2 << 6;
             r2->h = h2;
         }
     } else {

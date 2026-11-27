@@ -8,13 +8,12 @@
 
 extern void func_8004A220();    /* plot pixel (buf, x, y, color) */
 
-/* NON_MATCHING: 45 diffs; body and register choice match, but the ROM frame is 88 bytes (mine 96) and has a trailing nop */
 void func_8004B1D0(buf, x, y, x1, y1, color)
     int buf;
     short x, y, x1, y1;
     int color;
 {
-    int sx, sy, dx, dy, err, i, err2, j;
+    int sx, sy, dx, dy, err, i;
 
     if (x < x1) {
         sx = 1;
@@ -28,20 +27,20 @@ void func_8004B1D0(buf, x, y, x1, y1, color)
     }
     dx = ABS(x1 - x);
     dy = ABS(y1 - y);
-    err = dy >> 1;
     if (dy < dx) {
-        err2 = dx >> 1;
+        err = dx >> 1;
         for (i = 0; i <= dx; i++) {
             func_8004A220(buf, x, y, color);
-            err2 += dy;
-            if (err2 > dx) {
-                err2 -= dx;
+            err += dy;
+            if (err > dx) {
+                err -= dx;
                 y += sy;
             }
             x += sx;
         }
     } else {
-        for (j = 0; j <= dy; j++) {
+        err = dy >> 1;
+        for (i = 0; i <= dy; i++) {
             func_8004A220(buf, x, y, color);
             err += dx;
             if (err > dy) {

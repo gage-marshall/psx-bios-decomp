@@ -45,7 +45,6 @@ extern char D_800EA8A8[], D_800ED0E8[];
 void func_80030264();
 int func_80030694();
 void func_80030798();
-/* NON_MATCHING: 69 diffs; loops/strings/frame match, but the ROM keeps the string pointer in a2 (stored to its stack slot once, reloaded as a2 before each call), mine puts it in a3 and rematerialises the constant for the 2nd call */
 int func_800307A8();
 
 void func_80030000()
@@ -225,7 +224,6 @@ void func_80030798(arg0)
     *(volatile unsigned char *)0x1F802041 = arg0;
 }
 
-/* NON_MATCHING: 69 diffs; loops/strings/frame match, but the ROM keeps the string pointer in a2 (stored to its stack slot once, reloaded as a2 before each call), mine puts it in a3 and rematerialises the constant for the 2nd call */
 int func_800307A8()
 {
     unsigned char *p;
@@ -233,8 +231,8 @@ int func_800307A8()
     int i;
 
     p = (unsigned char *)0xBFC7FF32;
-    func_8004325C(a, 0x40, p);
-    func_8004325C(b, 0x40, p);
+    func_8004325C(a, 0x40);
+    func_8004325C(b, 0x40);
     i = 0;
     for (;;) {
         if (*p == 0) {
@@ -259,7 +257,7 @@ int func_800307A8()
         func_8005A950(D_8005AEF8, a);
         func_8005A950(D_8005AEFC, b);
     }
-    if (a[func_8005A960(a)] == 0x45) {
+    if (a[func_8005A960(a) - 1] == 0x45) {
         return 1;
     }
     return 0;

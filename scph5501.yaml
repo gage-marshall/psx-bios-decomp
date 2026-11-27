@@ -199,7 +199,7 @@ segments:
     vram: 0x80030000
     bss_size: 0
     subsegments:
-      - [0x18000, asm, shell/text_18000]
+      - [0x18000, c, shell/text_18000]
       - [0x18900, asm, shell/text_18900]
       - [0x193D0, c, shell/text_193d0]
       - [0x19640, asm, shell/text_19640]
@@ -222,7 +222,7 @@ segments:
       - [0x31800, asm, shell/text_31800]
       - [0x32040, asm, shell/text_32040]
       - [0x32A20, asm, shell/text_32a20]
-      - [0x331D0, asm, shell/text_331d0]
+      - [0x331D0, c, shell/text_331d0]
       - [0x33430, asm, shell/text_33430]
       - [0x33720, asm, shell/text_33720]
       - [0x33EA0, asm, shell/text_33ea0]

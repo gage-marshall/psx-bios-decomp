@@ -129,7 +129,7 @@ void func_8004F0A0()
     D_8007928C->f15();
 }
 
-/* NON_MATCHING: register choice only: ROM keeps the function-table pointer D_8007928C in v0 and the call target in t9; mine uses t6/t2 (6 diffs) */
+/* NON_MATCHING: register choice only (9 diffs): ROM keeps the function-table pointer D_8007928C in v0 and the call target in t9, mine uses t6/t2; r/g/b as unsigned char parameters reproduce the ROM's entry masking */
 void func_8004F0D0(arg0, r, g, b)
     int arg0;
     unsigned char r, g, b;
@@ -151,7 +151,7 @@ void func_8004F160(arg0, arg1)
     D_8007928C->f2(D_8007928C->f7, arg0, 8, arg1);
 }
 
-/* NON_MATCHING: register choice only: ROM loads the function-table pointer D_8007928C into v0, mine into a temp (21 diffs); ROM builds the packet in a different order */
+/* NON_MATCHING: register choice only (5 diffs): ROM loads the function-table pointer D_8007928C into v0, mine into a temp */
 void func_8004F19C(rect, x, y)
     int *rect;
     int x, y;
@@ -542,7 +542,7 @@ int func_80050234(a, n)
     return n;
 }
 
-/* NON_MATCHING: 128 diffs; packet-building order and hoisting of the register pointers differ (size 0x264 vs 0x244) */
+/* NON_MATCHING: 40 diffs; structure matches (nested-ternary clamps, defined D_800DE9D8 shares one lui); ROM shares the lui only between stores that are adjacent in the instruction stream, h clamp temp uses v1 vs v0 */
 int func_80050310(rect, rgb)
     RECT *rect;
     int rgb;
@@ -579,7 +579,7 @@ int func_80050310(rect, rgb)
     return 0;
 }
 
-/* NON_MATCHING: 208 diffs; ROM keeps the data pointer and the 0x04000000 constant in s1/s0 across the loops, mine spills (size 0x340 vs 0x2b0) */
+/* NON_MATCHING: 54 diffs; register numbering only (ROM: GP0 pointer a1, count a2, n a0; mine a0/a1/v1) and one saved register fewer (size 0x2ac vs 0x2b0) */
 int func_80050554(rect, p)
     RECT *rect;
     unsigned long *p;
@@ -630,7 +630,7 @@ int func_80050554(rect, p)
     return 0;
 }
 
-/* NON_MATCHING: 182 diffs; same as func_80050554 (size 0x340 vs 0x2a8) */
+/* NON_MATCHING: 72 diffs; same register-numbering residue as func_80050554 (size 0x2a4 vs 0x2a8) */
 int func_80050804(rect, p)
     RECT *rect;
     unsigned long *p;
@@ -693,14 +693,12 @@ unsigned long func_80050B04(i)
     return D_800DEA18[i] | (i << 24);
 }
 
-/* NON_MATCHING: 10 diffs; ROM hoists the GP0 pointer load and has a second epilogue (size 0x34 vs 0x38) */
 int func_80050B20(p, n)
     unsigned long *p;
     int n;
 {
-    while (n-- != 0) {
+    while (n--)
         *D_800792E0 = *p++;
-    }
     return 0;
 }
 
@@ -904,9 +902,7 @@ void func_800513FC(dst, src, n)
     unsigned char *dst, *src;
     int n;
 {
-    while (n-- != 0) {
-        *dst = *src;
-        dst++;
-        src++;
-    }
+    while (n-- != 0)
+        *dst++ = *src++;
+    return;
 }
