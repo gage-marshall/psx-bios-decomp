@@ -519,6 +519,14 @@ it to a fresh agent with minimal context; record what it finds here.
 - `static` on a global lets uopt hoist it out of a loop of narrow stores (D_800DEAA0); the same
   on a global the ROM reloads around calls (D_800DEE18) is wrong: check each against the ROM.
 
+### A "local copy of a global" that costs temps: update the global directly
+- When ours spends an extra register/moves or a frame slot on a local copy, the original
+  updated the global in place (`G += x; if (G >= 60) { G -= 60; H += 1; }`, `if (G == 0) G = K;
+  ... T[G]`); uopt promotes it to a register over a call-free region and stores it back at the
+  exits. Found: CD player func_80034BBC, func_800379E0, func_80038008 (all matched).
+- Loop exits: `if (i >= N) break;` (not a guarded body) when the ROM's test jumps out of the
+  loop; `i < G + 1` vs `i <= G` changes register use (func_800337F0).
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list

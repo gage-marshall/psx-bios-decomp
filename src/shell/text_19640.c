@@ -140,7 +140,7 @@ extern int D_80079EE8;
 extern int D_80079EEC;
 extern int D_80079EF0;
 extern unsigned char D_80079EF4;
-extern unsigned int D_80079EF8;
+extern int D_80079EF8;
 extern int D_80079EFC;
 extern int D_80079F00;
 extern Hook *D_80079F04;
@@ -341,7 +341,8 @@ void func_800316D8(arg0)
     D_80079E6C = arg0;
 }
 
-/* NON_MATCHING: spr param kept in a1/home slot in ROM; here it is copied to a temp (frame 0x40 vs 0x48) */
+/* NON_MATCHING: spr stays in a1 until the first call and lives in its home slot (0x4C) afterwards in the ROM, with only src/n/out in
+ * registers and hdr in memory; ours register-allocates spr (move t4,a1; frame 0x40 vs 0x48). 5040 declaration permutations: no change. */
 int func_800316E4(dst, spr, mode)
     char *dst;
     char *spr;
@@ -408,7 +409,9 @@ int func_800316E4(dst, spr, mode)
     return 0;
 }
 
-/* NON_MATCHING: stack layout (locals at 0x48/0x68 here vs 0x40/0x64 in ROM), 150 insns differ by offsets */
+/* NON_MATCHING: stack layout (t/spr at 0x48/0x68 here vs 0x40/0x64 in ROM: the ROM has 4 free bytes above spr and 4 between spr and t,
+ * frame 216 either way; adding dead ints grows the frame instead). Ignoring offsets only 17 insns differ: the ROM stores
+ * t.i..t.l/t.a after t.g, ours hoists them above the t.g computation (joining statements on one line did not change it). */
 void func_80031A68(n)
     int n;
 {
@@ -684,11 +687,14 @@ int func_80032430()
     return D_80079FA4;
 }
 
-/* NON_MATCHING: ROM keeps `i < 0xD0` as slti (no bne/hoisted limit) and CSEs arg0 + 0x64 across the two copies */
+/* NON_MATCHING: ROM keeps `i < 0xD0` as slti in both loops (saves only s0/s1); here uopt hoists 0xD0 into s2 and tests with bne.
+ * Tried: for/while/do forms, <=, !=, ++i, continue, int/char/short/unsigned i, register i, a separate counter per loop,
+ * an outer 2-iteration loop; the dead `unused[2]` is needed for the frame (0x40). */
 void func_80032440(arg0)
     int arg0;
 {
     int i;
+    int unused[2];
 
     if (arg0 != D_80079FC0 || arg0 == 0xCC) {
         i = 0xC9;
@@ -1103,11 +1109,9 @@ void func_80033794(arg0)
     D_80079E88 = 0;
 }
 
-/* NON_MATCHING: ~50/339 insns; the dead local fixes the frame (0x38) and the s1 slot; what is left is temp-register choice (ROM keeps D_80079E9C in v1 where here it is v0, and loads the FBC loop limit into v0/a-regs in the last two loops) */
 void func_800337F0()
 {
     int i;
-    int unused;
 
     if (D_80079E6C == 3) {
         if (D_80079FB0 != 0) {
@@ -1176,10 +1180,11 @@ void func_800337F0()
                 func_80044A80(func_8004668C(i), 0x3FE);
             }
             for (i = D_80079EB0; i <= D_80079EB1; i++) {
-                if (i < 0x15) {
-                    func_800336FC(i, 0x28);
-                    func_80044A80(func_8004668C(i), 3);
+                if (i >= 0x15) {
+                    break;
                 }
+                func_800336FC(i, 0x28);
+                func_80044A80(func_8004668C(i), 3);
             }
             for (i = 1; i < D_80079E9C; i++) {
                 func_800336FC(D_800ED130[i], 8);
@@ -1195,7 +1200,7 @@ void func_800337F0()
                 for (i = 1; i < D_80079FBC + 1; i++) {
                     func_800336FC(D_800ED130[i], 8);
                 }
-                for (i = D_80079E9C; i <= D_80079FBC; i++) {
+                for (i = D_80079E9C; i < D_80079FBC + 1; i++) {
                     func_800336FC(D_800ED130[i], 0x28);
                 }
             }
@@ -1329,7 +1334,8 @@ void func_80034140()
     func_800341B4(0);
 }
 
-/* NON_MATCHING: 183/199 insns, register allocation of the loop pointers and callee-saved slots differ (size 0x314 vs 0x31c) */
+/* NON_MATCHING: 183/199 insns; the ROM gives i to s0 and the strength-reduced D_800ED130 walker to s1 (ours the reverse) and
+ * saves s1 lazily; declaration order of the scalars makes no difference (500 random permutations). size 0x314 vs 0x31c */
 /* shuffle the program list between the first and last track: random keys, then selection */
 void func_800341B4(arg0)
     int arg0;
@@ -1583,7 +1589,8 @@ void func_80034B00()
     }
 }
 
-/* NON_MATCHING: ~25/101 insns; second BCD conversion schedules 3 insns differently and the ROM puts the `FE4 + secs` / `FE0 + mins` sums in fresh registers (a0/a1) where here they reuse secs/mins (tried separate locals) */
+/* Adjusts the time-display offsets D_80079FE0/FE4 by the difference between track arg0 and
+ * its successor; the offsets are updated in place (uopt promotes them to a0/a1). */
 void func_80034BBC(arg0)
     unsigned int arg0;
 {
@@ -1607,27 +1614,21 @@ void func_80034BBC(arg0)
         secs += 0x3C;
         mins -= 1;
     }
-    secs = D_80079FE4 + secs;
-    mins = D_80079FE0 + mins;
-    if (secs >= 0x3C) {
-        secs -= 0x3C;
-        mins += 1;
+    D_80079FE4 += secs;
+    D_80079FE0 += mins;
+    if (D_80079FE4 >= 0x3C) {
+        D_80079FE4 -= 0x3C;
+        D_80079FE0 += 1;
     }
     if (D_80066978 != 0x32) {
-        D_80079FE0 = mins;
-        D_80079FE4 = secs;
         return;
     }
     if (D_80079FB4 == 2) {
-        D_80079FE0 = mins;
-        D_80079FE4 = secs;
         return;
     }
     D_80079E90 = arg0;
-    D_80079EA0 = mins;
-    D_80079EA4 = secs;
-    D_80079FE4 = secs;
-    D_80079FE0 = mins;
+    D_80079EA0 = D_80079FE0;
+    D_80079EA4 = D_80079FE4;
     func_80032AA0();
 }
 
@@ -2152,26 +2153,23 @@ void func_80036200(arg0)
  * CD-ROM / event poller, run once per frame: handles the five libcd events (command complete,
  * data ready, end of track, error, ...), updates the position and track state, pops the
  * command queue D_8007A120 and refreshes the display.
- * NON_MATCHING: 3 real differences left, 16/1219 words. (1) Frame layout: size is right (0x78) but
- * st/fl/found sit 0x20 higher (0x68/0x64/0x74 vs ROM 0x48/0x44/0x54): the ROM has 8 words of
- * scalar slots above `found` where we have them below `fl`; unresolved (tried function-scope
- * j/k, dead scalars/arrays before and after, n before found). (2) ROM has `li v0,0x3A` in the
- * delay slot of the func_80034B00() call that ends the `st & 0x10` branch (dead write before the
- * call; `return 0x3A` puts it after the call instead). `a` and `unused[2]` are dead locals that only
- * fixes the frame size; `j` is a separate block-scope variable for each queue loop so it gets a
- * temp register instead of s1; D_8006697C/D_80066974 are static (promoted in the tail, loop
- * unrolled with the `<`-test) and D_80066970 is extern (re-read after every store).
+ * NON_MATCHING: 5/1219 words. The frame now matches (st/fl are declared in the `func_8005AA40(D_80079ECC)`
+ * block, which puts them below the function-scope slots as in the ROM). What is left: the ROM has
+ * `li v0,0x3A` in the delay slot of the func_80034B00() call that ends the `st & 0x10` branch (a
+ * dead write before the call; `return 0x3A` with an int return type puts it after the call, in the
+ * delay slot of the branch to the epilogue, and a dead `a = 0x3A` is removed by uopt). `a`, `save`
+ * and `unused[2]` are dead/spill locals that only fix the frame; `j` is a separate block-scope
+ * variable for each queue loop so it gets a temp register instead of s1; D_8006697C/D_80066974 are
+ * static (promoted in the tail, loop unrolled with the `<`-test) and D_80066970 is extern.
  */
 void func_80036400()
 {
     int found;
     int unused[2];
-    unsigned char st;
-    unsigned char fl;
-    int i;
-    int n;
     int a;
     int save;
+    int i;
+    int n;
 
     if (func_8005AA40(D_80079EC0) == 1) {
         D_80066980 = 0;
@@ -2420,6 +2418,9 @@ void func_80036400()
         D_8006698C = 1;
     }
     if (func_8005AA40(D_80079ECC) == 1) {
+        unsigned char st;
+        unsigned char fl;
+
         func_800571CC(&st, &fl);
         D_80079EF0 = 1;
         if (st & 0x10) {
@@ -2613,11 +2614,8 @@ int func_800377D8()
     return 1;
 }
 
-/* NON_MATCHING: 58/210 insns; register allocation (the ROM keeps D_80079E9C / the track index in v0) */
 void func_800379E0()
 {
-    unsigned char v;
-
     if (D_80066978 == 0x33) {
         D_80079E8C = 0x34;
         D_80066974 = 0xA;
@@ -2630,14 +2628,13 @@ void func_800379E0()
             }
             if (D_80079E9C == 0) {
                 if (func_80034998() != 0) {
-                    v = 1;
+                    D_80079E9C = 1;
                 } else if (func_80034988() != 0) {
-                    v = D_80079EB0;
+                    D_80079E9C = D_80079EB0;
                 } else {
-                    v = D_80079EB0;
+                    D_80079E9C = D_80079EB0;
                 }
-                D_80079E90 = D_800ED130[v];
-                D_80079E9C = v;
+                D_80079E90 = D_800ED130[D_80079E9C];
                 func_80032424(0);
                 func_8003770C(1);
             }
@@ -2669,14 +2666,13 @@ void func_800379E0()
         } else {
             if (D_80079E9C == 0) {
                 if (func_80034998() != 0) {
-                    v = 1;
+                    D_80079E9C = 1;
                 } else if (func_80034988() != 0) {
-                    v = D_80079EB0;
+                    D_80079E9C = D_80079EB0;
                 } else {
-                    v = D_80079EB0;
+                    D_80079E9C = D_80079EB0;
                 }
-                D_80079E90 = D_800ED130[v];
-                D_80079E9C = v;
+                D_80079E90 = D_800ED130[D_80079E9C];
                 func_80032424(0);
             }
             func_8003770C(1);
@@ -2752,7 +2748,6 @@ void func_80037D28()
     D_80066974 = 0xB;
 }
 
-/* NON_MATCHING: 153/228 insns; register allocation (ROM hoists 0x34 into s0 and the ED130 base into a5) */
 void func_80038008(arg0)
     unsigned int arg0;
 {
@@ -2783,22 +2778,18 @@ void func_80038008(arg0)
             }
         } else if (func_80034988() != 0) {
             if (D_80066978 == 0x32 || D_80066978 == 0xB) {
-                v = D_80079E9C;
-                if (v == 0) {
-                    v = D_80079EB0;
+                if (D_80079E9C == 0) {
+                    D_80079E9C = D_80079EB0;
                 }
-                D_80079EF8 = D_800ED130[v];
-                D_80079E9C = v;
+                D_80079EF8 = D_800ED130[D_80079E9C];
             } else if (D_80066978 == 0x34 && D_80079E80 != 0) {
                 D_80079EF8 = D_800ED130[D_80079E9C];
             }
         } else if (D_80066978 == 0x32 || D_80066978 == 0xB) {
-            v = D_80079E9C;
-            if (v == 0) {
-                v = D_80079EB0;
+            if (D_80079E9C == 0) {
+                D_80079E9C = D_80079EB0;
             }
-            D_80079EF8 = D_800ED130[v];
-            D_80079E9C = v;
+            D_80079EF8 = D_800ED130[D_80079E9C];
             if (func_80033D68() == 0) {
                 for (i = D_80079EB0; i < D_80079E9C; i++) {
                     func_800336FC(i, 8);
