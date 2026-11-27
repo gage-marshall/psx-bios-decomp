@@ -243,7 +243,7 @@ extern int func_80058290();
 extern int func_8005830C();
 extern int func_800583F4();
 extern int func_80058434();
-extern int func_80059CB0();
+extern int VSync();
 extern int func_8005A930();
 extern int func_8005A950();
 extern char *func_8005A970();
@@ -3215,7 +3215,7 @@ int func_8003945C(want, limit)
     D_80079EF0 = 0;
     for (i = 0; i < limit; i++) {
         func_80036400();
-        func_80059CB0(0);
+        VSync(0);
         if (D_80066970 == want || D_80079EF0 != 0) {
             break;
         }

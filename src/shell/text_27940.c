@@ -39,7 +39,7 @@ extern void func_80054020();
 extern void func_80054090();
 extern void func_80054458();
 extern void func_80054740();
-extern void func_80059CB0();
+extern void VSync();
 extern void func_8003FEE4();
 extern void func_80040094();
 
@@ -79,7 +79,7 @@ int func_8003FA5C(void)
 
 void func_8003FB54(void)
 {
-    func_80059CB0(0);
+    VSync(0);
     func_80052D98(0, D_80079F22, 3, 0x3E, 0, 0x40);
     func_80052D98(0, D_80079F22, 3, 0x40, 0, 0x40);
     func_80052D98(0, D_80079F22, 1, 0x1D, 0, 0x40);

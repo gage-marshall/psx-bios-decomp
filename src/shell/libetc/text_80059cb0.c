@@ -7,7 +7,7 @@
 extern void func_8005A950();         /* printf */
 extern volatile int D_80079DDC;      /* VSync counter, incremented by the vblank interrupt */
 
-void func_80059DD4();
+void v_wait();
 
 /* this file's .data (ROM 0x61C90) */
 static char rcsid[] = "vsync.c,v 1.1 1995/02/15 04:57:50 shima Exp";
@@ -18,7 +18,7 @@ static int D_80079CC8 = 0;           /* frame count at the last call */
 static char D_80079CCC[] = "VSync: timeout (%d:%d)\n";
 
 /* VSync(mode): <0 = frame count, 1 = hblank count since last call, else wait n frames */
-int func_80059CB0(mode)
+int VSync(mode)
     int mode;
 {
     int stat;
@@ -32,9 +32,9 @@ int func_80059CB0(mode)
     if (mode == 1) {
         return hblank;
     }
-    func_80059DD4(D_80079CC8 + mode - 1, D_80079CBC, hblank);
+    v_wait(D_80079CC8 + mode - 1, D_80079CBC, hblank);
     stat = *D_80079CBC;
-    func_80059DD4(D_80079DDC + 1, D_80079CBC, hblank);
+    v_wait(D_80079DDC + 1, D_80079CBC, hblank);
     if ((stat & 0x80000) && !((stat ^ *D_80079CBC) & 0x80000000)) {
         do {
         } while (!((stat ^ *D_80079CBC) & 0x80000000));
@@ -45,7 +45,7 @@ int func_80059CB0(mode)
 }
 
 /* wait until the frame counter reaches `target` ("VSync: timeout") */
-void func_80059DD4(target)
+void v_wait(target)
     int target;
 {
     volatile int timeout;

@@ -247,7 +247,7 @@ it to a fresh agent with minimal context; record what it finds here.
   ours loads it later, after other loads.
 - **Cause:** the global is `volatile` (an interrupt-mask word changed from interrupt context);
   the scheduler keeps volatile loads in source order. Found: libetc func_8005A190 (card nm-5a190);
-  libcd func_80059CB0 (the VSync counter D_80079DDC: a plain load was hoisted above a volatile
+  libcd VSync (the VSync counter D_80079DDC: a plain load was hoisted above a volatile
   one, which changed the delay-slot filler; card nm-59cb0).
 
 ### Entry masks before a parameter copy: `unsigned short` K&R parameters

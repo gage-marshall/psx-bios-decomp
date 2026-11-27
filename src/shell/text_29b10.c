@@ -68,7 +68,7 @@ extern void func_8004F364(), func_8004F410(), func_8004F464(), func_8004F51C();
 extern void func_8005157C();    /* SetDefDrawEnv */
 extern void func_8005161C();    /* SetDefDispEnv */
 extern void func_80051834();    /* AddPrim-like */
-extern void func_80059CB0();
+extern void VSync();
 extern int func_80042018();
 extern void func_8004234C();
 extern BUF *D_8005AE5C;
@@ -132,7 +132,7 @@ void func_80041B10(flag)
         func_8004F364(D_8005AE5C->ot, 0x400);
         func_80051834(&D_8005AE5C->ot[0x3FF], &D_8005AE5C->bg);
         func_8004F0A0(0);
-        func_80059CB0(0);
+        VSync(0);
         if (D_800780C0 >= 0x3C) {
             func_8004DB08(D_8013E3C8);
             func_8004DB98(D_8013E3C8);

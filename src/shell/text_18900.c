@@ -35,7 +35,7 @@ extern void func_8005157C();
 extern void func_8005161C();
 extern void func_80051A1C();
 extern void func_80057020();
-extern void func_80059CB0();
+extern void VSync();
 extern void func_8005A06C();
 extern void func_800309A0();
 extern void func_800312F4();
@@ -78,12 +78,12 @@ void func_800309A0()
                         if (D_80079E30 != 0)
                             func_80057020();
                         if (func_800359D4(1) > 0 && D_80079E3C != 0
-                            && (func_80059CB0(0), func_8004ED4C(3), func_80030694(0) > 0)) {
+                            && (VSync(0), func_8004ED4C(3), func_80030694(0) > 0)) {
                             func_8005A06C();
                             D_80079E78 = 1;
                             D_80079E38 = 0;
                             D_80079E34 = 0;
-                            func_80059CB0(0);
+                            VSync(0);
                             func_8004ED4C(3);
                             func_800360E8();
                             func_8003D574();

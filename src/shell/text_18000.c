@@ -17,7 +17,7 @@ typedef struct {
 
 extern void func_8005A900(), func_8005A910(), func_80040420(), func_8004EFC0();
 extern void func_8003FDE0(), func_8003FEB8(), func_8003F940(), func_800404C0();
-extern void func_80059CB0(), func_8004ED4C(), func_80035C04(), func_80035DFC();
+extern void VSync(), func_8004ED4C(), func_80035C04(), func_80035DFC();
 extern int func_80035F74(), func_800359D4();
 extern void func_80057020(), func_8003FB54(), func_800360E8(), func_8003D574();
 extern void func_8003DEBC(), func_80059E60(), func_80059F40(), func_8004B720();
@@ -64,7 +64,7 @@ void func_80030000()
     func_8003F940(D_80079E20);
     func_800404C0(0);
     func_80030798(0);
-    func_80059CB0(0);
+    VSync(0);
     func_8004ED4C(3);
     func_80035C04();
     func_80030798(1);
@@ -211,9 +211,9 @@ int func_80030694(arg0)
     func_80041B10(arg0);
     func_8003F1C0();
     while (func_8003FC0C() == 1) {
-        func_80059CB0(0);
+        VSync(0);
     }
-    func_80059CB0(0);
+    VSync(0);
     func_8004ED4C(3);
     return 1;
 }

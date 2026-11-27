@@ -60,7 +60,7 @@ extern void func_8005157C();
 extern void func_8005161C();
 extern void func_80051834();
 extern void func_80051A1C();
-extern int func_80059CB0();
+extern int VSync();
 extern int func_8005A044();
 extern void func_800308C4();
 
@@ -164,7 +164,7 @@ void func_8004768C()
         D_800783B4--;
     }
     if (D_800783B4 == 0) {
-        func_80059CB0(0);
+        VSync(0);
         func_8004ED4C(3);
     }
 }
@@ -191,7 +191,7 @@ short func_800476D0()
 void func_80047748()
 {
     func_8004F0A0(0);
-    func_80059CB0(0);
+    VSync(0);
     func_8004F464(D_8005AE5C);
     func_8004F51C(D_8005AE5C + 0x5C);
     func_8004F410(D_8005AE5C + 0x106C);
@@ -374,7 +374,7 @@ void func_80047E9C(r, buf)
     rc[1] = r[1];
     rc[2] = r[2];
     rc[3] = 1;
-    if (func_80059CB0(1) != 0) {
+    if (VSync(1) != 0) {
         rc[1]++;
     }
     while (rc[1] < r[1] + r[3]) {

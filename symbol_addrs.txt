@@ -931,3 +931,7 @@ D_8007A8EC = 0x8007A8EC;
 D_8007A8EC = 0x8007A8EC;
 D_8007A8F8 = 0x8007A8F8;
 D_8007A8F8 = 0x8007A8F8;
+
+// ---- shell function names (tools/rename.py) ----
+VSync = 0x80059CB0; // type:func  libetc vsync.c
+v_wait = 0x80059DD4; // type:func  libetc vsync.c: wait for the vblank counter (VSync: timeout)
