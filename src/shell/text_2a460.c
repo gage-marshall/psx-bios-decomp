@@ -60,40 +60,36 @@ int func_80042460(u8 *str)
  * position, c1/c0 the two CLUT colours. With bold set every pixel is ORed with its
  * neighbour. Returns 0, or -1 on an invalid character.
  */
-/* NON_MATCHING: ~497/468 instructions differ; uopt hoists the ROM font constants and spills n (frame is 0x18 bytes larger) */
+/* NON_MATCHING: 497/468 instructions; frame size now matches (0x120B8). Our loop 2 bit-extraction temps spill into the s-registers, so uopt hoists 5 loop-1 constants (ROM: 3) and spills n, out, blk, bold */
 int func_80042510(str, out, x, y, cx, cy, c1, c0, bold)
     u8 *str;
-    u8 *out;
+    u32 *out;
     int x, y, cx, cy, c1, c0, bold;
 {
     u16 raw[0x1000];
     u16 buf[0x8000];
-    u32 *hdr;
     u8 *rom;
     u8 *dst;
     int n, j, blk, row, col, idx;
     int nblk, words, size;
-    int i, k, a;
     u16 code;
     u16 v;
-    u8 c;
 
     n = 0;
     j = 0;
     func_8004325C(raw, 0x2000);
     func_8004325C(buf, 0x10000);
-    c = *str;
-    if (c != 0) {
+    if (*str != 0) {
         do {
-            if (c == '\n') {
+            if (*str == '\n') {
                 n = (n / 16) * 16 + 16;
                 str++;
             } else {
-                if (c >= 0x81 && c < 0x99) {
-                    code = (c << 8) | str[1];
+                if (*str >= 0x81 && *str < 0x99) {
+                    code = (*str << 8) | str[1];
                     str += 2;
                 } else {
-                    code = func_800430D8(c);
+                    code = func_800430D8(*str);
                     if (code == 0)
                         return -1;
                     str++;
@@ -111,8 +107,7 @@ int func_80042510(str, out, x, y, cx, cy, c1, c0, bold)
                 func_8004322C(rom + func_80042D00(code) * 0x1E, dst, 0x1E);
                 n++;
             }
-            c = *str;
-        } while (c != 0 && n < 0x100);
+        } while (*str != 0 && n < 0x100);
     }
 
     blk = 0;
@@ -141,41 +136,40 @@ int func_80042510(str, out, x, y, cx, cy, c1, c0, bold)
         }
     } while (idx - 1 < n && (blk += 16) < 0x100);
 
-    i = n - 1;
+    row = n - 1;
     if (n < 16) {
         words = n << 5;
-        nblk = i / 16;
+        nblk = row / 16;
         size = words * 4;
     } else {
-        nblk = i / 16;
+        nblk = row / 16;
         words = nblk * 0x200 + 0x200;
         size = words * 4;
     }
     func_8004325C(out, size + 0x40);
-    hdr = (u32 *)out;
-    hdr[1] = 8;
-    hdr[0] = 0x10;
-    hdr[2] = 0x2C;
-    hdr[3] = (cy << 16) | cx;
-    hdr[4] = 0x10010;
-    hdr[5] = (c1 << 16) | c0;
-    hdr[0xD] = size + 0xC;
-    hdr[0xE] = (y << 16) | x;
-    hdr[0xF] = (((nblk * 16) + 0x10) << 16) | (n < 0x11 ? (i % 16) * 4 + 4 : 0x40);
+    out[1] = 8;
+    out[0] = 0x10;
+    out[2] = 0x2C;
+    out[3] = (cy << 16) | cx;
+    out[4] = 0x10010;
+    out[5] = (c1 << 16) | c0;
+    out[0xD] = size + 0xC;
+    out[0xE] = (y << 16) | x;
+    out[0xF] = (((nblk * 16) + 0x10) << 16) | (n < 0x11 ? (row % 16) * 4 + 4 : 0x40);
     if (n < 16) {
-        k = 0;
-        a = 0;
-        for (i = 0; i < words; i++) {
-            if (k % 64 >= n * 4) {
-                a++;
-                k = a << 6;
+        col = 0;
+        idx = 0;
+        for (row = 0; row < words; row++) {
+            if (col % 64 >= n * 4) {
+                idx++;
+                col = idx << 6;
             }
-            hdr[0x10 + i] = buf[k] | (buf[k + 1] << 16);
-            k += 2;
+            out[0x10 + row] = buf[col] | (buf[col + 1] << 16);
+            col += 2;
         }
     } else {
-        for (i = 0; i < words * 2; i += 2)
-            hdr[0x10 + i / 2] = buf[i] | (buf[i + 1] << 16);
+        for (row = 0; row < words * 2; row += 2)
+            out[0x10 + row / 2] = buf[row] | (buf[row + 1] << 16);
     }
     return 0;
 }
