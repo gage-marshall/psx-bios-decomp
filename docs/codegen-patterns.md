@@ -276,6 +276,13 @@ it to a fresh agent with minimal context; record what it finds here.
 - A function that seems to have an extra unreachable return is followed by an empty stub:
   declare it in symbol_addrs.txt. Found: func_8003DC7C, func_8005142C.
 
+### Global used directly as the loop bound, no local copy
+- **Symptom:** a register copy of a just-stored value is emitted after a store's `lui` in our
+  build, before it in the ROM.
+- **Cause:** the original stores the clamped count straight into the global and loops on the
+  global (`D = m >= 0x18 ? 0x18 : m; for (i = 0; i < D; i++)`); uopt reuses the stored
+  register. A local `nv` stored to the global was ours. Found: libgpu func_800522F0 (nm-522f0).
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list

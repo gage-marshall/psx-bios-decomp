@@ -189,14 +189,12 @@ extern unsigned short func_80052A1C();
 extern unsigned short func_80053994();
 extern void func_80053190();
 
-/* NON_MATCHING: 1 instruction order: the ROM emits `move $7,$3` (nv copy) before the lui of D_800DEAA0's store, we emit lui first; tried nv types, ternary, chained assignment, store/loop-init order */
 void func_800522F0(n)
     char n;
 {
     unsigned short i;
     VOICE *v;
     CHAN *c;
-    char nv;
     unsigned short m;
 
     func_800560F0(0);
@@ -211,11 +209,10 @@ void func_800522F0(n)
     } while (i == 0);
     m = n;
     if (m >= 0x18)
-        nv = 0x18;
+        D_800DEAA0 = 0x18;
     else
-        nv = m;
-    D_800DEAA0 = nv;
-    for (i = 0; i < nv; i++) {
+        D_800DEAA0 = m;
+    for (i = 0; i < D_800DEAA0; i++) {
         v = &D_800DEAA8[i];
         v->age = 0x18;
         v->f00 = 0xFF;
