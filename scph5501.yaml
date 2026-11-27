@@ -60,7 +60,7 @@ segments:
       - [0x42A0, asm, rom/text_42a0]
       # Function-pointer table copied to RAM 0x200 by the routine at 0xBFC042D0.
       - {start: 0x4300, type: data, name: rom/functable, linker_section_order: .text}
-      - [0x4610, asm, rom/text_4610]
+      - [0x4610, c, rom/cdrom]
       - [0x6680, c, rom/main]
       - [0x71A0, asm, rom/text_71a0]
       - [0x86E0, c, rom/text_86e0]
@@ -125,7 +125,7 @@ segments:
       - [0xDC50, asm, rom/text_dc50]
       # .rdata of each object, in link order (MIPS 2.10 puts doubles and switch tables here)
       - [0xDC60, .rodata, rom/stdlib]
-      - [0xDC70, rodata, rom/text_4610]
+      - [0xDC70, .rodata, rom/cdrom]
       - [0xDC90, .rodata, rom/card]
       - [0xDCB0, rodata, rom/text_c890]
       # .data of each object, in link order (string literals and initialised data)
@@ -135,7 +135,7 @@ segments:
       - [0xDE40, .data, rom/vsync]
       - [0xDE50, .data, rom/loader]
       - [0xDE90, .data, rom/gpu]
-      - [0xDF20, data, rom/text_4610]
+      - [0xDF20, .data, rom/cdrom]
       - [0xDFB0, .data, rom/main]
       - [0xE2E0, data, rom/text_71a0]
       - [0xE3B0, .data, rom/text_86e0]

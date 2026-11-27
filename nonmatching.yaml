@@ -10,12 +10,10 @@
 # Each residual function is marked in its source with a NON_MATCHING comment saying why.
 
 files:
-  rom/cdrom:    {asm: rom/text_4610, dropin: false}        # data layout differs (cd_toc_gettn changed size before splicing)
   rom/cdfs:     {asm: rom/text_71a0, dropin: false}       # .data strings in a different order
   rom/duart:    {asm: rom/text_c890, dropin: false}        # .rdata piece shared with another object
 
 # file statics of drop-in files, merged into bss.yaml's owners for --non-matching builds
 bss:
   rom:
-    - [0xA0009150, 0xa0, rom/cdrom]     # CD-ROM driver state
   kernel:

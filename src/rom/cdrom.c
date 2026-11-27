@@ -89,6 +89,7 @@ extern long cd_auto_abort[2];  /* auto-abort: CD, DMA */
 
 char D_BFC0DF20[] = "\nConfiguration : EvCB\t0x%02x\t\t";
 char D_BFC0DF40[] = "TCB\t0x%02x\n";
+static int cd_unused_word = 0;          /* unreferenced */
 
 static volatile long *DMA3_MADR = (long *)0x1F801018;
 static volatile long *DMA3_BCR = (long *)0x1F801020;

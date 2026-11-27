@@ -16,6 +16,7 @@ rom:
     - [0xA0009000, 0x10, rom/heap]    # heap top/size/end/initialised
     - [0xA0009010, 0x4, rom/rand]     # next (rand seed)
     - [0xA0009030, 0x104, rom/string] # strtok buffer + next pointer
+    - [0xA0009150, 0xa0, rom/cdrom]   # CD-ROM driver state
     - [0xA0009F20, 0x8, rom/card]     # async operation state per port
 
 kernel:
