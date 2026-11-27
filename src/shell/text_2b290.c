@@ -51,6 +51,15 @@ extern char D_8007833C[];               /* "bad sjis code" */
 static int D_80078350, D_80078354, D_80078358, D_8007835C;
 extern int D_80089DAC;
 
+/* one byte of a bold glyph row: two halfwords; each macro use is its own block */
+#define BOLD_BYTE2(k, t, n) \
+    do { \
+        tex[pos + (k)] = BIT(v, t) | BIT(v, n) | BIT(v, (t) - 1) << 4 | BIT(v, t) << 4 \
+            | BIT(v, (t) - 2) << 8 | BIT(v, (t) - 1) << 8 | BIT(v, (t) - 3) << 12 | BIT(v, (t) - 2) << 12; \
+        tex[pos + (k) + 1] = BIT(v, (t) - 4) | BIT(v, (t) - 3) | BIT(v, (t) - 5) << 4 | BIT(v, (t) - 4) << 4 \
+            | BIT(v, (t) - 6) << 8 | BIT(v, (t) - 5) << 8 | BIT(v, (t) - 7) << 12 | BIT(v, (t) - 6) << 12; \
+    } while (0)
+
 int func_80043290(str, out, a2, a3, x, y, c1, c0, bold)
     unsigned char *str;
     unsigned long *out;
@@ -133,14 +142,8 @@ int func_80043290(str, out, a2, a3, x, y, c1, c0, bold)
                 } else {
                     v = glyph[g * 16 + row];
                     if (bold) {
-                        tex[pos] = BIT(v, 7) | BIT(v, 8) | BIT(v, 6) << 4 | BIT(v, 7) << 4
-                            | BIT(v, 5) << 8 | BIT(v, 6) << 8 | BIT(v, 4) << 12 | BIT(v, 5) << 12;
-                        tex[pos + 1] = BIT(v, 3) | BIT(v, 4) | BIT(v, 2) << 4 | BIT(v, 3) << 4
-                            | BIT(v, 1) << 8 | BIT(v, 2) << 8 | BIT(v, 0) << 12 | BIT(v, 1) << 12;
-                        tex[pos + 2] = BIT(v, 15) | BIT(v, 0) | BIT(v, 14) << 4 | BIT(v, 15) << 4
-                            | BIT(v, 13) << 8 | BIT(v, 14) << 8 | BIT(v, 12) << 12 | BIT(v, 13) << 12;
-                        tex[pos + 3] = BIT(v, 11) | BIT(v, 12) | BIT(v, 10) << 4 | BIT(v, 11) << 4
-                            | BIT(v, 9) << 8 | BIT(v, 10) << 8 | BIT(v, 8) << 12 | BIT(v, 9) << 12;
+                        BOLD_BYTE2(0, 7, 8);
+                        BOLD_BYTE2(2, 15, 0);
                     } else {
                         tex[pos] = BIT(v, 7) | BIT(v, 6) << 4 | BIT(v, 5) << 8 | BIT(v, 4) << 12;
                         tex[pos + 1] = BIT(v, 3) | BIT(v, 2) << 4 | BIT(v, 1) << 8 | BIT(v, 0) << 12;
