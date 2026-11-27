@@ -17,9 +17,10 @@ typedef struct {
 
 #define PAGES(n) ((n) / 64 + ((n) % 64 != 0 ? 1 : 0))
 
-extern BITMAP D_800DDE30, D_800DDE40;
+/* this file's .bss (0x800CDE30): the two bitmaps' cell storage, the bitmaps, the page rects */
+static char D_800CDE30[0x8000], D_800D5E30[0x8000];
+static BITMAP D_800DDE30, D_800DDE40;
 static RECT D_800DDE50, D_800DDE58;
-extern char D_800CDE30[], D_800D5E30[];
 extern char D_800783C0[], D_800783C4[];
 
 extern void func_8004A314(), func_8004A040(), func_8004A070(), func_8004B388();
