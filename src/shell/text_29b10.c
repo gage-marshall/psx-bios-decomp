@@ -232,11 +232,11 @@ int func_80042018(base)
     return n;
 }
 
-/* NON_MATCHING: 14/69; structure identical (k is a ternary); only the temp registers differ: the ROM's x0/y0 loads start at $3 instead of $2 */
 void func_8004234C(buf)
     BUF *buf;
 {
-    int i, k;
+    int i;
+    POLY3 *p;
 
     func_80051A1C(&buf->bg);
     buf->bg.r0 = 0;
@@ -244,7 +244,7 @@ void func_8004234C(buf)
     buf->bg.b0 = 0;
     setXYWH(&buf->bg, buf->clip.x, buf->clip.y, 0x280, 0x1E0);
     for (i = 0; i < 0x258; i++) {
-        k = buf == &D_800EA8A8 ? 0 : 1;
-        func_8005197C(&D_80083FD0[k][i]);
+        p = D_80083FD0[buf == &D_800EA8A8 ? 0 : 1];     /* this buffer's polygon row */
+        func_8005197C(&p[i]);
     }
 }

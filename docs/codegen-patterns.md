@@ -474,6 +474,14 @@ it to a fresh agent with minimal context; record what it finds here.
 - A global counter copied into a `short` local, incremented and compared, gets an extra
   sign-extended copy (+2 instructions): `g++` and compare the global directly (func_800411F4).
 
+### Comma-chained short stores narrow via sll/sra; a pointer loop temp reorders coloring
+- In a comma chain of short stores (SDK `setXYWH`), ccom narrows each assigned value (`CVTL 16`
+  = sll/sra) and uopt keeps the narrowing on all but one use of each CSE'd value; so the
+  sll/sra pairs come from the macro itself, not from a cast in the source.
+- Which temp gets `$v0` there can depend on a *loop elsewhere in the function*: an int loop
+  value vs a pointer-typed one changes the order uopt colors temps in. func_8004234C matched
+  with `POLY3 *p = D_80083FD0[k ? ...]; f(&p[i]);` instead of an int `k` (card narrow-sra).
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list
@@ -526,7 +534,5 @@ differently from `x = x - e` in func_80034BBC).
   Instruction order, frame and branches otherwise identical. Candidate for a pattern card.
 - **In-place `$at` multiply on a local without the post-shift mask** (cd_toc_gettn): requires a
   register-resident variable; parameters reproduce the macro but get stored (card 5).
-- **Short copies narrowed with `sll`/`sra` before stores** (shell sprite geometry, rotation
-  matrices): likely a `setXY4`-style macro with short parameters (card 4, untested).
 - **Divide order:** 2.11 hoists `mflo` above the checks only in some contexts; checks-first is
   produced by both 2.10 and 2.11, so it is not a compiler fingerprint.
