@@ -53,28 +53,29 @@ int heap_grow(unsigned long size)
  */
 #define WORDALIGN(n) ((n)++, (n)++, (n)++, (n) &= ~3)
 
-/* NON_MATCHING: the ROM loads ptr[-1] twice and hoists only -2; we CSE the load and hoist -4 too */
+/* NON_MATCHING: 25/102, a register swap ($a3/$t0) after the header loads; the int/long header
+ * accesses below give the ROM's separate loads and unshared -4 mask (card two-loads) */
 void *heap_resize(void *ptr, unsigned long size)
 {
     unsigned long *hdr, *p;
     unsigned long have, total, need;
     void *ret;
 
+    hdr = (unsigned long *)ptr - 1;
     WORDALIGN(size);
-    if (((unsigned long *)ptr)[-1] == (unsigned long)-2)
+    /* the free-block test reads the header as an int (likely a header macro); the ROM loads it
+     * separately from the later unsigned reads */
+    if ((unsigned long)((int *)ptr)[-1] == (unsigned long)-2)
         return 0;
     ret = ptr;
-    hdr = (unsigned long *)ptr - 1;
     total = *hdr;
-    have = total & ~1;
-    if (have < size) {
+    if ((total & ~1) < size) {
         p = hdr;
-        total = have;
+        total &= ~1;
         do {
             p += (*p >> 2) + 1;
             if (*p != (unsigned long)-2 && !(*p & 1)) {
                 total = *hdr;
-                have = total & ~1;
                 goto done;
             }
             if (*p == (unsigned long)-2) {
@@ -82,7 +83,6 @@ void *heap_resize(void *ptr, unsigned long size)
                 need = size - total;
                 if ((heap_end - p) - 4 < need) {
                     total = *hdr;
-                    have = total & ~1;
                     goto done;
                 }
                 p[need >> 2] = -2;
@@ -92,15 +92,14 @@ void *heap_resize(void *ptr, unsigned long size)
             total += *p & ~1;
         } while (total < size);
         total = *hdr;
-        have = total & ~1;
     }
 done:   /* every exit above re-reads the header (the ROM duplicates this tail) */
-    if (size < (total & ~3)) {
+    if (size < ((long)total & ~3)) {   /* header seen as signed: the ROM rebuilds the -4 mask */
         p = hdr + (int)size / 4;
-        p[1] = have - size - 4;
+        p[1] = (total & ~1) - size - 4;
         ((long *)p)[1] |= 1;    /* header seen as signed: the ROM reloads it here */
         *hdr = size | (*hdr & 1);
-    } else if (have < size)
+    } else if ((total & ~1) < size)
         ret = 0;
     return ret;
 }

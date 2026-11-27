@@ -758,7 +758,8 @@ differently from `x = x - e` in func_80034BBC).
   shares a constant between ANDs of the same type: reading the entry header as
   `((int *)ptr)[-1]` keeps the two loads apart, and masking `(long)total & ~3` keeps the second
   `-4` from sharing the hoisted constant. The first might be a header-access macro in the
-  original; the second is a bare cast with no purpose but the codegen, so it isn't applied.
+  original; the second matches the existing `((long *)p)[1]` signed-header access. Both applied
+  (owner decision, 2026-11-27).
   The remaining 25 are an `$a3`/`$t0` swap. Files: build/cards/work-two-loads/m2.c.
 - **Element pointer through a `$v0` temp instead of straight into `$s0`** (text_3e050
   func_80056DE4, `b = D_800DEE84 + i` in a do/while): uopt makes the address an available
