@@ -19,6 +19,9 @@ it to a fresh agent with minimal context; record what it finds here.
   c = *p; while (c != '\n') { ... c = *++p; }            /* beq $v0,$s1  (variable first) */
   ```
 - **Found:** cnf_get_boot (pattern card 7). Was wrongly filed as compiler-side.
+- **All or nothing:** mixing a fresh load at one site with a local `c` elsewhere adds an `andi`
+  copy and shuffles registers. Drop the local entirely and write `*p` at every use (the loads
+  are CSE'd into one per iteration). Found: text_2a460 func_80042460 (card nm-42460).
 
 ### Global loaded before an unrelated pointer store
 - **Symptom:** a global is loaded *before* a store through a pointer even though the C reads

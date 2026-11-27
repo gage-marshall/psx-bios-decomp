@@ -35,6 +35,17 @@ them. A faithful rebuild generates those headers from the extracted `.tim` files
 next image starts where the stored rows end; the same happens in every BIOS version), and one
 image is a sprite sheet with each label twice (normal and highlighted, by palette).
 
+## Other BIOS versions (2026-11-27)
+
+SCPH-5501 shell functions found unchanged in each other ROM (relocations masked), by code bytes:
+SCPH-7003 100%, SCPH-1001/DTL-H1101/DTL-H3000 96%, SCPH-5500 92%, SCPH-3500/5000 89%,
+DTL-H1202/3002/SCPH-5552 83%, DTL-H1001 82%, SCPH-1002 75%, SCPH-3000 57%, SCPH-5502 56%,
+SCPH-1000 38%. The v4.x ROMs (SCPH-7000/7001/7002/7502/9001, 100/101/102) store the shell
+compressed twice: the ROM loader's copy routine (func_BFC02B50) unpacks a GCC-built stub at
+0x80030000, which moves its payload to 0x80190000 and unpacks the real shell back to 0x80030000.
+Unpacked (by emulating both stages), the v4.1 shell is MIPS 2.11 code and contains 74% of
+SCPH-5501's shell code unchanged; it is ~0x5AD39 bytes. SCPH-18000 has a different layout.
+
 ## Built from C
 
 Fully matching shell files linked into the byte-exact build (cflags `-signed`): text_30990,

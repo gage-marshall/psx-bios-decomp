@@ -25,30 +25,26 @@ extern int func_800430D8();
 extern void func_8004322C();
 extern void func_8004325C();
 
-/* NON_MATCHING: only the operand order of the newline compare differs (1/44 instructions); fresh *str, int/u32 c, 10 == c tried */
 /* returns the size in bytes of the TIM needed to draw string str */
 int func_80042460(u8 *str)
 {
     int n;
     int v;
-    u8 c;
 
     n = 0;
-    c = *str;
-    if (c != 0) {
+    if (*str != 0) {
         do {
-            if (c == '\n') {
+            if (*str == '\n') {
                 n = (n / 16) * 16 + 16;
                 str++;
             } else {
-                if (c >= 0x81 && c < 0x99)
+                if (*str >= 0x81 && *str < 0x99)
                     str += 2;
                 else
                     str++;
                 n++;
             }
-            c = *str;
-        } while (c != 0 && n < 0x100);
+        } while (*str != 0 && n < 0x100);
     }
     if (n < 16)
         v = n << 5;
