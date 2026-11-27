@@ -7,8 +7,8 @@ options:
   platform: psx
   compiler: IDO
 
-  asm_path: asm
-  asset_path: assets
+  asm_path: asm/dtlh2000
+  asset_path: assets/dtlh2000
   src_path: src
   build_path: build/dtlh2000
   ld_script_path: linker/dtlh2000/dtlh2000.ld

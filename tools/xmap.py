@@ -81,6 +81,8 @@ def main():
     ap.add_argument("bios")
     ap.add_argument("--symbols", action="store_true", help="print symbol_addrs lines for the target")
     ap.add_argument("--segments", default="rom,kernel")
+    ap.add_argument("--yaml", action="store_true",
+                    help="propose the target's code subsegments (whole files shared, the rest as asm)")
     ap.add_argument("--data", action="store_true",
                     help="find each SCPH-5501 data piece in the target (pointers masked)")
     ap.add_argument("--bss", action="store_true",
@@ -108,7 +110,12 @@ def main():
             if os.path.exists(os.path.join(ROOT, f"build/{o}.out")):
                 for k, v in symbols(os.path.join(ROOT, f"build/{o}.out")).items():
                     allsyms.setdefault(k, v)
-        funcs = sorted((addr, n) for addr, (n, k) in syms.items() if k in "Tt" and sv <= addr < sv + s1 - s0)
+        # functions: code symbols outside data pieces (tables among the code, like the A table, are data)
+        all_starts = [st for st, _, _ in subs] + [s1]
+        in_data = [(st, nx) for (st, kind, _), nx in zip(subs, all_starts[1:]) if kind.lstrip(".") in
+                   ("data", "rodata", "rdata", "bss") or kind == "textbin"]
+        funcs = sorted((addr, n) for addr, (n, k) in syms.items() if k in "Tt" and sv <= addr < sv + s1 - s0
+                       and not any(lo <= addr - sv + s0 < hi for lo, hi in in_data))
         # function extents: to the next function or the segment's first data piece
         # the data area: the first data piece after the last function (tables placed among the code,
         # like SCPH-5501's A table at 0x4300, don't end the code)
@@ -123,7 +130,9 @@ def main():
             index[tn[i:i + 3]].append(i)
         found = {}        # 5501 function address -> target address
         prev_end = None   # where the previous function's match ended (identical functions: take the next one)
+        piece_vrams = sorted(sv + st - s0 for st in all_starts)
         for (addr, n), end in zip(funcs, bounds[1:]):
+            end = min([end] + [p for p in piece_vrams if p > addr])   # a function ends at the next piece too
             ws = words(rom[addr - sv + s0:end - sv + s0])
             while ws and ws[-1] == 0:     # alignment padding
                 ws = ws[:-1]
@@ -192,10 +201,10 @@ def main():
                     derived[n2].add((y, "func" if kind2 in "Tt" else "data"))
         # per file report
         # every code piece bounds a file (hand-written asm pieces too); report C and hand-written asm
-        pieces = [(st, n, kind) for st, kind, n in subs if kind in ("c", "asm") and st < data0]
+        pieces = [(st, n, kind) for st, kind, n in subs if st < data0]   # every piece bounds a file
         pieces.append((data0, None, None))
         for (st, n, kind), (nx, _, _) in zip(pieces, pieces[1:]):
-            if kind == "asm" and not os.path.exists(os.path.join(ROOT, f"src/{n}.s")):
+            if kind not in ("c", "asm") or (kind == "asm" and not os.path.exists(os.path.join(ROOT, f"src/{n}.s"))):
                 continue
             fs = [(addr, fn) for addr, fn in funcs if st <= addr - sv + s0 < nx]
             if not fs:
@@ -259,6 +268,26 @@ def main():
                     print(f"    - [{v + deltas[0]:#010x}, {size:#x}, {owner}]")
                 else:
                     print(f"    # {owner}: {'no address seen' if not deltas else 'moved apart: ' + ', '.join(hex(d) for d in deltas)}")
+    if a.yaml:
+        # proposed code subsegments per segment: whole files as shared pieces, gaps as <bios>/<seg>/text_X
+        # (data pieces are not included: place them with --data)
+        for seg in a.segments.split(","):
+            t0, t1, tv, tsubs = dst[seg]
+            code_end = min((st for st, kind, _ in tsubs if kind.lstrip(".") in ("data", "rodata", "rdata")),
+                           default=t1)
+            rs = sorted((lo, hi, n, data) for sg, n, lo, hi, data in ranges if sg == seg and hi <= code_end)
+            print(f"\n# {seg}: code subsegments (0x{t0:X}-0x{code_end:X})")
+            cur = t0
+            for lo, hi, n, data in rs:
+                if lo < cur:
+                    continue
+                if lo > cur:
+                    print(f"      - [0x{cur:X}, asm, {a.bios}/{seg}/text_{cur:x}]")
+                kind = "asm" if "asm" in data else "c"
+                print(f"      - [0x{lo:X}, {kind}, {n}]")
+                cur = hi
+            if cur < code_end:
+                print(f"      - [0x{cur:X}, asm, {a.bios}/{seg}/text_{cur:x}]")
     if a.ranges:
         print()
         for seg, n, lo, hi, data in sorted(ranges, key=lambda r: r[2]):

@@ -10,7 +10,8 @@ One source tree builds every BIOS: TARGETS lists them. SCPH-5501 is the default 
 at the top level; each other BIOS has bios/<id>/ (splat.yaml with its layout and SHA1, its
 symbol_addrs.txt, optional bss.yaml and nonmatching.yaml). Pieces only one BIOS has are named
 <id>/...; pieces shared with SCPH-5501 keep its names, so they build from the same src/ file,
-compiled with -DBIOS_<ID> for the differences.
+compiled with -DBIOS_<ID> for the differences. Another BIOS's splat output goes to its own
+asm/<id>/ and assets/<id>/.
 
 Toolchain: MIPS compilers 2.10 (IDO 4.0, the compiler that built the BIOS), run
 through tools/irix4cc. Each segment is linked with IRIX 4 `ld`:
@@ -73,17 +74,21 @@ MIXLINKS = {  # guest path in MIXDIR -> recompiled binary
 }
 
 
+ASM, ASSETS = "asm", "assets"  # the target's splat output: asm/ and assets/, or asm/<id>/ and assets/<id>/
+
+
 def run_splat(bios):
     """Re-split one BIOS: remove its generated listings and assets first. SCPH-5501's are asm/ and
-    assets/ minus the other targets' <id>/ directories; another target's are its <id>/ ones."""
+    assets/ minus the other targets' <id>/ directories; another target's are asm/<id>/, assets/<id>/
+    (its own trees, so a piece it shares with SCPH-5501 never overwrites SCPH-5501's listing)."""
     others = [t for t in TARGETS if t != DEFAULT]
-    for top in ("asm", "assets", "asm/data"):
+    for top in ("asm", "assets"):
         d = os.path.join(ROOT, top)
         if not os.path.isdir(d):
             continue
         if bios == DEFAULT:
             for e in os.listdir(d):
-                if e in others or (top == "asm" and e == "data"):
+                if e in others:
                     continue
                 p = os.path.join(d, e)
                 shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
@@ -112,8 +117,8 @@ C_OWNED = (".data", ".rodata", ".rdata", ".bss")  # emitted by the C file itself
 
 
 def asm_path(kind, name):
-    return {"asm": f"asm/{name}.s", "textbin": f"asm/data/{name}.s", "data": f"asm/data/{name}.data.s",
-            "rodata": f"asm/data/{name}.rodata.s"}[kind]
+    return {"asm": f"{ASM}/{name}.s", "textbin": f"{ASM}/data/{name}.s", "data": f"{ASM}/data/{name}.data.s",
+            "rodata": f"{ASM}/data/{name}.rodata.s"}[kind]
 
 
 def read_symbol_addrs():
@@ -176,9 +181,9 @@ def main():
     SHA1, base = cfg["sha1"], opts["basename"]
     first = cfg["segments"][0]
     first_name = first["name"] if isinstance(first, dict) else first[2]
-    if a.split or not os.path.isdir(os.path.join(ROOT, opts.get("asm_path", "asm"))) or \
-            not any(os.path.exists(os.path.join(ROOT, p)) for p in
-                    (f"asm/{first_name}", f"asm/{a.bios}/{first_name}", f"asm/{a.bios}")):
+    global ASM, ASSETS
+    ASM, ASSETS = opts.get("asm_path", "asm"), opts.get("asset_path", "assets")
+    if a.split or not os.path.isdir(os.path.join(ROOT, ASM, first_name)):
         run_splat(a.bios)
     # segments: dicts, or [start, type, name] lists (bin); a final [end] list gives the ROM size
     segs = [s if isinstance(s, dict) else {"start": s[0], "type": s[1], "name": s[2]}
@@ -271,7 +276,7 @@ def main():
         start = seg["start"]
         end = segs[i + 1]["start"] if i + 1 < len(segs) else rom_end
         if seg["type"] == "bin":
-            rom_parts.append(f"assets/{seg['name']}.bin")
+            rom_parts.append(f"{ASSETS}/{seg['name']}.bin")
             continue
         vram = seg["vram"]
         objs, syms, c_syms = [], [], {}

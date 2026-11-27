@@ -66,7 +66,8 @@ def main():
         if new in addr_of and addr_of[new] != addr:
             errors.append(f"{ln}: {new}: already the name of {addr_of[new]:#x}")
         pairs.append((old, new, addr))
-        notes[new] = note.strip()
+        # splat reads any `key:value` in a symbol comment as an attribute, and wants one ';' per line
+        notes[new] = note.strip().replace(":", "").replace(";", ",")
     news = [n for _, n, _ in pairs]
     dup = {n for n in news if news.count(n) > 1}
     if dup:
