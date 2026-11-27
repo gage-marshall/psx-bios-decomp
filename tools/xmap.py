@@ -34,15 +34,31 @@ def words(b):
 
 
 def norm(ws):
+    """Mask what relocation changes: jal/j targets, lui immediates, and the low half of an address
+    (addiu/ori/load/store immediates whose base register holds a lui value, i.e. %lo of a pair).
+    Struct offsets and constants stay exact (a field offset can be the only difference)."""
     out = []
+    hi = set()          # registers holding a lui value
     for w in ws:
         op = w >> 26
+        rs, rt = (w >> 21) & 31, (w >> 16) & 31
         if op in (2, 3):                                   # j, jal
             out.append(op << 26)
-        elif op == 0x0F or 8 <= op <= 0x0E or 0x20 <= op <= 0x2E:  # lui, immediates, loads/stores
+        elif op == 0x0F:                                   # lui
+            out.append(w & 0xFFFF0000)
+            hi.add(rt)
+            continue
+        elif (op in (8, 9, 0x0D, 0x31, 0x39) or 0x20 <= op <= 0x2E) and rs in hi:   # %lo of a pair (lwc1/swc1 too)
             out.append(w & 0xFFFF0000)
         else:
             out.append(w)
+        # a register written by this instruction no longer holds the lui value
+        if op == 0 and (w & 0x3F) in (0x20, 0x21) and (rs in hi or rt in hi):
+            hi.add((w >> 11) & 31)                         # addu at, at, index: still an address
+        elif op == 0 and (w & 0x3F) not in (8, 9):         # R-type: rd
+            hi.discard((w >> 11) & 31)
+        elif op not in (2, 3, 4, 5, 6, 7, 1) and not (0x28 <= op <= 0x2E):   # I-type writing rt
+            hi.discard(rt)
     return tuple(out)
 
 
