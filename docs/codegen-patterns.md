@@ -359,6 +359,16 @@ it to a fresh agent with minimal context; record what it finds here.
   `.r0` as separate induction pointers: write `T[buf][i].field` at each use. Found:
   func_80041B10. (Opposite case: a hoisted base stepped in the for header, func_80039AFC.)
 
+### ROM spills more and uses more saved registers: no element-pointer temps
+- **Symptom:** the ROM spills the loop counter and long-lived locals, uses more saved
+  registers, and is longer; a computed pointer's setup sits after the loop guard and includes
+  the counter.
+- **Cause:** direct `T[a].field` at each use and the pointer recomputed with `+ k * 4` inside
+  the loop, instead of an `an = &T[a]` temp and a hand-stepped `p += 2`; the temps lower
+  register pressure and change everything downstream.
+- **Found:** memory card func_8003CA58 (281 -> 0 differing; also fixed a missing early exit and
+  [idx] vs [idx+1] indexing). Its sibling func_8003C650 has the same shape.
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list

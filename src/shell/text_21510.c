@@ -1236,19 +1236,24 @@ void func_8003C650(void)
     D_80066BEC = 0;
 }
 
-/* NON_MATCHING: first draft; icon-animation loop compiled with different structure */
 /* copy every file that fits on the other card */
 void func_8003CA58(void)
 {
-    int size;
-    int src, dst;
-    int base_src, base_dst;
+    /* the original frame has 4 dead words between these (and 0x2C bytes below):
+       unused locals of the compiled-out code, kept to reproduce the frame/slot layout */
     int idx;
+    int unused1[2];
+    int src;
+    int dst;
+    int unused2;
+    int base_src;
+    int size;
+    int base_dst;
     int i, off;
     int file;
-    int a, v, k, dist;
+    int a, v, k;
     short *p;
-    IconAnim *an;
+    int unused3[11];
 
     size = 0;
     func_8004325C(D_8007A178, 0x40);
@@ -1264,51 +1269,56 @@ void func_8003CA58(void)
         base_dst = 0x1E;
     }
     for (idx = 0; idx < 0xF; idx++) {
-        if (func_800465F0(base_src + idx) != -1 && func_8003B2AC(D_800EDBE0[src][idx + 1].name, dst) != -1) {
-            for (i = 0; i < 0xF; i++) {
-                if (func_80046EF0(base_dst + i) == 0)
-                    break;
-            }
-            if (i != 0xF)
-                size += D_800EDBE0[src][idx + 1].blocks;
+        if (func_800465F0(base_src + idx) == -1)
+            continue;
+        if (func_8003B2AC(D_800EDBE0[src][idx + 1].name, dst) == -1)
+            continue;
+        for (i = 0, off = 0; i != 0xF; i++) {
+            int n = func_80046EF0(base_dst + i);
+            if (n == 0)
+                break;
+            off += n;
         }
+        if (i == 0xF)
+            break;
+        size += D_800EDBE0[src][idx + 1].blocks;
     }
     if (D_8007A1B8[dst] + size < 0x10) {
         for (idx = 0; idx < 0xF; idx++) {
-            if (func_800465F0(base_src + idx) != -1 && func_8003B2AC(D_800EDBE0[src][idx + 1].name, dst) != -1) {
-                off = 0;
-                for (i = 0; i < 0xF; i++) {
-                    int n = func_80046EF0(base_dst + i);
-                    if (n == 0)
-                        break;
-                    off += n;
-                }
-                if (i != 0xF) {
-                    func_8004322C(&D_800EDBE0[src][idx], &D_800EDBE0[dst][i], 0x5C);
-                    file = func_80046F70(base_src + idx, i);
-                    if (file != -1) {
-                        p = (short *)((char *)D_80066BF4 + dst * 0x3C + off * 4);
-    for (k = 0; k < func_80046F30(file); k++, p += 2) {
-        a = func_80046E9C(file, k);
-        D_800ED2E0[a].dx = p[0] + 0x19;
-        D_800ED2E0[a].dy = p[1] + 0x19;
-        an = &D_800ED2E0[a];
-        dist = func_8005A9F0(an->dx - an->sx) + func_8005A9F0(an->dy - an->sy);
-        v = dist / 128 + 1;
-        if (an->sx < an->dx)
-            an->vx = v;
-        else
-            an->vx = -v;
-        if (an->sy < an->dy)
-            an->vy = v;
-        else
-            an->vy = -v;
-    }
-                        func_80046CC0(file, 0x20);
-                        D_80079F08 = 1;
-                    }
-                }
+            if (func_800465F0(base_src + idx) == -1)
+                continue;
+            if (func_8003B2AC(D_800EDBE0[src][idx + 1].name, dst) == -1)
+                continue;
+            for (i = 0, off = 0; i != 0xF; i++) {
+                int n = func_80046EF0(base_dst + i);
+                if (n == 0)
+                    break;
+                off += n;
             }
+            if (i == 0xF)
+                break;
+            func_8004322C(&D_800EDBE0[src][idx + 1], &D_800EDBE0[dst][i + 1], 0x5C);
+            file = func_80046F70(base_src + idx, i);
+            if (file == -1)
+                continue;
+            for (k = 0; k < func_80046F30(file); k++) {
+                a = func_80046E9C(file, k);
+                p = (short *)((char *)D_80066BF4 + dst * 0x3C + off * 4 + k * 4);
+                D_800ED2E0[a].dx = p[0] + 0x19;
+                D_800ED2E0[a].dy = p[1] + 0x19;
+                v = (func_8005A9F0(D_800ED2E0[a].dx - D_800ED2E0[a].sx) +
+                     func_8005A9F0(D_800ED2E0[a].dy - D_800ED2E0[a].sy)) / 128 + 1;
+                if (D_800ED2E0[a].dx > D_800ED2E0[a].sx)
+                    D_800ED2E0[a].vx = v;
+                else
+                    D_800ED2E0[a].vx = -v;
+                if (D_800ED2E0[a].dy > D_800ED2E0[a].sy)
+                    D_800ED2E0[a].vy = v;
+                else
+                    D_800ED2E0[a].vy = -v;
+            }
+            func_80046CC0(file, 0x20);
+            D_80079F08 = 1;
         }
         D_80066BEC = 0;
     }
