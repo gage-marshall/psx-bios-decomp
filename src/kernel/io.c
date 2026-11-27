@@ -10,6 +10,18 @@
 
 /* Kernel file I/O: FCB table, device (DCB) table, open/read/write/... */
 
+#ifdef BIOS_DTLH2000
+/* the DTL-H2000 kernel's FCB: signed fields and 3 more words (0x38 bytes); 4 of them */
+struct FCB {
+    long status, unit;
+    char *taddr;
+    long tlen, pos, flags, errno;
+    struct DCB *dcb;
+    long size, lba, fileid;
+    long dtl_unknown[3];
+};
+#define NFCB 4
+#else
 struct FCB {
     unsigned long status, unit;
     char *taddr;
@@ -17,6 +29,8 @@ struct FCB {
     struct DCB *dcb;
     unsigned long size, lba, fileid;
 };
+#define NFCB 16
+#endif
 
 struct DIRENTRY;
 
@@ -52,7 +66,7 @@ extern long dcb_size;
 
 extern int kerrno;              /* errno */
 extern int card_find_mode;              /* card find mode */
-extern struct FCB fcbs[16];
+extern struct FCB fcbs[NFCB];
 extern int ktty_flag;              /* tty flag */
 extern int tty_ignore_xoff;
 extern int tty_column;
@@ -264,6 +278,7 @@ int close(int fd)
     return fd;
 }
 
+#ifndef BIOS_DTLH2000   /* _get_error/_get_errno came after the DTL-H2000 */
 int _get_error(int fd)
 {
     struct FCB *f;
@@ -279,6 +294,7 @@ int _get_errno(void)
 {
     return kerrno;
 }
+#endif
 
 int ioctl(int fd, int cmd, int arg)
 {
@@ -315,7 +331,7 @@ void exit(int code)
 {
     int fd;
 
-    for (fd = 0; fd != 16; fd++)
+    for (fd = 0; fd != NFCB; fd++)
         close(fd);
     KernelRedirect(ktty_flag);
     A__exit(code);
@@ -326,7 +342,7 @@ struct FCB *alloc_fcb(void)
 {
     struct FCB *f;
 
-    for (f = fcbs; f < &fcbs[16]; f++)
+    for (f = fcbs; f < &fcbs[NFCB]; f++)
         if (f->status == 0)
             return f;
     _ioabort("out of file descriptors", "");
@@ -335,7 +351,7 @@ struct FCB *alloc_fcb(void)
 
 struct FCB *get_fcb(int fd)
 {
-    if (fd < 0 || fd >= 16)
+    if (fd < 0 || fd >= NFCB)
         return NULL;
     return &fcbs[fd];
 }
@@ -397,7 +413,7 @@ int _is_samedev(unsigned int a, unsigned int b)
 {
     struct FCB *fa, *fb;
 
-    if (a >= 16 || b >= 16)
+    if (a >= NFCB || b >= NFCB)
         _ioabort("_is_samedev", "");
     fa = &fcbs[a];
     fb = &fcbs[b];
