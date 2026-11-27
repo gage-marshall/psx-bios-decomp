@@ -139,7 +139,8 @@ extern struct Pad D_80083E70[];
 extern char D_80083E90[];
 extern char D_800EA7C4[];
 extern struct Button D_80110F08[];
-extern char D_80110F44[];
+struct SpritePair { struct Sprite spr[2]; char pad[0x688 - 0xE0]; };
+extern struct SpritePair D_80110F44[];   /* the object table's sprites (D_80110F08 + 0x3C), indexed separately */
 
 /* swap the button-assignment bytes of two entries (e.g. cross <-> circle) */
 void func_8003D8F0(p)
@@ -429,7 +430,7 @@ int func_8003DEBC()
  * scroll arrow (*result = pad word), -2 when a pad press selected a "hot" handler, 0 for
  * nothing, -1 when a button handler was hit.
  */
-/* NON_MATCHING: ROM allocates x/y/button/loop pointer to s0-s7 (frame 88 vs 64); control flow of the hit loop not reproduced (212/269) */
+/* NON_MATCHING: 203/269. Structure matches; the ROM keeps D_80079E64 (and D_80110F44) in registers across the hit loop and spills spr, which we cannot induce */
 int func_8003DF28(x, y, hit, pad, result)
     int x;
     int y;
@@ -438,13 +439,11 @@ int func_8003DF28(x, y, hit, pad, result)
     int *result;
 {
     struct Button *b;
-    struct Button *b2;
-    struct Sprite *spr;
     struct Sprite *cur;
+    struct Sprite *spr;
     int id;
     int type;
     int i;
-    int cx, cy;
     int bx, by;
 
     if (D_80066F14 != 0) {
@@ -452,11 +451,12 @@ int func_8003DF28(x, y, hit, pad, result)
         func_8003DCE0(0);
     }
     id = func_80046500();
-    b = D_80110F08;
-    while (b->id == 0 || id != b->id) {
-        b++;
+    for (b = D_80110F08;; b++) {
+        if (b->id != 0 && id == b->id) {
+            type = b->type;
+            break;
+        }
     }
-    type = b->type;
     if (D_80079E6C == 1 && D_80066EFC == 0) {
         if (x >= 0xB4 && type == 3) {
             *result = 0x20002000;
@@ -468,43 +468,37 @@ int func_8003DF28(x, y, hit, pad, result)
         }
     }
     cur = &D_80083E00[D_80066F20];
-    cx = x + cur->h / 2;
-    cy = y + cur->w / 2;
-    b2 = D_80110F08;
-    i = 0;
-    for (;;) {
-        if (b2->id != 0 && b2->func != 0 && b2->spr[D_80079E64].flag != 0x3FE) {
-            spr = &b2->spr[D_80079E64];
-            bx = spr->cx - b2->w / 2;
-            by = spr->cy - b2->h / 2;
-            if (bx < cx && cx < bx + b2->w && by < cy) {
+    x += cur->h / 2;
+    y += cur->w / 2;
+    for (b = D_80110F08, i = 0;; b++) {
+        if (b->id != 0 && b->func != 0 && b->spr[D_80079E64].flag != 0x3FE) {
+            spr = &D_80110F44[i].spr[D_80079E64];
+            bx = spr->cx - b->w / 2;
+            by = spr->cy - b->h / 2;
+            if (bx < x && x < bx + b->w && by < y) {
                 i++;
-                if (cy < by + b2->h) {
-                    if (id != b2->id && !(b2->flags & 0x20)) {
-                        if (D_80079E6C == 3) {
-                            if (b2->id == 0x16) {
-                                func_8004647C(10, bx, b2->h, by);
-                            } else {
-                                func_8004647C(b2->id, bx, b2->h, by);
-                            }
+                if (y < by + b->h) {
+                    if (id != b->id && !(b->flags & 0x20)) {
+                        if (D_80079E6C == 3 && b->id == 0x16) {
+                            func_8004647C(10, bx, b->h, by);
                         } else {
-                            func_8004647C(b2->id, bx, b2->h, by);
+                            func_8004647C(b->id, bx, b->h, by);
                         }
                     }
                     *hit = spr;
-                    if (b2->func == func_8003ABE0) {
-                        if (!(b2->flags & 0x20)) {
+                    if (b->func == func_8003ABE0) {
+                        if (!(b->flags & 0x20)) {
                             func_8003B560(1);
-                            func_8003B584(b2->id);
+                            func_8003B584(b->id);
                         }
                         return -1;
                     }
                     if (D_80066F40 != 0) {
-                        if (b2->func == func_8003992C && (pad & 0xF000F0)) {
+                        if (b->func == func_8003992C && (pad & 0xF000F0)) {
                             func_8003E6A0();
                             return -2;
                         }
-                        if (b2->func == func_800348FC && (pad & 0xF000F0)) {
+                        if (b->func == func_800348FC && (pad & 0xF000F0)) {
                             func_8003E6A0();
                             return -2;
                         }
@@ -516,16 +510,15 @@ int func_8003DF28(x, y, hit, pad, result)
         }
         i++;
 next:
-        b2++;
         if (i == 0x60) {
             break;
         }
     }
     if (D_80079E6C == 1) {
-        if (D_80066EFC == 0 && cy >= 0x72 && cy < 0x16B) {
-            if (cx >= 0x15 && cx < 0xB3) {
+        if (D_80066EFC == 0 && y >= 0x72 && y < 0x16B) {
+            if (x >= 0x15 && x < 0xB3) {
                 func_8003B584(0);
-            } else if (cx >= 0x1A7 && cx < 0x245) {
+            } else if (x >= 0x1A7 && x < 0x245) {
                 func_8003B584(1);
             }
         }
