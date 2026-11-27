@@ -1,11 +1,46 @@
 /*
- * shell: Sony libgte (geometry transformation engine library), second part: matrix and vector
- * routines written in assembly (hand-written asm, see the per-function comments): matrix
- * multiply / compose (MulMatrix, MulMatrix0, ApplyMatrix), scale and rotate, perspective
- * transformation (RotTransPers & friends), the matrix stack (PushMatrix/PopMatrix, "Can't pop
- * matrix"), and vector helpers (OuterProduct, SquareRoot, ...). All of it uses GTE (cop2)
- * instructions or is hand-scheduled, so none of it can be written as C for this compiler;
- * nothing here is compiled from C.
+ * Sony libgte, assembly part: matrix algebra, perspective transformation, lighting and depth
+ * cueing, built on the GTE (cop2). Prototypes below are the Psy-Q ones where the function is a
+ * documented libgte routine; names marked "ours" are descriptive names for routines that are not
+ * in the documented API. The register wrappers (SetGeomScreen etc.) are in regs.s, the C part
+ * (RotMatrix, rsin/rcos, SetFogFar, orthonormalise) in regmat.c.
+ *
+ * Data layouts. MATRIX = short m[3][3] (row major, 18 bytes, 2 bytes padding) followed by
+ * long t[3] at +0x14: 32 bytes, which is exactly the 8 control registers R11R12 R13R21 R22R23
+ * R31R32 R33 TRX TRY TRZ (control 0-7), so a MATRIX can be moved to/from the GTE as 8 words.
+ * The light matrix LLM (control 8-12) and colour matrix LCM (16-20) use the same word layout,
+ * followed by BK (13-15) and FC (21-23) in the "translation" slots. SVECTOR = short vx,vy,vz,pad
+ * (8 bytes: vx,vy -> VXYn, vz,pad -> VZn). VECTOR = long vx,vy,vz,pad. CVECTOR = r,g,b,code
+ * bytes (one word). DVECTOR = short x,y (one word, same layout as an SXY register). Fixed
+ * point: 0x1000 = 1.0. Angles (RotMatrix etc.) use 4096 = 360 degrees.
+ *
+ * Calling convention: MIPS o32. The first four arguments are in a0-a3, the rest at 0x10(sp),
+ * 0x14(sp), ...; the result is in v0. All functions are leaf code (except PushMatrix/PopMatrix,
+ * which call the printf hook on error) using only temporaries t0-t8, v0, v1, $at and the
+ * argument registers.
+ *
+ * How the GTE is used:
+ *   - Perspective: RTPS/RTPT transform and project V0 / V0-V2 by RT and TR, giving screen XY
+ *     in SXY2 (and SXY0-1 for RTPT), depth in SZ3 (SZ1-3), the depth-cue factor in IR0, and
+ *     flags. Return values "SZ3 >> 2" are the OTZ-style depth for a 1024-entry ordering table.
+ *   - Backface culling: NCLIP gives the signed area of SXY0,SXY1,SXY2 in MAC0.
+ *   - Matrix product: the GTE only multiplies RT by a vector, so a 3x3 product is done one
+ *     column of the right matrix at a time (V0 = column, MVMVA, IR1-IR3 = result column),
+ *     after clearing TR. This also means that every MulMatrix / ApplyMatrix style routine
+ *     leaves RT = left matrix and TR = 0 in the GTE.
+ *   - Lighting: LLM (light directions) and LCM (light colours) with BK/FC, via NCS/NCDS/...
+ *     or MVMVA with mx = 1 (LLM) / 2 (LCM).
+ *   - MVMVA(sf, mx, v, cv, lm): sf = 1 shifts results >> 12, mx 0/1/2 = RT/LLM/LCM,
+ *     v 0-2 = V0-V2, 3 = IR, cv 0/1/2/3 = TR/BK/FC/none, lm = 1 clamps IR to 0 and above.
+ *   - Many sequences issue the first cop2 read after a GTE command twice (two identical
+ *     swc2/mfc2/cfc2 lines in a row, or an extra mtc2/ctc2); this is harmless filler, probably
+ *     to cover the GTE result latency, and is marked "repeat of previous insn" below.
+ *
+ * Users in the shell: intro.c's 3D logo uses ScaleMatrix, TransMatrix, SetRotMatrix,
+ * SetTransMatrix, SetLightMatrix, SetColorMatrix, RotAverageNclip3 and NormalColorDpq (each
+ * face: transform three vertices, cull, light the face and depth-cue it by the IR0 that
+ * RotAverageNclip3 returns through p); regmat.c's gte_matrix_orthonormalize uses
+ * OuterProduct12. Most of the other routines have no caller in the decompiled shell C.
  */
 #include "regdef.h"
 #include "gte.h"
@@ -14,7 +49,15 @@
 	.set	noat
 	.text
 
-/* CompMatrix: GTE cop2: ctc2, mfc2, mtc2, mvmva, swc2 */
+/*
+ * MATRIX *CompMatrix(MATRIX *m0, MATRIX *m1, MATRIX *m2)
+ * Compose two coordinate transforms: m2.m = m0.m * m1.m and m2.t = m0.m * m1.t + m0.t (apply m1
+ * first, then m0). m0's rotation goes into RT, TR is cleared, then MVMVA(sf=1) multiplies RT by
+ * each column of m1 in turn (V0 = column, results = columns of m2). A fourth MVMVA turns the
+ * translation m1.t into m0.m * m1.t (only the low 16 bits of each component of m1.t are used:
+ * V0 is 16-bit), and the integer code adds m0.t. The 16-bit pieces are loaded with lhu/lw/mask
+ * to build VXY0 (x low, y high) and VZ0. Returns m2.
+ */
 	.ent	CompMatrix
 	.globl	CompMatrix
 CompMatrix:
@@ -23,51 +66,55 @@ CompMatrix:
 	lw	t2, 0x8(a0)
 	lw	t3, 0xC(a0)
 	lw	t4, 0x10(a0)
-	ctc2	t0, $0
-	ctc2	t1, $1
-	ctc2	t2, $2
-	ctc2	t3, $3
-	ctc2	t4, $4
-	ctc2	zero, $5
-	ctc2	zero, $6
-	ctc2	zero, $7
+	ctc2	t0, $0	/* R11R12 = t0 */
+	ctc2	t1, $1	/* R13R21 = t1 */
+	ctc2	t2, $2	/* R22R23 = t2 */
+	ctc2	t3, $3	/* R31R32 = t3 */
+	ctc2	t4, $4	/* R33 = t4 */
+	/* clear TR so MVMVA is a pure rotation */
+	ctc2	zero, $5	/* TRX = zero */
+	ctc2	zero, $6	/* TRY = zero */
+	ctc2	zero, $7	/* TRZ = zero */
 	lhu	t0, 0x0(a1)
 	lw	t1, 0x4(a1)
 	lw	t2, 0xC(a1)
 	lui	$at, (0xFFFF0000 >> 16)
 	and	t1, t1, $at
 	or	t0, t0, t1
-	mtc2	t0, $0
-	mtc2	t2, $1
+	/* V0 = column 0 of the right matrix: (m10:m00, m20) packed from halfwords */
+	mtc2	t0, $0	/* VXY0 = t0 */
+	mtc2	t2, $1	/* VZ0 = t2 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: IR1-3 = RT * V0 >> 12 (result column 0) */
 	lhu	t0, 0x2(a1)
 	lw	t1, 0x8(a1)
 	lh	t2, 0xE(a1)
 	sll	t1, t1, 16
 	or	t0, t0, t1
-	mfc2	t3, $9
-	mfc2	t3, $9
-	mfc2	t4, $10
-	mfc2	t5, $11
-	mtc2	t0, $0
-	mtc2	t2, $1
+	mfc2	t3, $9	/* t3 = IR1 */
+	mfc2	t3, $9	/* t3 = IR1 (repeat of previous insn) */
+	mfc2	t4, $10	/* t4 = IR2 */
+	mfc2	t5, $11	/* t5 = IR3 */
+	/* V0 = column 1 of the right matrix: (m11:m01, m21) */
+	mtc2	t0, $0	/* VXY0 = t0 */
+	mtc2	t2, $1	/* VZ0 = t2 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: IR1-3 = RT * V0 >> 12 (result column 1) */
 	lhu	t0, 0x4(a1)
 	lw	t1, 0x8(a1)
 	lw	t2, 0x10(a1)
 	lui	$at, (0xFFFF0000 >> 16)
 	and	t1, t1, $at
 	or	t0, t0, t1
-	mfc2	t6, $9
-	mfc2	t6, $9
-	mfc2	t7, $10
-	mfc2	t8, $11
-	mtc2	t0, $0
-	mtc2	t2, $1
+	mfc2	t6, $9	/* t6 = IR1 */
+	mfc2	t6, $9	/* t6 = IR1 (repeat of previous insn) */
+	mfc2	t7, $10	/* t7 = IR2 */
+	mfc2	t8, $11	/* t8 = IR3 */
+	/* V0 = column 2 of the right matrix: (m12:m02, m22) */
+	mtc2	t0, $0	/* VXY0 = t0 */
+	mtc2	t2, $1	/* VZ0 = t2 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: IR1-3 = RT * V0 >> 12 (result column 2) */
 	andi	t3, t3, 0xFFFF
 	sll	t6, t6, 16
 	or	t6, t6, t3
@@ -76,22 +123,22 @@ CompMatrix:
 	sll	t8, t8, 16
 	or	t8, t8, t5
 	sw	t8, 0xC(a2)
-	mfc2	t0, $9
-	mfc2	t0, $9
-	mfc2	t1, $10
-	swc2	$11, 0x10(a2)
-	ctc2	zero, $5
-	ctc2	zero, $6
-	ctc2	zero, $7
+	mfc2	t0, $9	/* t0 = IR1 */
+	mfc2	t0, $9	/* t0 = IR1 (repeat of previous insn) */
+	mfc2	t1, $10	/* t1 = IR2 */
+	swc2	$11, 0x10(a2)	/* IR3 -> 0x10(a2) */
+	ctc2	zero, $5	/* TRX = zero */
+	ctc2	zero, $6	/* TRY = zero */
+	ctc2	zero, $7	/* TRZ = zero */
 	lhu	t5, 0x14(a1)
 	lw	t6, 0x18(a1)
 	lw	t2, 0x1C(a1)
 	sll	t6, t6, 16
 	or	t5, t5, t6
-	mtc2	t5, $0
-	mtc2	t2, $1
+	mtc2	t5, $0	/* VXY0 = t5 */
+	mtc2	t2, $1	/* VZ0 = t2 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: IR1-3 = RT * V0 >> 12 (m0.m * m1.t) */
 	sll	t4, t4, 16
 	andi	t0, t0, 0xFFFF
 	or	t0, t0, t4
@@ -100,10 +147,10 @@ CompMatrix:
 	sll	t1, t1, 16
 	or	t1, t1, t7
 	sw	t1, 0x8(a2)
-	mfc2	t0, $9
-	mfc2	t0, $9
-	mfc2	t1, $10
-	mfc2	t2, $11
+	mfc2	t0, $9	/* t0 = IR1 */
+	mfc2	t0, $9	/* t0 = IR1 (repeat of previous insn) */
+	mfc2	t1, $10	/* t1 = IR2 */
+	mfc2	t2, $11	/* t2 = IR3 */
 	lw	t3, 0x14(a0)
 	lw	t4, 0x18(a0)
 	lw	t5, 0x1C(a0)
@@ -118,7 +165,12 @@ CompMatrix:
 	nop
 	.end	CompMatrix
 
-/* MulMatrix0: GTE cop2: ctc2, mfc2, mtc2, mvmva, swc2 */
+/*
+ * MATRIX *MulMatrix0(MATRIX *m0, MATRIX *m1, MATRIX *m2)
+ * m2.m = m0.m * m1.m (3x3 rotation product only; m2.t is not written). RT = m0 (R11R12..R33),
+ * TR cleared, then one MVMVA per column of m1 (see the file header). Result columns are packed
+ * back into the shorts of m2. Returns m2. Leaves RT = m0 and TR = 0 in the GTE.
+ */
 	.ent	MulMatrix0
 	.globl	MulMatrix0
 MulMatrix0:
@@ -127,51 +179,55 @@ MulMatrix0:
 	lw	t2, 0x8(a0)
 	lw	t3, 0xC(a0)
 	lw	t4, 0x10(a0)
-	ctc2	t0, $0
-	ctc2	t1, $1
-	ctc2	t2, $2
-	ctc2	t3, $3
-	ctc2	t4, $4
-	ctc2	zero, $5
-	ctc2	zero, $6
-	ctc2	zero, $7
+	ctc2	t0, $0	/* R11R12 = t0 */
+	ctc2	t1, $1	/* R13R21 = t1 */
+	ctc2	t2, $2	/* R22R23 = t2 */
+	ctc2	t3, $3	/* R31R32 = t3 */
+	ctc2	t4, $4	/* R33 = t4 */
+	/* clear TR so MVMVA is a pure rotation */
+	ctc2	zero, $5	/* TRX = zero */
+	ctc2	zero, $6	/* TRY = zero */
+	ctc2	zero, $7	/* TRZ = zero */
 	lhu	t0, 0x0(a1)
 	lw	t1, 0x4(a1)
 	lw	t2, 0xC(a1)
 	lui	$at, (0xFFFF0000 >> 16)
 	and	t1, t1, $at
 	or	t0, t0, t1
-	mtc2	t0, $0
-	mtc2	t2, $1
+	/* V0 = column 0 of the right matrix: (m10:m00, m20) packed from halfwords */
+	mtc2	t0, $0	/* VXY0 = t0 */
+	mtc2	t2, $1	/* VZ0 = t2 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: IR1-3 = RT * V0 >> 12 (result column 0) */
 	lhu	t0, 0x2(a1)
 	lw	t1, 0x8(a1)
 	lh	t2, 0xE(a1)
 	sll	t1, t1, 16
 	or	t0, t0, t1
-	mfc2	t3, $9
-	mfc2	t3, $9
-	mfc2	t4, $10
-	mfc2	t5, $11
-	mtc2	t0, $0
-	mtc2	t2, $1
+	mfc2	t3, $9	/* t3 = IR1 */
+	mfc2	t3, $9	/* t3 = IR1 (repeat of previous insn) */
+	mfc2	t4, $10	/* t4 = IR2 */
+	mfc2	t5, $11	/* t5 = IR3 */
+	/* V0 = column 1 of the right matrix: (m11:m01, m21) */
+	mtc2	t0, $0	/* VXY0 = t0 */
+	mtc2	t2, $1	/* VZ0 = t2 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: IR1-3 = RT * V0 >> 12 (result column 1) */
 	lhu	t0, 0x4(a1)
 	lw	t1, 0x8(a1)
 	lw	t2, 0x10(a1)
 	lui	$at, (0xFFFF0000 >> 16)
 	and	t1, t1, $at
 	or	t0, t0, t1
-	mfc2	t6, $9
-	mfc2	t6, $9
-	mfc2	t7, $10
-	mfc2	t8, $11
-	mtc2	t0, $0
-	mtc2	t2, $1
+	mfc2	t6, $9	/* t6 = IR1 */
+	mfc2	t6, $9	/* t6 = IR1 (repeat of previous insn) */
+	mfc2	t7, $10	/* t7 = IR2 */
+	mfc2	t8, $11	/* t8 = IR3 */
+	/* V0 = column 2 of the right matrix: (m12:m02, m22) */
+	mtc2	t0, $0	/* VXY0 = t0 */
+	mtc2	t2, $1	/* VZ0 = t2 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: IR1-3 = RT * V0 >> 12 (result column 2) */
 	andi	t3, t3, 0xFFFF
 	sll	t6, t6, 16
 	or	t6, t6, t3
@@ -180,9 +236,9 @@ MulMatrix0:
 	sll	t8, t8, 16
 	or	t8, t8, t5
 	sw	t8, 0xC(a2)
-	mfc2	t0, $9
-	mfc2	t0, $9
-	mfc2	t1, $10
+	mfc2	t0, $9	/* t0 = IR1 */
+	mfc2	t0, $9	/* t0 = IR1 (repeat of previous insn) */
+	mfc2	t1, $10	/* t1 = IR2 */
 	andi	t0, t0, 0xFFFF
 	sll	t4, t4, 16
 	or	t0, t0, t4
@@ -191,56 +247,64 @@ MulMatrix0:
 	sll	t1, t1, 16
 	or	t1, t1, t7
 	sw	t1, 0x8(a2)
-	swc2	$11, 0x10(a2)
+	swc2	$11, 0x10(a2)	/* IR3 -> 0x10(a2) */
 	move	v0, a2
 	j	ra
 	nop
 	.end	MulMatrix0
 
-/* MulRotMatrix0: GTE cop2: ctc2, mfc2, mtc2, mvmva, swc2 */
+/*
+ * MATRIX *MulRotMatrix0(MATRIX *m0, MATRIX *m1)
+ * m1.m = RT * m0.m, i.e. the matrix currently in the GTE multiplied by m0 (RT is not loaded
+ * here). TR is cleared, so call SetTransMatrix afterwards if a translation is needed. Returns m1.
+ */
 	.ent	MulRotMatrix0
 	.globl	MulRotMatrix0
 MulRotMatrix0:
-	ctc2	zero, $5
-	ctc2	zero, $6
-	ctc2	zero, $7
+	/* clear TR so MVMVA is a pure rotation */
+	ctc2	zero, $5	/* TRX = zero */
+	ctc2	zero, $6	/* TRY = zero */
+	ctc2	zero, $7	/* TRZ = zero */
 	lhu	t0, 0x0(a0)
 	lw	t1, 0x4(a0)
 	lw	t2, 0xC(a0)
 	lui	$at, (0xFFFF0000 >> 16)
 	and	t1, t1, $at
 	or	t0, t0, t1
-	mtc2	t0, $0
-	mtc2	t2, $1
+	/* V0 = column 0 of the right matrix: (m10:m00, m20) packed from halfwords */
+	mtc2	t0, $0	/* VXY0 = t0 */
+	mtc2	t2, $1	/* VZ0 = t2 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: IR1-3 = RT * V0 >> 12 (result column 0) */
 	lhu	t0, 0x2(a0)
 	lw	t1, 0x8(a0)
 	lh	t2, 0xE(a0)
 	sll	t1, t1, 16
 	or	t0, t0, t1
-	mfc2	t3, $9
-	mfc2	t3, $9
-	mfc2	t4, $10
-	mfc2	t5, $11
-	mtc2	t0, $0
-	mtc2	t2, $1
+	mfc2	t3, $9	/* t3 = IR1 */
+	mfc2	t3, $9	/* t3 = IR1 (repeat of previous insn) */
+	mfc2	t4, $10	/* t4 = IR2 */
+	mfc2	t5, $11	/* t5 = IR3 */
+	/* V0 = column 1 of the right matrix: (m11:m01, m21) */
+	mtc2	t0, $0	/* VXY0 = t0 */
+	mtc2	t2, $1	/* VZ0 = t2 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: IR1-3 = RT * V0 >> 12 (result column 1) */
 	lhu	t0, 0x4(a0)
 	lw	t1, 0x8(a0)
 	lw	t2, 0x10(a0)
 	lui	$at, (0xFFFF0000 >> 16)
 	and	t1, t1, $at
 	or	t0, t0, t1
-	mfc2	t6, $9
-	mfc2	t6, $9
-	mfc2	t7, $10
-	mfc2	t8, $11
-	mtc2	t0, $0
-	mtc2	t2, $1
+	mfc2	t6, $9	/* t6 = IR1 */
+	mfc2	t6, $9	/* t6 = IR1 (repeat of previous insn) */
+	mfc2	t7, $10	/* t7 = IR2 */
+	mfc2	t8, $11	/* t8 = IR3 */
+	/* V0 = column 2 of the right matrix: (m12:m02, m22) */
+	mtc2	t0, $0	/* VXY0 = t0 */
+	mtc2	t2, $1	/* VZ0 = t2 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: IR1-3 = RT * V0 >> 12 (result column 2) */
 	andi	t3, t3, 0xFFFF
 	sll	t6, t6, 16
 	or	t6, t6, t3
@@ -249,9 +313,9 @@ MulRotMatrix0:
 	sll	t8, t8, 16
 	or	t8, t8, t5
 	sw	t8, 0xC(a1)
-	mfc2	t0, $9
-	mfc2	t0, $9
-	mfc2	t1, $10
+	mfc2	t0, $9	/* t0 = IR1 */
+	mfc2	t0, $9	/* t0 = IR1 (repeat of previous insn) */
+	mfc2	t1, $10	/* t1 = IR2 */
 	andi	t0, t0, 0xFFFF
 	sll	t4, t4, 16
 	or	t0, t0, t4
@@ -260,13 +324,17 @@ MulRotMatrix0:
 	sll	t1, t1, 16
 	or	t1, t1, t7
 	sw	t1, 0x8(a1)
-	swc2	$11, 0x10(a1)
+	swc2	$11, 0x10(a1)	/* IR3 -> 0x10(a1) */
 	move	v0, a1
 	j	ra
 	nop
 	.end	MulRotMatrix0
 
-/* MulMatrix: GTE cop2: ctc2, mfc2, mtc2, mvmva, swc2 */
+/*
+ * MATRIX *MulMatrix(MATRIX *m0, MATRIX *m1)
+ * m0.m = m0.m * m1.m, in place (result stored back into m0, translation untouched). Like
+ * MulMatrix0 with m2 = m0. Returns m0. RT = old m0 and TR = 0 afterwards.
+ */
 	.ent	MulMatrix
 	.globl	MulMatrix
 MulMatrix:
@@ -275,52 +343,56 @@ MulMatrix:
 	lw	t2, 0x8(a0)
 	lw	t3, 0xC(a0)
 	lw	t4, 0x10(a0)
-	ctc2	t0, $0
-	ctc2	t1, $1
-	ctc2	t2, $2
-	ctc2	t3, $3
-	ctc2	t4, $4
-	ctc2	zero, $5
-	ctc2	zero, $5
-	ctc2	zero, $6
-	ctc2	zero, $7
+	ctc2	t0, $0	/* R11R12 = t0 */
+	ctc2	t1, $1	/* R13R21 = t1 */
+	ctc2	t2, $2	/* R22R23 = t2 */
+	ctc2	t3, $3	/* R31R32 = t3 */
+	ctc2	t4, $4	/* R33 = t4 */
+	/* clear TR so MVMVA is a pure rotation */
+	ctc2	zero, $5	/* TRX = zero */
+	ctc2	zero, $5	/* TRX = zero (repeat of previous insn) */
+	ctc2	zero, $6	/* TRY = zero */
+	ctc2	zero, $7	/* TRZ = zero */
 	lhu	t0, 0x0(a1)
 	lw	t1, 0x4(a1)
 	lw	t2, 0xC(a1)
 	lui	$at, (0xFFFF0000 >> 16)
 	and	t1, t1, $at
 	or	t0, t0, t1
-	mtc2	t0, $0
-	mtc2	t2, $1
+	/* V0 = column 0 of the right matrix: (m10:m00, m20) packed from halfwords */
+	mtc2	t0, $0	/* VXY0 = t0 */
+	mtc2	t2, $1	/* VZ0 = t2 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: IR1-3 = RT * V0 >> 12 (result column 0) */
 	lhu	t0, 0x2(a1)
 	lw	t1, 0x8(a1)
 	lh	t2, 0xE(a1)
 	sll	t1, t1, 16
 	or	t0, t0, t1
-	mfc2	t3, $9
-	mfc2	t3, $9
-	mfc2	t4, $10
-	mfc2	t5, $11
-	mtc2	t0, $0
-	mtc2	t2, $1
+	mfc2	t3, $9	/* t3 = IR1 */
+	mfc2	t3, $9	/* t3 = IR1 (repeat of previous insn) */
+	mfc2	t4, $10	/* t4 = IR2 */
+	mfc2	t5, $11	/* t5 = IR3 */
+	/* V0 = column 1 of the right matrix: (m11:m01, m21) */
+	mtc2	t0, $0	/* VXY0 = t0 */
+	mtc2	t2, $1	/* VZ0 = t2 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: IR1-3 = RT * V0 >> 12 (result column 1) */
 	lhu	t0, 0x4(a1)
 	lw	t1, 0x8(a1)
 	lw	t2, 0x10(a1)
 	lui	$at, (0xFFFF0000 >> 16)
 	and	t1, t1, $at
 	or	t0, t0, t1
-	mfc2	t6, $9
-	mfc2	t6, $9
-	mfc2	t7, $10
-	mfc2	t8, $11
-	mtc2	t0, $0
-	mtc2	t2, $1
+	mfc2	t6, $9	/* t6 = IR1 */
+	mfc2	t6, $9	/* t6 = IR1 (repeat of previous insn) */
+	mfc2	t7, $10	/* t7 = IR2 */
+	mfc2	t8, $11	/* t8 = IR3 */
+	/* V0 = column 2 of the right matrix: (m12:m02, m22) */
+	mtc2	t0, $0	/* VXY0 = t0 */
+	mtc2	t2, $1	/* VZ0 = t2 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: IR1-3 = RT * V0 >> 12 (result column 2) */
 	andi	t3, t3, 0xFFFF
 	sll	t6, t6, 16
 	or	t6, t6, t3
@@ -329,9 +401,9 @@ MulMatrix:
 	sll	t8, t8, 16
 	or	t8, t8, t5
 	sw	t8, 0xC(a0)
-	mfc2	t0, $9
-	mfc2	t0, $9
-	mfc2	t1, $10
+	mfc2	t0, $9	/* t0 = IR1 */
+	mfc2	t0, $9	/* t0 = IR1 (repeat of previous insn) */
+	mfc2	t1, $10	/* t1 = IR2 */
 	andi	t0, t0, 0xFFFF
 	sll	t4, t4, 16
 	or	t0, t0, t4
@@ -340,13 +412,16 @@ MulMatrix:
 	sll	t1, t1, 16
 	or	t1, t1, t7
 	sw	t1, 0x8(a0)
-	swc2	$11, 0x10(a0)
+	swc2	$11, 0x10(a0)	/* IR3 -> 0x10(a0) */
 	move	v0, a0
 	j	ra
 	nop
 	.end	MulMatrix
 
-/* MulMatrix2: GTE cop2: ctc2, mfc2, mtc2, mvmva, swc2 */
+/*
+ * MATRIX *MulMatrix2(MATRIX *m0, MATRIX *m1)
+ * m1.m = m0.m * m1.m (result stored into m1; m1.t untouched). Returns m1.
+ */
 	.ent	MulMatrix2
 	.globl	MulMatrix2
 MulMatrix2:
@@ -355,52 +430,56 @@ MulMatrix2:
 	lw	t2, 0x8(a0)
 	lw	t3, 0xC(a0)
 	lw	t4, 0x10(a0)
-	ctc2	t0, $0
-	ctc2	t1, $1
-	ctc2	t2, $2
-	ctc2	t3, $3
-	ctc2	t4, $4
-	ctc2	zero, $5
-	ctc2	zero, $5
-	ctc2	zero, $6
-	ctc2	zero, $7
+	ctc2	t0, $0	/* R11R12 = t0 */
+	ctc2	t1, $1	/* R13R21 = t1 */
+	ctc2	t2, $2	/* R22R23 = t2 */
+	ctc2	t3, $3	/* R31R32 = t3 */
+	ctc2	t4, $4	/* R33 = t4 */
+	/* clear TR so MVMVA is a pure rotation */
+	ctc2	zero, $5	/* TRX = zero */
+	ctc2	zero, $5	/* TRX = zero (repeat of previous insn) */
+	ctc2	zero, $6	/* TRY = zero */
+	ctc2	zero, $7	/* TRZ = zero */
 	lhu	t0, 0x0(a1)
 	lw	t1, 0x4(a1)
 	lw	t2, 0xC(a1)
 	lui	$at, (0xFFFF0000 >> 16)
 	and	t1, t1, $at
 	or	t0, t0, t1
-	mtc2	t0, $0
-	mtc2	t2, $1
+	/* V0 = column 0 of the right matrix: (m10:m00, m20) packed from halfwords */
+	mtc2	t0, $0	/* VXY0 = t0 */
+	mtc2	t2, $1	/* VZ0 = t2 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: IR1-3 = RT * V0 >> 12 (result column 0) */
 	lhu	t0, 0x2(a1)
 	lw	t1, 0x8(a1)
 	lh	t2, 0xE(a1)
 	sll	t1, t1, 16
 	or	t0, t0, t1
-	mfc2	t3, $9
-	mfc2	t3, $9
-	mfc2	t4, $10
-	mfc2	t5, $11
-	mtc2	t0, $0
-	mtc2	t2, $1
+	mfc2	t3, $9	/* t3 = IR1 */
+	mfc2	t3, $9	/* t3 = IR1 (repeat of previous insn) */
+	mfc2	t4, $10	/* t4 = IR2 */
+	mfc2	t5, $11	/* t5 = IR3 */
+	/* V0 = column 1 of the right matrix: (m11:m01, m21) */
+	mtc2	t0, $0	/* VXY0 = t0 */
+	mtc2	t2, $1	/* VZ0 = t2 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: IR1-3 = RT * V0 >> 12 (result column 1) */
 	lhu	t0, 0x4(a1)
 	lw	t1, 0x8(a1)
 	lw	t2, 0x10(a1)
 	lui	$at, (0xFFFF0000 >> 16)
 	and	t1, t1, $at
 	or	t0, t0, t1
-	mfc2	t6, $9
-	mfc2	t6, $9
-	mfc2	t7, $10
-	mfc2	t8, $11
-	mtc2	t0, $0
-	mtc2	t2, $1
+	mfc2	t6, $9	/* t6 = IR1 */
+	mfc2	t6, $9	/* t6 = IR1 (repeat of previous insn) */
+	mfc2	t7, $10	/* t7 = IR2 */
+	mfc2	t8, $11	/* t8 = IR3 */
+	/* V0 = column 2 of the right matrix: (m12:m02, m22) */
+	mtc2	t0, $0	/* VXY0 = t0 */
+	mtc2	t2, $1	/* VZ0 = t2 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: IR1-3 = RT * V0 >> 12 (result column 2) */
 	andi	t3, t3, 0xFFFF
 	sll	t6, t6, 16
 	or	t6, t6, t3
@@ -409,9 +488,9 @@ MulMatrix2:
 	sll	t8, t8, 16
 	or	t8, t8, t5
 	sw	t8, 0xC(a1)
-	mfc2	t0, $9
-	mfc2	t0, $9
-	mfc2	t1, $10
+	mfc2	t0, $9	/* t0 = IR1 */
+	mfc2	t0, $9	/* t0 = IR1 (repeat of previous insn) */
+	mfc2	t1, $10	/* t1 = IR2 */
 	andi	t0, t0, 0xFFFF
 	sll	t4, t4, 16
 	or	t0, t0, t4
@@ -420,19 +499,24 @@ MulMatrix2:
 	sll	t1, t1, 16
 	or	t1, t1, t7
 	sw	t1, 0x8(a1)
-	swc2	$11, 0x10(a1)
+	swc2	$11, 0x10(a1)	/* IR3 -> 0x10(a1) */
 	move	v0, a1
 	j	ra
 	nop
 	.end	MulMatrix2
 
-/* MulRotMatrix: GTE cop2: ctc2, mfc2, mtc2, mvmva, swc2 */
+/*
+ * MATRIX *MulRotMatrix(MATRIX *m0)
+ * m0.m = RT * m0.m, in place, where RT is the GTE's current rotation matrix (not loaded here).
+ * Clears TR. Returns m0.
+ */
 	.ent	MulRotMatrix
 	.globl	MulRotMatrix
 MulRotMatrix:
-	ctc2	zero, $5
-	ctc2	zero, $6
-	ctc2	zero, $7
+	/* clear TR so MVMVA is a pure rotation */
+	ctc2	zero, $5	/* TRX = zero */
+	ctc2	zero, $6	/* TRY = zero */
+	ctc2	zero, $7	/* TRZ = zero */
 	lw	t0, 0x0(a0)
 	lw	t1, 0x4(a0)
 	lw	t2, 0xC(a0)
@@ -440,37 +524,40 @@ MulRotMatrix:
 	lui	$at, (0xFFFF0000 >> 16)
 	and	t1, t1, $at
 	or	t0, t0, t1
-	mtc2	t0, $0
-	mtc2	t2, $1
+	/* V0 = column 0 of the right matrix: (m10:m00, m20) packed from halfwords */
+	mtc2	t0, $0	/* VXY0 = t0 */
+	mtc2	t2, $1	/* VZ0 = t2 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: IR1-3 = RT * V0 >> 12 (result column 0) */
 	lhu	t0, 0x2(a0)
 	lw	t1, 0x8(a0)
 	lh	t2, 0xE(a0)
 	sll	t1, t1, 16
 	or	t0, t0, t1
-	mfc2	t3, $9
-	mfc2	t3, $9
-	mfc2	t4, $10
-	mfc2	t5, $11
-	mtc2	t0, $0
-	mtc2	t2, $1
+	mfc2	t3, $9	/* t3 = IR1 */
+	mfc2	t3, $9	/* t3 = IR1 (repeat of previous insn) */
+	mfc2	t4, $10	/* t4 = IR2 */
+	mfc2	t5, $11	/* t5 = IR3 */
+	/* V0 = column 1 of the right matrix: (m11:m01, m21) */
+	mtc2	t0, $0	/* VXY0 = t0 */
+	mtc2	t2, $1	/* VZ0 = t2 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: IR1-3 = RT * V0 >> 12 (result column 1) */
 	lhu	t0, 0x4(a0)
 	lw	t1, 0x8(a0)
 	lw	t2, 0x10(a0)
 	lui	$at, (0xFFFF0000 >> 16)
 	and	t1, t1, $at
 	or	t0, t0, t1
-	mfc2	t6, $9
-	mfc2	t6, $9
-	mfc2	t7, $10
-	mfc2	t8, $11
-	mtc2	t0, $0
-	mtc2	t2, $1
+	mfc2	t6, $9	/* t6 = IR1 */
+	mfc2	t6, $9	/* t6 = IR1 (repeat of previous insn) */
+	mfc2	t7, $10	/* t7 = IR2 */
+	mfc2	t8, $11	/* t8 = IR3 */
+	/* V0 = column 2 of the right matrix: (m12:m02, m22) */
+	mtc2	t0, $0	/* VXY0 = t0 */
+	mtc2	t2, $1	/* VZ0 = t2 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: IR1-3 = RT * V0 >> 12 (result column 2) */
 	andi	t3, t3, 0xFFFF
 	sll	t6, t6, 16
 	or	t6, t6, t3
@@ -479,9 +566,9 @@ MulRotMatrix:
 	sll	t8, t8, 16
 	or	t8, t8, t5
 	sw	t8, 0xC(a0)
-	mfc2	t0, $9
-	mfc2	t0, $9
-	mfc2	t1, $10
+	mfc2	t0, $9	/* t0 = IR1 */
+	mfc2	t0, $9	/* t0 = IR1 (repeat of previous insn) */
+	mfc2	t1, $10	/* t1 = IR2 */
 	andi	t0, t0, 0xFFFF
 	sll	t4, t4, 16
 	or	t0, t0, t4
@@ -490,13 +577,18 @@ MulRotMatrix:
 	sll	t1, t1, 16
 	or	t1, t1, t7
 	sw	t1, 0x8(a0)
-	swc2	$11, 0x10(a0)
+	swc2	$11, 0x10(a0)	/* IR3 -> 0x10(a0) */
 	move	v0, a0
 	j	ra
 	nop
 	.end	MulRotMatrix
 
-/* gte_MulMatrixToRot: GTE cop2: ctc2, mfc2, mtc2, mvmva */
+/*
+ * MATRIX *gte_MulMatrixToRot(MATRIX *m0, MATRIX *m1)    (name is ours)
+ * Compute m0.m * m1.m exactly like MulMatrix but, instead of storing the product, write it
+ * straight into the GTE rotation registers (ctc2 R11R12..R33 at the end), i.e.
+ * RT = m0.m * m1.m, nothing written to memory. Returns m0. TR is left cleared.
+ */
 	.ent	gte_MulMatrixToRot
 	.globl	gte_MulMatrixToRot
 gte_MulMatrixToRot:
@@ -505,79 +597,87 @@ gte_MulMatrixToRot:
 	lw	t2, 0x8(a0)
 	lw	t3, 0xC(a0)
 	lw	t4, 0x10(a0)
-	ctc2	t0, $0
-	ctc2	t1, $1
-	ctc2	t2, $2
-	ctc2	t3, $3
-	ctc2	t4, $4
-	ctc2	zero, $5
-	ctc2	zero, $5
-	ctc2	zero, $6
-	ctc2	zero, $7
+	ctc2	t0, $0	/* R11R12 = t0 */
+	ctc2	t1, $1	/* R13R21 = t1 */
+	ctc2	t2, $2	/* R22R23 = t2 */
+	ctc2	t3, $3	/* R31R32 = t3 */
+	ctc2	t4, $4	/* R33 = t4 */
+	/* clear TR so MVMVA is a pure rotation */
+	ctc2	zero, $5	/* TRX = zero */
+	ctc2	zero, $5	/* TRX = zero (repeat of previous insn) */
+	ctc2	zero, $6	/* TRY = zero */
+	ctc2	zero, $7	/* TRZ = zero */
 	lhu	t0, 0x0(a1)
 	lw	t1, 0x4(a1)
 	lw	t2, 0xC(a1)
 	lui	$at, (0xFFFF0000 >> 16)
 	and	t1, t1, $at
 	or	t0, t0, t1
-	mtc2	t0, $0
-	mtc2	t2, $1
+	/* V0 = column 0 of the right matrix: (m10:m00, m20) packed from halfwords */
+	mtc2	t0, $0	/* VXY0 = t0 */
+	mtc2	t2, $1	/* VZ0 = t2 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: IR1-3 = RT * V0 >> 12 (result column 0) */
 	lhu	t0, 0x2(a1)
 	lw	t1, 0x8(a1)
 	lh	t2, 0xE(a1)
 	sll	t1, t1, 16
 	or	t0, t0, t1
-	mfc2	t3, $9
-	mfc2	t3, $9
-	mfc2	t4, $10
-	mfc2	t5, $11
-	mtc2	t0, $0
-	mtc2	t2, $1
+	mfc2	t3, $9	/* t3 = IR1 */
+	mfc2	t3, $9	/* t3 = IR1 (repeat of previous insn) */
+	mfc2	t4, $10	/* t4 = IR2 */
+	mfc2	t5, $11	/* t5 = IR3 */
+	/* V0 = column 1 of the right matrix: (m11:m01, m21) */
+	mtc2	t0, $0	/* VXY0 = t0 */
+	mtc2	t2, $1	/* VZ0 = t2 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: IR1-3 = RT * V0 >> 12 (result column 1) */
 	lhu	t0, 0x4(a1)
 	lw	t1, 0x8(a1)
 	lw	t2, 0x10(a1)
 	lui	$at, (0xFFFF0000 >> 16)
 	and	t1, t1, $at
 	or	t0, t0, t1
-	mfc2	t6, $9
-	mfc2	t6, $9
-	mfc2	t7, $10
-	mfc2	t8, $11
-	mtc2	t0, $0
-	mtc2	t2, $1
+	mfc2	t6, $9	/* t6 = IR1 */
+	mfc2	t6, $9	/* t6 = IR1 (repeat of previous insn) */
+	mfc2	t7, $10	/* t7 = IR2 */
+	mfc2	t8, $11	/* t8 = IR3 */
+	/* V0 = column 2 of the right matrix: (m12:m02, m22) */
+	mtc2	t0, $0	/* VXY0 = t0 */
+	mtc2	t2, $1	/* VZ0 = t2 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: IR1-3 = RT * V0 >> 12 (result column 2) */
 	andi	t3, t3, 0xFFFF
 	sll	t6, t6, 16
 	or	t6, t6, t3
 	andi	t5, t5, 0xFFFF
 	sll	t8, t8, 16
 	or	t8, t8, t5
-	mfc2	t0, $9
-	mfc2	t0, $9
-	mfc2	t1, $10
-	mfc2	t2, $11
+	mfc2	t0, $9	/* t0 = IR1 */
+	mfc2	t0, $9	/* t0 = IR1 (repeat of previous insn) */
+	mfc2	t1, $10	/* t1 = IR2 */
+	mfc2	t2, $11	/* t2 = IR3 */
 	andi	t0, t0, 0xFFFF
 	sll	t4, t4, 16
 	or	t0, t0, t4
 	andi	t7, t7, 0xFFFF
 	sll	t1, t1, 16
 	or	t1, t1, t7
-	ctc2	t6, $0
-	ctc2	t0, $1
-	ctc2	t1, $2
-	ctc2	t8, $3
-	ctc2	t2, $4
+	ctc2	t6, $0	/* R11R12 = t6 */
+	ctc2	t0, $1	/* R13R21 = t0 */
+	ctc2	t1, $2	/* R22R23 = t1 */
+	ctc2	t8, $3	/* R31R32 = t8 */
+	ctc2	t2, $4	/* R33 = t2 */
 	move	v0, a0
 	j	ra
 	nop
 	.end	gte_MulMatrixToRot
 
-/* ApplyMatrix: GTE cop2: ctc2, mtc2, mvmva, swc2 */
+/*
+ * VECTOR *ApplyMatrix(MATRIX *m, SVECTOR *v0, VECTOR *v1)
+ * v1 = m.m * v0 (rotation only, result >> 12). Loads RT from m (translation is not used and TR
+ * is cleared), V0 = *v0, MVMVA(1,0,0,0,0) and stores IR1-IR3 as three words. Returns v1.
+ */
 	.ent	ApplyMatrix
 	.globl	ApplyMatrix
 ApplyMatrix:
@@ -586,52 +686,61 @@ ApplyMatrix:
 	lw	t2, 0x8(a0)
 	lw	t3, 0xC(a0)
 	lw	t4, 0x10(a0)
-	ctc2	t0, $0
-	ctc2	t1, $1
-	ctc2	t2, $2
-	ctc2	t3, $3
-	ctc2	t4, $4
-	ctc2	zero, $5
-	ctc2	zero, $6
-	ctc2	zero, $7
+	ctc2	t0, $0	/* R11R12 = t0 */
+	ctc2	t1, $1	/* R13R21 = t1 */
+	ctc2	t2, $2	/* R22R23 = t2 */
+	ctc2	t3, $3	/* R31R32 = t3 */
+	ctc2	t4, $4	/* R33 = t4 */
+	ctc2	zero, $5	/* TRX = zero */
+	ctc2	zero, $6	/* TRY = zero */
+	ctc2	zero, $7	/* TRZ = zero */
 	lw	t0, 0x0(a1)
 	lw	t1, 0x4(a1)
-	mtc2	t0, $0
-	mtc2	t1, $1
+	mtc2	t0, $0	/* VXY0 = t0 */
+	mtc2	t1, $1	/* VZ0 = t1 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
-	swc2	$9, 0x0(a2)
-	swc2	$9, 0x0(a2)
-	swc2	$10, 0x4(a2)
-	swc2	$11, 0x8(a2)
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: RT*V0 + TR -> MAC1-3, IR1-3 >>12 */
+	swc2	$9, 0x0(a2)	/* IR1 -> 0x0(a2) */
+	swc2	$9, 0x0(a2)	/* IR1 -> 0x0(a2) (repeat of previous insn) */
+	swc2	$10, 0x4(a2)	/* IR2 -> 0x4(a2) */
+	swc2	$11, 0x8(a2)	/* IR3 -> 0x8(a2) */
 	move	v0, a2
 	j	ra
 	nop
 	.end	ApplyMatrix
 
-/* ApplyRotMatrix: GTE cop2: ctc2, mtc2, mvmva, swc2 */
+/*
+ * VECTOR *ApplyRotMatrix(SVECTOR *v0, VECTOR *v1)
+ * v1 = RT * v0 using the matrix already in the GTE (TR is cleared first). Stores IR1-IR3.
+ * NOTE: returns a2, which is never set in this function (stale argument register); Psy-Q
+ * declares this as returning v1, so callers must not rely on the return value.
+ */
 	.ent	ApplyRotMatrix
 	.globl	ApplyRotMatrix
 ApplyRotMatrix:
-	ctc2	zero, $5
-	ctc2	zero, $6
-	ctc2	zero, $7
+	ctc2	zero, $5	/* TRX = zero */
+	ctc2	zero, $6	/* TRY = zero */
+	ctc2	zero, $7	/* TRZ = zero */
 	lw	t0, 0x0(a0)
 	lw	t1, 0x4(a0)
-	mtc2	t0, $0
-	mtc2	t1, $1
+	mtc2	t0, $0	/* VXY0 = t0 */
+	mtc2	t1, $1	/* VZ0 = t1 */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
-	swc2	$9, 0x0(a1)
-	swc2	$9, 0x0(a1)
-	swc2	$10, 0x4(a1)
-	swc2	$11, 0x8(a1)
-	move	v0, a2
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: RT*V0 + TR -> MAC1-3, IR1-3 >>12 */
+	swc2	$9, 0x0(a1)	/* IR1 -> 0x0(a1) */
+	swc2	$9, 0x0(a1)	/* IR1 -> 0x0(a1) (repeat of previous insn) */
+	swc2	$10, 0x4(a1)	/* IR2 -> 0x4(a1) */
+	swc2	$11, 0x8(a1)	/* IR3 -> 0x8(a1) */
+	move	v0, a2	/* returns stale a2 (never set here) */
 	j	ra
 	nop
 	.end	ApplyRotMatrix
 
-/* TransMatrix: hand-scheduled */
+/*
+ * MATRIX *TransMatrix(MATRIX *m, VECTOR *v)
+ * Set the translation part of a matrix in memory: m->t = *v (three words at m+0x14). Returns m.
+ * Pure integer code, GTE not involved.
+ */
 	.ent	TransMatrix
 	.globl	TransMatrix
 TransMatrix:
@@ -646,7 +755,14 @@ TransMatrix:
 	nop
 	.end	TransMatrix
 
-/* ScaleMatrixL: hand-scheduled */
+/*
+ * MATRIX *ScaleMatrixL(MATRIX *m, VECTOR *s)
+ * Scale in place: m[i][j] = (m[i][j] * s[j]) >> 12 for all i,j, i.e. each COLUMN j is scaled
+ * by s[j] (m = m * diag(s)). Integer multu/mflo only. Two adjacent halfwords are unpacked
+ * from each word (low one sign-extended with sll/sra 16, high one with sra 16), multiplied by
+ * the matching element of s (words at s+0, +4, +8), shifted >> 12 and re-packed. Returns m. Which
+ * of ScaleMatrix / ScaleMatrixL is which in Psy-Q is unverified; this is by what the code does.
+ */
 	.ent	ScaleMatrixL
 	.globl	ScaleMatrixL
 ScaleMatrixL:
@@ -725,7 +841,11 @@ ScaleMatrixL:
 	sw	t1, 0x10(a0)
 	.end	ScaleMatrixL
 
-/* ScaleMatrix: hand-scheduled */
+/*
+ * MATRIX *ScaleMatrix(MATRIX *m, VECTOR *s)
+ * Scale in place: m[i][j] = (m[i][j] * s[i]) >> 12, each ROW i scaled by s[i] (m = diag(s) * m).
+ * Same integer technique as ScaleMatrixL. Returns m. intro.c uses this to size the logo model.
+ */
 	.ent	ScaleMatrix
 	.globl	ScaleMatrix
 ScaleMatrix:
@@ -804,7 +924,11 @@ ScaleMatrix:
 	sw	t1, 0x10(a0)
 	.end	ScaleMatrix
 
-/* SetRotMatrix: GTE cop2: ctc2 */
+/*
+ * void SetRotMatrix(MATRIX *m)
+ * Load the rotation matrix RT (control regs 0-4: R11R12 R13R21 R22R23 R31R32 R33) from m.m.
+ * The translation is separate: SetTransMatrix.
+ */
 	.ent	SetRotMatrix
 	.globl	SetRotMatrix
 SetRotMatrix:
@@ -813,16 +937,20 @@ SetRotMatrix:
 	lw	t2, 0x8(a0)
 	lw	t3, 0xC(a0)
 	lw	t4, 0x10(a0)
-	ctc2	t0, $0
-	ctc2	t1, $1
-	ctc2	t2, $2
-	ctc2	t3, $3
-	ctc2	t4, $4
+	ctc2	t0, $0	/* R11R12 = t0 */
+	ctc2	t1, $1	/* R13R21 = t1 */
+	ctc2	t2, $2	/* R22R23 = t2 */
+	ctc2	t3, $3	/* R31R32 = t3 */
+	ctc2	t4, $4	/* R33 = t4 */
 	j	ra
 	nop
 	.end	SetRotMatrix
 
-/* SetLightMatrix: GTE cop2: ctc2 */
+/*
+ * void SetLightMatrix(MATRIX *m)
+ * Load the light matrix LLM (control regs 8-12: L11L12 .. L33) from m.m: each row is the
+ * direction of one light, used by NCS/NCDS/... and MVMVA with mx = 1.
+ */
 	.ent	SetLightMatrix
 	.globl	SetLightMatrix
 SetLightMatrix:
@@ -831,16 +959,20 @@ SetLightMatrix:
 	lw	t2, 0x8(a0)
 	lw	t3, 0xC(a0)
 	lw	t4, 0x10(a0)
-	ctc2	t0, $8
-	ctc2	t1, $9
-	ctc2	t2, $10
-	ctc2	t3, $11
-	ctc2	t4, $12
+	ctc2	t0, $8	/* L11L12 = t0 */
+	ctc2	t1, $9	/* L13L21 = t1 */
+	ctc2	t2, $10	/* L22L23 = t2 */
+	ctc2	t3, $11	/* L31L32 = t3 */
+	ctc2	t4, $12	/* L33 = t4 */
 	j	ra
 	nop
 	.end	SetLightMatrix
 
-/* SetColorMatrix: GTE cop2: ctc2 */
+/*
+ * void SetColorMatrix(MATRIX *m)
+ * Load the light colour matrix LCM (control regs 16-20: LR1LR2 LR3LG1 LG2LG3 LB1LB2 LB3) from
+ * m.m; column k holds the colour of light k.
+ */
 	.ent	SetColorMatrix
 	.globl	SetColorMatrix
 SetColorMatrix:
@@ -849,40 +981,52 @@ SetColorMatrix:
 	lw	t2, 0x8(a0)
 	lw	t3, 0xC(a0)
 	lw	t4, 0x10(a0)
-	ctc2	t0, $16
-	ctc2	t1, $17
-	ctc2	t2, $18
-	ctc2	t3, $19
-	ctc2	t4, $20
+	ctc2	t0, $16	/* LR1LR2 = t0 */
+	ctc2	t1, $17	/* LR3LG1 = t1 */
+	ctc2	t2, $18	/* LG2LG3 = t2 */
+	ctc2	t3, $19	/* LB1LB2 = t3 */
+	ctc2	t4, $20	/* LB3 = t4 */
 	j	ra
 	nop
 	.end	SetColorMatrix
 
-/* SetTransMatrix: GTE cop2: ctc2 */
+/*
+ * void SetTransMatrix(MATRIX *m)
+ * Load the translation vector TR (control regs 5-7: TRX, TRY, TRZ) from the three words m->t
+ * at m+0x14.
+ */
 	.ent	SetTransMatrix
 	.globl	SetTransMatrix
 SetTransMatrix:
 	lw	t0, 0x14(a0)
 	lw	t1, 0x18(a0)
 	lw	t2, 0x1C(a0)
-	ctc2	t0, $5
-	ctc2	t1, $6
-	ctc2	t2, $7
+	ctc2	t0, $5	/* TRX = t0 */
+	ctc2	t1, $6	/* TRY = t1 */
+	ctc2	t2, $7	/* TRZ = t2 */
 	j	ra
 	nop
 	.end	SetTransMatrix
 
-/* PushMatrix: GTE cop2: cfc2; calls func_8005A950 */
+/*
+ * void PushMatrix(void)
+ * Push the GTE's current RT and TR (control regs 0-7, a full 32-byte MATRIX image) onto a
+ * software stack at D_80078F20; the stack depth in bytes is D_80078F1C (0x20 per entry, limit
+ * 0x280 = 20 entries). If full, calls the printf hook (func_8005A950) with the error string at
+ * D_800791A0 ("Error: Can't push matrix,stack(max 20) is full!" per symbol notes) and returns
+ * without pushing. ra is kept in a static (D_80078F10) across that call, so not reentrant.
+ * The unusual .word pairs below are the lui/addiu of address loads that the assembler split.
+ */
 	.ent	PushMatrix
 	.globl	PushMatrix
 PushMatrix:
 	lw	t6, D_80078F1C
 	nop
-	slti	$at, t6, 0x280
+	slti	$at, t6, 0x280	/* stack depth < 20 entries * 0x20? */
 	bnez	$at, L8004DBF4
-	sw	ra, D_80078F10
+	sw	ra, D_80078F10	/* save ra in a static (in bnez delay slot) */
 	.word	0x3C048008		/* lui a0, %hi(D_800791A0); split pair */
-	jal	func_8005A950
+	jal	func_8005A950	/* printf hook: error message */
 	.word	0x248491A0		/* addiu a0, a0, %lo(D_800791A0); split pair */
 	lw	ra, D_80078F10
 	nop
@@ -892,89 +1036,98 @@ L8004DBF4:
 	.word	0x3C0F8008		/* lui t7, %hi(D_80078F20); split pair */
 	addu	t7, t7, t6
 	.word	0x25EF8F20		/* addiu t7, t7, %lo(D_80078F20); split pair */
-	cfc2	t0, $0
-	cfc2	t1, $1
+	cfc2	t0, $0	/* t0 = R11R12 */
+	cfc2	t1, $1	/* t1 = R13R21 */
 	sw	t0, 0x0(t7)
 	sw	t1, 0x4(t7)
-	cfc2	t0, $2
-	cfc2	t1, $3
+	cfc2	t0, $2	/* t0 = R22R23 */
+	cfc2	t1, $3	/* t1 = R31R32 */
 	sw	t0, 0x8(t7)
 	sw	t1, 0xC(t7)
-	cfc2	t0, $4
+	cfc2	t0, $4	/* t0 = R33 */
 	nop
 	sw	t0, 0x10(t7)
-	cfc2	t0, $5
-	cfc2	t1, $6
-	cfc2	t2, $7
+	cfc2	t0, $5	/* t0 = TRX */
+	cfc2	t1, $6	/* t1 = TRY */
+	cfc2	t2, $7	/* t2 = TRZ */
 	sw	t0, 0x14(t7)
 	sw	t1, 0x18(t7)
 	sw	t2, 0x1C(t7)
-	addi	t6, t6, 0x20
-	sw	t6, D_80078F1C
+	addi	t6, t6, 0x20	/* depth += 0x20 (one saved matrix) */
+	sw	t6, D_80078F1C	/* store new depth */
 	j	ra
 	nop
 	.end	PushMatrix
 
-/* PopMatrix: GTE cop2: ctc2; calls func_8005A950 */
+/*
+ * void PopMatrix(void)
+ * Pop the matrix saved by PushMatrix back into RT and TR (ctc2 control regs 0-7). If the stack
+ * is empty (depth <= 0) prints the error string at D_800791D1 (the "Can't pop matrix" message)
+ * through the printf hook and returns. Depth is decremented before the load.
+ */
 	.ent	PopMatrix
 	.globl	PopMatrix
 PopMatrix:
 	lw	t6, D_80078F1C
 	nop
-	bgtz	t6, L8004DC90
-	sw	ra, D_80078F10
+	bgtz	t6, L8004DC90	/* depth > 0: something to pop */
+	sw	ra, D_80078F10	/* save ra in a static (in bnez delay slot) */
 	.word	0x3C048008		/* lui a0, %hi(D_800791D1); split pair */
-	jal	func_8005A950
+	jal	func_8005A950	/* printf hook: error message */
 	.word	0x248491D1		/* addiu a0, a0, %lo(D_800791D1); split pair */
 	lw	ra, D_80078F10
 	nop
 	j	ra
 	nop
 L8004DC90:
-	addi	t6, t6, -0x20
+	addi	t6, t6, -0x20	/* depth -= 0x20 */
 	sw	t6, D_80078F1C
 	.word	0x3C0F8008		/* lui t7, %hi(D_80078F20); split pair */
 	addu	t7, t7, t6
 	.word	0x25EF8F20		/* addiu t7, t7, %lo(D_80078F20); split pair */
 	lw	t0, 0x0(t7)
 	lw	t1, 0x4(t7)
-	ctc2	t0, $0
-	ctc2	t1, $1
+	ctc2	t0, $0	/* R11R12 = t0 */
+	ctc2	t1, $1	/* R13R21 = t1 */
 	lw	t0, 0x8(t7)
 	lw	t1, 0xC(t7)
-	ctc2	t0, $2
-	ctc2	t1, $3
+	ctc2	t0, $2	/* R22R23 = t0 */
+	ctc2	t1, $3	/* R31R32 = t1 */
 	lw	t0, 0x10(t7)
 	nop
-	ctc2	t0, $4
+	ctc2	t0, $4	/* R33 = t0 */
 	nop
 	lw	t0, 0x14(t7)
 	lw	t1, 0x18(t7)
 	lw	t2, 0x1C(t7)
-	ctc2	t0, $5
-	ctc2	t1, $6
-	ctc2	t2, $7
+	ctc2	t0, $5	/* TRX = t0 */
+	ctc2	t1, $6	/* TRY = t1 */
+	ctc2	t2, $7	/* TRZ = t2 */
 	j	ra
 	nop
 	.end	PopMatrix
 
-/* ReadRotMatrix: GTE cop2: cfc2 */
+/*
+ * void ReadRotMatrix(MATRIX *m)
+ * Read the GTE's RT (control 0-4) into m.m and TR (control 5-7) into m->t: the inverse of
+ * SetRotMatrix + SetTransMatrix. Eight cfc2 + sw pairs.
+ */
 	.ent	ReadRotMatrix
 	.globl	ReadRotMatrix
 ReadRotMatrix:
-	cfc2	t0, $0
-	cfc2	t1, $1
-	cfc2	t2, $2
-	cfc2	t3, $3
-	cfc2	t4, $4
+	cfc2	t0, $0	/* t0 = R11R12 */
+	cfc2	t1, $1	/* t1 = R13R21 */
+	cfc2	t2, $2	/* t2 = R22R23 */
+	cfc2	t3, $3	/* t3 = R31R32 */
+	cfc2	t4, $4	/* t4 = R33 */
 	sw	t0, 0x0(a0)
 	sw	t1, 0x4(a0)
 	sw	t2, 0x8(a0)
 	sw	t3, 0xC(a0)
 	sw	t4, 0x10(a0)
-	cfc2	t0, $5
-	cfc2	t1, $6
-	cfc2	t2, $7
+	cfc2	t0, $5	/* t0 = TRX */
+	cfc2	t1, $6	/* t1 = TRY */
+	cfc2	t2, $7	/* t2 = TRZ */
 	sw	t0, 0x14(a0)
 	sw	t1, 0x18(a0)
 	sw	t2, 0x1C(a0)
@@ -982,23 +1135,27 @@ ReadRotMatrix:
 	nop
 	.end	ReadRotMatrix
 
-/* ReadLightMatrix: GTE cop2: cfc2 */
+/*
+ * void ReadLightMatrix(MATRIX *m)
+ * Read LLM (control 8-12) into m.m and the background colour BK (control 13-15: RBK, GBK, BBK)
+ * into the translation slots m->t.
+ */
 	.ent	ReadLightMatrix
 	.globl	ReadLightMatrix
 ReadLightMatrix:
-	cfc2	t0, $8
-	cfc2	t1, $9
-	cfc2	t2, $10
-	cfc2	t3, $11
-	cfc2	t4, $12
+	cfc2	t0, $8	/* t0 = L11L12 */
+	cfc2	t1, $9	/* t1 = L13L21 */
+	cfc2	t2, $10	/* t2 = L22L23 */
+	cfc2	t3, $11	/* t3 = L31L32 */
+	cfc2	t4, $12	/* t4 = L33 */
 	sw	t0, 0x0(a0)
 	sw	t1, 0x4(a0)
 	sw	t2, 0x8(a0)
 	sw	t3, 0xC(a0)
 	sw	t4, 0x10(a0)
-	cfc2	t0, $13
-	cfc2	t1, $14
-	cfc2	t2, $15
+	cfc2	t0, $13	/* t0 = RBK */
+	cfc2	t1, $14	/* t1 = GBK */
+	cfc2	t2, $15	/* t2 = BBK */
 	sw	t0, 0x14(a0)
 	sw	t1, 0x18(a0)
 	sw	t2, 0x1C(a0)
@@ -1006,23 +1163,27 @@ ReadLightMatrix:
 	nop
 	.end	ReadLightMatrix
 
-/* ReadColorMatrix: GTE cop2: cfc2 */
+/*
+ * void ReadColorMatrix(MATRIX *m)
+ * Read LCM (control 16-20) into m.m and the far colour FC (control 21-23: RFC, GFC, BFC)
+ * into the translation slots m->t.
+ */
 	.ent	ReadColorMatrix
 	.globl	ReadColorMatrix
 ReadColorMatrix:
-	cfc2	t0, $16
-	cfc2	t1, $17
-	cfc2	t2, $18
-	cfc2	t3, $19
-	cfc2	t4, $20
+	cfc2	t0, $16	/* t0 = LR1LR2 */
+	cfc2	t1, $17	/* t1 = LR3LG1 */
+	cfc2	t2, $18	/* t2 = LG2LG3 */
+	cfc2	t3, $19	/* t3 = LB1LB2 */
+	cfc2	t4, $20	/* t4 = LB3 */
 	sw	t0, 0x0(a0)
 	sw	t1, 0x4(a0)
 	sw	t2, 0x8(a0)
 	sw	t3, 0xC(a0)
 	sw	t4, 0x10(a0)
-	cfc2	t0, $21
-	cfc2	t1, $22
-	cfc2	t2, $23
+	cfc2	t0, $21	/* t0 = RFC */
+	cfc2	t1, $22	/* t1 = GFC */
+	cfc2	t2, $23	/* t2 = BFC */
 	sw	t0, 0x14(a0)
 	sw	t1, 0x18(a0)
 	sw	t2, 0x1C(a0)
@@ -1030,906 +1191,1098 @@ ReadColorMatrix:
 	nop
 	.end	ReadColorMatrix
 
-/* RotTransPers: GTE cop2: cfc2, lwc2, mfc2, swc2 */
+/*
+ * long RotTransPers(SVECTOR *v0, long *sxy, long *p, long *flag)
+ * Rotate, translate and perspective-project one vertex: V0 = *v0, RTPS computes
+ * screen x,y = (OFX + X'*H/Z', OFY + Y'*H/Z') with (X',Y',Z') = RT*V0 + TR. Stores SXY2
+ * (packed x|y<<16) to *sxy, IR0 (the depth-cue factor DQB + DQA*H/Z) to *p, and FLAG to *flag.
+ * Returns SZ3 >> 2.
+ */
 	.ent	RotTransPers
 	.globl	RotTransPers
 RotTransPers:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
 	nop
-	RTPS
-	swc2	$14, 0x0(a1)
-	swc2	$14, 0x0(a1)
-	swc2	$8, 0x0(a2)
-	cfc2	v1, $31
-	mfc2	v0, $19
+	RTPS	/* RTPS: V0 -> SXY2, SZ3, IR0 (depth cue), MAC0 */
+	swc2	$14, 0x0(a1)	/* SXY2 -> 0x0(a1) */
+	swc2	$14, 0x0(a1)	/* SXY2 -> 0x0(a1) (repeat of previous insn) */
+	swc2	$8, 0x0(a2)	/* IR0 (depth-cue factor) -> *p */
+	cfc2	v1, $31	/* v1 = FLAG */
+	mfc2	v0, $19	/* v0 = SZ3 */
 	sw	v1, 0x0(a3)
-	sra	v0, v0, 2
+	sra	v0, v0, 2	/* return SZ3 >> 2 */
 	j	ra
 	nop
 	.end	RotTransPers
 
-/* RotTransPers3: GTE cop2: cfc2, lwc2, mfc2, swc2 */
+/*
+ * long RotTransPers3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2,
+ *                    long *sxy0, long *sxy1, long *sxy2, long *p, long *flag)
+ * RTPT: transform and project three vertices at once. sxy0 is in a3, the remaining pointers
+ * at 0x10-0x1C(sp). Stores SXY0, SXY1, SXY2, IR0 (depth cue of the last vertex) and FLAG.
+ * Returns SZ3 >> 2 (depth of v2).
+ */
 	.ent	RotTransPers3
 	.globl	RotTransPers3
 RotTransPers3:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
-	lwc2	$2, 0x0(a1)
-	lwc2	$3, 0x4(a1)
-	lwc2	$4, 0x0(a2)
-	lwc2	$5, 0x4(a2)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
+	lwc2	$2, 0x0(a1)	/* VXY1 (vx,vy) <- 0x0(a1) */
+	lwc2	$3, 0x4(a1)	/* VZ1 (vz) <- 0x4(a1) */
+	lwc2	$4, 0x0(a2)	/* VXY2 (vx,vy) <- 0x0(a2) */
+	lwc2	$5, 0x4(a2)	/* VZ2 (vz) <- 0x4(a2) */
 	nop
-	RTPT
+	RTPT	/* RTPT: V0-V2 -> SXY0-2, SZ1-3, IR0 (last vertex) */
 	lw	t0, 0x10(sp)
 	lw	t1, 0x14(sp)
 	lw	t2, 0x18(sp)
 	lw	t3, 0x1C(sp)
-	swc2	$12, 0x0(a3)
-	swc2	$12, 0x0(a3)
-	swc2	$13, 0x0(t0)
-	swc2	$14, 0x0(t1)
-	swc2	$8, 0x0(t2)
-	cfc2	v1, $31
-	mfc2	v0, $19
+	swc2	$12, 0x0(a3)	/* SXY0 -> 0x0(a3) */
+	swc2	$12, 0x0(a3)	/* SXY0 -> 0x0(a3) (repeat of previous insn) */
+	swc2	$13, 0x0(t0)	/* SXY1 -> 0x0(t0) */
+	swc2	$14, 0x0(t1)	/* SXY2 -> 0x0(t1) */
+	swc2	$8, 0x0(t2)	/* IR0 -> *p */
+	cfc2	v1, $31	/* v1 = FLAG */
+	mfc2	v0, $19	/* v0 = SZ3 */
 	sw	v1, 0x0(t3)
-	sra	v0, v0, 2
+	sra	v0, v0, 2	/* return SZ3 >> 2 */
 	j	ra
 	nop
 	.end	RotTransPers3
 
-/* RotTrans: GTE cop2: cfc2, lwc2, mvmva, swc2 */
+/*
+ * long RotTrans(SVECTOR *v0, VECTOR *v1, long *flag)
+ * v1 = RT * v0 + TR, no projection: MVMVA(sf=1, RT, V0, TR). Stores MAC1-MAC3 (full 32-bit
+ * results, not the clamped IR) as three words, and FLAG to *flag. No return value is set
+ * (v0 holds the FLAG that was also stored).
+ */
 	.ent	RotTrans
 	.globl	RotTrans
 RotTrans:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
 	nop
-	MVMVA(1, 0, 0, 0, 0)
-	swc2	$25, 0x0(a1)
-	swc2	$25, 0x0(a1)
-	swc2	$26, 0x4(a1)
-	swc2	$27, 0x8(a1)
-	cfc2	v0, $31
+	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: RT*V0 + TR -> MAC1-3, IR1-3 >>12 */
+	swc2	$25, 0x0(a1)	/* MAC1 -> 0x0(a1) */
+	swc2	$25, 0x0(a1)	/* MAC1 -> 0x0(a1) (repeat of previous insn) */
+	swc2	$26, 0x4(a1)	/* MAC2 -> 0x4(a1) */
+	swc2	$27, 0x8(a1)	/* MAC3 -> 0x8(a1) */
+	cfc2	v0, $31	/* v0 = FLAG */
 	nop
 	sw	v0, 0x0(a2)
 	j	ra
 	nop
 	.end	RotTrans
 
-/* gte_RotTransRaw: GTE cop2: cfc2, lwc2, mvmva, swc2 */
+/*
+ * long gte_RotTransRaw(SVECTOR *v0, VECTOR *v1, long *flag)    (name is ours)
+ * Same as RotTrans but MVMVA with sf = 0: no >> 12, so v1 = RT*v0 + (TR << 12) in 20.12 style
+ * units (the unscaled sum of products). Stores MAC1-MAC3 and FLAG.
+ */
 	.ent	gte_RotTransRaw
 	.globl	gte_RotTransRaw
 gte_RotTransRaw:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
 	nop
-	MVMVA(0, 0, 0, 0, 0)
-	swc2	$25, 0x0(a1)
-	swc2	$25, 0x0(a1)
-	swc2	$26, 0x4(a1)
-	swc2	$27, 0x8(a1)
-	cfc2	v0, $31
+	MVMVA(0, 0, 0, 0, 0)	/* MVMVA: RT*V0 + TR -> MAC1-3, IR1-3 (no shift) */
+	swc2	$25, 0x0(a1)	/* MAC1 -> 0x0(a1) */
+	swc2	$25, 0x0(a1)	/* MAC1 -> 0x0(a1) (repeat of previous insn) */
+	swc2	$26, 0x4(a1)	/* MAC2 -> 0x4(a1) */
+	swc2	$27, 0x8(a1)	/* MAC3 -> 0x8(a1) */
+	cfc2	v0, $31	/* v0 = FLAG */
 	nop
 	sw	v0, 0x0(a2)
 	j	ra
 	nop
 	.end	gte_RotTransRaw
 
-/* LocalLight: GTE cop2: lwc2, mvmva, swc2 */
+/*
+ * void LocalLight(SVECTOR *v0, VECTOR *v1)
+ * Light intensities for a normal: v1 = LLM * v0 >> 12, clamped to >= 0 (lm = 1), no translation
+ * (cv = none): MVMVA(sf=1, LLM, V0, none). Stores IR1-IR3 (one component per light) as words.
+ */
 	.ent	LocalLight
 	.globl	LocalLight
 LocalLight:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
 	nop
-	MVMVA(1, 1, 0, 3, 1)
-	swc2	$9, 0x0(a1)
-	swc2	$9, 0x0(a1)
-	swc2	$10, 0x4(a1)
-	swc2	$11, 0x8(a1)
+	MVMVA(1, 1, 0, 3, 1)	/* MVMVA: LLM*V0 -> MAC1-3, IR1-3 >>12, IR >= 0 */
+	swc2	$9, 0x0(a1)	/* IR1 -> 0x0(a1) */
+	swc2	$9, 0x0(a1)	/* IR1 -> 0x0(a1) (repeat of previous insn) */
+	swc2	$10, 0x4(a1)	/* IR2 -> 0x4(a1) */
+	swc2	$11, 0x8(a1)	/* IR3 -> 0x8(a1) */
 	j	ra
 	nop
 	.end	LocalLight
 
-/* LightColor: GTE cop2: lwc2, mvmva, swc2 */
+/*
+ * void LightColor(VECTOR *v0, VECTOR *v1)
+ * Colour from light intensities: IR1-IR3 = v0 (loaded straight into the IR registers), then
+ * MVMVA(sf=1, LCM, IR, BK, lm=1): v1 = clamp0(LCM * v0 + BK) >> 12. Stores IR1-IR3. This is the
+ * second stage of NCS (LocalLight is the first).
+ */
 	.ent	LightColor
 	.globl	LightColor
 LightColor:
-	lwc2	$9, 0x0(a0)
-	lwc2	$10, 0x4(a0)
-	lwc2	$11, 0x8(a0)
+	lwc2	$9, 0x0(a0)	/* IR1 <- 0x0(a0) */
+	lwc2	$10, 0x4(a0)	/* IR2 <- 0x4(a0) */
+	lwc2	$11, 0x8(a0)	/* IR3 <- 0x8(a0) */
 	nop
-	MVMVA(1, 2, 3, 1, 1)
-	swc2	$9, 0x0(a1)
-	swc2	$9, 0x0(a1)
-	swc2	$10, 0x4(a1)
-	swc2	$11, 0x8(a1)
+	MVMVA(1, 2, 3, 1, 1)	/* MVMVA: LCM*IR + BK -> MAC1-3, IR1-3 >>12, IR >= 0 */
+	swc2	$9, 0x0(a1)	/* IR1 -> 0x0(a1) */
+	swc2	$9, 0x0(a1)	/* IR1 -> 0x0(a1) (repeat of previous insn) */
+	swc2	$10, 0x4(a1)	/* IR2 -> 0x4(a1) */
+	swc2	$11, 0x8(a1)	/* IR3 -> 0x8(a1) */
 	j	ra
 	nop
 	.end	LightColor
 
-/* DpqColorLight: GTE cop2: lwc2, mtc2, swc2 */
+/*
+ * void DpqColorLight(VECTOR *v0, CVECTOR *v1, long p, CVECTOR *v2)
+ * Depth-cue a lit colour: IR1-IR3 = *v0 (light colour), RGBC = *v1, IR0 = p, DPCL:
+ * colour = (RGBC * IR) blended toward the far colour FC by p. The result RGB2 goes to *v2.
+ */
 	.ent	DpqColorLight
 	.globl	DpqColorLight
 DpqColorLight:
-	lwc2	$9, 0x0(a0)
-	lwc2	$10, 0x4(a0)
-	lwc2	$11, 0x8(a0)
-	lwc2	$6, 0x0(a1)
-	mtc2	a2, $8
+	lwc2	$9, 0x0(a0)	/* IR1 <- 0x0(a0) */
+	lwc2	$10, 0x4(a0)	/* IR2 <- 0x4(a0) */
+	lwc2	$11, 0x8(a0)	/* IR3 <- 0x8(a0) */
+	lwc2	$6, 0x0(a1)	/* RGBC <- 0x0(a1) */
+	mtc2	a2, $8	/* IR0 = a2 */
 	nop
-	DPCL
-	swc2	$22, 0x0(a3)
-	swc2	$22, 0x0(a3)
+	DPCL	/* DPCL: depth cue of RGBC*IR light colour by IR0 -> RGB2 */
+	swc2	$22, 0x0(a3)	/* RGB2 -> 0x0(a3) */
+	swc2	$22, 0x0(a3)	/* RGB2 -> 0x0(a3) (repeat of previous insn) */
 	j	ra
 	nop
 	.end	DpqColorLight
 
-/* DpqColor: GTE cop2: lwc2, mtc2, swc2 */
+/*
+ * void DpqColor(CVECTOR *v0, long p, CVECTOR *v1)
+ * Depth-cue a colour: RGBC = *v0, IR0 = p, DPCS: RGB = RGBC + (FC - RGBC)*p/4096 (clamped
+ * 0..255, written into the RGB FIFO). Stores RGB2 to *v1.
+ */
 	.ent	DpqColor
 	.globl	DpqColor
 DpqColor:
-	lwc2	$6, 0x0(a0)
-	mtc2	a1, $8
+	lwc2	$6, 0x0(a0)	/* RGBC <- 0x0(a0) */
+	mtc2	a1, $8	/* IR0 = a1 */
 	nop
-	DPCS
-	swc2	$22, 0x0(a2)
-	swc2	$22, 0x0(a2)
+	DPCS	/* DPCS: RGBC blended to far colour by IR0 -> RGB2 */
+	swc2	$22, 0x0(a2)	/* RGB2 -> 0x0(a2) */
+	swc2	$22, 0x0(a2)	/* RGB2 -> 0x0(a2) (repeat of previous insn) */
 	j	ra
 	nop
 	.end	DpqColor
 
-/* DpqColor3: GTE cop2: lwc2, mtc2, swc2 */
+/*
+ * void DpqColor3(CVECTOR *v0, CVECTOR *v1, CVECTOR *v2, long p,
+ *                CVECTOR *v3, CVECTOR *v4, CVECTOR *v5)
+ * Depth-cue three colours at once (DPCT): RGB0-2 = *v0..*v2, IR0 = p; the results are stored from
+ * RGB0, RGB1, RGB2 to v3 (0x10(sp)), v4 (0x14), v5 (0x18). RGBC is also loaded from *v2 (not
+ * needed by DPCT, harmless).
+ */
 	.ent	DpqColor3
 	.globl	DpqColor3
 DpqColor3:
-	lwc2	$20, 0x0(a0)
-	lwc2	$21, 0x0(a1)
-	lwc2	$22, 0x0(a2)
-	lwc2	$6, 0x0(a2)
-	mtc2	a3, $8
+	lwc2	$20, 0x0(a0)	/* RGB0 <- 0x0(a0) */
+	lwc2	$21, 0x0(a1)	/* RGB1 <- 0x0(a1) */
+	lwc2	$22, 0x0(a2)	/* RGB2 <- 0x0(a2) */
+	lwc2	$6, 0x0(a2)	/* RGBC <- 0x0(a2) */
+	mtc2	a3, $8	/* IR0 = a3 */
 	nop
-	DPCT
+	DPCT	/* DPCT: same, for RGB0-2 -> RGB FIFO */
 	lw	t0, 0x10(sp)
 	lw	t1, 0x14(sp)
 	lw	t2, 0x18(sp)
-	swc2	$20, 0x0(t0)
-	swc2	$20, 0x0(t0)
-	swc2	$21, 0x0(t1)
-	swc2	$22, 0x0(t2)
+	swc2	$20, 0x0(t0)	/* RGB0 -> 0x0(t0) */
+	swc2	$20, 0x0(t0)	/* RGB0 -> 0x0(t0) (repeat of previous insn) */
+	swc2	$21, 0x0(t1)	/* RGB1 -> 0x0(t1) */
+	swc2	$22, 0x0(t2)	/* RGB2 -> 0x0(t2) */
 	j	ra
 	nop
 	.end	DpqColor3
 
-/* Intpl: GTE cop2: lwc2, mtc2, swc2 */
+/*
+ * void Intpl(VECTOR *v0, long p, CVECTOR *v1)
+ * Interpolate a vector toward the far colour: IR1-IR3 = *v0, IR0 = p, INTPL:
+ * IR + (FC - IR)*p/4096, converted into RGB2 (0..255 clamp). Stores RGB2 to *v1.
+ */
 	.ent	Intpl
 	.globl	Intpl
 Intpl:
-	lwc2	$9, 0x0(a0)
-	lwc2	$10, 0x4(a0)
-	lwc2	$11, 0x8(a0)
-	mtc2	a1, $8
+	lwc2	$9, 0x0(a0)	/* IR1 <- 0x0(a0) */
+	lwc2	$10, 0x4(a0)	/* IR2 <- 0x4(a0) */
+	lwc2	$11, 0x8(a0)	/* IR3 <- 0x8(a0) */
+	mtc2	a1, $8	/* IR0 = a1 */
 	nop
-	INTPL
-	swc2	$22, 0x0(a2)
-	swc2	$22, 0x0(a2)
+	INTPL	/* INTPL: IR + (FC - IR)*IR0 -> IR1-3, RGB2 */
+	swc2	$22, 0x0(a2)	/* RGB2 -> 0x0(a2) */
+	swc2	$22, 0x0(a2)	/* RGB2 -> 0x0(a2) (repeat of previous insn) */
 	j	ra
 	nop
 	.end	Intpl
 
-/* Square12: GTE cop2: lwc2, swc2 */
+/*
+ * VECTOR *Square12(VECTOR *v0, VECTOR *v1)
+ * v1 = v0*v0 component-wise, SQR(sf=1): (v*v) >> 12. IR1-IR3 loaded from v0, results stored
+ * from IR1-IR3. Returns v1.
+ */
 	.ent	Square12
 	.globl	Square12
 Square12:
-	lwc2	$9, 0x0(a0)
-	lwc2	$10, 0x4(a0)
-	lwc2	$11, 0x8(a0)
+	lwc2	$9, 0x0(a0)	/* IR1 <- 0x0(a0) */
+	lwc2	$10, 0x4(a0)	/* IR2 <- 0x4(a0) */
+	lwc2	$11, 0x8(a0)	/* IR3 <- 0x8(a0) */
 	nop
-	SQR(1)
-	swc2	$9, 0x0(a1)
-	swc2	$9, 0x0(a1)
-	swc2	$10, 0x4(a1)
-	swc2	$11, 0x8(a1)
+	SQR(1)	/* SQR: IR1-3 = IR1-3 squared (>>12) */
+	swc2	$9, 0x0(a1)	/* IR1 -> 0x0(a1) */
+	swc2	$9, 0x0(a1)	/* IR1 -> 0x0(a1) (repeat of previous insn) */
+	swc2	$10, 0x4(a1)	/* IR2 -> 0x4(a1) */
+	swc2	$11, 0x8(a1)	/* IR3 -> 0x8(a1) */
 	move	v0, a1
 	j	ra
 	nop
 	.end	Square12
 
-/* Square0: GTE cop2: lwc2, swc2 */
+/*
+ * VECTOR *Square0(VECTOR *v0, VECTOR *v1)
+ * v1 = v0*v0 component-wise with no shift (SQR(sf=0)); stores the 32-bit MAC1-MAC3. Returns v1.
+ */
 	.ent	Square0
 	.globl	Square0
 Square0:
-	lwc2	$9, 0x0(a0)
-	lwc2	$10, 0x4(a0)
-	lwc2	$11, 0x8(a0)
+	lwc2	$9, 0x0(a0)	/* IR1 <- 0x0(a0) */
+	lwc2	$10, 0x4(a0)	/* IR2 <- 0x4(a0) */
+	lwc2	$11, 0x8(a0)	/* IR3 <- 0x8(a0) */
 	nop
-	SQR(0)
-	swc2	$25, 0x0(a1)
-	swc2	$25, 0x0(a1)
-	swc2	$26, 0x4(a1)
-	swc2	$27, 0x8(a1)
+	SQR(0)	/* SQR: IR1-3 = IR1-3 squared (no shift) */
+	swc2	$25, 0x0(a1)	/* MAC1 -> 0x0(a1) */
+	swc2	$25, 0x0(a1)	/* MAC1 -> 0x0(a1) (repeat of previous insn) */
+	swc2	$26, 0x4(a1)	/* MAC2 -> 0x4(a1) */
+	swc2	$27, 0x8(a1)	/* MAC3 -> 0x8(a1) */
 	move	v0, a1
 	j	ra
 	nop
 	.end	Square0
 
-/* NormalColor: GTE cop2: lwc2, swc2 */
+/*
+ * void NormalColor(SVECTOR *v0, CVECTOR *v1)
+ * Lighting of one normal: V0 = *v0, NCS: IR = clamp(LLM*V0), colour = clamp(BK + LCM*IR),
+ * multiplied by RGBC; result in RGB2, stored to *v1. RGBC is not loaded here: the caller has
+ * to have set the base colour (ldrgbc) beforehand, or the previous RGBC is used.
+ */
 	.ent	NormalColor
 	.globl	NormalColor
 NormalColor:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
 	nop
-	NCS
-	swc2	$22, 0x0(a1)
-	swc2	$22, 0x0(a1)
+	NCS	/* NCS: lit colour of normal V0 (LLM, LCM, BK, RGBC) -> RGB2 */
+	swc2	$22, 0x0(a1)	/* RGB2 -> 0x0(a1) */
+	swc2	$22, 0x0(a1)	/* RGB2 -> 0x0(a1) (repeat of previous insn) */
 	nop
 	j	ra
 	nop
 	.end	NormalColor
 
-/* NormalColor3: GTE cop2: lwc2, swc2 */
+/*
+ * void NormalColor3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2,
+ *                   CVECTOR *v3, CVECTOR *v4, CVECTOR *v5)
+ * NCT: lighting of three normals V0-V2 (RGBC not loaded). Results RGB0-RGB2 are stored to
+ * v3 (a3), v4 (0x10(sp)) and v5 (0x14(sp)).
+ */
 	.ent	NormalColor3
 	.globl	NormalColor3
 NormalColor3:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
-	lwc2	$2, 0x0(a1)
-	lwc2	$3, 0x4(a1)
-	lwc2	$4, 0x0(a2)
-	lwc2	$5, 0x4(a2)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
+	lwc2	$2, 0x0(a1)	/* VXY1 (vx,vy) <- 0x0(a1) */
+	lwc2	$3, 0x4(a1)	/* VZ1 (vz) <- 0x4(a1) */
+	lwc2	$4, 0x0(a2)	/* VXY2 (vx,vy) <- 0x0(a2) */
+	lwc2	$5, 0x4(a2)	/* VZ2 (vz) <- 0x4(a2) */
 	nop
-	NCT
+	NCT	/* NCT: NCS for V0-V2 -> RGB0-2 */
 	lw	t0, 0x10(sp)
 	lw	t1, 0x14(sp)
-	swc2	$20, 0x0(a3)
-	swc2	$20, 0x0(a3)
-	swc2	$21, 0x0(t0)
-	swc2	$22, 0x0(t1)
+	swc2	$20, 0x0(a3)	/* RGB0 -> 0x0(a3) */
+	swc2	$20, 0x0(a3)	/* RGB0 -> 0x0(a3) (repeat of previous insn) */
+	swc2	$21, 0x0(t0)	/* RGB1 -> 0x0(t0) */
+	swc2	$22, 0x0(t1)	/* RGB2 -> 0x0(t1) */
 	nop
 	j	ra
 	nop
 	.end	NormalColor3
 
-/* NormalColorDpq: GTE cop2: lwc2, mtc2, swc2 */
+/*
+ * void NormalColorDpq(SVECTOR *v0, CVECTOR *v1, long p, CVECTOR *v2)
+ * Lighting with depth cue: V0 = *v0 (normal), RGBC = *v1 (base colour), IR0 = p, NCDS: lit
+ * colour blended toward the far colour FC by p. Result RGB2 stored to *v2. intro.c passes the p
+ * that RotAverageNclip3 returned, giving distance fog.
+ */
 	.ent	NormalColorDpq
 	.globl	NormalColorDpq
 NormalColorDpq:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
-	lwc2	$6, 0x0(a1)
-	mtc2	a2, $8
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
+	lwc2	$6, 0x0(a1)	/* RGBC <- 0x0(a1) */
+	mtc2	a2, $8	/* IR0 = a2 */
 	nop
-	NCDS
-	swc2	$22, 0x0(a3)
-	swc2	$22, 0x0(a3)
+	NCDS	/* NCDS: NCS + depth cue toward FC by IR0 -> RGB2 */
+	swc2	$22, 0x0(a3)	/* RGB2 -> 0x0(a3) */
+	swc2	$22, 0x0(a3)	/* RGB2 -> 0x0(a3) (repeat of previous insn) */
 	nop
 	j	ra
 	nop
 	.end	NormalColorDpq
 
-/* NormalColorDpq3: GTE cop2: lwc2, swc2 */
+/*
+ * void NormalColorDpq3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, CVECTOR *v3, long p,
+ *                      CVECTOR *v4, CVECTOR *v5, CVECTOR *v6)
+ * NCDT: three normals V0-V2, base colour RGBC = *v3, IR0 = p (read from 0x10(sp) directly into
+ * IR0 with lwc2). Results RGB0-2 are stored to v4, v5, v6 (0x14, 0x18, 0x1C(sp)).
+ */
 	.ent	NormalColorDpq3
 	.globl	NormalColorDpq3
 NormalColorDpq3:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
-	lwc2	$2, 0x0(a1)
-	lwc2	$3, 0x4(a1)
-	lwc2	$4, 0x0(a2)
-	lwc2	$5, 0x4(a2)
-	lwc2	$6, 0x0(a3)
-	lwc2	$8, 0x10(sp)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
+	lwc2	$2, 0x0(a1)	/* VXY1 (vx,vy) <- 0x0(a1) */
+	lwc2	$3, 0x4(a1)	/* VZ1 (vz) <- 0x4(a1) */
+	lwc2	$4, 0x0(a2)	/* VXY2 (vx,vy) <- 0x0(a2) */
+	lwc2	$5, 0x4(a2)	/* VZ2 (vz) <- 0x4(a2) */
+	lwc2	$6, 0x0(a3)	/* RGBC <- 0x0(a3) */
+	lwc2	$8, 0x10(sp)	/* IR0 <- 0x10(sp) */
 	nop
-	NCDT
+	NCDT	/* NCDT: NCDS for V0-V2 -> RGB0-2 */
 	lw	t0, 0x14(sp)
 	lw	t1, 0x18(sp)
 	lw	t2, 0x1C(sp)
-	swc2	$20, 0x0(t0)
-	swc2	$20, 0x0(t0)
-	swc2	$21, 0x0(t1)
-	swc2	$22, 0x0(t2)
+	swc2	$20, 0x0(t0)	/* RGB0 -> 0x0(t0) */
+	swc2	$20, 0x0(t0)	/* RGB0 -> 0x0(t0) (repeat of previous insn) */
+	swc2	$21, 0x0(t1)	/* RGB1 -> 0x0(t1) */
+	swc2	$22, 0x0(t2)	/* RGB2 -> 0x0(t2) */
 	j	ra
 	nop
 	.end	NormalColorDpq3
 
-/* NormalColorCol: GTE cop2: lwc2, swc2 */
+/*
+ * void NormalColorCol(SVECTOR *v0, CVECTOR *v1, CVECTOR *v2)
+ * NCCS: lighting of V0 = *v0 with base colour RGBC = *v1, no depth cue. Result RGB2 -> *v2.
+ */
 	.ent	NormalColorCol
 	.globl	NormalColorCol
 NormalColorCol:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
-	lwc2	$6, 0x0(a1)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
+	lwc2	$6, 0x0(a1)	/* RGBC <- 0x0(a1) */
 	nop
-	NCCS
-	swc2	$22, 0x0(a2)
-	swc2	$22, 0x0(a2)
+	NCCS	/* NCCS: lit normal colour, no depth cue -> RGB2 */
+	swc2	$22, 0x0(a2)	/* RGB2 -> 0x0(a2) */
+	swc2	$22, 0x0(a2)	/* RGB2 -> 0x0(a2) (repeat of previous insn) */
 	j	ra
 	nop
 	.end	NormalColorCol
 
-/* NormalColorCol3: GTE cop2: lwc2, swc2 */
+/*
+ * void NormalColorCol3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, CVECTOR *v3,
+ *                      CVECTOR *v4, CVECTOR *v5, CVECTOR *v6)
+ * NCCT: three normals, base colour RGBC = *v3. Results RGB0-2 -> v4, v5, v6 (0x10-0x18(sp)).
+ */
 	.ent	NormalColorCol3
 	.globl	NormalColorCol3
 NormalColorCol3:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
-	lwc2	$2, 0x0(a1)
-	lwc2	$3, 0x4(a1)
-	lwc2	$4, 0x0(a2)
-	lwc2	$5, 0x4(a2)
-	lwc2	$6, 0x0(a3)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
+	lwc2	$2, 0x0(a1)	/* VXY1 (vx,vy) <- 0x0(a1) */
+	lwc2	$3, 0x4(a1)	/* VZ1 (vz) <- 0x4(a1) */
+	lwc2	$4, 0x0(a2)	/* VXY2 (vx,vy) <- 0x0(a2) */
+	lwc2	$5, 0x4(a2)	/* VZ2 (vz) <- 0x4(a2) */
+	lwc2	$6, 0x0(a3)	/* RGBC <- 0x0(a3) */
 	nop
-	NCCT
+	NCCT	/* NCCT: NCCS for V0-V2 -> RGB0-2 */
 	lw	t0, 0x10(sp)
 	lw	t1, 0x14(sp)
 	lw	t2, 0x18(sp)
-	swc2	$20, 0x0(t0)
-	swc2	$20, 0x0(t0)
-	swc2	$21, 0x0(t1)
-	swc2	$22, 0x0(t2)
+	swc2	$20, 0x0(t0)	/* RGB0 -> 0x0(t0) */
+	swc2	$20, 0x0(t0)	/* RGB0 -> 0x0(t0) (repeat of previous insn) */
+	swc2	$21, 0x0(t1)	/* RGB1 -> 0x0(t1) */
+	swc2	$22, 0x0(t2)	/* RGB2 -> 0x0(t2) */
 	j	ra
 	nop
 	.end	NormalColorCol3
 
-/* ColorDpq: GTE cop2: lwc2, mtc2, swc2 */
+/*
+ * void ColorDpq(VECTOR *v0, CVECTOR *v1, long p, CVECTOR *v2)
+ * CDP: IR1-IR3 = *v0 (light intensities), RGBC = *v1, IR0 = p. Colour = RGBC * (BK + LCM*IR),
+ * then depth-cued toward FC by p. Result RGB2 -> *v2.
+ */
 	.ent	ColorDpq
 	.globl	ColorDpq
 ColorDpq:
-	lwc2	$9, 0x0(a0)
-	lwc2	$10, 0x4(a0)
-	lwc2	$11, 0x8(a0)
-	lwc2	$6, 0x0(a1)
-	mtc2	a2, $8
+	lwc2	$9, 0x0(a0)	/* IR1 <- 0x0(a0) */
+	lwc2	$10, 0x4(a0)	/* IR2 <- 0x4(a0) */
+	lwc2	$11, 0x8(a0)	/* IR3 <- 0x8(a0) */
+	lwc2	$6, 0x0(a1)	/* RGBC <- 0x0(a1) */
+	mtc2	a2, $8	/* IR0 = a2 */
 	nop
-	CDP
-	swc2	$22, 0x0(a3)
-	swc2	$22, 0x0(a3)
+	CDP	/* CDP: colour (RGBC*IR, BK, LCM) with depth cue (IR0) -> RGB2 */
+	swc2	$22, 0x0(a3)	/* RGB2 -> 0x0(a3) */
+	swc2	$22, 0x0(a3)	/* RGB2 -> 0x0(a3) (repeat of previous insn) */
 	j	ra
 	nop
 	.end	ColorDpq
 
-/* ColorCol: GTE cop2: lwc2, swc2 */
+/*
+ * void ColorCol(VECTOR *v0, CVECTOR *v1, CVECTOR *v2)
+ * CC: IR1-IR3 = *v0, RGBC = *v1; colour = RGBC * (BK + LCM*IR), no depth cue. RGB2 -> *v2.
+ */
 	.ent	ColorCol
 	.globl	ColorCol
 ColorCol:
-	lwc2	$9, 0x0(a0)
-	lwc2	$10, 0x4(a0)
-	lwc2	$11, 0x8(a0)
-	lwc2	$6, 0x0(a1)
+	lwc2	$9, 0x0(a0)	/* IR1 <- 0x0(a0) */
+	lwc2	$10, 0x4(a0)	/* IR2 <- 0x4(a0) */
+	lwc2	$11, 0x8(a0)	/* IR3 <- 0x8(a0) */
+	lwc2	$6, 0x0(a1)	/* RGBC <- 0x0(a1) */
 	nop
-	CC
-	swc2	$22, 0x0(a2)
-	swc2	$22, 0x0(a2)
+	CC	/* CC: BK + LCM*IR, times RGBC -> RGB2 */
+	swc2	$22, 0x0(a2)	/* RGB2 -> 0x0(a2) */
+	swc2	$22, 0x0(a2)	/* RGB2 -> 0x0(a2) (repeat of previous insn) */
 	j	ra
 	nop
 	.end	ColorCol
 
-/* NormalClip: GTE cop2: mfc2, mtc2 */
+/*
+ * long NormalClip(long sxy0, long sxy1, long sxy2)
+ * Backface test for a projected triangle: SXY0, SXY1, SXY2 = the three arguments (packed x|y<<16;
+ * note the mtc2 order 12, 14, 13), NCLIP computes MAC0 = x0*y1 + x1*y2 + x2*y0 - x0*y2 - x1*y0
+ * - x2*y1 (twice the signed area). Returns MAC0; its sign gives the winding order, positive
+ * meaning the face is visible in this library's convention (see the RotNclip routines).
+ */
 	.ent	NormalClip
 	.globl	NormalClip
 NormalClip:
-	mtc2	a0, $12
-	mtc2	a2, $14
-	mtc2	a1, $13
+	mtc2	a0, $12	/* SXY0 = sxy0 */
+	mtc2	a2, $14	/* SXY2 = sxy2 */
+	mtc2	a1, $13	/* SXY1 = sxy1 */
 	nop
 	nop
-	NCLIP
-	mfc2	v0, $24
-	mfc2	v0, $24
+	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
+	mfc2	v0, $24	/* v0 = MAC0 */
+	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
 	nop
 	j	ra
 	nop
 	.end	NormalClip
 
-/* gte_nclip_packed4: GTE cop2: lwc2, mfc2 */
+/*
+ * long gte_nclip_packed4(long *sxy)    (name is ours)
+ * NCLIP on three packed screen points taken from an array with 4-byte stride (e.g. a polygon's
+ * x0y0, x1y1, x2y2 words): SXY0 = sxy[0], SXY1 = sxy[1], SXY2 = sxy[2] (lwc2). Returns MAC0.
+ */
 	.ent	gte_nclip_packed4
 	.globl	gte_nclip_packed4
 gte_nclip_packed4:
-	lwc2	$12, 0x0(a0)
-	lwc2	$14, 0x8(a0)
-	lwc2	$13, 0x4(a0)
+	lwc2	$12, 0x0(a0)	/* SXY0 <- 0x0(a0) */
+	lwc2	$14, 0x8(a0)	/* SXY2 <- 0x8(a0) */
+	lwc2	$13, 0x4(a0)	/* SXY1 <- 0x4(a0) */
 	nop
-	NCLIP
-	mfc2	v0, $24
-	mfc2	v0, $24
+	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
+	mfc2	v0, $24	/* v0 = MAC0 */
+	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
 	nop
 	j	ra
 	nop
 	.end	gte_nclip_packed4
 
-/* gte_nclip_packed8: GTE cop2: lwc2, mfc2 */
+/*
+ * long gte_nclip_packed8(long *sxy)    (name is ours)
+ * Same with an 8-byte stride between points (offsets 0, 8, 0x10): e.g. the vertices of a
+ * primitive where each vertex is followed by another word (colour or UV).
+ */
 	.ent	gte_nclip_packed8
 	.globl	gte_nclip_packed8
 gte_nclip_packed8:
-	lwc2	$12, 0x0(a0)
-	lwc2	$14, 0x10(a0)
-	lwc2	$13, 0x8(a0)
+	lwc2	$12, 0x0(a0)	/* SXY0 <- 0x0(a0) */
+	lwc2	$14, 0x10(a0)	/* SXY2 <- 0x10(a0) */
+	lwc2	$13, 0x8(a0)	/* SXY1 <- 0x8(a0) */
 	nop
-	NCLIP
-	mfc2	v0, $24
-	mfc2	v0, $24
+	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
+	mfc2	v0, $24	/* v0 = MAC0 */
+	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
 	nop
 	j	ra
 	nop
 	.end	gte_nclip_packed8
 
-/* gte_nclip_packed12: GTE cop2: lwc2, mfc2 */
+/*
+ * long gte_nclip_packed12(long *sxy)    (name is ours)
+ * Same with a 12-byte stride (offsets 0, 0xC, 0x18), e.g. gouraud-shaded primitive vertices.
+ */
 	.ent	gte_nclip_packed12
 	.globl	gte_nclip_packed12
 gte_nclip_packed12:
-	lwc2	$12, 0x0(a0)
-	lwc2	$14, 0x18(a0)
-	lwc2	$13, 0xC(a0)
+	lwc2	$12, 0x0(a0)	/* SXY0 <- 0x0(a0) */
+	lwc2	$14, 0x18(a0)	/* SXY2 <- 0x18(a0) */
+	lwc2	$13, 0xC(a0)	/* SXY1 <- 0xC(a0) */
 	nop
-	NCLIP
-	mfc2	v0, $24
-	mfc2	v0, $24
+	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
+	mfc2	v0, $24	/* v0 = MAC0 */
+	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
 	nop
 	j	ra
 	nop
 	.end	gte_nclip_packed12
 
-/* gte_nclip: GTE cop2: mfc2 */
+/*
+ * long gte_nclip(void)    (name is ours; Psy-Q gte_nclip macro)
+ * NCLIP on whatever is already in SXY0-SXY2. Returns MAC0.
+ */
 	.ent	gte_nclip
 	.globl	gte_nclip
 gte_nclip:
-	NCLIP
-	mfc2	v0, $24
-	mfc2	v0, $24
+	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
+	mfc2	v0, $24	/* v0 = MAC0 */
+	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
 	nop
 	j	ra
 	nop
 	.end	gte_nclip
 
-/* AverageSZ3: GTE cop2: mfc2, mtc2 */
+/*
+ * long AverageSZ3(long sz1, long sz2, long sz3)
+ * SZ1-SZ3 = the arguments, AVSZ3: OTZ = (ZSF3 * (SZ1 + SZ2 + SZ3)) >> 12 (with fx_init_gte's
+ * ZSF3 = 0x155 that is about sum/12). Returns OTZ. (Psy-Q names the args sz0..sz2.)
+ */
 	.ent	AverageSZ3
 	.globl	AverageSZ3
 AverageSZ3:
-	mtc2	a0, $17
-	mtc2	a1, $18
-	mtc2	a2, $19
+	mtc2	a0, $17	/* SZ1 = a0 */
+	mtc2	a1, $18	/* SZ2 = a1 */
+	mtc2	a2, $19	/* SZ3 = a2 */
 	nop
-	AVSZ3
-	mfc2	v0, $7
-	mfc2	v0, $7
+	AVSZ3	/* AVSZ3: OTZ = (ZSF3*(SZ1+SZ2+SZ3)) >> 12 */
+	mfc2	v0, $7	/* v0 = OTZ */
+	mfc2	v0, $7	/* v0 = OTZ (repeat of previous insn) */
 	j	ra
 	nop
 	.end	AverageSZ3
 
-/* gte_avsz3: GTE cop2: mfc2 */
+/*
+ * long gte_avsz3(void)    (name is ours; Psy-Q gte_avsz3)
+ * AVSZ3 on the SZ FIFO contents; returns OTZ.
+ */
 	.ent	gte_avsz3
 	.globl	gte_avsz3
 gte_avsz3:
-	AVSZ3
-	mfc2	v0, $7
-	mfc2	v0, $7
+	AVSZ3	/* AVSZ3: OTZ = (ZSF3*(SZ1+SZ2+SZ3)) >> 12 */
+	mfc2	v0, $7	/* v0 = OTZ */
+	mfc2	v0, $7	/* v0 = OTZ (repeat of previous insn) */
 	j	ra
 	nop
 	.end	gte_avsz3
 
-/* AverageSZ4: GTE cop2: mfc2, mtc2 */
+/*
+ * long AverageSZ4(long sz0, long sz1, long sz2, long sz3)
+ * SZ0-SZ3 = the arguments, AVSZ4: OTZ = (ZSF4 * (SZ0 + SZ1 + SZ2 + SZ3)) >> 12. Returns OTZ.
+ */
 	.ent	AverageSZ4
 	.globl	AverageSZ4
 AverageSZ4:
-	mtc2	a0, $16
-	mtc2	a1, $17
-	mtc2	a2, $18
-	mtc2	a3, $19
+	mtc2	a0, $16	/* SZ0 = a0 */
+	mtc2	a1, $17	/* SZ1 = a1 */
+	mtc2	a2, $18	/* SZ2 = a2 */
+	mtc2	a3, $19	/* SZ3 = a3 */
 	nop
-	AVSZ4
-	mfc2	v0, $7
-	mfc2	v0, $7
+	AVSZ4	/* AVSZ4: OTZ = (ZSF4*(SZ0+SZ1+SZ2+SZ3)) >> 12 */
+	mfc2	v0, $7	/* v0 = OTZ */
+	mfc2	v0, $7	/* v0 = OTZ (repeat of previous insn) */
 	j	ra
 	nop
 	.end	AverageSZ4
 
-/* gte_avsz4: GTE cop2: mfc2 */
+/*
+ * long gte_avsz4(void)    (name is ours; Psy-Q gte_avsz4)
+ * AVSZ4 on the current SZ0-SZ3; returns OTZ.
+ */
 	.ent	gte_avsz4
 	.globl	gte_avsz4
 gte_avsz4:
-	AVSZ4
-	mfc2	v0, $7
-	mfc2	v0, $7
+	AVSZ4	/* AVSZ4: OTZ = (ZSF4*(SZ0+SZ1+SZ2+SZ3)) >> 12 */
+	mfc2	v0, $7	/* v0 = OTZ */
+	mfc2	v0, $7	/* v0 = OTZ (repeat of previous insn) */
 	j	ra
 	nop
 	.end	gte_avsz4
 
-/* OuterProduct12: GTE cop2: cfc2, ctc2, lwc2, swc2 */
+/*
+ * void OuterProduct12(VECTOR *v0, VECTOR *v1, VECTOR *v2)
+ * Cross product with the GTE's OP command, shifted: v2 = (v0 x v1) >> 12. OP takes its first
+ * operand from the diagonal of RT (R11, R22, R33) and the second from IR1-IR3, so the function
+ * saves RT's diagonal words (R11R12, R22R23, R33) in t5-t7, loads v0's three words in their
+ * place, IR = v1, OP(sf=1): MAC1 = (D2*IR3 - D3*IR2) >> 12, MAC2 = (D3*IR1 - D1*IR3) >> 12,
+ * MAC3 = (D1*IR2 - D2*IR1) >> 12; stores MAC1-3 to v2 and restores RT. Components beyond 16 bits
+ * are truncated. Used by regmat.c's orthonormalise.
+ */
 	.ent	OuterProduct12
 	.globl	OuterProduct12
 OuterProduct12:
-	cfc2	t5, $0
-	cfc2	t6, $2
-	cfc2	t7, $4
+	cfc2	t5, $0	/* save R11R12 */
+	cfc2	t6, $2	/* save R22R23 */
+	cfc2	t7, $4	/* save R33 */
 	lw	t0, 0x0(a0)
 	lw	t1, 0x4(a0)
 	lw	t2, 0x8(a0)
-	ctc2	t0, $0
-	ctc2	t1, $2
-	ctc2	t2, $4
-	lwc2	$11, 0x8(a1)
-	lwc2	$9, 0x0(a1)
-	lwc2	$10, 0x4(a1)
+	ctc2	t0, $0	/* R11 = v0.x (diagonal operand D1) */
+	ctc2	t1, $2	/* R22 = v0.y (D2) */
+	ctc2	t2, $4	/* R33 = v0.z (D3) */
+	lwc2	$11, 0x8(a1)	/* IR3 <- v1.z */
+	lwc2	$9, 0x0(a1)	/* IR1 <- 0x0(a1) */
+	lwc2	$10, 0x4(a1)	/* IR2 <- 0x4(a1) */
 	nop
-	OP(1)
-	swc2	$25, 0x0(a2)
-	swc2	$25, 0x0(a2)
-	swc2	$26, 0x4(a2)
-	swc2	$27, 0x8(a2)
-	ctc2	t5, $0
-	ctc2	t6, $2
-	ctc2	t7, $4
+	OP(1)	/* OP: outer product (R11,R22,R33) x IR -> MAC, IR (>>12) */
+	swc2	$25, 0x0(a2)	/* MAC1 -> 0x0(a2) */
+	swc2	$25, 0x0(a2)	/* MAC1 -> 0x0(a2) (repeat of previous insn) */
+	swc2	$26, 0x4(a2)	/* MAC2 -> 0x4(a2) */
+	swc2	$27, 0x8(a2)	/* MAC3 -> 0x8(a2) */
+	ctc2	t5, $0	/* restore R11R12 */
+	ctc2	t6, $2	/* restore R22R23 */
+	ctc2	t7, $4	/* restore R33 */
 	j	ra
 	nop
 	.end	OuterProduct12
 
-/* OuterProduct0: GTE cop2: cfc2, ctc2, lwc2, swc2 */
+/*
+ * void OuterProduct0(VECTOR *v0, VECTOR *v1, VECTOR *v2)
+ * OuterProduct12 with sf = 0: v2 = v0 x v1 with no >> 12.
+ */
 	.ent	OuterProduct0
 	.globl	OuterProduct0
 OuterProduct0:
-	cfc2	t5, $0
-	cfc2	t6, $2
-	cfc2	t7, $4
+	cfc2	t5, $0	/* save R11R12 */
+	cfc2	t6, $2	/* save R22R23 */
+	cfc2	t7, $4	/* save R33 */
 	lw	t0, 0x0(a0)
 	lw	t1, 0x4(a0)
 	lw	t2, 0x8(a0)
-	ctc2	t0, $0
-	ctc2	t1, $2
-	ctc2	t2, $4
-	lwc2	$11, 0x8(a1)
-	lwc2	$9, 0x0(a1)
-	lwc2	$10, 0x4(a1)
+	ctc2	t0, $0	/* R11 = v0.x (diagonal operand D1) */
+	ctc2	t1, $2	/* R22 = v0.y (D2) */
+	ctc2	t2, $4	/* R33 = v0.z (D3) */
+	lwc2	$11, 0x8(a1)	/* IR3 <- v1.z */
+	lwc2	$9, 0x0(a1)	/* IR1 <- 0x0(a1) */
+	lwc2	$10, 0x4(a1)	/* IR2 <- 0x4(a1) */
 	nop
-	OP(0)
-	swc2	$25, 0x0(a2)
-	swc2	$25, 0x0(a2)
-	swc2	$26, 0x4(a2)
-	swc2	$27, 0x8(a2)
-	ctc2	t5, $0
-	ctc2	t6, $2
-	ctc2	t7, $4
+	OP(0)	/* OP: outer product (R11,R22,R33) x IR -> MAC, IR (no shift) */
+	swc2	$25, 0x0(a2)	/* MAC1 -> 0x0(a2) */
+	swc2	$25, 0x0(a2)	/* MAC1 -> 0x0(a2) (repeat of previous insn) */
+	swc2	$26, 0x4(a2)	/* MAC2 -> 0x4(a2) */
+	swc2	$27, 0x8(a2)	/* MAC3 -> 0x8(a2) */
+	ctc2	t5, $0	/* restore R11R12 */
+	ctc2	t6, $2	/* restore R22R23 */
+	ctc2	t7, $4	/* restore R33 */
 	j	ra
 	nop
 	.end	OuterProduct0
 
-/* gte_lzc: GTE cop2: mfc2, mtc2 */
+/*
+ * long gte_lzc(long v)    (name is ours)
+ * Leading-bit count via the GTE: LZCS = v, return LZCR (leading zeros for v >= 0, leading ones
+ * for negative v; 32 for 0 or -1).
+ */
 	.ent	gte_lzc
 	.globl	gte_lzc
 gte_lzc:
-	mtc2	a0, $30
+	mtc2	a0, $30	/* LZCS = a0 */
 	nop
 	nop
-	mfc2	v0, $31
+	mfc2	v0, $31	/* v0 = LZCR */
 	j	ra
 	nop
 	.end	gte_lzc
 
-/* RotTransPersN: GTE cop2: cfc2, lwc2, swc2 */
+/*
+ * void RotTransPersN(SVECTOR *v0, DVECTOR *sxy, u_short *sz, u_short *flag, long n)
+ * Project an array of n vertices (8 bytes each) with RTPS, n at 0x10(sp). Per vertex: store a
+ * screen point to sxy[i] (4 bytes), IR0 (depth cue) to sz[i] (4 bytes) and FLAG to flag[i]
+ * (4 bytes). Caution: the point stored is SXY0 (data reg 12), not SXY2 (reg 14) where RTPS puts
+ * the result, so it is the vertex from two transforms earlier; this looks like a bug in the
+ * original library (RotTransPers3N stores 12,13,14 correctly), reproduced here byte-exact.
+ * The first cfc2 v1 is dead. The loop is do-while: n <= 0 still transforms one vertex.
+ */
 	.ent	RotTransPersN
 	.globl	RotTransPersN
 RotTransPersN:
 	lw	t0, 0x10(sp)
 	nop
 L8004E3D8:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
 	nop
-	RTPS
+	RTPS	/* RTPS: V0 -> SXY2, SZ3, IR0 (depth cue), MAC0 */
 	addi	a0, a0, 0x8
-	cfc2	v1, $31
-	swc2	$12, 0x0(a1)
-	swc2	$8, 0x0(a2)
-	cfc2	t1, $31
+	cfc2	v1, $31	/* v1 = FLAG */
+	swc2	$12, 0x0(a1)	/* SXY0 (older vertex; SXY2 would be reg 14) */
+	swc2	$8, 0x0(a2)	/* IR0 (depth cue) -> sz[i] */
+	cfc2	t1, $31	/* t1 = FLAG */
 	addi	a1, a1, 0x4
 	sw	t1, 0x0(a3)
 	addi	a2, a2, 0x4
 	addi	a3, a3, 0x4
 	addi	t0, t0, -0x1
-	bgtz	t0, L8004E3D8
+	bgtz	t0, L8004E3D8	/* loop while --n > 0 */
 	nop
 	j	ra
 	nop
 	.end	RotTransPersN
 
-/* RotTransPers3N: GTE cop2: cfc2, lwc2, swc2 */
+/*
+ * void RotTransPers3N(SVECTOR *v0, DVECTOR *sxy, u_short *sz, u_short *flag, long n)
+ * Project n triples of vertices (24 bytes per triple) with RTPT, n at 0x10(sp): three screen
+ * points (SXY0-2, 12 bytes) to sxy, IR0 to sz[i], FLAG to flag[i]. Caution: the vertex loads
+ * below fill VXY0/VZ0, VXY1/VZ1 and then VXY1/VZ1 AGAIN (regs 2,3, from offsets 0x10/0x14),
+ * so V2 (regs 4,5) is never loaded and V1 ends up being the third vertex. Probably a typo in
+ * the original library (should be regs 4,5), reproduced byte-exact.
+ */
 	.ent	RotTransPers3N
 	.globl	RotTransPers3N
 RotTransPers3N:
 	lw	t0, 0x10(sp)
 	nop
 L8004E428:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
-	lwc2	$2, 0x8(a0)
-	lwc2	$3, 0xC(a0)
-	lwc2	$2, 0x10(a0)
-	lwc2	$3, 0x14(a0)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
+	lwc2	$2, 0x8(a0)	/* VXY1 (vx,vy) <- 0x8(a0) */
+	lwc2	$3, 0xC(a0)	/* VZ1 (vz) <- 0xC(a0) */
+	lwc2	$2, 0x10(a0)	/* VXY1 again (V2 = regs 4,5 never loaded) */
+	lwc2	$3, 0x14(a0)	/* VZ1 again (see header) */
 	nop
-	RTPT
+	RTPT	/* RTPT: V0-V2 -> SXY0-2, SZ1-3, IR0 (last vertex) */
 	addi	a0, a0, 0x18
-	cfc2	v1, $31
-	swc2	$12, 0x0(a1)
-	swc2	$13, 0x4(a1)
-	swc2	$14, 0x8(a1)
-	swc2	$8, 0x0(a2)
-	cfc2	t1, $31
+	cfc2	v1, $31	/* v1 = FLAG */
+	swc2	$12, 0x0(a1)	/* SXY0 -> 0x0(a1) */
+	swc2	$13, 0x4(a1)	/* SXY1 -> 0x4(a1) */
+	swc2	$14, 0x8(a1)	/* SXY2 -> 0x8(a1) */
+	swc2	$8, 0x0(a2)	/* IR0 -> 0x0(a2) */
+	cfc2	t1, $31	/* t1 = FLAG */
 	addi	a1, a1, 0xC
 	sw	t1, 0x0(a3)
 	addi	a2, a2, 0x4
 	addi	a3, a3, 0x4
 	addi	t0, t0, -0x1
-	bgtz	t0, L8004E428
+	bgtz	t0, L8004E428	/* loop while --n > 0 */
 	nop
 	j	ra
 	nop
 	.end	RotTransPers3N
 
-/* RotTransPers4: GTE cop2: cfc2, lwc2, mfc2, swc2 */
+/*
+ * long RotTransPers4(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *v3,
+ *                    long *sxy0, long *sxy1, long *sxy2, long *sxy3, long *p, long *flag)
+ * Four-vertex version for quads: RTPT on v0-v2, store SXY0-2 (0x10-0x18(sp)), then RTPS on v3,
+ * store SXY2 to sxy3 (0x1C(sp)), IR0 to *p (0x20) and the OR of both FLAG values to *flag
+ * (0x24). Returns SZ3 >> 2 of v3.
+ */
 	.ent	RotTransPers4
 	.globl	RotTransPers4
 RotTransPers4:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
-	lwc2	$2, 0x0(a1)
-	lwc2	$3, 0x4(a1)
-	lwc2	$4, 0x0(a2)
-	lwc2	$5, 0x4(a2)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
+	lwc2	$2, 0x0(a1)	/* VXY1 (vx,vy) <- 0x0(a1) */
+	lwc2	$3, 0x4(a1)	/* VZ1 (vz) <- 0x4(a1) */
+	lwc2	$4, 0x0(a2)	/* VXY2 (vx,vy) <- 0x0(a2) */
+	lwc2	$5, 0x4(a2)	/* VZ2 (vz) <- 0x4(a2) */
 	nop
-	RTPT
+	RTPT	/* RTPT: V0-V2 -> SXY0-2, SZ1-3, IR0 (last vertex) */
 	lw	t0, 0x10(sp)
 	lw	t1, 0x14(sp)
 	lw	t2, 0x18(sp)
-	swc2	$12, 0x0(t0)
-	swc2	$12, 0x0(t0)
-	swc2	$13, 0x0(t1)
-	swc2	$14, 0x0(t2)
-	cfc2	v1, $31
-	lwc2	$0, 0x0(a3)
-	lwc2	$1, 0x4(a3)
+	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) */
+	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) (repeat of previous insn) */
+	swc2	$13, 0x0(t1)	/* SXY1 -> 0x0(t1) */
+	swc2	$14, 0x0(t2)	/* SXY2 -> 0x0(t2) */
+	cfc2	v1, $31	/* v1 = FLAG */
+	lwc2	$0, 0x0(a3)	/* VXY0 (vx,vy) <- 0x0(a3) */
+	lwc2	$1, 0x4(a3)	/* VZ0 (vz) <- 0x4(a3) */
 	nop
-	RTPS
+	RTPS	/* RTPS: V0 -> SXY2, SZ3, IR0 (depth cue), MAC0 */
 	lw	t0, 0x1C(sp)
 	lw	t1, 0x20(sp)
 	lw	t2, 0x24(sp)
-	swc2	$14, 0x0(t0)
-	swc2	$14, 0x0(t0)
-	swc2	$8, 0x0(t1)
-	cfc2	t0, $31
-	mfc2	v0, $19
-	or	t0, t0, v1
+	swc2	$14, 0x0(t0)	/* SXY2 -> 0x0(t0) */
+	swc2	$14, 0x0(t0)	/* SXY2 -> 0x0(t0) (repeat of previous insn) */
+	swc2	$8, 0x0(t1)	/* IR0 -> 0x0(t1) */
+	cfc2	t0, $31	/* t0 = FLAG */
+	mfc2	v0, $19	/* v0 = SZ3 */
+	or	t0, t0, v1	/* combined FLAG of RTPT and RTPS */
 	sw	t0, 0x0(t2)
-	sra	v0, v0, 2
+	sra	v0, v0, 2	/* return SZ3 >> 2 (of v3) */
 	j	ra
 	nop
 	.end	RotTransPers4
 
-/* RotAverage3: GTE cop2: cfc2, lwc2, mfc2, swc2 */
+/*
+ * long RotAverage3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, long *sxy0, long *sxy1,
+ *                  long *sxy2, long *p, long *flag)
+ * RTPT then AVSZ3: stores SXY0-2 (sxy0 in a3, others 0x10/0x14(sp)), IR0 to *p (0x18) and
+ * FLAG (0x1C), and returns OTZ = average of the three depths.
+ */
 	.ent	RotAverage3
 	.globl	RotAverage3
 RotAverage3:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
-	lwc2	$2, 0x0(a1)
-	lwc2	$3, 0x4(a1)
-	lwc2	$4, 0x0(a2)
-	lwc2	$5, 0x4(a2)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
+	lwc2	$2, 0x0(a1)	/* VXY1 (vx,vy) <- 0x0(a1) */
+	lwc2	$3, 0x4(a1)	/* VZ1 (vz) <- 0x4(a1) */
+	lwc2	$4, 0x0(a2)	/* VXY2 (vx,vy) <- 0x0(a2) */
+	lwc2	$5, 0x4(a2)	/* VZ2 (vz) <- 0x4(a2) */
 	nop
-	RTPT
+	RTPT	/* RTPT: V0-V2 -> SXY0-2, SZ1-3, IR0 (last vertex) */
 	lw	t0, 0x10(sp)
 	lw	t1, 0x14(sp)
 	lw	t2, 0x18(sp)
 	lw	t3, 0x1C(sp)
-	swc2	$12, 0x0(a3)
-	swc2	$12, 0x0(a3)
-	swc2	$13, 0x0(t0)
-	swc2	$14, 0x0(t1)
-	cfc2	t0, $31
-	swc2	$8, 0x0(t2)
+	swc2	$12, 0x0(a3)	/* SXY0 -> 0x0(a3) */
+	swc2	$12, 0x0(a3)	/* SXY0 -> 0x0(a3) (repeat of previous insn) */
+	swc2	$13, 0x0(t0)	/* SXY1 -> 0x0(t0) */
+	swc2	$14, 0x0(t1)	/* SXY2 -> 0x0(t1) */
+	cfc2	t0, $31	/* t0 = FLAG */
+	swc2	$8, 0x0(t2)	/* IR0 -> 0x0(t2) */
 	sw	t0, 0x0(t3)
-	AVSZ3
-	mfc2	v0, $7
-	mfc2	v0, $7
+	AVSZ3	/* AVSZ3: OTZ = (ZSF3*(SZ1+SZ2+SZ3)) >> 12 */
+	mfc2	v0, $7	/* v0 = OTZ */
+	mfc2	v0, $7	/* v0 = OTZ (repeat of previous insn) */
 	j	ra
 	nop
 	.end	RotAverage3
 
-/* RotAverage4: GTE cop2: cfc2, lwc2, mfc2, swc2 */
+/*
+ * long RotAverage4(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *v3,
+ *                  long *sxy0, long *sxy1, long *sxy2, long *sxy3, long *p, long *flag)
+ * RTPT on v0-v2, RTPS on v3, then AVSZ4 on SZ0-SZ3 (the four depths, now in the FIFO). Stores
+ * the four screen points (0x10-0x1C(sp)), IR0 (0x20), the OR of the flags (0x24); returns OTZ.
+ */
 	.ent	RotAverage4
 	.globl	RotAverage4
 RotAverage4:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
-	lwc2	$2, 0x0(a1)
-	lwc2	$3, 0x4(a1)
-	lwc2	$4, 0x0(a2)
-	lwc2	$5, 0x4(a2)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
+	lwc2	$2, 0x0(a1)	/* VXY1 (vx,vy) <- 0x0(a1) */
+	lwc2	$3, 0x4(a1)	/* VZ1 (vz) <- 0x4(a1) */
+	lwc2	$4, 0x0(a2)	/* VXY2 (vx,vy) <- 0x0(a2) */
+	lwc2	$5, 0x4(a2)	/* VZ2 (vz) <- 0x4(a2) */
 	nop
-	RTPT
+	RTPT	/* RTPT: V0-V2 -> SXY0-2, SZ1-3, IR0 (last vertex) */
 	lw	t0, 0x10(sp)
 	lw	t1, 0x14(sp)
 	lw	t2, 0x18(sp)
-	swc2	$12, 0x0(t0)
-	swc2	$12, 0x0(t0)
-	swc2	$13, 0x0(t1)
-	swc2	$14, 0x0(t2)
-	cfc2	v1, $31
-	lwc2	$0, 0x0(a3)
-	lwc2	$1, 0x4(a3)
+	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) */
+	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) (repeat of previous insn) */
+	swc2	$13, 0x0(t1)	/* SXY1 -> 0x0(t1) */
+	swc2	$14, 0x0(t2)	/* SXY2 -> 0x0(t2) */
+	cfc2	v1, $31	/* v1 = FLAG */
+	lwc2	$0, 0x0(a3)	/* VXY0 (vx,vy) <- 0x0(a3) */
+	lwc2	$1, 0x4(a3)	/* VZ0 (vz) <- 0x4(a3) */
 	nop
-	RTPS
+	RTPS	/* RTPS: V0 -> SXY2, SZ3, IR0 (depth cue), MAC0 */
 	lw	t0, 0x1C(sp)
 	lw	t1, 0x20(sp)
 	lw	t2, 0x24(sp)
-	swc2	$14, 0x0(t0)
-	swc2	$14, 0x0(t0)
-	cfc2	t0, $31
-	swc2	$8, 0x0(t1)
-	or	t0, t0, v1
+	swc2	$14, 0x0(t0)	/* SXY2 -> 0x0(t0) */
+	swc2	$14, 0x0(t0)	/* SXY2 -> 0x0(t0) (repeat of previous insn) */
+	cfc2	t0, $31	/* t0 = FLAG */
+	swc2	$8, 0x0(t1)	/* IR0 -> 0x0(t1) */
+	or	t0, t0, v1	/* combined FLAG of RTPT and RTPS */
 	sw	t0, 0x0(t2)
-	AVSZ4
-	mfc2	v0, $7
-	mfc2	v0, $7
+	AVSZ4	/* AVSZ4: OTZ = (ZSF4*(SZ0+SZ1+SZ2+SZ3)) >> 12 */
+	mfc2	v0, $7	/* v0 = OTZ */
+	mfc2	v0, $7	/* v0 = OTZ (repeat of previous insn) */
 	j	ra
 	nop
 	.end	RotAverage4
 
-/* gte_RotTransPersNclip: GTE cop2: cfc2, lwc2, mfc2 */
+/*
+ * long gte_RotTransPersNclip(SVECTOR *v0, long *flag)    (name is ours)
+ * RTPS for one vertex, store FLAG to *flag, then NCLIP; returns MAC0. NCLIP uses the SXY FIFO,
+ * so SXY0/SXY1 must hold the two previous vertices (this is the "fourth point" step of a
+ * strip).
+ */
 	.ent	gte_RotTransPersNclip
 	.globl	gte_RotTransPersNclip
 gte_RotTransPersNclip:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
 	nop
-	RTPS
-	cfc2	v0, $31
-	cfc2	v0, $31
+	RTPS	/* RTPS: V0 -> SXY2, SZ3, IR0 (depth cue), MAC0 */
+	cfc2	v0, $31	/* v0 = FLAG */
+	cfc2	v0, $31	/* v0 = FLAG (repeat of previous insn) */
 	nop
 	sw	v0, 0x0(a1)
-	NCLIP
-	mfc2	v0, $24
-	mfc2	v0, $24
+	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
+	mfc2	v0, $24	/* v0 = MAC0 */
+	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
 	j	ra
 	nop
 	.end	gte_RotTransPersNclip
 
-/* gte_RotNclip3: GTE cop2: cfc2, lwc2, mfc2, swc2 */
+/*
+ * long gte_RotNclip3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, long *sxy0, long *sxy1,
+ *                    long *sxy2, long *p, long *otz, long *flag)    (Psy-Q RotNclip3)
+ * RTPT and NCLIP. FLAG is always stored (0x20(sp)). If MAC0 > 0 (face towards the viewer) it
+ * stores SXY0-2, IR0 to *p and SZ3 >> 2 to *otz (0x1C(sp)); otherwise the outputs are left
+ * alone. Returns MAC0 (>0 visible).
+ */
 	.ent	gte_RotNclip3
 	.globl	gte_RotNclip3
 gte_RotNclip3:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
-	lwc2	$2, 0x0(a1)
-	lwc2	$3, 0x4(a1)
-	lwc2	$4, 0x0(a2)
-	lwc2	$5, 0x4(a2)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
+	lwc2	$2, 0x0(a1)	/* VXY1 (vx,vy) <- 0x0(a1) */
+	lwc2	$3, 0x4(a1)	/* VZ1 (vz) <- 0x4(a1) */
+	lwc2	$4, 0x0(a2)	/* VXY2 (vx,vy) <- 0x0(a2) */
+	lwc2	$5, 0x4(a2)	/* VZ2 (vz) <- 0x4(a2) */
 	nop
-	RTPT
+	RTPT	/* RTPT: V0-V2 -> SXY0-2, SZ1-3, IR0 (last vertex) */
 	lw	t0, 0x20(sp)
-	cfc2	v0, $31
-	cfc2	v0, $31
+	cfc2	v0, $31	/* v0 = FLAG */
+	cfc2	v0, $31	/* v0 = FLAG (repeat of previous insn) */
 	nop
-	NCLIP
+	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
 	sw	v0, 0x0(t0)
 	nop
 	lw	t0, 0x10(sp)
 	lw	t1, 0x14(sp)
 	lw	t2, 0x18(sp)
-	mfc2	v0, $24
-	mfc2	v0, $24
+	mfc2	v0, $24	/* v0 = MAC0 */
+	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
 	nop
-	bgtz	v0, L8004E68C
+	bgtz	v0, L8004E68C	/* MAC0 > 0: visible, store results */
 	nop
 	b	L8004E6AC
 	nop
 L8004E68C:
-	swc2	$12, 0x0(a3)
-	swc2	$13, 0x0(t0)
-	swc2	$14, 0x0(t1)
-	swc2	$8, 0x0(t2)
-	mfc2	t0, $19
+	swc2	$12, 0x0(a3)	/* SXY0 -> 0x0(a3) */
+	swc2	$13, 0x0(t0)	/* SXY1 -> 0x0(t0) */
+	swc2	$14, 0x0(t1)	/* SXY2 -> 0x0(t1) */
+	swc2	$8, 0x0(t2)	/* IR0 -> 0x0(t2) */
+	mfc2	t0, $19	/* t0 = SZ3 */
 	lw	t1, 0x1C(sp)
-	sra	t0, t0, 2
+	sra	t0, t0, 2	/* otz = SZ3 >> 2 */
 	sw	t0, 0x0(t1)
 L8004E6AC:
 	j	ra
 	nop
 	.end	gte_RotNclip3
 
-/* gte_RotNclip4: GTE cop2: cfc2, lwc2, mfc2, swc2 */
+/*
+ * long gte_RotNclip4(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *v3, long *sxy0,
+ *                    long *sxy1, long *sxy2, long *sxy3, long *p, long *otz, long *flag)
+ * (Psy-Q RotNclip4.) RTPT + NCLIP on the first three; FLAG1 saved in v1. If MAC0 > 0: store
+ * SXY0-2 (0x10-0x18(sp)), then RTPS on v3 and store sxy3 (0x1C), p (0x20), SZ3 >> 2 to otz
+ * (0x24) and the OR of both flags (0x28). Returns MAC0 in the culled case, but in the visible
+ * case v0 is overwritten with the combined FLAG, so the return value is unreliable.
+ */
 	.ent	gte_RotNclip4
 	.globl	gte_RotNclip4
 gte_RotNclip4:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
-	lwc2	$2, 0x0(a1)
-	lwc2	$3, 0x4(a1)
-	lwc2	$4, 0x0(a2)
-	lwc2	$5, 0x4(a2)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
+	lwc2	$2, 0x0(a1)	/* VXY1 (vx,vy) <- 0x0(a1) */
+	lwc2	$3, 0x4(a1)	/* VZ1 (vz) <- 0x4(a1) */
+	lwc2	$4, 0x0(a2)	/* VXY2 (vx,vy) <- 0x0(a2) */
+	lwc2	$5, 0x4(a2)	/* VZ2 (vz) <- 0x4(a2) */
 	nop
-	RTPT
+	RTPT	/* RTPT: V0-V2 -> SXY0-2, SZ1-3, IR0 (last vertex) */
 	lw	t0, 0x28(sp)
-	cfc2	v1, $31
-	cfc2	v1, $31
+	cfc2	v1, $31	/* v1 = FLAG */
+	cfc2	v1, $31	/* v1 = FLAG (repeat of previous insn) */
 	nop
-	NCLIP
+	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
 	sw	v1, 0x0(t0)
 	nop
 	lw	t0, 0x10(sp)
 	lw	t1, 0x14(sp)
 	lw	t2, 0x18(sp)
-	mfc2	v0, $24
-	mfc2	v0, $24
+	mfc2	v0, $24	/* v0 = MAC0 */
+	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
 	nop
-	bgtz	v0, L8004E718
+	bgtz	v0, L8004E718	/* MAC0 > 0: visible, continue with v3 */
 	nop
 	b	L8004E768
 	nop
 L8004E718:
-	swc2	$12, 0x0(t0)
-	swc2	$13, 0x0(t1)
-	swc2	$14, 0x0(t2)
-	lwc2	$0, 0x0(a3)
-	lwc2	$1, 0x4(a3)
+	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) */
+	swc2	$13, 0x0(t1)	/* SXY1 -> 0x0(t1) */
+	swc2	$14, 0x0(t2)	/* SXY2 -> 0x0(t2) */
+	lwc2	$0, 0x0(a3)	/* VXY0 (vx,vy) <- 0x0(a3) */
+	lwc2	$1, 0x4(a3)	/* VZ0 (vz) <- 0x4(a3) */
 	nop
-	RTPS
+	RTPS	/* RTPS: V0 -> SXY2, SZ3, IR0 (depth cue), MAC0 */
 	lw	t0, 0x1C(sp)
 	lw	t1, 0x20(sp)
 	lw	t2, 0x24(sp)
 	lw	t3, 0x28(sp)
-	swc2	$14, 0x0(t0)
-	swc2	$14, 0x0(t0)
-	mfc2	t4, $19
-	swc2	$8, 0x0(t1)
-	cfc2	v0, $31
-	sra	t4, t4, 2
+	swc2	$14, 0x0(t0)	/* SXY2 -> 0x0(t0) */
+	swc2	$14, 0x0(t0)	/* SXY2 -> 0x0(t0) (repeat of previous insn) */
+	mfc2	t4, $19	/* t4 = SZ3 */
+	swc2	$8, 0x0(t1)	/* IR0 -> 0x0(t1) */
+	cfc2	v0, $31	/* v0 = FLAG */
+	sra	t4, t4, 2	/* otz = SZ3 >> 2 */
 	sw	t4, 0x0(t2)
-	or	v0, v0, v1
+	or	v0, v0, v1	/* combined FLAG (also left in v0 as return) */
 	sw	v0, 0x0(t3)
 L8004E768:
 	j	ra
 	nop
 	.end	gte_RotNclip4
 
-/* RotAverageNclip3: GTE cop2: cfc2, lwc2, mfc2, swc2 */
+/*
+ * long RotAverageNclip3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, long *sxy0, long *sxy1,
+ *                       long *sxy2, long *p, long *otz, long *flag)
+ * RTPT, store FLAG (0x20(sp)), NCLIP. If MAC0 > 0 stores SXY0-2, IR0 to *p (0x18) and
+ * AVSZ3's OTZ (average depth) to *otz (0x1C). Returns MAC0, positive = face visible.
+ * intro.c calls this per face and then NormalColorDpq with the p stored here.
+ */
 	.ent	RotAverageNclip3
 	.globl	RotAverageNclip3
 RotAverageNclip3:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
-	lwc2	$2, 0x0(a1)
-	lwc2	$3, 0x4(a1)
-	lwc2	$4, 0x0(a2)
-	lwc2	$5, 0x4(a2)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
+	lwc2	$2, 0x0(a1)	/* VXY1 (vx,vy) <- 0x0(a1) */
+	lwc2	$3, 0x4(a1)	/* VZ1 (vz) <- 0x4(a1) */
+	lwc2	$4, 0x0(a2)	/* VXY2 (vx,vy) <- 0x0(a2) */
+	lwc2	$5, 0x4(a2)	/* VZ2 (vz) <- 0x4(a2) */
 	nop
-	RTPT
+	RTPT	/* RTPT: V0-V2 -> SXY0-2, SZ1-3, IR0 (last vertex) */
 	lw	t0, 0x20(sp)
-	cfc2	t1, $31
-	cfc2	t1, $31
+	cfc2	t1, $31	/* t1 = FLAG */
+	cfc2	t1, $31	/* t1 = FLAG (repeat of previous insn) */
 	nop
 	sw	t1, 0x0(t0)
-	NCLIP
+	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
 	lw	t0, 0x10(sp)
 	lw	t1, 0x14(sp)
 	lw	t2, 0x18(sp)
-	mfc2	v0, $24
-	mfc2	v0, $24
+	mfc2	v0, $24	/* v0 = MAC0 */
+	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
 	nop
-	bgtz	v0, L8004E7D0
+	bgtz	v0, L8004E7D0	/* MAC0 > 0: visible */
 	nop
 	b	L8004E7FC
 	nop
 L8004E7D0:
-	swc2	$12, 0x0(a3)
-	swc2	$13, 0x0(t0)
-	swc2	$14, 0x0(t1)
-	swc2	$8, 0x0(t2)
+	swc2	$12, 0x0(a3)	/* SXY0 -> 0x0(a3) */
+	swc2	$13, 0x0(t0)	/* SXY1 -> 0x0(t0) */
+	swc2	$14, 0x0(t1)	/* SXY2 -> 0x0(t1) */
+	swc2	$8, 0x0(t2)	/* IR0 -> 0x0(t2) */
 	nop
-	AVSZ3
+	AVSZ3	/* AVSZ3: OTZ = (ZSF3*(SZ1+SZ2+SZ3)) >> 12 */
 	lw	t1, 0x1C(sp)
-	mfc2	t0, $7
-	mfc2	t0, $7
+	mfc2	t0, $7	/* t0 = OTZ */
+	mfc2	t0, $7	/* t0 = OTZ (repeat of previous insn) */
 	nop
 	sw	t0, 0x0(t1)
 L8004E7FC:
@@ -1937,106 +2290,120 @@ L8004E7FC:
 	nop
 	.end	RotAverageNclip3
 
-/* gte_RotAverageNclip3Cull: GTE cop2: cfc2, lwc2, mfc2, swc2 */
+/*
+ * long gte_RotAverageNclip3Cull(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, long *sxy0,
+ *         long *sxy1, long *sxy2, long *p, long *nclip, long *otz, long *flag)    (name is ours)
+ * Variant of RotAverageNclip3 with an extra output: stores FLAG (0x24(sp)) and the NCLIP result
+ * to *nclip (0x1C). The culling sense is the opposite one: the face is drawn when MAC0 < 0
+ * (bltz). Visible: stores SXY0-2, p (0x18), otz (0x20), returns 0. Culled: returns -1 and
+ * stores nothing else. Check the sign test against the callers if it is ever decompiled.
+ */
 	.ent	gte_RotAverageNclip3Cull
 	.globl	gte_RotAverageNclip3Cull
 gte_RotAverageNclip3Cull:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
-	lwc2	$2, 0x0(a1)
-	lwc2	$3, 0x4(a1)
-	lwc2	$4, 0x0(a2)
-	lwc2	$5, 0x4(a2)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
+	lwc2	$2, 0x0(a1)	/* VXY1 (vx,vy) <- 0x0(a1) */
+	lwc2	$3, 0x4(a1)	/* VZ1 (vz) <- 0x4(a1) */
+	lwc2	$4, 0x0(a2)	/* VXY2 (vx,vy) <- 0x0(a2) */
+	lwc2	$5, 0x4(a2)	/* VZ2 (vz) <- 0x4(a2) */
 	nop
-	RTPT
+	RTPT	/* RTPT: V0-V2 -> SXY0-2, SZ1-3, IR0 (last vertex) */
 	lw	t0, 0x24(sp)
-	cfc2	v0, $31
-	cfc2	v0, $31
+	cfc2	v0, $31	/* v0 = FLAG */
+	cfc2	v0, $31	/* v0 = FLAG (repeat of previous insn) */
 	nop
 	sw	v0, 0x0(t0)
-	NCLIP
-	mfc2	t1, $24
-	mfc2	t1, $24
+	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
+	mfc2	t1, $24	/* t1 = MAC0 */
+	mfc2	t1, $24	/* t1 = MAC0 (repeat of previous insn) */
 	lw	t0, 0x1C(sp)
 	nop
 	sw	t1, 0x0(t0)
-	bltz	t1, L8004E860
+	bltz	t1, L8004E860	/* MAC0 < 0: drawn (opposite sense to the others) */
 	nop
-	li	v0, -0x1
+	li	v0, -0x1	/* culled: return -1 */
 	b	L8004E8A8
 L8004E860:
-	swc2	$12, 0x0(a3)
+	swc2	$12, 0x0(a3)	/* SXY0 -> 0x0(a3) */
 	lw	t0, 0x10(sp)
 	nop
-	swc2	$13, 0x0(t0)
+	swc2	$13, 0x0(t0)	/* SXY1 -> 0x0(t0) */
 	lw	t0, 0x14(sp)
 	nop
-	swc2	$14, 0x0(t0)
+	swc2	$14, 0x0(t0)	/* SXY2 -> 0x0(t0) */
 	lw	t0, 0x18(sp)
 	nop
-	swc2	$8, 0x0(t0)
+	swc2	$8, 0x0(t0)	/* IR0 -> 0x0(t0) */
 	nop
-	AVSZ3
-	mfc2	t0, $7
-	mfc2	t0, $7
+	AVSZ3	/* AVSZ3: OTZ = (ZSF3*(SZ1+SZ2+SZ3)) >> 12 */
+	mfc2	t0, $7	/* t0 = OTZ */
+	mfc2	t0, $7	/* t0 = OTZ (repeat of previous insn) */
 	lw	t1, 0x20(sp)
 	nop
 	sw	t0, 0x0(t1)
-	li	v0, 0x0
+	li	v0, 0x0	/* drawn: return 0 */
 L8004E8A8:
 	j	ra
 	nop
 	.end	gte_RotAverageNclip3Cull
 
-/* RotAverageNclip4: GTE cop2: cfc2, lwc2, mfc2, swc2 */
+/*
+ * long RotAverageNclip4(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *v3,
+ *                       long *sxy0, long *sxy1, long *sxy2, long *sxy3, long *p, long *otz,
+ *                       long *flag)
+ * RTPT + NCLIP; if MAC0 > 0 also RTPS on v3 and AVSZ4 (four-depth average). Stores SXY0-2
+ * (0x10-0x18(sp)), sxy3 (0x1C), p (0x20), otz (0x24) and the OR of both flags (0x28, the first
+ * flag is stored there early too). Returns MAC0.
+ */
 	.ent	RotAverageNclip4
 	.globl	RotAverageNclip4
 RotAverageNclip4:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
-	lwc2	$2, 0x0(a1)
-	lwc2	$3, 0x4(a1)
-	lwc2	$4, 0x0(a2)
-	lwc2	$5, 0x4(a2)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
+	lwc2	$2, 0x0(a1)	/* VXY1 (vx,vy) <- 0x0(a1) */
+	lwc2	$3, 0x4(a1)	/* VZ1 (vz) <- 0x4(a1) */
+	lwc2	$4, 0x0(a2)	/* VXY2 (vx,vy) <- 0x0(a2) */
+	lwc2	$5, 0x4(a2)	/* VZ2 (vz) <- 0x4(a2) */
 	nop
-	RTPT
+	RTPT	/* RTPT: V0-V2 -> SXY0-2, SZ1-3, IR0 (last vertex) */
 	lw	t0, 0x28(sp)
-	cfc2	v1, $31
-	cfc2	v1, $31
+	cfc2	v1, $31	/* v1 = FLAG */
+	cfc2	v1, $31	/* v1 = FLAG (repeat of previous insn) */
 	nop
 	sw	v1, 0x0(t0)
-	NCLIP
+	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
 	lw	t0, 0x10(sp)
 	lw	t1, 0x14(sp)
 	lw	t2, 0x18(sp)
-	mfc2	v0, $24
-	mfc2	v0, $24
+	mfc2	v0, $24	/* v0 = MAC0 */
+	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
 	nop
-	bgtz	v0, L8004E910
+	bgtz	v0, L8004E910	/* MAC0 > 0: visible */
 	nop
 	b	L8004E968
 	nop
 L8004E910:
-	swc2	$12, 0x0(t0)
-	swc2	$13, 0x0(t1)
-	swc2	$14, 0x0(t2)
-	lwc2	$0, 0x0(a3)
-	lwc2	$1, 0x4(a3)
+	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) */
+	swc2	$13, 0x0(t1)	/* SXY1 -> 0x0(t1) */
+	swc2	$14, 0x0(t2)	/* SXY2 -> 0x0(t2) */
+	lwc2	$0, 0x0(a3)	/* VXY0 (vx,vy) <- 0x0(a3) */
+	lwc2	$1, 0x4(a3)	/* VZ0 (vz) <- 0x4(a3) */
 	nop
-	RTPS
+	RTPS	/* RTPS: V0 -> SXY2, SZ3, IR0 (depth cue), MAC0 */
 	lw	t0, 0x1C(sp)
 	lw	t1, 0x20(sp)
 	lw	t2, 0x28(sp)
-	swc2	$14, 0x0(t0)
-	swc2	$14, 0x0(t0)
-	cfc2	t3, $31
-	swc2	$8, 0x0(t1)
-	or	t3, t3, v1
+	swc2	$14, 0x0(t0)	/* SXY2 -> 0x0(t0) */
+	swc2	$14, 0x0(t0)	/* SXY2 -> 0x0(t0) (repeat of previous insn) */
+	cfc2	t3, $31	/* t3 = FLAG */
+	swc2	$8, 0x0(t1)	/* IR0 -> 0x0(t1) */
+	or	t3, t3, v1	/* combined FLAG of RTPT and RTPS */
 	sw	t3, 0x0(t2)
-	AVSZ4
+	AVSZ4	/* AVSZ4: OTZ = (ZSF4*(SZ0+SZ1+SZ2+SZ3)) >> 12 */
 	lw	t1, 0x24(sp)
-	mfc2	t0, $7
-	mfc2	t0, $7
+	mfc2	t0, $7	/* t0 = OTZ */
+	mfc2	t0, $7	/* t0 = OTZ (repeat of previous insn) */
 	nop
 	sw	t0, 0x0(t1)
 L8004E968:
@@ -2044,46 +2411,60 @@ L8004E968:
 	nop
 	.end	RotAverageNclip4
 
-/* RotColorDpq: GTE cop2: cfc2, lwc2, mfc2, swc2 */
+/*
+ * long RotColorDpq(SVECTOR *v0, SVECTOR *v1, CVECTOR *v2, long *sxy, CVECTOR *rgb,
+ *                  long *flag)
+ * Transform one vertex and light/fog it in one go: RTPS on v0 (SXY2 -> *sxy, FLAG ->
+ * 0x14(sp)), then NCDS with normal V0 = *v1, RGBC = *v2 and IR0 left over from RTPS, so the
+ * depth-cue factor of the vertex is used for the fog. Result RGB2 -> *rgb (0x10(sp)). Returns
+ * SZ3 >> 2. (Argument roles inferred from the code.)
+ */
 	.ent	RotColorDpq
 	.globl	RotColorDpq
 RotColorDpq:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
 	nop
-	RTPS
+	RTPS	/* RTPS: V0 -> SXY2, SZ3, IR0 (depth cue), MAC0 */
 	lw	t0, 0x14(sp)
-	swc2	$14, 0x0(a3)
-	cfc2	v0, $31
-	swc2	$14, 0x0(a3)
+	swc2	$14, 0x0(a3)	/* SXY2 -> 0x0(a3) */
+	cfc2	v0, $31	/* v0 = FLAG */
+	swc2	$14, 0x0(a3)	/* SXY2 -> 0x0(a3) */
 	sw	v0, 0x0(t0)
-	lwc2	$0, 0x0(a1)
-	lwc2	$1, 0x4(a1)
-	lwc2	$6, 0x0(a2)
+	lwc2	$0, 0x0(a1)	/* VXY0 (vx,vy) <- 0x0(a1) */
+	lwc2	$1, 0x4(a1)	/* VZ0 (vz) <- 0x4(a1) */
+	lwc2	$6, 0x0(a2)	/* RGBC <- 0x0(a2) */
 	nop
-	NCDS
+	NCDS	/* NCDS: NCS + depth cue toward FC by IR0 -> RGB2 */
 	lw	t0, 0x10(sp)
 	nop
-	swc2	$22, 0x0(t0)
-	mfc2	v0, $19
-	swc2	$22, 0x0(t0)
-	sra	v0, v0, 2
+	swc2	$22, 0x0(t0)	/* RGB2 -> 0x0(t0) */
+	mfc2	v0, $19	/* v0 = SZ3 */
+	swc2	$22, 0x0(t0)	/* RGB2 -> 0x0(t0) */
+	sra	v0, v0, 2	/* return SZ3 >> 2 */
 	j	ra
 	nop
 	.end	RotColorDpq
 
-/* RotColorDpq3: GTE cop2: cfc2, lwc2, mfc2, swc2 */
+/*
+ * long RotColorDpq3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *n0, SVECTOR *n1,
+ *         SVECTOR *n2, CVECTOR *c, DVECTOR *sxy0, DVECTOR *sxy1, DVECTOR *sxy2, CVECTOR *rgb0,
+ *         CVECTOR *rgb1, CVECTOR *rgb2, long *flag)
+ * RTPT on v0-v2 (screen points -> sxy0-2 at 0x1C-0x24(sp), FLAG -> 0x34), then NCDT with the
+ * three normals n0 (a3), n1 (0x10), n2 (0x14), base colour *c (0x18) and IR0 from the RTPT.
+ * Results RGB0-2 -> rgb0-2 (0x28-0x30). Returns SZ3 >> 2. (Roles inferred from the code.)
+ */
 	.ent	RotColorDpq3
 	.globl	RotColorDpq3
 RotColorDpq3:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
-	lwc2	$2, 0x0(a1)
-	lwc2	$3, 0x4(a1)
-	lwc2	$4, 0x0(a2)
-	lwc2	$5, 0x4(a2)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
+	lwc2	$2, 0x0(a1)	/* VXY1 (vx,vy) <- 0x0(a1) */
+	lwc2	$3, 0x4(a1)	/* VZ1 (vz) <- 0x4(a1) */
+	lwc2	$4, 0x0(a2)	/* VXY2 (vx,vy) <- 0x0(a2) */
+	lwc2	$5, 0x4(a2)	/* VZ2 (vz) <- 0x4(a2) */
 	nop
-	RTPT
+	RTPT	/* RTPT: V0-V2 -> SXY0-2, SZ1-3, IR0 (last vertex) */
 	lw	t3, 0x10(sp)
 	lw	t4, 0x14(sp)
 	lw	t5, 0x18(sp)
@@ -2091,89 +2472,96 @@ RotColorDpq3:
 	lw	t1, 0x20(sp)
 	lw	t2, 0x24(sp)
 	lw	t6, 0x34(sp)
-	swc2	$12, 0x0(t0)
-	swc2	$12, 0x0(t0)
-	swc2	$13, 0x0(t1)
-	cfc2	v0, $31
-	swc2	$14, 0x0(t2)
+	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) */
+	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) (repeat of previous insn) */
+	swc2	$13, 0x0(t1)	/* SXY1 -> 0x0(t1) */
+	cfc2	v0, $31	/* v0 = FLAG */
+	swc2	$14, 0x0(t2)	/* SXY2 -> 0x0(t2) */
 	sw	v0, 0x0(t6)
-	lwc2	$0, 0x0(a3)
-	lwc2	$1, 0x4(a3)
-	lwc2	$2, 0x0(t3)
-	lwc2	$3, 0x4(t3)
-	lwc2	$4, 0x0(t4)
-	lwc2	$5, 0x4(t4)
-	lwc2	$6, 0x0(t5)
+	lwc2	$0, 0x0(a3)	/* VXY0 (vx,vy) <- 0x0(a3) */
+	lwc2	$1, 0x4(a3)	/* VZ0 (vz) <- 0x4(a3) */
+	lwc2	$2, 0x0(t3)	/* VXY1 (vx,vy) <- 0x0(t3) */
+	lwc2	$3, 0x4(t3)	/* VZ1 (vz) <- 0x4(t3) */
+	lwc2	$4, 0x0(t4)	/* VXY2 (vx,vy) <- 0x0(t4) */
+	lwc2	$5, 0x4(t4)	/* VZ2 (vz) <- 0x4(t4) */
+	lwc2	$6, 0x0(t5)	/* RGBC <- 0x0(t5) */
 	nop
-	NCDT
+	NCDT	/* NCDT: NCDS for V0-V2 -> RGB0-2 */
 	lw	t0, 0x28(sp)
 	lw	t1, 0x2C(sp)
 	lw	t2, 0x30(sp)
-	swc2	$20, 0x0(t0)
-	swc2	$20, 0x0(t0)
-	swc2	$21, 0x0(t1)
-	mfc2	v0, $19
-	swc2	$22, 0x0(t2)
-	sra	v0, v0, 2
+	swc2	$20, 0x0(t0)	/* RGB0 -> 0x0(t0) */
+	swc2	$20, 0x0(t0)	/* RGB0 -> 0x0(t0) (repeat of previous insn) */
+	swc2	$21, 0x0(t1)	/* RGB1 -> 0x0(t1) */
+	mfc2	v0, $19	/* v0 = SZ3 */
+	swc2	$22, 0x0(t2)	/* RGB2 -> 0x0(t2) */
+	sra	v0, v0, 2	/* return SZ3 >> 2 */
 	j	ra
 	nop
 	.end	RotColorDpq3
 
-/* RotAverageNclipColorDpq3: GTE cop2: cfc2, lwc2, mfc2, swc2 */
+/*
+ * long RotAverageNclipColorDpq3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *n0,
+ *         SVECTOR *n1, SVECTOR *n2, CVECTOR *c, DVECTOR *sxy0, DVECTOR *sxy1, DVECTOR *sxy2,
+ *         CVECTOR *rgb0, CVECTOR *rgb1, CVECTOR *rgb2, long *otz, long *flag)
+ * Whole polygon pipeline for a lit, fogged triangle: RTPT, store FLAG (0x38(sp)), NCLIP; when
+ * MAC0 > 0: NCDT on normals n0 (a3), n1 (0x10), n2 (0x14) with base colour *c (0x18), then store
+ * SXY0-2 (0x1C-0x24), RGB0-2 (0x28-0x30) and AVSZ3's OTZ to *otz (0x34). Returns MAC0.
+ */
 	.ent	RotAverageNclipColorDpq3
 	.globl	RotAverageNclipColorDpq3
 RotAverageNclipColorDpq3:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
-	lwc2	$2, 0x0(a1)
-	lwc2	$3, 0x4(a1)
-	lwc2	$4, 0x0(a2)
-	lwc2	$5, 0x4(a2)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
+	lwc2	$2, 0x0(a1)	/* VXY1 (vx,vy) <- 0x0(a1) */
+	lwc2	$3, 0x4(a1)	/* VZ1 (vz) <- 0x4(a1) */
+	lwc2	$4, 0x0(a2)	/* VXY2 (vx,vy) <- 0x0(a2) */
+	lwc2	$5, 0x4(a2)	/* VZ2 (vz) <- 0x4(a2) */
 	nop
-	RTPT
+	RTPT	/* RTPT: V0-V2 -> SXY0-2, SZ1-3, IR0 (last vertex) */
 	lw	t0, 0x38(sp)
-	cfc2	t1, $31
-	cfc2	t1, $31
+	cfc2	t1, $31	/* t1 = FLAG */
+	cfc2	t1, $31	/* t1 = FLAG (repeat of previous insn) */
 	nop
 	sw	t1, 0x0(t0)
-	NCLIP
+	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
 	lw	t0, 0x10(sp)
 	lw	t1, 0x14(sp)
 	lw	t2, 0x18(sp)
-	mfc2	v0, $24
-	mfc2	v0, $24
+	mfc2	v0, $24	/* v0 = MAC0 */
+	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
 	nop
-	bgtz	v0, L8004EAC8
+	bgtz	v0, L8004EAC8	/* MAC0 > 0: visible */
 	nop
 	b	L8004EB3C
 L8004EAC8:
-	lwc2	$0, 0x0(a3)
-	lwc2	$1, 0x4(a3)
-	lwc2	$2, 0x0(t0)
-	lwc2	$3, 0x4(t0)
-	lwc2	$4, 0x0(t1)
-	lwc2	$5, 0x4(t1)
-	lwc2	$6, 0x0(t2)
+	lwc2	$0, 0x0(a3)	/* VXY0 (vx,vy) <- 0x0(a3) */
+	lwc2	$1, 0x4(a3)	/* VZ0 (vz) <- 0x4(a3) */
+	lwc2	$2, 0x0(t0)	/* VXY1 (vx,vy) <- 0x0(t0) */
+	lwc2	$3, 0x4(t0)	/* VZ1 (vz) <- 0x4(t0) */
+	lwc2	$4, 0x0(t1)	/* VXY2 (vx,vy) <- 0x0(t1) */
+	lwc2	$5, 0x4(t1)	/* VZ2 (vz) <- 0x4(t1) */
+	lwc2	$6, 0x0(t2)	/* RGBC <- 0x0(t2) */
 	nop
-	NCDT
+	NCDT	/* NCDT: NCDS for V0-V2 -> RGB0-2 */
 	lw	t0, 0x1C(sp)
 	lw	t1, 0x20(sp)
 	lw	t2, 0x24(sp)
 	lw	t3, 0x28(sp)
 	lw	t4, 0x2C(sp)
 	lw	t5, 0x30(sp)
-	swc2	$12, 0x0(t0)
-	swc2	$12, 0x0(t0)
-	swc2	$13, 0x0(t1)
-	swc2	$14, 0x0(t2)
-	swc2	$20, 0x0(t3)
-	swc2	$21, 0x0(t4)
-	swc2	$22, 0x0(t5)
+	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) */
+	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) (repeat of previous insn) */
+	swc2	$13, 0x0(t1)	/* SXY1 -> 0x0(t1) */
+	swc2	$14, 0x0(t2)	/* SXY2 -> 0x0(t2) */
+	swc2	$20, 0x0(t3)	/* RGB0 -> 0x0(t3) */
+	swc2	$21, 0x0(t4)	/* RGB1 -> 0x0(t4) */
+	swc2	$22, 0x0(t5)	/* RGB2 -> 0x0(t5) */
 	nop
-	AVSZ3
+	AVSZ3	/* AVSZ3: OTZ = (ZSF3*(SZ1+SZ2+SZ3)) >> 12 */
 	lw	t1, 0x34(sp)
-	mfc2	t0, $7
-	mfc2	t0, $7
+	mfc2	t0, $7	/* t0 = OTZ */
+	mfc2	t0, $7	/* t0 = OTZ (repeat of previous insn) */
 	nop
 	sw	t0, 0x0(t1)
 L8004EB3C:
@@ -2181,61 +2569,66 @@ L8004EB3C:
 	nop
 	.end	RotAverageNclipColorDpq3
 
-/* RotAverageNclipColorCol3: GTE cop2: cfc2, lwc2, mfc2, swc2 */
+/*
+ * long RotAverageNclipColorCol3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *n0,
+ *         SVECTOR *n1, SVECTOR *n2, CVECTOR *c, DVECTOR *sxy0, DVECTOR *sxy1, DVECTOR *sxy2,
+ *         CVECTOR *rgb0, CVECTOR *rgb1, CVECTOR *rgb2, long *otz, long *flag)
+ * RotAverageNclipColorDpq3 with NCCT (lighting without depth cue).
+ */
 	.ent	RotAverageNclipColorCol3
 	.globl	RotAverageNclipColorCol3
 RotAverageNclipColorCol3:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
-	lwc2	$2, 0x0(a1)
-	lwc2	$3, 0x4(a1)
-	lwc2	$4, 0x0(a2)
-	lwc2	$5, 0x4(a2)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
+	lwc2	$2, 0x0(a1)	/* VXY1 (vx,vy) <- 0x0(a1) */
+	lwc2	$3, 0x4(a1)	/* VZ1 (vz) <- 0x4(a1) */
+	lwc2	$4, 0x0(a2)	/* VXY2 (vx,vy) <- 0x0(a2) */
+	lwc2	$5, 0x4(a2)	/* VZ2 (vz) <- 0x4(a2) */
 	nop
-	RTPT
+	RTPT	/* RTPT: V0-V2 -> SXY0-2, SZ1-3, IR0 (last vertex) */
 	lw	t0, 0x38(sp)
-	cfc2	t1, $31
-	cfc2	t1, $31
+	cfc2	t1, $31	/* t1 = FLAG */
+	cfc2	t1, $31	/* t1 = FLAG (repeat of previous insn) */
 	nop
 	sw	t1, 0x0(t0)
-	NCLIP
+	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
 	lw	t0, 0x10(sp)
 	lw	t1, 0x14(sp)
 	lw	t2, 0x18(sp)
-	mfc2	v0, $24
-	mfc2	v0, $24
+	mfc2	v0, $24	/* v0 = MAC0 */
+	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
 	nop
-	bgtz	v0, L8004EBA0
+	bgtz	v0, L8004EBA0	/* MAC0 > 0: visible */
 	nop
 	b	L8004EC14
 L8004EBA0:
-	lwc2	$0, 0x0(a3)
-	lwc2	$1, 0x4(a3)
-	lwc2	$2, 0x0(t0)
-	lwc2	$3, 0x4(t0)
-	lwc2	$4, 0x0(t1)
-	lwc2	$5, 0x4(t1)
-	lwc2	$6, 0x0(t2)
+	lwc2	$0, 0x0(a3)	/* VXY0 (vx,vy) <- 0x0(a3) */
+	lwc2	$1, 0x4(a3)	/* VZ0 (vz) <- 0x4(a3) */
+	lwc2	$2, 0x0(t0)	/* VXY1 (vx,vy) <- 0x0(t0) */
+	lwc2	$3, 0x4(t0)	/* VZ1 (vz) <- 0x4(t0) */
+	lwc2	$4, 0x0(t1)	/* VXY2 (vx,vy) <- 0x0(t1) */
+	lwc2	$5, 0x4(t1)	/* VZ2 (vz) <- 0x4(t1) */
+	lwc2	$6, 0x0(t2)	/* RGBC <- 0x0(t2) */
 	nop
-	NCCT
+	NCCT	/* NCCT: NCCS for V0-V2 -> RGB0-2 */
 	lw	t0, 0x1C(sp)
 	lw	t1, 0x20(sp)
 	lw	t2, 0x24(sp)
 	lw	t3, 0x28(sp)
 	lw	t4, 0x2C(sp)
 	lw	t5, 0x30(sp)
-	swc2	$12, 0x0(t0)
-	swc2	$12, 0x0(t0)
-	swc2	$13, 0x0(t1)
-	swc2	$14, 0x0(t2)
-	swc2	$20, 0x0(t3)
-	swc2	$21, 0x0(t4)
-	swc2	$22, 0x0(t5)
+	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) */
+	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) (repeat of previous insn) */
+	swc2	$13, 0x0(t1)	/* SXY1 -> 0x0(t1) */
+	swc2	$14, 0x0(t2)	/* SXY2 -> 0x0(t2) */
+	swc2	$20, 0x0(t3)	/* RGB0 -> 0x0(t3) */
+	swc2	$21, 0x0(t4)	/* RGB1 -> 0x0(t4) */
+	swc2	$22, 0x0(t5)	/* RGB2 -> 0x0(t5) */
 	nop
-	AVSZ3
+	AVSZ3	/* AVSZ3: OTZ = (ZSF3*(SZ1+SZ2+SZ3)) >> 12 */
 	lw	t1, 0x34(sp)
-	mfc2	t0, $7
-	mfc2	t0, $7
+	mfc2	t0, $7	/* t0 = OTZ */
+	mfc2	t0, $7	/* t0 = OTZ (repeat of previous insn) */
 	nop
 	sw	t0, 0x0(t1)
 L8004EC14:
@@ -2243,85 +2636,101 @@ L8004EC14:
 	nop
 	.end	RotAverageNclipColorCol3
 
-/* RotColorMatDpq: GTE cop2: cfc2, lwc2, mfc2, mvmva, swc2 */
+/*
+ * long RotColorMatDpq(SVECTOR *v0, SVECTOR *v1, CVECTOR *v2, long *sxy, CVECTOR *rgb,
+ *                     long n, long *flag)
+ * Transform + glossy lighting: RTPS on v0 (SXY2 -> *sxy, FLAG -> 0x18(sp)); MVMVA(sf=1, LLM,
+ * V0 = *v1, none, lm=1) computes the light intensities of normal v1; SQR(sf=1) is then run
+ * n (0x14(sp)) times, squaring the intensities repeatedly (a cheap specular/gloss exponent;
+ * the loop is do-while, so at least once); RGBC = *v2, CDP combines colour and depth cue with the
+ * IR0 from RTPS. RGB2 -> *rgb (0x10). Returns SZ3 >> 2. (Roles inferred.)
+ */
 	.ent	RotColorMatDpq
 	.globl	RotColorMatDpq
 RotColorMatDpq:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
 	nop
-	RTPS
+	RTPS	/* RTPS: V0 -> SXY2, SZ3, IR0 (depth cue), MAC0 */
 	lw	t0, 0x18(sp)
-	cfc2	v0, $31
-	cfc2	v0, $31
+	cfc2	v0, $31	/* v0 = FLAG */
+	cfc2	v0, $31	/* v0 = FLAG (repeat of previous insn) */
 	nop
 	sw	v0, 0x0(t0)
-	lwc2	$0, 0x0(a1)
-	lwc2	$1, 0x4(a1)
+	lwc2	$0, 0x0(a1)	/* VXY0 (vx,vy) <- 0x0(a1) */
+	lwc2	$1, 0x4(a1)	/* VZ0 (vz) <- 0x4(a1) */
 	nop
-	MVMVA(1, 1, 0, 3, 1)
+	MVMVA(1, 1, 0, 3, 1)	/* MVMVA: LLM*V0 -> MAC1-3, IR1-3 >>12, IR >= 0 */
 	lw	t0, 0x14(sp)
 L8004EC54:
-	SQR(1)
+	SQR(1)	/* SQR: IR1-3 = IR1-3 squared (>>12) */
 	addi	t0, t0, -0x1
-	bgtz	t0, L8004EC54
+	bgtz	t0, L8004EC54	/* do-while: SQR n times (at least once) */
 	nop
-	lwc2	$6, 0x0(a2)
+	lwc2	$6, 0x0(a2)	/* RGBC <- 0x0(a2) */
 	nop
-	CDP
+	CDP	/* CDP: colour (RGBC*IR, BK, LCM) with depth cue (IR0) -> RGB2 */
 	lw	t0, 0x10(sp)
-	swc2	$14, 0x0(a3)
-	swc2	$14, 0x0(a3)
-	mfc2	v0, $19
-	swc2	$22, 0x0(t0)
-	sra	v0, v0, 2
+	swc2	$14, 0x0(a3)	/* SXY2 -> 0x0(a3) */
+	swc2	$14, 0x0(a3)	/* SXY2 -> 0x0(a3) (repeat of previous insn) */
+	mfc2	v0, $19	/* v0 = SZ3 */
+	swc2	$22, 0x0(t0)	/* RGB2 -> 0x0(t0) */
+	sra	v0, v0, 2	/* return SZ3 >> 2 */
 	j	ra
 	nop
 	.end	RotColorMatDpq
 
-/* ColorMatDpq: GTE cop2: lwc2, mtc2, mvmva, swc2 */
+/*
+ * void ColorMatDpq(SVECTOR *v0, CVECTOR *v1, long p, CVECTOR *v2, long n)
+ * Like RotColorMatDpq without the transform: MVMVA(LLM * V0 = *v0), SQR n times (n at
+ * 0x10(sp), at least once), RGBC = *v1, IR0 = p, CDP, RGB2 -> *v2. (Roles inferred.)
+ */
 	.ent	ColorMatDpq
 	.globl	ColorMatDpq
 ColorMatDpq:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
 	nop
-	MVMVA(1, 1, 0, 3, 1)
+	MVMVA(1, 1, 0, 3, 1)	/* MVMVA: LLM*V0 -> MAC1-3, IR1-3 >>12, IR >= 0 */
 	lw	t0, 0x10(sp)
 L8004ECA4:
-	SQR(1)
+	SQR(1)	/* SQR: IR1-3 = IR1-3 squared (>>12) */
 	addi	t0, t0, -0x1
-	bgtz	t0, L8004ECA4
+	bgtz	t0, L8004ECA4	/* do-while: SQR n times (at least once) */
 	nop
-	lwc2	$6, 0x0(a1)
-	mtc2	a2, $8
+	lwc2	$6, 0x0(a1)	/* RGBC <- 0x0(a1) */
+	mtc2	a2, $8	/* IR0 = a2 */
 	nop
-	CDP
-	swc2	$22, 0x0(a3)
-	swc2	$22, 0x0(a3)
+	CDP	/* CDP: colour (RGBC*IR, BK, LCM) with depth cue (IR0) -> RGB2 */
+	swc2	$22, 0x0(a3)	/* RGB2 -> 0x0(a3) */
+	swc2	$22, 0x0(a3)	/* RGB2 -> 0x0(a3) (repeat of previous insn) */
 	j	ra
 	nop
 	.end	ColorMatDpq
 
-/* ColorMatCol: GTE cop2: lwc2, mvmva, swc2 */
+/*
+ * void ColorMatCol(SVECTOR *v0, CVECTOR *v1, CVECTOR *v2, long n)
+ * MVMVA(LLM * V0 = *v0), SQR n times (n in a3, at least once), RGBC = *v1, CC (no depth cue),
+ * RGB2 -> *v2. Trailing nops are padding. (Roles inferred.)
+ */
 	.ent	ColorMatCol
 	.globl	ColorMatCol
 ColorMatCol:
-	lwc2	$0, 0x0(a0)
-	lwc2	$1, 0x4(a0)
+	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
+	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
 	nop
-	MVMVA(1, 1, 0, 3, 1)
+	MVMVA(1, 1, 0, 3, 1)	/* MVMVA: LLM*V0 -> MAC1-3, IR1-3 >>12, IR >= 0 */
 	move	t0, a3
 L8004ECE8:
-	SQR(1)
+	SQR(1)	/* SQR: IR1-3 = IR1-3 squared (>>12) */
 	addi	t0, t0, -0x1
-	bgtz	t0, L8004ECE8
+	bgtz	t0, L8004ECE8	/* do-while: SQR n times (at least once) */
 	nop
-	lwc2	$6, 0x0(a1)
+	lwc2	$6, 0x0(a1)	/* RGBC <- 0x0(a1) */
 	nop
-	CC
-	swc2	$22, 0x0(a2)
-	swc2	$22, 0x0(a2)
+	CC	/* CC: BK + LCM*IR, times RGBC -> RGB2 */
+	swc2	$22, 0x0(a2)	/* RGB2 -> 0x0(a2) */
+	swc2	$22, 0x0(a2)	/* RGB2 -> 0x0(a2) (repeat of previous insn) */
 	j	ra
 	nop
 	nop
