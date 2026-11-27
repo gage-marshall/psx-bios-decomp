@@ -35,6 +35,22 @@ them. A faithful rebuild generates those headers from the extracted `.tim` files
 next image starts where the stored rows end; the same happens in every BIOS version), and one
 image is a sprite sheet with each label twice (normal and highlighted, by palette).
 
+## Data split per object (2026-11-26)
+
+The data region is cut into per-object pieces named after the code object that owns them, as in
+the ROM build (`scph5501.yaml`): 7 `.rdata` pieces (switch jump tables, 0x42C40-0x42E50), 28
+`.data` pieces (0x42E50-0x61E20) and one zero-filled tail (0x61E20-0x64000, the objects' `.bss`;
+uninitialised globals are linker-placed "common" symbols, so it can't be split by object order).
+
+Ownership comes from data addresses referenced by exactly one code object (string literals and
+file statics are file-local): each object's references are placed by their median, the longest
+chain of increasing medians fixes the order, and cuts fall at the 16-byte boundary after the
+previous object's last item. All cuts are 16-aligned, so the ROM stays byte-exact whatever the
+ownership; a wrong owner shows up (and gets fixed) when that object's C is integrated. Not placed
+yet: text_2ffa0's and text_33ea0's `.data` (their only references are cross-file uses of image
+data). The images sit inside the owning objects' pieces (e.g. the nine unaligned ones in
+text_19640's), and several objects reference images defined in another object.
+
 ## Object files
 
 ld pads each object's `.text` to 16 bytes, so an object ends where a function's `jr ra` + delay
