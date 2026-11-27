@@ -259,6 +259,54 @@ dump_addr_b = 0xA000B5F4;
 mon_call_regs = 0xA000B644;
 mon_call_ra = 0xA000B648;
 mon_call_jmpbuf = 0xA000B64C;
+// ROM monitor disassembler (dis.c)
+dis_regname = 0xBFC03C70; // type:func
+dis = 0xBFC03CF0; // type:func
+puthex = 0xBFC0487C; // type:func
+dis_cmd = 0xBFC048E8; // type:func
+B_puts = 0xBFC11C20; // type:func  stub B(3Fh)
+op_name = 0xBFC13C30;
+c0_opname = 0xBFC13E2C;
+c0_reg = 0xBFC14078;
+spec_name = 0xBFC14178;
+bcond_name = 0xBFC14628;
+cop1_name = 0xBFC146D4;
+fmt_name = 0xBFC149F4;
+reg_name = 0xBFC14AA4;
+nregs_used = 0xA0009240;
+regs_used = 0xA0009248;
+dis_next = 0xA000B5F8;
+
+// ROM monitor breakpoints and stepping (bp.c)
+bp_cmd = 0xBFC04980; // type:func
+cont_cmd = 0xBFC04A48; // type:func
+ub_cmd = 0xBFC04A88; // type:func
+bp_nop = 0xBFC04B54; // type:func
+step_cmd = 0xBFC04B5C; // type:func
+do_step = 0xBFC04BDC; // type:func
+Step_cmd = 0xBFC04D10; // type:func
+do_Step = 0xBFC04D90; // type:func
+go_cmd = 0xBFC04EF4; // type:func
+resume = 0xBFC04F2C; // type:func
+new_bp = 0xBFC04FE8; // type:func
+install_bps = 0xBFC050FC; // type:func
+clear_bps = 0xBFC05160; // type:func
+remove_bps = 0xBFC05188; // type:func
+find_bp = 0xBFC0530C; // type:func
+_fault_bp = 0xBFC05360; // type:func
+is_branch = 0xBFC0549C; // type:func
+is_call = 0xBFC05534; // type:func
+is_bp = 0xBFC055C0; // type:func
+is_conditional = 0xBFC0567C; // type:func
+branch_target = 0xBFC056F0; // type:func
+suspend_bp = 0xBFC05804; // type:func
+bp_error = 0xBFC058DC; // type:func
+bp_panic = 0xBFC05910; // type:func
+go = 0xBFC05944; // type:func
+step_count = 0xA0009260;
+step_func = 0xA0009264;
+bp_kind = 0xA0009268;
+bptable = 0xA000B650;
 
 // ---- from tools/xmap.py dtlh2000 --symbols (SCPH-5501 functions found unchanged, and the symbols they use) ----
 SysInitKernelVariables = 0x00000500; // type:func

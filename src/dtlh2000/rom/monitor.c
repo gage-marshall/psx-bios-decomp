@@ -31,9 +31,9 @@ extern void set_tty_flag();
 extern void post_code();
 extern void C_KernelRedirect();
 extern void sn_debug_halt();      /* qdebug: hand the target to the remote debugger */
-extern void func_BFC03CF0();      /* disassembler */
-extern void func_BFC05188();      /* breakpoint handling */
-extern void func_BFC05360();
+extern void dis();      /* disassembler */
+extern void remove_bps();      /* breakpoint handling */
+extern void _fault_bp();
 extern void cmd_ds();
 extern char ctype[];
 
@@ -422,11 +422,11 @@ void mon_exception()
     for (i = 0; i < 40; i++)
         mon_regs[i] = (*pcb_table)->regs[i];
     if ((cause & 0x3C) == 0x24 && ((*(unsigned long *)tcb->regs[32] >> 16) & 0x3FF) == 0xF1) {
-        func_BFC05188();
-        func_BFC05360();
+        remove_bps();
+        _fault_bp();
     } else {
         printf("interrupted!!\n");
-        func_BFC03CF0(epc, *epc, 1);
+        dis(epc, *epc, 1);
         cmd_ds();
     }
     longjmp(mon_jmpbuf, 1);

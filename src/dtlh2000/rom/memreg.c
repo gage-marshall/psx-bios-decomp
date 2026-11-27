@@ -11,7 +11,7 @@ extern char *strcpy();
 extern char *B_gets();
 extern int atoh();
 extern char *mon_getline();
-extern void func_BFC03CF0();      /* disassembler */
+extern void dis();      /* disassembler */
 
 #define NREGS 40
 
@@ -559,7 +559,7 @@ void show_epc(epc)
     unsigned long *epc;
 {
     printf(epc_label);
-    func_BFC03CF0(epc, *epc, regname_set);
+    dis(epc, *epc, regname_set);
 }
 
 void show_bva(bva)
