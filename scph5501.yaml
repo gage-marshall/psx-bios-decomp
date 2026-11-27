@@ -232,7 +232,7 @@ segments:
       - [0x39660, c, shell/libgpu/text_80051660]
       - [0x39F60, asm, shell/libgpu/text_80051f60]
       - [0x3BEC0, c, shell/text_3bec0]
-      - [0x3BF40, asm, shell/text_3bf40]
+      - [0x3BF40, c, shell/text_3bf40]
       - [0x3C020, asm, shell/libspu/text_80054020]
       - [0x3D8A0, c, shell/text_3d8a0]
       - [0x3D8F0, asm, shell/text_3d8f0]

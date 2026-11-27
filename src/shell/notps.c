@@ -4,10 +4,10 @@
  *
  * func_8003F898 matches with NEWS-OS 2.11 (also IRIX 2.10 with -signed; IRIX's default
  * unsigned char gives lbu where the ROM has lb).
- * func_8003F414: with 2.11 everything but the four divides is already the ROM's size. The ROM
- * divides constants at run time (li $v1,1; li $t7,0x122; div) with 2.10-order checks; no
- * spelling tried (literal, variables, casts, enums, if/else, switch, prototypes, -O0..-O2, -g)
- * stops NEWS 2.11, IRIX 2.10, NEWS cc 2.0 or RISC/os 4.52's uopt from folding them. Open.
+ * func_8003F414: the ROM divides constants at run time (li $v1,1; li $t7,0x122; div): the
+ * divisor is a resolution scale `(hires ? 1 : 2)` with hires a constant local (text_284c0 has
+ * the same scale with a real flag); uopt substitutes the constant but keeps the divide. The
+ * divides now match; the remaining difference is register allocation.
  * func_8003F1C0: sets up the two draw/display environments and fades the screen in.
  */
 extern void func_80043290();    /* render a string into a buffer (kanji) */
@@ -77,11 +77,12 @@ void func_8003F1C0()
     }
 }
 
-/* NON_MATCHING: the four run-time constant divides (see header); 234/289 instrs differ */
+/* NON_MATCHING: register allocation (ROM keeps a/b/c in s5-s7 and spills the three D_80138208 row addresses; we do the reverse); the divides now match; 245/289 instrs differ, size 0x498 vs 0x484 */
 void func_8003F414(int show)
 {
     char str[80];
     int i, n, k;
+    int hires = 1;              /* resolution scale flag: always hi-res here (cf. text_284c0's arg0 ? 1 : 2) */
     char *a, *b, *c;
 
     a = D_80138208[0][0];
@@ -93,10 +94,10 @@ void func_8003F414(int show)
         func_80044320(b, D_80068F60, 1);
         func_80044A88(a, 0x80, 0x80, 0x80);
         func_80044A88(b, 0x80, 0x80, 0x80);
-        func_80044824(a, 0x148, 0x122 / 1);
-        func_800449B8(a, 0xC8, 0x26 / 1);
-        func_80044824(b, 0x16C, 0x193 / 1);
-        func_800449B8(b, 0x14, 8 / 1);
+        func_80044824(a, 0x148, 0x122 / (hires ? 1 : 2));
+        func_800449B8(a, 0xC8, 0x26 / (hires ? 1 : 2));
+        func_80044824(b, 0x16C, 0x193 / (hires ? 1 : 2));
+        func_800449B8(b, 0x14, 8 / (hires ? 1 : 2));
         for (; i < func_8005A960(D_800ED0E8); i++)
             str[i] = D_800ED0E8[i];
         str[i] = '\0';

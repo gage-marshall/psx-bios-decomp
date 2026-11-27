@@ -312,6 +312,21 @@ it to a fresh agent with minimal context; record what it finds here.
   wrote the chain. Invisible to check.py (it masks relocated operands, so the symbol in each
   store isn't compared); caught by the byte-exact build. Found: text_2f240.
 
+### Operation on a constant that survives: a constant-valued local
+- **Symptom:** a divide of two constants at run time (`li $v1,1; li $t7,0x122; div` with all
+  the checks), or an identity operation that forces a temp (narrowing into `$v1`, then
+  `move $a2`).
+- **Cause:** an operand is a local variable holding a constant. ccom can't fold an expression
+  on a variable; uopt substitutes the known value but keeps the operation.
+  ```c
+  int hires = 1;  ...  draw(a, 0x148, 0x122 / (hires ? 1 : 2));   /* resolution scale */
+  int scale = 1;  ...  func_80054740(0, 1, arg * scale);
+  ```
+  Literal spellings (`/ 1`, `* 1`, `(1 ? 1 : 2)`, sizeof, enums, casts) all fold; `+0`, `|0`,
+  `&-1`, `%1` fold even with a variable.
+- **Found:** NotPS func_8003F414 and func_80053F40 (identity-ops agent); the only two places in
+  the ROM with this fingerprint. text_284c0 uses the same scale with a real flag.
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list
@@ -355,15 +370,9 @@ differently from `x = x - e` in func_80034BBC).
   expression in a temp. Only `i++` between the assignment and the test removes it (but moves
   the increment to the wrong block). `extern` on the table: no change; `BLK *volatile`: 9 -> 6
   differing but breaks another function. ~30 loop/expression forms tried (card nm-56de4).
-- **char argument narrowed into a temp, then moved to its argument register** (func_80053F40):
-  only reproduced by an identity arithmetic node (`arg * 1`, `arg << 0`): not applied (a
-  trick), but evidence that the original had an expression there, probably a macro (card nm-53f40).
 - **CSE'd value allocated to `$v0`/an argument register where ours picks a `$t`:** function-
   table pointer D_8007928C (libgpu func_8004F0D0 family), GP0/count registers, colour pointers.
   Instruction order, frame and branches otherwise identical. Candidate for a pattern card.
-- **Run-time divide of constants** (`li $v1,1; li $t7,0x122; div`): NotPS screen, same code in
-  SCPH-5501 and SCPH-9001. ~40 forms fold (pattern card 1); closest: dividing through `*p` of a
-  local keeps only the first divide.
 - **In-place `$at` multiply on a local without the post-shift mask** (cd_toc_gettn): requires a
   register-resident variable; parameters reproduce the macro but get stored (card 5).
 - **Short copies narrowed with `sll`/`sra` before stores** (shell sprite geometry, rotation
