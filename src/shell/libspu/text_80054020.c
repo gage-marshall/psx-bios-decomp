@@ -495,86 +495,82 @@ int func_80054740(unused, cmd, arg)
     return 0;
 }
 
-/* NON_MATCHING: 262/271; the ROM reloads D_800797E0 in both arms of the first test (7 extra instrs), otherwise the same sequence */
-/* SpuCommonAttr -> reverb/voice-mask style register block (mask bit n writes field n) */
+/* SpuReverbAttr -> reverb register block (mask bit n writes field n) */
 int func_80054EF8(a)
     long *a;
 {
     unsigned long mask;
     int all;
-    unsigned short *w;
-    volatile unsigned short *spu;
 
     mask = a[0];
-    spu = D_800797E0;
-    w = (unsigned short *)a;
-    all = 0;
     if (mask == 0)
         all = 1;
+    else
+        all = 0;
     if (all || (mask & 1))
-        spu[0xE0] = w[0x2];
+        D_800797E0[0xE0] = ((unsigned short *)a)[2];
     if (all || (mask & 2))
-        spu[0xE1] = w[0x3];
+        D_800797E0[0xE1] = ((unsigned short *)a)[3];
     if (all || (mask & 4))
-        spu[0xE2] = w[0x4];
+        D_800797E0[0xE2] = ((unsigned short *)a)[4];
     if (all || (mask & 8))
-        spu[0xE3] = w[0x5];
+        D_800797E0[0xE3] = ((unsigned short *)a)[5];
     if (all || (mask & 0x10))
-        spu[0xE4] = w[0x6];
+        D_800797E0[0xE4] = ((unsigned short *)a)[6];
     if (all || (mask & 0x20))
-        spu[0xE5] = w[0x7];
+        D_800797E0[0xE5] = ((unsigned short *)a)[7];
     if (all || (mask & 0x40))
-        spu[0xE6] = w[0x8];
+        D_800797E0[0xE6] = ((unsigned short *)a)[8];
     if (all || (mask & 0x80))
-        spu[0xE7] = w[0x9];
+        D_800797E0[0xE7] = ((unsigned short *)a)[9];
     if (all || (mask & 0x100))
-        spu[0xE8] = w[0xA];
+        D_800797E0[0xE8] = ((unsigned short *)a)[10];
     if (all || (mask & 0x200))
-        spu[0xE9] = w[0xB];
+        D_800797E0[0xE9] = ((unsigned short *)a)[11];
     if (all || (mask & 0x400))
-        spu[0xEA] = w[0xC];
+        D_800797E0[0xEA] = ((unsigned short *)a)[12];
     if (all || (mask & 0x800))
-        spu[0xEB] = w[0xD];
+        D_800797E0[0xEB] = ((unsigned short *)a)[13];
     if (all || (mask & 0x1000))
-        spu[0xEC] = w[0xE];
+        D_800797E0[0xEC] = ((unsigned short *)a)[14];
     if (all || (mask & 0x2000))
-        spu[0xED] = w[0xF];
+        D_800797E0[0xED] = ((unsigned short *)a)[15];
     if (all || (mask & 0x4000))
-        spu[0xEE] = w[0x10];
+        D_800797E0[0xEE] = ((unsigned short *)a)[16];
     if (all || (mask & 0x8000))
-        spu[0xEF] = w[0x11];
+        D_800797E0[0xEF] = ((unsigned short *)a)[17];
     if (all || (mask & 0x10000))
-        spu[0xF0] = w[0x12];
+        D_800797E0[0xF0] = ((unsigned short *)a)[18];
     if (all || (mask & 0x20000))
-        spu[0xF1] = w[0x13];
+        D_800797E0[0xF1] = ((unsigned short *)a)[19];
     if (all || (mask & 0x40000))
-        spu[0xF2] = w[0x14];
+        D_800797E0[0xF2] = ((unsigned short *)a)[20];
     if (all || (mask & 0x80000))
-        spu[0xF3] = w[0x15];
+        D_800797E0[0xF3] = ((unsigned short *)a)[21];
     if (all || (mask & 0x100000))
-        spu[0xF4] = w[0x16];
+        D_800797E0[0xF4] = ((unsigned short *)a)[22];
     if (all || (mask & 0x200000))
-        spu[0xF5] = w[0x17];
+        D_800797E0[0xF5] = ((unsigned short *)a)[23];
     if (all || (mask & 0x400000))
-        spu[0xF6] = w[0x18];
+        D_800797E0[0xF6] = ((unsigned short *)a)[24];
     if (all || (mask & 0x800000))
-        spu[0xF7] = w[0x19];
+        D_800797E0[0xF7] = ((unsigned short *)a)[25];
     if (all || (mask & 0x1000000))
-        spu[0xF8] = w[0x1A];
+        D_800797E0[0xF8] = ((unsigned short *)a)[26];
     if (all || (mask & 0x2000000))
-        spu[0xF9] = w[0x1B];
+        D_800797E0[0xF9] = ((unsigned short *)a)[27];
     if (all || (mask & 0x4000000))
-        spu[0xFA] = w[0x1C];
+        D_800797E0[0xFA] = ((unsigned short *)a)[28];
     if (all || (mask & 0x8000000))
-        spu[0xFB] = w[0x1D];
+        D_800797E0[0xFB] = ((unsigned short *)a)[29];
     if (all || (mask & 0x10000000))
-        spu[0xFC] = w[0x1E];
+        D_800797E0[0xFC] = ((unsigned short *)a)[30];
     if (all || (mask & 0x20000000))
-        spu[0xFD] = w[0x1F];
+        D_800797E0[0xFD] = ((unsigned short *)a)[31];
     if (all || (mask & 0x40000000))
-        spu[0xFE] = w[0x20];
+        D_800797E0[0xFE] = ((unsigned short *)a)[32];
     if (all || (mask & 0x80000000))
-        spu[0xFF] = w[0x21];
+        D_800797E0[0xFF] = ((unsigned short *)a)[33];
     return 0;
 }
 
