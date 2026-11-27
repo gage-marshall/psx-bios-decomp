@@ -579,6 +579,14 @@ it to a fresh agent with minimal context; record what it finds here.
   (`strlen(e->name) != 0 && card_match_name(e->name, name)`: card frame-parity). The same
   mechanism is likely behind atoi (its `switch (*s)` temp), duart_getc and card_mount.
 
+### An independent store hoisted into a delay slot: move the statement later
+- When as1 fills a multiply's delay slot with an independent store the ROM leaves elsewhere,
+  move that statement later in the source; the right position can be several statements down
+  (a brute-force position search solved func_8004C190 and func_8004C334).
+- A `volatile` local reproduces a stack store immediately reloaded at each use (func_80056664).
+- Sizes compare signed (`slt`) while addresses compare unsigned (`sltu`): a struct can mix
+  `unsigned long addr` with `long size` (SPU allocator BLK).
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list

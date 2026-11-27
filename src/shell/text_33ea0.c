@@ -84,7 +84,6 @@ MATRIX *func_8004C140(m0, m1)
 }
 
 /* RotMatrix: rotation matrix from angles r (Z * Y * X) */
-/* NON_MATCHING: the independent store m[0][2] = -sy is hoisted into a mult delay slot (negu + sh), the ROM leaves it in source order with a nop; tried moving the statement */
 MATRIX *func_8004C190(r, m)
     SVECTOR *r;
     MATRIX *m;
@@ -104,16 +103,15 @@ MATRIX *func_8004C190(r, m)
     m->m[2][0] = (sz * sx >> 12) + (t * cx >> 12);
     m->m[0][1] = -(sz * cy) >> 12;
     u = sz * sy >> 12;
-    m->m[0][2] = -sy;
     m->m[1][1] = (cz * cx >> 12) + (u * sx >> 12);
     m->m[2][1] = (cz * sx >> 12) - (u * cx >> 12);
+    m->m[0][2] = -sy;
     m->m[1][2] = -(cy * sx) >> 12;
     m->m[2][2] = cy * cx >> 12;
     return m;
 }
 
 /* RotMatrixYXZ: rotation matrix from angles r (Y * X * Z) */
-/* NON_MATCHING: same hoisted independent store (m[1][2] = -sx) as func_8004C190 */
 MATRIX *func_8004C334(r, m)
     SVECTOR *r;
     MATRIX *m;
@@ -133,16 +131,16 @@ MATRIX *func_8004C334(r, m)
     u = cy * sx >> 12;
     m->m[2][0] = (u * sz >> 12) - (sy * cz >> 12);
     m->m[0][1] = (t * cz >> 12) - (cy * sz >> 12);
-    m->m[1][2] = -sx;
     m->m[1][1] = cz * cx >> 12;
     m->m[2][1] = (sy * sz >> 12) + (u * cz >> 12);
     m->m[0][2] = sy * cx >> 12;
+    m->m[1][2] = -sx;
     m->m[2][2] = cy * cx >> 12;
     return m;
 }
 
 /* RotMatrixX: rotate m about the X axis by angle r */
-/* NON_MATCHING: the ROM sign-normalises (sll/sra) the three subtraction results before storing (not the sums); tried short temps, (short) casts, long/int/register/unsigned temps */
+/* NON_MATCHING: the ROM keeps the three subtraction results in their own registers, sign-normalised (sll/sra) before the store (not the sums); uopt drops every short/register/struct temp, comma chain, chained assignment tried (the m loads after both calls, in this order, is right) */
 MATRIX *func_8004C4D4(r, m)
     short r;
     MATRIX *m;
@@ -168,7 +166,7 @@ MATRIX *func_8004C4D4(r, m)
 }
 
 /* RotMatrixY: rotate m about the Y axis by angle r */
-/* NON_MATCHING: the ROM sign-normalises (sll/sra) the three subtraction results before storing (not the sums); tried short temps, (short) casts, long/int/register/unsigned temps */
+/* NON_MATCHING: the ROM keeps the three subtraction results in their own registers, sign-normalised (sll/sra) before the store (not the sums); uopt drops every short/register/struct temp, comma chain, chained assignment tried (the m loads after both calls, in this order, is right) */
 MATRIX *func_8004C624(r, m)
     short r;
     MATRIX *m;
@@ -177,9 +175,9 @@ MATRIX *func_8004C624(r, m)
     short a, b, d, e, f, g;
 
     c = func_8004C9E8(r);
+    s = -func_8004C8C8(r);
     a = m->m[0][0];
     b = m->m[2][0];
-    s = -func_8004C8C8(r);
     d = m->m[0][1];
     e = m->m[2][1];
     f = m->m[0][2];
@@ -194,7 +192,7 @@ MATRIX *func_8004C624(r, m)
 }
 
 /* RotMatrixZ: rotate m about the Z axis by angle r */
-/* NON_MATCHING: the ROM sign-normalises (sll/sra) the three subtraction results before storing (not the sums); tried short temps, (short) casts, long/int/register/unsigned temps */
+/* NON_MATCHING: the ROM keeps the three subtraction results in their own registers, sign-normalised (sll/sra) before the store (not the sums); uopt drops every short/register/struct temp, comma chain, chained assignment tried (the m loads after both calls, in this order, is right) */
 MATRIX *func_8004C778(r, m)
     short r;
     MATRIX *m;
