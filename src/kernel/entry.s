@@ -30,8 +30,8 @@
  * 16-byte trampolines (`la t0, X; j t0; nop` = 4 instructions each):
  *   0x500  -> clear_kernel_bss         (entered by copy_kernel, returns to caller)
  *   0x510  -> table_dispatch           (copied to the A0 vector at 0xA0)
- *   0x520  -> D_000005E0               (copied to the B0 vector at 0xB0)
- *   0x530  -> D_00000600               (copied to the C0 vector at 0xC0)
+ *   0x520  -> b_table_dispatch               (copied to the B0 vector at 0xB0)
+ *   0x530  -> c_table_dispatch               (copied to the C0 vector at 0xC0)
  * init_a0_b0_c0_vectors (rom/vectors.s) copies the last three to 0xA0/0xB0/0xC0.
  */
 	.ent	SysInitKernelVariables
@@ -43,17 +43,17 @@ SysInitKernelVariables:
 	la	t0, table_dispatch		/* trampoline 1 (0x510): A0 vector */
 	j	t0
 	nop
-	la	t0, D_000005E0		/* trampoline 2 (0x520): B0 vector */
+	la	t0, b_table_dispatch		/* trampoline 2 (0x520): B0 vector */
 	j	t0
 	nop
-	la	t0, D_00000600		/* trampoline 3 (0x530): C0 vector */
+	la	t0, c_table_dispatch		/* trampoline 3 (0x530): C0 vector */
 	j	t0
 	nop
 	.end	SysInitKernelVariables
 
 /*
  * AdjustA0Table (C(1Ch)): called from boot_system after copy_a_table.  Copies the
- * file-I/O functions from the B table's entries B(32h)..B(3Bh) (D_0000093C: open,
+ * file-I/O functions from the B table's entries B(32h)..B(3Bh) (b0_io_funcs: open,
  * lseek, read, write, close, ioctl, exit, isatty, getc, putc) to A table slots
  * A(00h)..A(09h) (RAM 0x200..0x227), and B(3Ch)..B(3Fh) (getchar, putchar, gets,
  * puts) to A(3Bh)..A(3Eh) (RAM 0x2EC..0x2FB).  So the same kernel function is
@@ -64,18 +64,18 @@ SysInitKernelVariables:
 	.set	at
 	.globl	AdjustA0Table
 AdjustA0Table:
-	la	a1, D_0000093C
+	la	a1, b0_io_funcs
 	li	a2, 0x200		/* destination: A table entry 0 */
-	la	a0, D_00000964
+	la	a0, b0_tty_funcs
 L00000554:
 	lw	v0, 0x0(a1)
 	addi	a1, a1, 0x4
 	addi	a2, a2, 0x4
 	sw	v0, -0x4(a2)
 	bne	a1, a0, L00000554
-	la	a1, D_00000964
+	la	a1, b0_tty_funcs
 	li	a2, 0x2EC		/* destination: A table entry 0x3B */
-	la	a0, D_00000974
+	la	a0, b0_fs_funcs
 L0000057C:
 	lw	v0, 0x0(a1)
 	addi	a1, a1, 0x4
@@ -95,7 +95,7 @@ L0000057C:
 	.globl	clear_kernel_bss
 clear_kernel_bss:
 	la	v0, kmem_top
-	la	v1, D_8920
+	la	v1, kernel_bss_end
 L000005A8:
 	sw	zero, 0x0(v0)
 	addi	v0, v0, 0x4
@@ -112,8 +112,8 @@ L000005A8:
  * arguments and are left alone.  Each one loads the target from its table and
  * jumps to it (the target returns directly to the caller's ra).
  *   A: table in RAM at 0x200 (word index t1)
- *   B: table at D_00000874 (0x874) in the kernel image
- *   C: table at D_00000674 (0x674) in the kernel image
+ *   B: table at b0_table (0x874) in the kernel image
+ *   C: table at c0_table (0x674) in the kernel image
  * Clobbers t0 and t1.  The mfc0 v0,$13 / j ra after the C dispatcher is never
  * executed (leftover code; same as get_cause).
  */
@@ -127,24 +127,24 @@ table_dispatch:
 	nop
 	j	t0		/* tail call */
 	nop
-	.globl	D_000005E0
+	.globl	b_table_dispatch
 /*
  * B0 dispatcher (trampoline 2).
  */
-D_000005E0:
-	la	t0, D_00000874		/* B function table */
+b_table_dispatch:
+	la	t0, b0_table		/* B function table */
 	sll	t1, t1, 2
 	add	t0, t0, t1
 	lw	t0, 0x0(t0)
 	nop
 	j	t0
 	nop
-	.globl	D_00000600
+	.globl	c_table_dispatch
 /*
  * C0 dispatcher (trampoline 3).
  */
-D_00000600:
-	la	t0, D_00000674		/* C function table */
+c_table_dispatch:
+	la	t0, c0_table		/* C function table */
 	sll	t1, t1, 2
 	add	t0, t0, t1
 	lw	t0, 0x0(t0)
@@ -200,16 +200,16 @@ k_syscall0:
 	.ent	GetC0Table
 	.globl	GetC0Table
 GetC0Table:
-	.word	0x3C020000		/* lui v0, %hi(D_00000674); split pair */
+	.word	0x3C020000		/* lui v0, %hi(c0_table); split pair */
 	j	ra
-	.word	0x24420674		/* addiu v0, v0, %lo(D_00000674); split pair */
+	.word	0x24420674		/* addiu v0, v0, %lo(c0_table); split pair */
 	.end	GetC0Table
 
 /*
  * GetB0Table() A(57h)/B(57h): return the B function table, 0x874, in v0.  The
  * .ent also contains (as .word data) the function tables themselves:
- *   D_00000674: C function table, 0xC0 slots.
- *   D_00000874: B function table, 0xC0 slots (B(32h)..B(3Fh) slots hold the
+ *   c0_table: C function table, 0xC0 slots.
+ *   b0_table: B function table, 0xC0 slots (B(32h)..B(3Fh) slots hold the
  *     file-I/O functions which AdjustA0Table also copies into the A table).
  * Entries are kernel addresses; zero words are unused slots.  Entries in the
  * 0x6BB0..0x6C50 range are 16-byte stubs `li t2,0xB0; j t2; li t1,n` (see
@@ -218,14 +218,14 @@ GetC0Table:
 	.ent	GetB0Table
 	.globl	GetB0Table
 GetB0Table:
-	.word	0x3C020000		/* lui v0, %hi(D_00000874); split pair */
+	.word	0x3C020000		/* lui v0, %hi(b0_table); split pair */
 	j	ra
-	.word	0x24420874		/* addiu v0, v0, %lo(D_00000874); split pair */
-	.globl	D_00000674
+	.word	0x24420874		/* addiu v0, v0, %lo(b0_table); split pair */
+	.globl	c0_table
 /*
  * C function table, C(00h) onwards.
  */
-D_00000674:
+c0_table:
 	.word	EnqueueTimerAndVblankIrqs		/* C(00h) */
 	.word	EnqueueSyscallHandler		/* C(01h) */
 	.word	SysEnqIntRP		/* C(02h) */
@@ -354,11 +354,11 @@ D_00000674:
 	.word	0x00000000
 	.word	0x00000000
 	.word	0x00000000
-	.globl	D_00000874
+	.globl	b0_table
 /*
  * B function table, B(00h) onwards.
  */
-D_00000874:
+b0_table:
 	.word	alloc_kernel_memory		/* B(00h) */
 	.word	free_kernel_memory		/* B(01h) */
 	.word	init_timer		/* B(02h); timers B(02h)..B(06h) */
@@ -409,11 +409,11 @@ D_00000874:
 	.word	0x00000000
 	.word	0x00000000
 	.word	0x00000000
-	.globl	D_0000093C
+	.globl	b0_io_funcs
 /*
  * B(32h) onwards: file-I/O functions (also copied to A(00h) by AdjustA0Table).
  */
-D_0000093C:
+b0_io_funcs:
 	.word	open		/* B(32h) */
 	.word	lseek
 	.word	read
@@ -424,14 +424,14 @@ D_0000093C:
 	.word	isatty
 	.word	getc
 	.word	putc
-	.globl	D_00000964
-D_00000964:
+	.globl	b0_tty_funcs
+b0_tty_funcs:
 	.word	getchar		/* B(3Ch); AdjustA0Table copies B(3Ch)..B(3Fh) to A(3Bh)..A(3Eh) */
 	.word	putchar
 	.word	gets
 	.word	puts
-	.globl	D_00000974
-D_00000974:
+	.globl	b0_fs_funcs
+b0_fs_funcs:
 	.word	cd		/* B(40h) onwards: filesystem and memory-card functions */
 	.word	format
 	.word	firstfile2
@@ -742,13 +742,13 @@ exc_patch_slot:
 	mflo	a0
 	nop
 	sw	a0, 0x88(k0)		/* tcb->lo */
-	.word	0x3C1D0000		/* lui sp, %hi(D_00006CF0); split pair */
+	.word	0x3C1D0000		/* lui sp, %hi(exc_stack_top); split pair */
 	li	s3, 0x100
-	.word	0x8FBD6CF0		/* lw sp, %lo(D_00006CF0)(sp); split pair */
+	.word	0x8FBD6CF0		/* lw sp, %lo(exc_stack_top)(sp); split pair */
 	lw	s3, 0x0(s3)		/* s3 = ExCB table: 4 priority slots of 8 bytes */
 	lui	gp, (0x10000 >> 16)		/* kernel gp = 0xF450 */
 	addiu	gp, gp, -0xBB0
-	move	fp, sp		/* sp = exception stack, from the word at D_00006CF0 */
+	move	fp, sp		/* sp = exception stack, from the word at exc_stack_top */
 	addi	s4, s3, 0x20		/* end of the 4 priority slots */
 /*
  * For each priority slot (highest priority first): walk its list of INTRQs.
@@ -788,7 +788,7 @@ L00000E38:
 /*
  * All handlers declined or returned: "return" through entry_int_hook.  This is a
  * longjmp (jmp_buf layout of rom/setjmp.s) with a1 = 1.  HookEntryInt installs a
- * user jmp_buf, ResetEntryInt restores the default one at D_00006CF4.  I assume
+ * user jmp_buf, ResetEntryInt restores the default one at default_entry_int.  I assume
  * the default buffer resumes via ReturnFromException; not verified.
  */
 	lw	a0, 0x0(a0)
@@ -836,10 +836,10 @@ k_get_cause_epc:
 InstallExceptionHandlers:
 	lui	v0, (0x80000080 >> 16)		/* destination 1: 0x80000080 */
 	.word	0x3C1A0000		/* lui k0, %hi(exception_vector); split pair */
-	.word	0x3C1B0000		/* lui k1, %hi(D_00000F1C); split pair */
+	.word	0x3C1B0000		/* lui k1, %hi(exception_vector_end); split pair */
 	ori	v0, v0, (0x80000080 & 0xFFFF)
 	.word	0x275A0F0C		/* addiu k0, k0, %lo(exception_vector); split pair */
-	.word	0x277B0F1C		/* addiu k1, k1, %lo(D_00000F1C); split pair */
+	.word	0x277B0F1C		/* addiu k1, k1, %lo(exception_vector_end); split pair */
 L00000EC8:
 	lw	v1, 0x0(k0)
 	addiu	k0, k0, 0x4
@@ -847,10 +847,10 @@ L00000EC8:
 	bne	k0, k1, L00000EC8		/* copy 4 words */
 	sw	v1, -0x4(v0)
 	.word	0x3C1A0000		/* lui k0, %hi(exception_vector); split pair */
-	.word	0x3C1B0000		/* lui k1, %hi(D_00000F1C); split pair */
+	.word	0x3C1B0000		/* lui k1, %hi(exception_vector_end); split pair */
 	.word	0x3C028000		/* lui v0, %hi(D_80000004); split pair */
 	.word	0x275A0F0C		/* addiu k0, k0, %lo(exception_vector); split pair */
-	.word	0x277B0F1C		/* addiu k1, k1, %lo(D_00000F1C); split pair */
+	.word	0x277B0F1C		/* addiu k1, k1, %lo(exception_vector_end); split pair */
 L00000EF0:
 	lw	v1, 0x0(k0)
 	addiu	k0, k0, 0x4
@@ -871,8 +871,8 @@ exception_vector:
 	la	k0, ExceptionHandler
 	j	k0
 	nop
-	.globl	D_00000F1C
-D_00000F1C:
+	.globl	exception_vector_end
+exception_vector_end:
 	nop
 	.end	exception_vector
 
@@ -891,14 +891,14 @@ HookEntryInt:
 
 /*
  * void ResetEntryInt(void) B(18h): restore the default entry_int_hook, the
- * jmp_buf at D_00006CF4.
+ * jmp_buf at default_entry_int.
  */
 	.ent	ResetEntryInt
 	.set	reorder
 	.set	at
 	.globl	ResetEntryInt
 ResetEntryInt:
-	la	v0, D_00006CF4
+	la	v0, default_entry_int
 	sw	v0, entry_int_hook
 	j	ra
 	.set	noat
@@ -970,7 +970,7 @@ ReturnFromException:
 	nop
 	j	k0		/* resume */
 	rfe		/* (delay slot) pop SR mode stack */
-	lw	v0, D_00006CF0
+	lw	v0, exc_stack_top
 	j	ra
 	nop
 	nop
