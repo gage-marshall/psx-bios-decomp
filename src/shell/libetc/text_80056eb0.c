@@ -1380,24 +1380,24 @@ void func_800598F4()
     *D_80079C6C = 0x13;
 }
 
-/* NON_MATCHING: 64/70 words differ: ROM keeps D_800DEEE2 in $v1 across the function and has 3 more instructions (moves); not reproduced */
+/* NON_MATCHING: 62/70 (was 64): ROM keeps the BCD value in $v1 (andi at the assignment, no re-narrowing, v=$3 b=$4 w=$5 st=$6 in definition order) with 4 stack words; ours puts v in $4 and re-narrows it for the +1; size 0x108 vs 0x118 */
 void func_8005995C()
 {
-    unsigned char a, b, st;
+    unsigned char a, b, v;
     unsigned char bcd;
 
     a = *D_80079C6C;
-    D_800DEEE2 = ((a >> 4) * 10 & 0xFF) + (a & 0xF);
+    v = ((a >> 4) * 10 & 0xFF) + (a & 0xF);
+    D_800DEEE2 = v;
     b = *D_80079C6C;
-    st = *D_80079C68;
     D_800DEEE3 = ((b >> 4) * 10 & 0xFF) + (b & 0xF);
-    if ((st & 8) != 8) {
-        D_800DEEE4 = D_800DEEE2;
+    if ((*D_80079C68 & 8) != 8) {
+        D_800DEEE4 = v;
         func_80059C34();
         return;
     }
-    D_800DEEE4 = D_800DEEE2 + 1;
-    bcd = (D_800DEEE2 / 10 << 4) + D_800DEEE2 % 10;
+    D_800DEEE4 = v + 1;
+    bcd = (unsigned char)(v / 10 << 4) + v % 10;
     func_80059C3C();
     *D_80079C68 = 0;
     *D_80079C70 = bcd;
@@ -1405,30 +1405,29 @@ void func_8005995C()
     *D_80079C6C = 0x14;
 }
 
-/* NON_MATCHING: 52/89 words differ: register colouring (D_800DEEE4 in $a0 in the ROM) */
 void func_80059A74()
 {
+    int st;
     unsigned char bcd;
-    unsigned char *p;
 
     if (D_800DEEE4 == D_800DEEE3 + 2) {
         D_800DEED4[0] = *D_80079C6C;
         D_800DEED4[1] = *D_80079C6C;
     } else {
-        p = D_800DEED4 + D_800DEEE4 * 3;
-        p[-3] = *D_80079C6C;
-        p[-2] = *D_80079C6C;
+        D_800DEED4[D_800DEEE4 * 3 - 3] = *D_80079C6C;
+        D_800DEED4[D_800DEEE4 * 3 - 2] = *D_80079C6C;
     }
     if ((unsigned)(D_800DEEE3 + 1) < D_800DEEE4) {
         D_800DEE94 = 0xFFFF;
-        func_8005ABD0(0xF0000003, 0x20, D_800DEEE3);
+        func_8005ABD0(0xF0000003, 0x20);
         return;
     }
-    if ((*D_80079C68 & 8) != 8) {
+    st = *D_80079C68;
+    if ((st & 8) != 8) {
         func_80059C34();
         return;
     }
-    bcd = (D_800DEEE4 / 10 << 4) + D_800DEEE4 % 10;
+    bcd = (unsigned char)(D_800DEEE4 / 10 << 4) + D_800DEEE4 % 10;
     if (D_800DEEE4 == D_800DEEE3 + 1) {
         bcd = 0;
     }
