@@ -89,10 +89,10 @@ extern char D_800666D4[];
 extern char D_800666EC[];
 extern int D_800666F0;
 extern int D_80066728;
-static int D_80066970;
-extern int D_80066974;
+extern int D_80066970;
+static int D_80066974;
 extern int D_80066978;
-extern int D_8006697C;
+static int D_8006697C;
 extern int D_80066980;
 extern int D_80066984;
 extern int D_8006698C;
@@ -117,13 +117,13 @@ extern int D_80079E80;
 extern int D_80079E84;
 extern int D_80079E88;
 extern int D_80079E8C;
-extern unsigned int D_80079E90;
+extern int D_80079E90;
 extern int D_80079E94;
 extern int D_80079E98;
 extern int D_80079E9C;
 extern int D_80079EA0;
 extern int D_80079EA4;
-extern unsigned int D_80079EA8;
+extern int D_80079EA8;
 extern int D_80079EAC;
 extern unsigned char D_80079EB0;
 extern unsigned char D_80079EB1;
@@ -2152,26 +2152,47 @@ void func_80036200(arg0)
  * CD-ROM / event poller, run once per frame: handles the five libcd events (command complete,
  * data ready, end of track, error, ...), updates the position and track state, pops the
  * command queue D_8007A120 and refreshes the display.
+ * NON_MATCHING: 3 real differences left, 16/1219 words. (1) Frame layout: size is right (0x78) but
+ * st/fl/found sit 0x20 higher (0x68/0x64/0x74 vs ROM 0x48/0x44/0x54): the ROM has 8 words of
+ * scalar slots above `found` where we have them below `fl`; unresolved (tried function-scope
+ * j/k, dead scalars/arrays before and after, n before found). (2) ROM has `li v0,0x3A` in the
+ * delay slot of the func_80034B00() call that ends the `st & 0x10` branch (dead write before the
+ * call; `return 0x3A` puts it after the call instead). `a` and `unused[2]` are dead locals that only
+ * fixes the frame size; `j` is a separate block-scope variable for each queue loop so it gets a
+ * temp register instead of s1; D_8006697C/D_80066974 are static (promoted in the tail, loop
+ * unrolled with the `<`-test) and D_80066970 is extern (re-read after every store).
  */
-/* NON_MATCHING: 1082/1219 insns (0x119c vs 0x130c); control flow follows the ROM (m2c draft, gotos removed), the ROM has the queue shifts unrolled and a larger event switch compiled in */
 void func_80036400()
 {
+    int found;
+    int unused[2];
     unsigned char st;
     unsigned char fl;
     int i;
-    int v;
     int n;
-    int found;
     int a;
     int save;
 
     if (func_8005AA40(D_80079EC0) == 1) {
         D_80066980 = 0;
-        if ((unsigned int)(D_80066970 - 2) < 0x18U) {
-            switch (D_80066970) {
-            case 2:
-                break;
-            }
+        switch (D_80066970) {
+        case 11:
+            D_80066978 = 0x32;
+            D_80066970 = 0x32;
+            func_80032AA0();
+            break;
+        case 9:
+        case 10:
+            D_80066978 = 0x34;
+            D_80066970 = 0x34;
+            D_80079E80 = 0;
+            func_80032AA0();
+            break;
+        case 15:
+            D_80066970 = 0x36;
+            break;
+        case 2:
+        case 24:
             D_80079E88 = 0;
             D_80066970 = 0x35;
             D_80079E80 = 0;
@@ -2193,12 +2214,30 @@ void func_80036400()
                 D_80066974 = 0x13;
                 break;
             }
+            break;
+        case 5:
+            D_80066970 = 0x37;
+            break;
+        case 22:
+            D_80066970 = 0x38;
+            break;
+        case 25:
+            D_80066970 = 0x3D;
+            break;
+        case 4:
+        case 13:
+        case 17:
+        case 23:
+            D_80066970 = 0x3E;
+            break;
         }
         if (D_8006697C != 0) {
+            int j;
+
             D_80066980 = 1;
             func_80036200(D_8007A120[0]);
-            for (i = 0; i < D_8006697C; i++) {
-                D_8007A120[i] = D_8007A120[i + 1];
+            for (j = 0; j < D_8006697C; j++) {
+                D_8007A120[j] = D_8007A120[j + 1];
             }
             D_8006697C -= 1;
         }
@@ -2219,17 +2258,15 @@ void func_80036400()
                 D_80079E94 = func_80039404(D_80079EE0[3]);
                 D_80079E98 = func_80039404(D_80079EE0[4] & 0x7F);
             }
-            v = D_80079E90;
-            if (v == 0) {
+            if (D_80079E90 == 0) {
                 D_80079EEC = 0;
                 D_80079E94 = 0;
                 D_80079E98 = 1;
                 D_80079EA0 = 0;
-                v = 1;
+                D_80079E90 = 1;
                 D_80079EA4 = 1;
             }
-            D_80079E90 = v;
-            if (v != D_800669C8 && func_80034998() == 0 && func_80034988() == 0 && func_80032E34() != 1) {
+            if (D_80079E90 != D_800669C8 && func_80034998() == 0 && func_80034988() == 0 && func_80032E34() != 1) {
                 D_80079E9C = D_80079E90;
                 if (func_80033D68() == 0) {
                     for (i = D_80079EB0; i < D_80079E90; i++) {
@@ -2266,8 +2303,7 @@ void func_80036400()
                 }
             } else if (func_80032E34() == 2) {
                 if (func_80033D68() == 0) {
-                    n = func_800349A8();
-                    for (i = 1; i <= n; i++) {
+                    for (i = 1, n = func_800349A8(); i <= n; i++) {
                         func_800336FC(D_800ED130[i], 0x28);
                     }
                 }
@@ -2282,8 +2318,7 @@ void func_80036400()
             }
             if (func_80033D68() == 0) {
                 if (D_80079E84 == 1) {
-                    n = func_800349A8();
-                    for (i = 1; i <= n; i++) {
+                    for (i = 1, n = func_800349A8(); i <= n; i++) {
                         func_800336FC(D_800ED130[i], 0x28);
                     }
                 }
@@ -2338,9 +2373,9 @@ void func_80036400()
                     }
                 } else {
                     if (func_80033D68() == 0 && D_80079E9C != func_800349A8()) {
-                        found = 0;
                         for (i = D_80079E9C + 1; i <= func_800349A8(); i++) {
-                            if (D_800ED130[D_80079E9C] == D_800ED130[i]) {
+                            found = 0;
+                            if (D_800ED130[i] == D_800ED130[D_80079E9C]) {
                                 found = 1;
                                 break;
                             }
@@ -2404,60 +2439,60 @@ void func_80036400()
                 D_80066978 = 0x32;
             }
             func_80034B00();
-        } else {
-            if (st & 8) {
+            return;
+        }
+        if (st & 8) {
+            if (D_80066970 == 0x16) {
+                D_80066970 = 0x38;
+                D_80066980 = 0;
+            }
+            if (fl & 0x80) {
+                D_80079E34 = 0;
+                D_80079E3C = 0;
+            }
+            if (fl & 0x40) {
+                D_80079E34 = 1;
+            }
+            if (fl & 0x10) {
+                D_80079E34 = 0;
+                D_80079E40 = 1;
+            }
+        }
+        if (st & 4) {
+            D_80066980 = 0;
+            if (fl & 8) {
+                func_80035990();
+                D_8006697C = 0;
                 if (D_80066970 == 0x16) {
                     D_80066970 = 0x38;
-                    D_80066980 = 0;
+                } else if (D_80066970 == 0xF) {
+                    D_80066970 = 0x37;
+                } else if (D_80066978 != 0x32) {
+                    func_80034B00();
+                    D_80066970 = 0x32;
+                    D_80066978 = 0x32;
                 }
-                if (fl & 0x80) {
-                    D_80079E34 = 0;
-                    D_80079E3C = 0;
-                }
-                if (fl & 0x40) {
-                    D_80079E34 = 1;
-                }
-                if (fl & 0x10) {
-                    D_80079E34 = 0;
-                    D_80079E40 = 1;
-                }
+            } else if ((fl & 0x40) || (fl & 0x20) || (fl & 0x10)) {
+                func_80037D28();
             }
-            if (st & 4) {
-                D_80066980 = 0;
-                if (fl & 8) {
-                    func_80035990();
-                    D_8006697C = 0;
-                    if (D_80066970 == 0x16) {
-                        D_80066970 = 0x38;
-                    } else if (D_80066970 == 0xF) {
-                        D_80066970 = 0x37;
-                    } else if (D_80066978 != 0x32) {
-                        func_80034B00();
-                        D_80066970 = 0x32;
-                        D_80066978 = 0x32;
-                    }
-                } else if ((fl & 0x40) || (fl & 0x20) || (fl & 0x10)) {
-                    func_80037D28();
+        }
+        if (st & 1) {
+            D_80066980 = 0;
+            if (fl & 0x80) {
+                if (D_80066970 == 0xA) {
+                    D_80066974 = 0xA;
+                } else if (D_80066970 == 0xB) {
+                    D_80066974 = 0xB;
+                } else if (D_80066970 == 0x3A && D_80066978 == 0x3A) {
+                    D_80066974 = 0x12;
+                } else if (D_80066970 == 0x3B && D_80066978 == 0x3B) {
+                    D_80066974 = 0x13;
+                } else if (D_80066970 == 0x16) {
+                    D_80079EF0 = 0;
+                    D_80066974 = 0x16;
                 }
-            }
-            if (st & 1) {
-                D_80066980 = 0;
-                if (fl & 0x80) {
-                    if (D_80066970 == 0xA) {
-                        D_80066974 = 0xA;
-                    } else if (D_80066970 == 0xB) {
-                        D_80066974 = 0xB;
-                    } else if (D_80066970 == 0x3A && D_80066978 == 0x3A) {
-                        D_80066974 = 0x12;
-                    } else if (D_80066970 == 0x3B && D_80066978 == 0x3B) {
-                        D_80066974 = 0x13;
-                    } else if (D_80066970 == 0x16) {
-                        D_80079EF0 = 0;
-                        D_80066974 = 0x16;
-                    }
-                } else if (D_80066970 == 0x33) {
-                    D_80066974 = 0x14;
-                }
+            } else if (D_80066970 == 0x33) {
+                D_80066974 = 0x14;
             }
         }
     }
@@ -2465,26 +2500,23 @@ void func_80036400()
         D_80066980 = 0;
     }
     if (D_80066980 == 0 && D_8006697C != 0) {
+        int j;
+
         D_80066980 = 1;
         func_80036200(D_8007A120[0]);
-        for (i = 0; i < D_8006697C; i++) {
-            D_8007A120[i] = D_8007A120[i + 1];
+        for (j = 0; j < D_8006697C; j++) {
+            D_8007A120[j] = D_8007A120[j + 1];
         }
         D_8006697C -= 1;
     }
-    a = D_80066974;
-    n = D_8006697C;
-    if (a != 0) {
+    if (D_80066974 != 0) {
         if (D_80066980 != 0) {
-            D_8007A120[n] = a;
-            D_8006697C = n + 1;
+            D_8007A120[D_8006697C] = D_80066974 & 0xFF;
+            D_8006697C += 1;
         } else {
-            D_8006697C = n;
             D_80066980 = 1;
-            D_80066974 = a;
-            func_80036200((unsigned char)a);
+            func_80036200(D_80066974);
         }
-        a = 0;
         D_80066974 = 0;
     }
     func_80032C78();

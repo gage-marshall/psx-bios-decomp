@@ -283,6 +283,22 @@ it to a fresh agent with minimal context; record what it finds here.
   global (`D = m >= 0x18 ? 0x18 : m; for (i = 0; i < D; i++)`); uopt reuses the stored
   register. A local `nv` stored to the global was ours. Found: libgpu func_800522F0 (nm-522f0).
 
+### Loop unrolled by 4 (andi n,3 remainder prologue): static bound in the condition
+- The ROM unrolls `for (j = 0; j < cnt; j++) Q[j] = Q[j+1];` when `cnt` is a static global
+  used directly in the condition; a local copy or an extern bound gives a plain pointer loop.
+  Found: CD event poller func_80036400 (queue shifts).
+
+### `i = 1` kept in a register across a call: initialised in the for header
+- `for (i = 1, n = f(); i <= n; i++)` puts `i = 1` before the call (`li` in the jal delay slot,
+  bound and end pointer spilled); `n = f(); for (i = 1; ...)` folds it. Found: func_80036400.
+
+### `andi 0xFF` before a byte store: explicit mask in the source
+- `Q[k] = x & 0xFF;` emits the `andi`; a `(unsigned char)` cast or plain store doesn't.
+
+### Initialisation inside the loop body, hoisted by uopt
+- A `found = 0` store placed after the first loop test (skip path reads it uninitialised)
+  comes from `found = 0` written inside the loop body. Found: func_80036400.
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list
