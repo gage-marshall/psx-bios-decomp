@@ -201,12 +201,20 @@ extern int func_8003BD9C();
 extern int func_80046F30();
 extern int func_8004647C();
 extern int D_80066BE8;
-extern int D_80066BF4[];
+typedef struct { short x, y; } Pt;
+extern Pt D_80066BF4[][15];
 extern int D_80078368, D_8007836C, D_80078370, D_80078374, D_80078378, D_8007837C, D_80078384;
 extern int D_8007838C;
 extern int D_80079E28, D_80079F08, D_80079F0C, D_80079F10, D_80079F14;
 static int D_80089DF0;
-extern char D_800EDBE0[];
+/* one directory entry of the memory card screen (0x5C bytes; 16 per card, entry 0 is the header) */
+typedef struct {
+    int f00, f04, f08, f0C, f10;
+    int blocks;                 /* 0x14 */
+    int id;                     /* 0x18 */
+    char name[0x40];            /* 0x1C */
+} SaveEnt;
+extern SaveEnt D_800EDBE0[2][16];
 
 /*
  * NON_MATCHING: size 0x1368 vs ROM 0x136c (one instruction), frame 176 = ROM. Remaining: uopt promotes
@@ -294,8 +302,8 @@ void func_80045110(layer)
                         if (slot == -1)
                             break;
                         D_80110F08[slot].h.id = j - 1;
-                        D_800ED2E0[slot].tx = ((short *)((char *)D_80066BF4 + kind * 0x3C + tot * 4))[0] + 0x19;
-                        D_800ED2E0[slot].ty = ((short *)((char *)D_80066BF4 + kind * 0x3C + tot * 4))[1] + 0x19;
+                        D_800ED2E0[slot].tx = D_80066BF4[kind][tot].x + 0x19;
+                        D_800ED2E0[slot].ty = D_80066BF4[kind][tot].y + 0x19;
                         D_800ED2E0[slot].x = D_80110F08[slot].h.x;
                         tot++;
                         made = 1;
@@ -332,8 +340,8 @@ void func_80045110(layer)
                             first = 0;
                             idx = cur - 0x3C;
                         }
-                        if (func_8003BD9C(first, &D_800EDBE0[which * 0x5C0 + idx * 0x5C + 0x78],
-                                          *(int *)&D_800EDBE0[which * 0x5C0 + idx * 0x5C + 0x70]) != -1) {
+                        if (func_8003BD9C(first, D_800EDBE0[which][idx + 1].name,
+                                          D_800EDBE0[which][idx + 1].blocks) != -1) {
                             D_80079F10 = cur;
                             func_8004647C(D_80066BE8);
                             func_8003B584(1);
@@ -347,7 +355,7 @@ void func_80045110(layer)
                                 p++;
                             } while (p != OBJ_END);
                             for (j = idx + 1; j < 0x10; j++)
-                                func_8004325C(&D_800EDBE0[which * 0x5C0 + j * 0x5C], 0x5C, D_80138208);
+                                func_8004325C(&D_800EDBE0[which][j], 0x5C, D_80138208);
                             D_80079F08 = 0;
                             D_80079F0C = -1;
                             continue;

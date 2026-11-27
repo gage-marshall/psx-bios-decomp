@@ -173,8 +173,23 @@ extern volatile unsigned short *D_80079634;     /* SPU voice registers */
 extern short D_80079638;
 extern unsigned short D_8007963C[];     /* pitch table, 12 x 16 */
 extern int D_80079F38;
-extern int D_80079F3C;
-extern int D_80079F40;
+/* program attributes of the current VAB (0x10 bytes per program) */
+typedef struct {
+    unsigned char tones, mvol, prior, mode, mpan, pad5[3];
+    int first;                  /* 0x08: index of the program's first tone */
+    unsigned short vagend_a;    /* 0x0C */
+    unsigned short vagend_b;    /* 0x0E */
+} ProgAtr;
+extern ProgAtr *D_80079F3C;
+/* tone attributes of the current VAB (0x20 bytes per tone) */
+typedef struct {
+    unsigned char pri, mode, vol, pan, center, shift, min, max;
+    unsigned char vib[8];
+    unsigned short adsr1, adsr2;
+    short prog, vag;
+    short reserved[4];
+} VagAtr;
+extern VagAtr *D_80079F40;
 extern unsigned short D_80079F4C;
 extern unsigned short D_80079F4E;
 extern unsigned short D_80079F50;
@@ -415,7 +430,7 @@ unsigned short func_80052A1C()
 }
 
 /* collect the tones of the current program that cover the current note */
-/* NON_MATCHING: 31/43 differing, same size. The ROM hoists ntones/base/note out of the loop (locals nt, base, note read before the loop do that and give the ROM's code shape) but keeps i/n in $v0/$v1 and the hoisted values in temps ($4 base, $6 ntones, $7 note) while ours puts them in locals' registers; the ROM must have hoisted them without named locals (alias analysis: a static D_800DEE18 does) */
+/* NON_MATCHING: 27/43 differing (typed VagAtr array took it from 31), same size. The ROM hoists ntones/base/note out of the loop (locals nt, base, note read before the loop do that and give the ROM's code shape) but keeps i/n in $v0/$v1 and the hoisted values in temps ($4 base, $6 ntones, $7 note) while ours puts them in locals' registers; the ROM must have hoisted them without named locals (alias analysis: a static D_800DEE18 does) */
 int func_80052AF4(prog, tones)
     char *prog;
     char *tones;
@@ -428,8 +443,8 @@ int func_80052AF4(prog, tones)
     nt = D_800DEE18.ntones;
     note = D_800DEE18.note;
     for (i = 0; i < nt; i++) {
-        if (note >= ((unsigned char *)D_80079F40 + ((base * 0x10) << 5) + (i << 5))[6] && ((unsigned char *)D_80079F40 + ((base * 0x10) << 5) + (i << 5))[7] >= note) {
-            tones[n] = *(short *)(((unsigned char *)D_80079F40 + ((base * 0x10) << 5) + (i << 5)) + 0x16);
+        if (note >= D_80079F40[base * 0x10 + i].min && D_80079F40[base * 0x10 + i].max >= note) {
+            tones[n] = D_80079F40[base * 0x10 + i].vag;
             prog[n] = i;
             n = (n + 1) & 0xFF;
         }
@@ -438,7 +453,7 @@ int func_80052AF4(prog, tones)
 }
 
 /* program the SPU voice registers (start address, ADSR) for the current tone */
-/* NON_MATCHING: 43/75 differing, 4 bytes short. vag read into a local before the toneix store gives the ROM's load order (voice, base, vag, tone) but costs two extra register copies (vag, tone); without the local the vag load follows the store */
+/* NON_MATCHING: 21/75 differing (typed VagAtr/ProgAtr arrays took it from 43), 4 bytes short. vag read into a local before the toneix store gives the ROM's load order (voice, base, vag, tone) but costs two extra register copies (vag, tone); without the local the vag load follows the store */
 void func_80052BA0()
 {
     int v8, tone, vag;
@@ -447,11 +462,11 @@ void func_80052BA0()
     tone = D_800DEE18.base * 0x10 + D_800DEE18.tone;
     D_800DEE18.toneix = tone;
     if ((vag & 1) > 0)
-        D_80079634[v8 + 3] = *(unsigned short *)(D_80079F3C + ((vag - 1) / 2) * 0x10 + 0xC);
+        D_80079634[v8 + 3] = D_80079F3C[(vag - 1) / 2].vagend_a;
     else
-        D_80079634[v8 + 3] = *(unsigned short *)(D_80079F3C + ((vag - 1) / 2) * 0x10 + 0xE);
-    D_80079634[v8 + 4] = *(unsigned short *)(D_80079F40 + (tone << 5) + 0x10);
-    D_80079634[v8 + 5] = *(unsigned short *)(D_80079F40 + (tone << 5) + 0x12) + D_800DEDF8;
+        D_80079634[v8 + 3] = D_80079F3C[(vag - 1) / 2].vagend_b;
+    D_80079634[v8 + 4] = D_80079F40[tone].adsr1;
+    D_80079634[v8 + 5] = D_80079F40[tone].adsr2 + D_800DEDF8;
     D_800DEE18.regofs = v8;
 }
 
@@ -463,18 +478,18 @@ int func_80052CCC(vab, prog)
     if (vab > 0 || vab < 0 || D_800DEDF2[vab] != 1 || prog >= D_80079630)
         return -1;
     D_80079F38 = D_800DEE38[vab];
-    D_80079F3C = D_800DEE3C[vab];
-    D_80079F40 = D_800DEE40[vab];
+    D_80079F3C = (ProgAtr *)D_800DEE3C[vab];
+    D_80079F40 = (VagAtr *)D_800DEE40[vab];
     D_800DEE18.vab = vab;
     D_800DEE18.prog = prog;
-    D_800DEE18.base = *(int *)(D_80079F3C + prog * 0x10 + 8);
+    D_800DEE18.base = D_80079F3C[prog].first;
     return 0;
 }
 
 /* key on: allocate a voice for every tone of the program that covers the note */
 /* NON_MATCHING: frame 376 vs 368 (was 392), 2 insns over. No pointer locals (TONE/PROG macros), unsigned char i/ntones as in the ROM's andi 0xFF increment. Remaining: the ROM loads tbase/tv after the ntones==0 guard and holds them in $s3/$s4 (ours before the guard, other registers); the ROM's store of D_800DEE18.ch..pan shares one lui across all five stores */
-#define TONE(k) (((unsigned char *)(D_80079F40 + (((tbase * 0x10 + t) & 0xFFFF) << 5)))[k])
-#define PROG(k) (*(unsigned char *)(D_80079F3C + prog * 0x10 + (k)))
+#define TONE(f) (D_80079F40[(tbase * 0x10 + t) & 0xFFFF].f)
+#define PROG(f) (D_80079F3C[prog].f)
 
 int func_80052D98(ch, vab, prog, note, vol, pan)
     short ch, vab, prog;
@@ -490,7 +505,7 @@ int func_80052D98(ch, vab, prog, note, vol, pan)
     if (func_80052CCC(vab, prog) != 0)
         return -1;
     D_800DEE18.ch = ch; D_800DEE18.note = note; D_800DEE18.fine = 0; D_800DEE18.vol = vol; D_800DEE18.pan = pan;
-    D_800DEE18.pvol = PROG(1); D_800DEE18.ppan = PROG(4); D_800DEE18.ntones = PROG(0);
+    D_800DEE18.pvol = PROG(mvol); D_800DEE18.ppan = PROG(mpan); D_800DEE18.ntones = PROG(tones);
     result = 0;
     if (D_800DEE18.base >= *(unsigned short *)(D_80079F38 + 0x12))
         return -1;
@@ -503,14 +518,14 @@ int func_80052D98(ch, vab, prog, note, vol, pan)
         for (i = 0; i < ntones; i++) {
             D_800DEE18.vag = (unsigned char)tonebuf[i];
             t = progbuf[i];
-            D_800DEE18.pri = TONE(0);
-            D_800DEE18.f0E = TONE(2);
-            D_800DEE18.tpan = TONE(3);
-            D_800DEE18.center = TONE(4);
-            D_800DEE18.shift = TONE(5);
-            D_800DEE18.mode = TONE(1);
-            D_800DEE18.lo = TONE(6);
-            D_800DEE18.hi = TONE(7);
+            D_800DEE18.pri = TONE(pri);
+            D_800DEE18.f0E = TONE(vol);
+            D_800DEE18.tpan = TONE(pan);
+            D_800DEE18.center = TONE(center);
+            D_800DEE18.shift = TONE(shift);
+            D_800DEE18.mode = TONE(mode);
+            D_800DEE18.lo = TONE(min);
+            D_800DEE18.hi = TONE(max);
             D_800DEE18.voice = func_8005247C();
             if ((short)D_800DEE18.voice >= D_800DEAA0) {
                 D_800DEE18.tone = t;
@@ -672,16 +687,16 @@ short func_80053398(vab, id)
     }
     prog = vab + 0x20;
     D_800DEE3C[slot] = (int)prog;
-    D_80079F3C = (int)prog;
-    vagsz = (unsigned short *)(D_80079F3C + D_80079630 * 0x10);
+    D_80079F3C = (ProgAtr *)prog;
+    vagsz = (unsigned short *)&D_80079F3C[D_80079630];
     acc = 0;
     for (i = 0; i < D_80079630; i++) {
-        *(int *)(D_80079F3C + i * 0x10 + 8) = acc;
-        if (*(unsigned char *)(D_80079F3C + i * 0x10) != 0)
+        D_80079F3C[i].first = acc;
+        if (D_80079F3C[i].tones != 0)
             acc++;
     }
     D_800DEE40[slot] = (int)vagsz;
-    D_80079F40 = (int)vagsz;
+    D_80079F40 = (VagAtr *)vagsz;
     ntones = *(unsigned char *)(D_80079F38 + 0x16);
     vagsz = (unsigned short *)((int)vagsz + (*(unsigned short *)(D_80079F38 + 0x12) << 9));
     total = 0;
@@ -714,9 +729,9 @@ short func_80053398(vab, id)
     do {
         acc += sizes[i];
         if (i % 2 == 0)
-            *(unsigned short *)(D_80079F3C + (i / 2) * 0x10 + 0xC) = (unsigned)(body + acc) >> 3;
+            D_80079F3C[i / 2].vagend_a = (unsigned)(body + acc) >> 3;
         else
-            *(unsigned short *)(D_80079F3C + (i / 2) * 0x10 + 0xE) = (unsigned)(body + acc) >> 3;
+            D_80079F3C[i / 2].vagend_b = (unsigned)(body + acc) >> 3;
         i++;
     } while (ntones >= i);
     D_800DEE48[slot] = acc;
@@ -760,13 +775,13 @@ unsigned short func_80053994(n, f)
     unsigned short p;
 
     t = D_800DEE18.base * 0x10 + D_800DEE18.tone;
-    a = (f + *(unsigned char *)(D_80079F40 + (t << 5) + 5)) >> 3;
+    a = (f + D_80079F40[t].shift) >> 3;
     hi = 0;
     if (a >= 0x10) {
         hi = 1;
         a -= 0x10;
     }
-    hi = (short)(hi + (short)(n - *(unsigned char *)(D_80079F40 + (t << 5) + 4) + 0x3C));
+    hi = (short)(hi + (short)(n - D_80079F40[t].center + 0x3C));
     oct = (short)(hi / 12) - 5;
     p = D_8007963C[(short)(hi % 12) * 0x10 + a];
     if (oct > 0)
@@ -799,8 +814,8 @@ short func_80053AA4(vab, prog, tone, note, fine, voll, volr)
         D_800DEE18.pan = 0x7F - (signed char)(voll * 64 / volr);
         D_800DEE18.vol = volr;
     }
-    D_800DEE18.pri = *(unsigned char *)((char *)D_80079F40 + ((short)(D_800DEE18.base * 0x10 + (signed char)tone) << 5));
-    D_800DEE18.vag = *(short *)(((char *)D_80079F40 + ((short)(D_800DEE18.base * 0x10 + (signed char)tone) << 5)) + 0x16);
+    D_800DEE18.pri = D_80079F40[(short)(D_800DEE18.base * 0x10 + (signed char)tone)].pri;
+    D_800DEE18.vag = D_80079F40[(short)(D_800DEE18.base * 0x10 + (signed char)tone)].vag;
     if (D_800DEE18.vag == 0)
         return -1;
     v = func_8005247C();

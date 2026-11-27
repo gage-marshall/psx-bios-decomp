@@ -638,6 +638,10 @@ it to a fresh agent with minimal context; record what it finds here.
   `mode*8` in the ROM, or a loop that recomputes `i*0x70` each pass, mean the original indexed
   a typed array where we wrote `(char *)T + i * size` (func_8003A938, func_80039510; also fixed
   saved-register roles in func_8003B584). Locals that only hold such addresses cost frame slots.
+- Sweep results: typing `D_800EDBE0` as `SaveEnt [2][16]` took func_80045110 1180 -> 1016;
+  `VagAtr *` for the libsnd tone table took func_80052BA0 43 -> 21. But a *negative* index
+  (`*(short *)((char *)T + -2*a)`) must stay byte arithmetic: `T[-a]` compiles differently and
+  broke two matching functions (func_8004C92C/C9E8).
 - An extra `sw $a0, G` in a `jal` delay slot means we pass a promoted global to a callee that
   takes no arguments: check the callee's real arity.
 - Unsolved: `G = 0` on a promoted global goes through a register (`addu $v1,$zero,$zero; sw $v1`)

@@ -25,7 +25,8 @@ typedef struct {
     u8 u3, v3; u8 p3E[0x4A - 0x3E];
     SRect r0;   /* 0x4A */
     SRect r1;   /* 0x52 */
-    u8 p5A[0x70 - 0x5A];
+    u8 p5A[0x6C - 0x5A];
+    int tag;    /* 0x6C: 0x3FE = unused */
 } Spr;
 
 typedef struct {
@@ -57,7 +58,8 @@ extern char D_80066B58[], D_80066B64[], D_80066B70[], D_80066B7C[], D_80066B88[]
 extern int D_80066B98[];
 extern int D_80066B30, D_80066B34;
 extern int D_80066BE8, D_80066BEC, D_80066BF0;
-extern s16 D_80066BF4[];
+typedef struct { s16 x, y; } Pt;
+extern Pt D_80066BF4[][15];
 extern int D_80079E50[];
 extern int D_80079E64;
 extern int D_80079F08, D_80079F0C, D_80079F10, D_80079F14;
@@ -78,6 +80,10 @@ extern char D_8007A818[], D_8007A888[];
 extern s8 D_8007A8E8;
 extern int D_8007A8EC;
 extern Spr D_8007A8F8[][99];
+/* one of the 4 template sprites of the current buffer */
+#define TPL(n) ((Spr *)(D_8007A568 + D_80079E64 * 0x1C0 + (n) * 0x70))
+/* sprite of the current display buffer (0x2B50 bytes per buffer, 0x70 per sprite) */
+#define SPR(n) (&D_8007A8F8[D_80079E64][n])
 extern int D_8007FF98;
 extern int D_8007FFA0[];
 extern char D_8007FFA8[];
@@ -88,7 +94,7 @@ extern CardSlot D_800F0EC0[];
 extern int D_800F0ED0, D_800F0EE4;
 typedef struct { int a, b; } E8;
 extern E8 D_800F0EE8[], D_800F0EF8[];
-extern char D_800EE760[];
+extern Spr D_800EE760[][45];
 extern char D_800EE144[];
 
 extern int func_800308C4();
@@ -206,7 +212,7 @@ void func_80039510(pad)
             return;
     }
     for (i = 0; i < D_8007FF98; i++) {
-        if (*(int *)((char *)&D_8007A8F8[D_80079E64][i] + 0x6C) != 0x3FE)
+        if (D_8007A8F8[D_80079E64][i].tag != 0x3FE)
             func_80044BB0(D_8005AE5C, &D_8007A8F8[D_80079E64][i]);
     }
     if (D_80066BF0 == 3)
@@ -309,7 +315,7 @@ int func_80039AFC(slot)
     int *count;
     int i;
     int nspr;
-    char *spr;
+    Spr *spr;
 
     if (D_80066BF0 == 0)
         return;
@@ -365,8 +371,8 @@ int func_80039AFC(slot)
         D_800EDBE0[slot][cs->f10].blocks = HDR(slot, last)->icons;
         D_8007A1B8[slot] += HDR(slot, last)->icons;
         nspr = HDR(slot, last)->nblk - 0x10;
-        spr = D_800EE760 + slot * 0x13B0 + cs->f08 * 0x70;
-        for (i = 0; i < nspr; i++, spr += 0x70) {
+        spr = &D_800EE760[slot][cs->f08];
+        for (i = 0; i < nspr; i++, spr++) {
             func_80047CF4(0x80020000, 4, 0x10, 0, (char *)HDR(slot, last) + 0x80 + i * 0x80, HDR(slot, last)->data);
             func_80044320(spr, 0x80020000, 1);
             func_800449B8(spr, 0x20, 0x20);
@@ -432,23 +438,22 @@ void func_8003A1C4(slot)
         SaveEnt *ent = D_800EDBE0[slot];
         int a, t, k, id;
         int f00, f04, f08, f0C;
-        char *spr;
-        char *q;
+        Spr *spr;
         int x0, y0, x1, y1;   /* rectangle corners read from the entry */
 
         a = func_8003B33C(((slot << 9) + slot) * 0x80 + 0x80166000, line1, 6);
         t = (a << 8) | func_8003B33C(((slot << 9) + slot) * 0x80 + 0x8016E040, line2, 7);
         id = a * 0x8040 + 0x80166000;
         ent->id = id;
-        spr = D_8007A568 + D_80079E64 * 0x1C0;
+        spr = TPL(0);
         ent->f10 = t;
-        f00 = *(u8 *)(spr + 0x24);
+        f00 = spr[0].u0;
         ent->f00 = f00;
-        f04 = *(u8 *)(spr + 0x94);
+        f04 = spr[1].u0;
         ent->f04 = f04;
-        f08 = *(u8 *)(spr + 0x25);
+        f08 = spr[0].v0;
         ent->f08 = f08;
-        f0C = *(u8 *)(spr + 0x95);
+        f0C = spr[1].v0;
         ent->f0C = f0C;
         for (k = 1; k < 16; k += 3) {
             ent[k].f10 = t;
@@ -474,27 +479,26 @@ void func_8003A1C4(slot)
             D_8007FF98 += 2;
             func_8004322C(spr, D_8007A818 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70, 0x70);
             func_8004322C(D_8007A5D8 + D_80079E64 * 0x1C0, D_8007A888 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70, 0x70);
-            q = (char *)D_8007A8F8 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70;
             x0 = ent->f00;
-            q[-0xBC] = x0;
+            SPR(D_8007FF98 - 2)->u0 = x0;
             y0 = ent->f08;
-            q[-0xA3] = (y0 + 0xF) & 0xFF;
-            q[-0xA4] = (x0 - 1) & 0xFF;
-            q[-0xB3] = y0 & 0xFF;
-            q[-0xBB] = y0 & 0xFF;
-            q[-0xB4] = (x0 - 1) & 0xFF;
-            q[-0xAC] = x0 & 0xFF;
-            q[-0xAB] = (y0 + 0xF) & 0xFF;
+            SPR(D_8007FF98 - 2)->v3 = (y0 + 0xF) & 0xFF;
+            SPR(D_8007FF98 - 2)->u3 = (x0 - 1) & 0xFF;
+            SPR(D_8007FF98 - 2)->v1 = y0 & 0xFF;
+            SPR(D_8007FF98 - 2)->v0 = y0 & 0xFF;
+            SPR(D_8007FF98 - 2)->u1 = (x0 - 1) & 0xFF;
+            SPR(D_8007FF98 - 2)->u2 = x0 & 0xFF;
+            SPR(D_8007FF98 - 2)->v2 = (y0 + 0xF) & 0xFF;
             x1 = ent->f04;
-            q[-0x4C] = x1;
+            SPR(D_8007FF98 - 1)->u0 = x1;
             y1 = ent->f0C;
-            q[-0x33] = (y1 + 0xF) & 0xFF;
-            q[-0x34] = (x1 - 1) & 0xFF;
-            q[-0x43] = y1 & 0xFF;
-            q[-0x4B] = y1 & 0xFF;
-            q[-0x44] = (x1 - 1) & 0xFF;
-            q[-0x3C] = x1 & 0xFF;
-            q[-0x3B] = (y1 + 0xF) & 0xFF;
+            SPR(D_8007FF98 - 1)->v3 = (y1 + 0xF) & 0xFF;
+            SPR(D_8007FF98 - 1)->u3 = (x1 - 1) & 0xFF;
+            SPR(D_8007FF98 - 1)->v1 = y1 & 0xFF;
+            SPR(D_8007FF98 - 1)->v0 = y1 & 0xFF;
+            SPR(D_8007FF98 - 1)->u1 = (x1 - 1) & 0xFF;
+            SPR(D_8007FF98 - 1)->u2 = x1 & 0xFF;
+            SPR(D_8007FF98 - 1)->v2 = (y1 + 0xF) & 0xFF;
         }
     }
     D_80079F08 = 0;
@@ -706,8 +710,8 @@ void func_8003AEF0(slot, x0, blkno)
     } menu;
     CardSlot *cs;
     CardBlock *blk;
-    char *spr;
-    short *pos;
+    Spr *spr;
+    Pt *pos;
     int win, n, k, w;
 
     menu.a = slot + 3;
@@ -729,19 +733,19 @@ void func_8003AEF0(slot, x0, blkno)
     cs = &D_800F0EC0[slot];
     k = 0;
     w = blk->nblk - 0x10;
-    spr = D_800EE760 + slot * 0x13B0 + cs->f08 * 0x70;
+    spr = &D_800EE760[slot][cs->f08];
     if (blk->icons > 0) {
         do {
-            pos = (short *)((char *)D_80066BF4 + slot * 0x3C + cs->f00 * 4);
+            pos = &D_80066BF4[slot][cs->f00];
             n = 1;
-            func_80044824(spr, pos[0] + 0x19, pos[1] + 0x19);
+            func_80044824(spr, pos->x + 0x19, pos->y + 0x19);
             win = func_80044F84(&menu, spr);
             if (w >= 2) {
-                char *s = spr + 0x70;
+                Spr *s = spr + 1;
                 do {
                     func_80046AC4(win, s);
                     n++;
-                    s += 0x70;
+                    s++;
                 } while (n != w);
             }
             k++;
@@ -820,8 +824,8 @@ int func_8003B33C(tex, text, x)
     func_80042510(text, tex, 0, 0, 0, 0, 0xFFFF, 0, 1);
     if (D_8007A8E8 < 2) {
         D_8007A8E8 = D_8007A8E8;
-        func_80049DF4((char *)D_800F0EE8 + D_8007A8E8 * 8);
-        func_80049DF4((char *)D_800F0EF8 + D_8007A8E8 * 8);
+        func_80049DF4(&D_800F0EE8[D_8007A8E8]);
+        func_80049DF4(&D_800F0EF8[D_8007A8E8]);
         func_80044320(CUR_SPR, tex, 1);
         func_80044824(CUR_SPR, (x << 8) - 0x540, 0x19B);
         func_800449B8(CUR_SPR, 0x100, 0x20);
@@ -838,10 +842,6 @@ void func_8003B560(mode)
         func_8003B584();
 }
 
-/* sprite of the current display buffer (0x2B50 bytes per buffer, 0x70 per sprite) */
-#define SPR(n) (&D_8007A8F8[D_80079E64][n])
-/* one of the 4 template sprites of the current buffer */
-#define TPL(n) ((Spr *)(D_8007A568 + D_80079E64 * 0x1C0 + (n) * 0x70))
 
 /* NON_MATCHING: 517/518 instructions but registers differ: first/second are spilled instead of
  * living in s1/s2 (we CSE first*0x70 into a temp that outranks `first`). Typing the template
@@ -1171,7 +1171,7 @@ void func_8003C650(void)
     char path[0x40];
     int v;
     int k;
-    short *p;
+    Pt *p;
 
     func_8004325C(D_8007A178, 0x40);
     if (D_80066BEC < 0x3C) {
@@ -1205,9 +1205,9 @@ void func_8003C650(void)
     file = func_80046F70(D_80066BEC, i);
     for (k = 0; k < func_80046F30(file); k++) {
         a = func_80046E9C(file, k);
-        p = (short *)((char *)D_80066BF4 + dst * 0x3C + off * 4 + k * 4);
-        D_800ED2E0[a].dx = p[0] + 0x19;
-        D_800ED2E0[a].dy = p[1] + 0x19;
+        p = &D_80066BF4[dst][off + k];
+        D_800ED2E0[a].dx = p->x + 0x19;
+        D_800ED2E0[a].dy = p->y + 0x19;
         v = (func_8005A9F0(D_800ED2E0[a].dx - D_800ED2E0[a].sx) +
              func_8005A9F0(D_800ED2E0[a].dy - D_800ED2E0[a].sy)) / 128 + 1;
         if (D_800ED2E0[a].dx > D_800ED2E0[a].sx)
@@ -1240,7 +1240,7 @@ void func_8003CA58(void)
     int i, off;
     int file;
     int a, v, k;
-    short *p;
+    Pt *p;
     int unused3[11];
 
     size = 0;
@@ -1291,9 +1291,9 @@ void func_8003CA58(void)
                 continue;
             for (k = 0; k < func_80046F30(file); k++) {
                 a = func_80046E9C(file, k);
-                p = (short *)((char *)D_80066BF4 + dst * 0x3C + off * 4 + k * 4);
-                D_800ED2E0[a].dx = p[0] + 0x19;
-                D_800ED2E0[a].dy = p[1] + 0x19;
+                p = &D_80066BF4[dst][off + k];
+                D_800ED2E0[a].dx = p->x + 0x19;
+                D_800ED2E0[a].dy = p->y + 0x19;
                 v = (func_8005A9F0(D_800ED2E0[a].dx - D_800ED2E0[a].sx) +
                      func_8005A9F0(D_800ED2E0[a].dy - D_800ED2E0[a].sy)) / 128 + 1;
                 if (D_800ED2E0[a].dx > D_800ED2E0[a].sx)

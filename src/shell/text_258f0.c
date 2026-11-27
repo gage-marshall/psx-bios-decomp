@@ -137,7 +137,8 @@ extern char D_80083D90[];
 extern struct Sprite D_80083E00[];
 extern struct Pad D_80083E70[];
 extern char D_80083E90[];
-extern char D_800EA7C4[];
+typedef struct { char b[0x70]; } Spr;
+extern Spr D_800EA7C4[];
 extern struct Button D_80110F08[];
 struct SpritePair { struct Sprite spr[2]; char pad[0x688 - 0xE0]; };
 extern struct SpritePair D_80110F44[];   /* the object table's sprites (D_80110F08 + 0x3C), indexed separately */
@@ -723,7 +724,7 @@ void func_8003E91C(arg)
             if (D_80083D88 == 0x10) {
                 func_8003DCF0(0, arg);
             } else if (D_80083D88 != -1) {
-                func_80031640(arg, D_800EA7C4 + D_80079E64 * 0x70);
+                func_80031640(arg, &D_800EA7C4[D_80079E64]);
             }
         }
     }
