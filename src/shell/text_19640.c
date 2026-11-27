@@ -2882,11 +2882,12 @@ void func_80038398()
     D_80079E90 = D_800ED130[D_80079E9C];
 }
 
-/* NON_MATCHING: 224/305 insns; register allocation / loop shapes differ (size 0x4c0 vs 0x4c4) */
+/* CD player: step to the next track (forward), repeating/looping as needed.
+ * found is only set inside the duplicate-scan loop (its `found = 0` is hoisted by uopt, so
+ * when the loop doesn't run it is read uninitialised, as in the ROM). */
 void func_800386FC()
 {
     int i;
-    int found;
     int moved;
 
     moved = 0;
@@ -2904,11 +2905,12 @@ void func_800386FC()
                 moved = 1;
             }
             if (func_80033D68() == 0 && D_80079E9C != func_800349A8() + 1) {
+                int found;
+
                 i = D_80079E9C;
-                found = 0;
-                while (i <= func_800349A8()) {
-                    i++;
-                    if (D_800ED130[D_80079E9C - 1] == D_800ED130[i - 1]) {
+                for (; i <= func_800349A8(); i++) {
+                    found = 0;
+                    if (D_800ED130[i] == D_800ED130[D_80079E9C - 1]) {
                         found = 1;
                         break;
                     }
