@@ -126,3 +126,9 @@ shape not yet found, or the SDK's libspu objects were built by a uopt that doesn
 constant into this store. If the latter, matching needs a uopt change (allowed in principle by
 the toolchain-recreation policy, but a decision for the project owner). Work files:
 build/cards/work-sw-zero/.
+
+A second possible as1 difference: CD player func_80036400 is 1 real word off (frame and everything
+else match): the ROM has `li $v0, 0x3A` in the delay slot of the jal that ends a branch, followed
+directly by the epilogue, so $v0 is written before a call that clobbers it and then never read.
+That looks like a `return 0x3A;` after the call scheduled into the jal's delay slot; our as1 puts it
+(correctly) in the delay slot of the branch to the epilogue. Not yet reproduced from source.
