@@ -310,26 +310,26 @@ int func_8005247C()
     return best2;
 }
 
-/* NON_MATCHING: 166/201 (with a static D_800DEE18 the size matches, 145/201, but the later functions get worse); ROM keeps the voice number in one register (ours reloads/copies it) and uses different registers for the l/r/vol temporaries; logic identical */
+/* NON_MATCHING: 115/201 differing (was 166), 4 insns over. The first 0x18c bytes match up to register numbers: lv/rv are separate variables copied into l/r in the tpan arm (no CHAN pointer local); the tail differs: the ROM keeps voice in $v0 and vox in $a3 with no copies (ours loads voice into a temp and copies it) */
 void func_80052668(nvoices, pitch)
     int nvoices;
     unsigned short pitch;
 {
-    CHAN *ch;
-    unsigned l, r;
+    unsigned l, r, lv, rv;
     unsigned short lo, hi;
     int vox;
     int voice;
 
-    ch = &D_800DECE8[D_800DEE18.ch];
-    l = ch->b * 0x3FFF * D_800DEE18.vol / 16129;
-    r = ch->c * 0x3FFF * D_800DEE18.vol / 16129;
-    l = l * D_800DEE18.pvol / 127;
-    r = r * D_800DEE18.pvol / 127;
+    lv = D_800DECE8[D_800DEE18.ch].b * 0x3FFF * D_800DEE18.vol / 16129;
+    rv = D_800DECE8[D_800DEE18.ch].c * 0x3FFF * D_800DEE18.vol / 16129;
+    lv = lv * D_800DEE18.pvol / 127;
+    rv = rv * D_800DEE18.pvol / 127;
     if (D_800DEE18.tpan < 0x40) {
-        r = r * D_800DEE18.tpan >> 6;
+        l = lv;
+        r = rv * D_800DEE18.tpan >> 6;
     } else {
-        l = l * (0x7F - D_800DEE18.tpan) >> 6;
+        l = lv * (0x7F - D_800DEE18.tpan) >> 6;
+        r = rv;
     }
     if (D_800DEE18.ppan < 0x40) {
         r = r * D_800DEE18.ppan >> 6;
@@ -394,20 +394,19 @@ void func_8005298C(unused)
 }
 
 /* pitch table lookup for the current note */
-/* NON_MATCHING: size and schedule match the ROM; only the n/oct temp registers are swapped ($a2/$a3) and the ROM's compare uses a second andi copy of fine (sltiu); oct = n / 12 before the fine clamp is what gives the ROM's hoisted div */
+/* NON_MATCHING: 17/54 differing, same size; only the n/oct temp registers are swapped ($a2/$a3) (ROM: n in $a2, oct in $a3; ours the reverse; reordering/typing/compiled-out uses did not flip it). unsigned short fine gives the ROM's sltiu/andi copies; oct = n / 12 before the fine clamp gives the hoisted div */
 unsigned short func_80052A1C()
 {
     short n, oct;
-    int fine;
+    unsigned short fine;
     unsigned short p;
-
     n = D_800DEE18.note - D_800DEE18.center + 0x3C;
-    fine = (D_800DEE18.shift / 8) & 0xFFFF;
+    fine = D_800DEE18.shift / 8;
     oct = n / 12;
     if (fine >= 0x10)
         fine = 0xF;
-    oct = oct - 5;
     p = D_8007963C[(short)(n % 12) * 0x10 + fine];
+    oct = oct - 5;
     if (oct > 0)
         p = p << oct;
     else if (oct < 0)
@@ -416,18 +415,21 @@ unsigned short func_80052A1C()
 }
 
 /* collect the tones of the current program that cover the current note */
-/* NON_MATCHING: ROM hoists ntones/base/note out of the loop and keeps i/n in $v0/$v1; ours reloads them (a static D_800DEE18 hoists them and gets the size right, 21/43, but is worse elsewhere) */
+/* NON_MATCHING: 31/43 differing, same size. The ROM hoists ntones/base/note out of the loop (locals nt, base, note read before the loop do that and give the ROM's code shape) but keeps i/n in $v0/$v1 and the hoisted values in temps ($4 base, $6 ntones, $7 note) while ours puts them in locals' registers; the ROM must have hoisted them without named locals (alias analysis: a static D_800DEE18 does) */
 int func_80052AF4(prog, tones)
     char *prog;
     char *tones;
 {
     int n;
     signed char i;
-
+    int nt, base, note;
     n = 0;
-    for (i = 0; i < D_800DEE18.ntones; i++) {
-        if (D_800DEE18.note >= ((unsigned char *)D_80079F40 + ((D_800DEE18.base * 0x10) << 5) + (i << 5))[6] && ((unsigned char *)D_80079F40 + ((D_800DEE18.base * 0x10) << 5) + (i << 5))[7] >= D_800DEE18.note) {
-            tones[n] = *(short *)(((unsigned char *)D_80079F40 + ((D_800DEE18.base * 0x10) << 5) + (i << 5)) + 0x16);
+    base = D_800DEE18.base;
+    nt = D_800DEE18.ntones;
+    note = D_800DEE18.note;
+    for (i = 0; i < nt; i++) {
+        if (note >= ((unsigned char *)D_80079F40 + ((base * 0x10) << 5) + (i << 5))[6] && ((unsigned char *)D_80079F40 + ((base * 0x10) << 5) + (i << 5))[7] >= note) {
+            tones[n] = *(short *)(((unsigned char *)D_80079F40 + ((base * 0x10) << 5) + (i << 5)) + 0x16);
             prog[n] = i;
             n = (n + 1) & 0xFF;
         }
@@ -436,18 +438,18 @@ int func_80052AF4(prog, tones)
 }
 
 /* program the SPU voice registers (start address, ADSR) for the current tone */
-/* NON_MATCHING: 74/75, same size; the ROM loads voice/base/vag/tone all before the toneix store, ours loads vag after it (v8 is int = (short)voice * 8) */
+/* NON_MATCHING: 43/75 differing, 4 bytes short. vag read into a local before the toneix store gives the ROM's load order (voice, base, vag, tone) but costs two extra register copies (vag, tone); without the local the vag load follows the store */
 void func_80052BA0()
 {
-    int v8, tone;
-
+    int v8, tone, vag;
     v8 = (short)D_800DEE18.voice * 8;
+    vag = D_800DEE18.vag;
     tone = D_800DEE18.base * 0x10 + D_800DEE18.tone;
     D_800DEE18.toneix = tone;
-    if ((D_800DEE18.vag & 1) > 0)
-        D_80079634[v8 + 3] = *(unsigned short *)(D_80079F3C + ((D_800DEE18.vag - 1) / 2) * 0x10 + 0xC);
+    if ((vag & 1) > 0)
+        D_80079634[v8 + 3] = *(unsigned short *)(D_80079F3C + ((vag - 1) / 2) * 0x10 + 0xC);
     else
-        D_80079634[v8 + 3] = *(unsigned short *)(D_80079F3C + ((D_800DEE18.vag - 1) / 2) * 0x10 + 0xE);
+        D_80079634[v8 + 3] = *(unsigned short *)(D_80079F3C + ((vag - 1) / 2) * 0x10 + 0xE);
     D_80079634[v8 + 4] = *(unsigned short *)(D_80079F40 + (tone << 5) + 0x10);
     D_80079634[v8 + 5] = *(unsigned short *)(D_80079F40 + (tone << 5) + 0x12) + D_800DEDF8;
     D_800DEE18.regofs = v8;
@@ -470,7 +472,10 @@ int func_80052CCC(vab, prog)
 }
 
 /* key on: allocate a voice for every tone of the program that covers the note */
-/* NON_MATCHING: 173/187, 4 bytes over; note is unsigned short, func_80052AF4 takes two arguments, tp/pp are unsigned char *; frame 392 vs 368 */
+/* NON_MATCHING: frame 376 vs 368 (was 392), 2 insns over. No pointer locals (TONE/PROG macros), unsigned char i/ntones as in the ROM's andi 0xFF increment. Remaining: the ROM loads tbase/tv after the ntones==0 guard and holds them in $s3/$s4 (ours before the guard, other registers); the ROM's store of D_800DEE18.ch..pan shares one lui across all five stores */
+#define TONE(k) (((unsigned char *)(D_80079F40 + (((tbase * 0x10 + t) & 0xFFFF) << 5)))[k])
+#define PROG(k) (*(unsigned char *)(D_80079F3C + prog * 0x10 + (k)))
+
 int func_80052D98(ch, vab, prog, note, vol, pan)
     short ch, vab, prog;
     unsigned short note;
@@ -479,24 +484,13 @@ int func_80052D98(ch, vab, prog, note, vol, pan)
     char tonebuf[0x80];
     char progbuf[0x80];
     int result;
-    int ntones;
-    unsigned i;
+    unsigned char ntones, i;
     signed char t, tv, tbase;
-    unsigned char *tp, *pp;
-    int v;
-    VOICE *vp;
 
     if (func_80052CCC(vab, prog) != 0)
         return -1;
-    D_800DEE18.ch = ch;
-    D_800DEE18.note = note;
-    D_800DEE18.fine = 0;
-    D_800DEE18.vol = vol;
-    D_800DEE18.pan = pan;
-    pp = (unsigned char *)(D_80079F3C + prog * 0x10);
-    D_800DEE18.pvol = pp[1];
-    D_800DEE18.ppan = pp[4];
-    D_800DEE18.ntones = pp[0];
+    D_800DEE18.ch = ch; D_800DEE18.note = note; D_800DEE18.fine = 0; D_800DEE18.vol = vol; D_800DEE18.pan = pan;
+    D_800DEE18.pvol = PROG(1); D_800DEE18.ppan = PROG(4); D_800DEE18.ntones = PROG(0);
     result = 0;
     if (D_800DEE18.base >= *(unsigned short *)(D_80079F38 + 0x12))
         return -1;
@@ -509,31 +503,28 @@ int func_80052D98(ch, vab, prog, note, vol, pan)
         for (i = 0; i < ntones; i++) {
             D_800DEE18.vag = (unsigned char)tonebuf[i];
             t = progbuf[i];
-            tp = (unsigned char *)(D_80079F40 + (((tbase * 0x10 + t) & 0xFFFF) << 5));
-            D_800DEE18.pri = *(unsigned char *)tp;
-            D_800DEE18.f0E = tp[2];
-            D_800DEE18.tpan = tp[3];
-            D_800DEE18.center = tp[4];
-            D_800DEE18.shift = tp[5];
-            D_800DEE18.mode = tp[1];
-            D_800DEE18.lo = tp[6];
-            D_800DEE18.hi = tp[7];
-            v = func_8005247C();
-            D_800DEE18.voice = v;
-            if (v >= D_800DEAA0) {
+            D_800DEE18.pri = TONE(0);
+            D_800DEE18.f0E = TONE(2);
+            D_800DEE18.tpan = TONE(3);
+            D_800DEE18.center = TONE(4);
+            D_800DEE18.shift = TONE(5);
+            D_800DEE18.mode = TONE(1);
+            D_800DEE18.lo = TONE(6);
+            D_800DEE18.hi = TONE(7);
+            D_800DEE18.voice = func_8005247C();
+            if ((short)D_800DEE18.voice >= D_800DEAA0) {
                 D_800DEE18.tone = t;
             } else {
-                vp = &D_800DEAA8[D_800DEE18.voice];
-                vp->state = 1;
-                vp->age = 0;
-                vp->f12 = tv;
-                vp->f0C = tbase;
-                vp->f0A = D_800DEE18.ch;
-                vp->f10 = t;
-                vp->f08 = note;
-                vp->f0E = prog;
-                vp->pri = D_800DEE18.pri;
-                vp->f00 = D_800DEE18.vag;
+                D_800DEAA8[(short)D_800DEE18.voice].state = 1;
+                D_800DEAA8[(short)D_800DEE18.voice].age = 0;
+                D_800DEAA8[(short)D_800DEE18.voice].f12 = tv;
+                D_800DEAA8[(short)D_800DEE18.voice].f0C = tbase;
+                D_800DEAA8[(short)D_800DEE18.voice].f0A = D_800DEE18.ch;
+                D_800DEAA8[(short)D_800DEE18.voice].f10 = t;
+                D_800DEAA8[(short)D_800DEE18.voice].f08 = note;
+                D_800DEAA8[(short)D_800DEE18.voice].f0E = prog;
+                D_800DEAA8[(short)D_800DEE18.voice].pri = D_800DEE18.pri;
+                D_800DEAA8[(short)D_800DEE18.voice].f00 = D_800DEE18.vag;
                 D_800DEE18.tone = t;
                 func_80052BA0();
                 func_80052668(ntones, func_80052A1C() & 0xFFFF);
@@ -786,12 +777,11 @@ unsigned short func_80053994(n, f)
 }
 
 /* simple key on: vab, prog, tone, note, fine, volume left/right */
-/* NON_MATCHING: 91/147, same size; func_8005247C is called with no arguments, note/fine reach func_80053994 as unsigned short; remaining: spill/register differences around the calls */
+/* NON_MATCHING: 91/147, same size, frame 64 vs 56. The ROM compares the freshly loaded vag register after the store (ours reloads it from D_800DEE18) and does not hold vag across the call; a local for vag removes the reload but spills it */
 short func_80053AA4(vab, prog, tone, note, fine, voll, volr)
     short vab, prog, tone, note, fine, voll, volr;
 {
     short v;
-    char *tp;
 
     if (func_80052CCC(vab, prog) != 0)
         return -1;
@@ -809,9 +799,8 @@ short func_80053AA4(vab, prog, tone, note, fine, voll, volr)
         D_800DEE18.pan = 0x7F - (signed char)(voll * 64 / volr);
         D_800DEE18.vol = volr;
     }
-    tp = (char *)D_80079F40 + ((short)(D_800DEE18.base * 0x10 + (signed char)tone) << 5);
-    D_800DEE18.pri = *(unsigned char *)tp;
-    D_800DEE18.vag = *(short *)(tp + 0x16);
+    D_800DEE18.pri = *(unsigned char *)((char *)D_80079F40 + ((short)(D_800DEE18.base * 0x10 + (signed char)tone) << 5));
+    D_800DEE18.vag = *(short *)(((char *)D_80079F40 + ((short)(D_800DEE18.base * 0x10 + (signed char)tone) << 5)) + 0x16);
     if (D_800DEE18.vag == 0)
         return -1;
     v = func_8005247C();
