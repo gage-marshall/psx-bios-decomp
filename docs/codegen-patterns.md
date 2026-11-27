@@ -191,6 +191,15 @@ it to a fresh agent with minimal context; record what it finds here.
   boundary. Suspect our func_80034DA0 (D_80079FF0 index, /10 and %10) differs from the
   original in a way that changes uopt's treatment of a later function. Unresolved.
 
+### Locals in odd slots below the others: declared in a block
+- **Symptom:** some locals (loop counters) sit at stack slots below the function-scope ones
+  (0x60, 0x58 under 0x74..0x68); adding function-scope dead locals moves the saved registers
+  or grows the frame instead.
+- **Cause:** they're declared inside blocks (`case 2: { int i; ... }`); block-scoped locals are
+  allocated below the function-scope ones without growing the frame. (So block scope DOES
+  matter for slot layout.)
+- **Found:** func_80034DE8 (CD player time display; 683 -> 0 differing instructions).
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list
@@ -223,7 +232,7 @@ it to a fresh agent with minimal context; record what it finds here.
 - SDK macros (`setXYWH`, `setlen`, `setaddr`, `setSemiTrans`) reproduce libgpu code exactly.
 
 ## Patterns that don't matter
-Identifier names (local, global, function), block scope, commutative operand order, `register`,
+Identifier names (local, global, function), commutative operand order, `register`,
 K&R vs ANSI definitions, per-file flags (all alternatives are worse). Usually but not always:
 declaration order (it moves stack slots), compound vs expanded assignment (`x -= e` scheduled
 differently from `x = x - e` in func_80034BBC).
