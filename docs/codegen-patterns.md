@@ -330,6 +330,19 @@ it to a fresh agent with minimal context; record what it finds here.
 - **Found:** NotPS func_8003F414 and func_80053F40 (identity-ops agent); the only two places in
   the ROM with this fingerprint. text_284c0 uses the same scale with a real flag.
 
+### Function about twice the ROM's size: the C was unrolled by hand
+- The compiler unrolls counted loops 4x itself. A hand-unrolled body gets unrolled again. Write
+  the rolled loop; `q[i*N + k]` stores become 4N stores with one `addiu ptr, 4N`.
+  ```c
+  for (i = 0; i < 100; i++) { q[i*3] = 0; q[i*3+1] = 0; q[i*3+2] = 0; }
+  ```
+- **Found:** libcd func_80057E90, func_80057F70 (0x1A8 -> 0xE0; size-gap agents).
+
+### Function shorter than the ROM: empty case labels
+- Cases that do nothing still shape the compiler's compare tree. Cases branching to the epilogue
+  are `return;`, cases branching to the end of the switch are `break;`. Found: libcd interrupt
+  handler func_800587E8 (ten empty cases; 45 instructions short -> match).
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list

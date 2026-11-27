@@ -617,75 +617,59 @@ int func_80057DF8(p)
     return 1;
 }
 
-/* NON_MATCHING: 90/56 words differ, size 0x1a8 vs 0xe0: register allocation/scheduling of the ROM not reproduced */
+/* Clears the 100-entry, 3-byte-per-entry (minute/second/sector) table at p, then starts command 0x13 */
 int func_80057E90(p)
     unsigned char *p;
 {
     int i;
     unsigned char *q;
+    int status;
 
     if (D_800DEE94 != 0xFFFF) {
         return 0;
     }
-    if ((*D_80079C68 & 8) != 8) {
+    status = *D_80079C68;
+    if ((status & 8) != 8) {
         return 0;
     }
     D_800DEED4 = p;
     q = p;
-    for (i = 0; i != 100; i += 4) {
-        q[0] = 0;
-        q[1] = 0;
-        q[2] = 0;
-        q[3] = 0;
-        q[4] = 0;
-        q[5] = 0;
-        q[6] = 0;
-        q[7] = 0;
-        q[8] = 0;
-        q[9] = 0;
-        q[10] = 0;
-        q[11] = 0;
-        q += 12;
+    for (i = 0; i < 100; i++) {
+        q[i * 3] = 0;
+        q[i * 3 + 1] = 0;
+        q[i * 3 + 2] = 0;
     }
-    func_80059C3C(100, p);
+    func_80059C3C();
     *D_80079C68 = 0;
     D_800DEE94 = 0x13;
     *D_80079C6C = 0x13;
     return 1;
 }
 
-/* NON_MATCHING: 95/61 words differ, size 0x1bc vs 0xf4: register allocation/scheduling of the ROM not reproduced */
+/* Same as above for command 0x12, with `mode` as the parameter */
 int func_80057F70(mode, p)
     int mode;
     unsigned char *p;
 {
     int i;
     unsigned char *q;
+    int status;
 
     if (D_800DEE94 != 0xFFFF) {
         return 0;
     }
-    if ((*D_80079C68 & 8) != 8) {
+    status = *D_80079C68;
+    if ((status & 8) != 8) {
         return 0;
     }
     D_800DEED4 = p;
     q = p;
-    for (i = 0; i != 100; i += 4) {
-        q[0] = 0;
-        q[1] = 0;
-        q[2] = 0;
-        q[3] = 0;
-        q[4] = 0;
-        q[5] = 0;
-        q[6] = 0;
-        q[7] = 0;
-        q[8] = 0;
-        q[9] = 0;
-        q[10] = 0;
-        q[11] = 0;
-        q += 12;
+    for (i = 0; i < 100; i++) {
+        q[i * 3] = 0;
+        q[i * 3 + 1] = 0;
+        q[i * 3 + 2] = 0;
     }
-    func_80059C3C(100);
+    func_80059C3C();
     *D_80079C68 = 0;
     *D_80079C70 = mode & 0xFF;
     D_800DEE94 = 0x12;
@@ -940,7 +924,6 @@ void func_80058774()
 }
 
 /* CD "acknowledge" (INT3) handler: reads the first response byte and advances the command */
-/* NON_MATCHING: 118/236 words differ, size 0x2fc vs 0x3b0: register allocation/scheduling of the ROM not reproduced */
 void func_800587E8()
 {
     unsigned char r;
@@ -1005,6 +988,18 @@ void func_800587E8()
             break;
         case 0xFFFF:
             func_8005ABD0(0xF0000003, 0x200);
+            break;
+        case 7:
+        case 9:
+        case 0x15:
+        case 0x1A:
+        case 0xCCC:
+            return;
+        case 8:
+        case 0x12:
+        case 0x16:
+        case 0xFFF:
+        case 0xDDD:
             break;
         }
     }
