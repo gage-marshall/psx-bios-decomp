@@ -576,7 +576,8 @@ int func_80050234(a, n)
     return n;
 }
 
-/* NON_MATCHING: 8 diffs, all artifacts of the local .bss symbol (check.py cannot resolve its section-relative addends): instruction for instruction identical to the ROM. The buffer is a static struct of word pairs (a, b, e: the lui is shared inside a pair and reloaded between them) and the 0xFFFFFF mask lives in a register (m), loaded once per branch. */
+/* NON_MATCHING: 8 words at +0xb4..+0xe0: the ROM leaves the branch delay slot empty (ours fills it
+ * with the lh of the stack copy) and uses $v0/$v1 the other way round there. The buffer is a static struct of word pairs (a, b, e: the lui is shared inside a pair and reloaded between them) and the 0xFFFFFF mask lives in a register (m), loaded once per branch. */
 int func_80050310(rect, rgb)
     RECT *rect;
     int rgb;
