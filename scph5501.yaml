@@ -228,7 +228,7 @@ segments:
       - [0x331D0, c, shell/text_331d0]
       - [0x33430, c, shell/text_33430]
       - [0x33720, asm, shell/text_33720]
-      - [0x33EA0, asm, shell/text_33ea0]
+      - [0x33EA0, c, shell/text_33ea0]
       - [0x34FD0, asm, shell/libgte/text_8004cfd0]
       - [0x36D20, c, shell/libgpu/text_8004ed20]
       - [0x39440, c, shell/libgpu/text_80051440]

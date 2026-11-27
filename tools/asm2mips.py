@@ -100,7 +100,12 @@ def convert(src, force_section=None, base_dir="."):
             out.extend(label_lines)
             label_lines.clear()
             flush_labels(off)
-            if op == ".word" and SYM.match(args) and not args.startswith("0x"):
+            if op == ".word" and args.startswith(".L") and enc:
+                # a code label (jump-table entry): its address is fixed, and the code it points
+                # into may be C with spliced ROM words, which defines no such label
+                out.append(f"\t.word 0x{int.from_bytes(bytes.fromhex(enc), 'little'):08X}")
+                cur += 4
+            elif op == ".word" and SYM.match(args) and not args.startswith("0x"):
                 out.append(f"\t.word {sym(args)}")
                 cur += 4
             elif op in (".asciz", ".ascii"):

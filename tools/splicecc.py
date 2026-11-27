@@ -11,8 +11,9 @@ writes ECOFF objects, which asm-processor can't patch:
 1. the C file is compiled with -S: cc2.11 writes the assembly that as0/as1 otherwise get
    straight from ugen, and assembling it gives the same object as -c (same section bytes,
    same relocations), so the matching functions' code is the compiler's, untouched;
-2. every function whose definition is directly preceded by a `/* NON_MATCHING` comment gets
-   its .ent/.end block replaced by the ROM's words for that function, as `.word`s;
+2. every function whose comment block has a `/* NON_MATCHING` comment gets its .ent/.end
+   block replaced by the ROM's words for that function, as `.word`s; and every
+   `/* hand-written asm: NAME */` comment becomes NAME's ROM words at that place;
 3. the result is assembled.
 
 Each spliced function's C draft stays in the source and still supplies its string literals,
@@ -67,24 +68,54 @@ def addr(name, syms):
     sys.exit(f"splicecc: no address for {name} (add it to symbol_addrs.txt)")
 
 
-def splice(s, rom, base_vram, base_rom, end_vram, funcs):
-    order = re.findall(r"(?m)^\t\.ent\t(\w+) \d+$", s)
+HAND = re.compile(r"/\*\s*hand-written asm:\s*(\w+)")
+
+
+def hand_written(src_text):
+    """Hand-written asm functions of a C file, in source order: each is named by a
+    `/* hand-written asm: NAME ... */` comment at its place among the C definitions.
+    Returns [(name, next C function defined after the comment, or None)]."""
+    defs = [(m.start(), m.group(1)) for m in DEF.finditer(src_text)]
+    out = []
+    for m in HAND.finditer(src_text):
+        nxt = next((n for p, n in defs if p > m.start()), None)
+        out.append((m.group(1), nxt))
+    return out
+
+
+def rom_block(name, rom, base_vram, base_rom, lo, hi, glob):
+    data = rom[base_rom + lo - base_vram:base_rom + hi - base_vram]
+    body = "".join(f"\t.word\t0x{int.from_bytes(data[k:k + 4], 'little'):08X}\n" for k in range(0, len(data), 4))
+    return (f"\t.globl\t{name}\n" if glob else "") + f"\t.ent\t{name} 2\n{name}:\n\t.frame\t$sp, 0, $31\n{body}\t.end\t{name}\n"
+
+
+def splice(s, rom, base_vram, base_rom, end_vram, funcs, hand=()):
     syms = addresses()
-    for f in funcs:
-        if f not in order:
-            sys.exit(f"splicecc: {f}: no .ent/.end block in the compiler output")
-        i = order.index(f)
-        lo = addr(f, syms)
+    names = re.findall(r"(?m)^\t\.ent\t(\w+) \d+$", s) + [h for h, _ in hand]
+    order = sorted(names, key=lambda n: addr(n, syms))
+    extent = {}
+    for i, n in enumerate(order):
+        lo = addr(n, syms)
         hi = addr(order[i + 1], syms) if i + 1 < len(order) else end_vram
         if not base_vram <= lo < hi <= end_vram:
-            sys.exit(f"splicecc: {f}: bad extent {lo:#x}..{hi:#x}")
-        data = rom[base_rom + lo - base_vram:base_rom + hi - base_vram]
-        words = [int.from_bytes(data[k:k + 4], "little") for k in range(0, len(data), 4)]
-        # (the last function's words run to --end, the object's 16-byte boundary: the linker
-        # would pad to it anyway)
-        body = "".join(f"\t.word\t0x{w:08X}\n" for w in words)
+            sys.exit(f"splicecc: {n}: bad extent {lo:#x}..{hi:#x}")
+        extent[n] = (lo, hi)
+    # (the last function's words run to --end, the object's 16-byte boundary: the linker
+    # would pad to it anyway)
+    for f in funcs:
         m = re.search(rf"(?m)^\t\.ent\t{re.escape(f)} \d+\n.*?^\t\.end\t{re.escape(f)}\n", s, re.S)
-        s = s[:m.start()] + f"\t.ent\t{f} 2\n{f}:\n\t.frame\t$sp, 0, $31\n{body}\t.end\t{f}\n" + s[m.end():]
+        if not m:
+            sys.exit(f"splicecc: {f}: no .ent/.end block in the compiler output")
+        s = s[:m.start()] + rom_block(f, rom, base_vram, base_rom, *extent[f], False) + s[m.end():]
+    for h, nxt in hand:
+        block = "\t.text\n\t.align\t2\n" + rom_block(h, rom, base_vram, base_rom, *extent[h], True)
+        if nxt is None:
+            s = s + block
+            continue
+        m = re.search(rf"(?m)^\t\.ent\t{re.escape(nxt)} \d+$", s)
+        k = s.rfind("\t.text\t\n", 0, m.start())
+        k = k if k >= 0 else m.start()
+        s = s[:k] + block + s[k:]
     return s
 
 
@@ -100,13 +131,14 @@ def main():
     flags = [f"-I{os.path.abspath(x[2:])}" if x.startswith("-I") else x for x in rest[:-1]]
     cc = [os.path.abspath(x) if "/" in x and os.path.exists(x) else x for x in a.cc.split()]
     bv, br = (int(x, 0) for x in a.base.split(":"))
-    funcs = marked(open(src).read())
+    text = open(src).read()
+    funcs, hand = marked(text), hand_written(text)
     os.makedirs(os.path.join(ROOT, "build/tmp"), exist_ok=True)
     with tempfile.TemporaryDirectory(dir=os.path.join(ROOT, "build/tmp")) as tmp:
         base = os.path.splitext(os.path.basename(src))[0]
         subprocess.run(cc + ["-S"] + flags + [src], cwd=tmp, check=True)
         s = open(os.path.join(tmp, base + ".s")).read()
-        s = splice(s, open(a.rom, "rb").read(), bv, br, int(a.end, 0), funcs)
+        s = splice(s, open(a.rom, "rb").read(), bv, br, int(a.end, 0), funcs, hand)
         sp = os.path.join(tmp, base + "_spliced.s")
         open(sp, "w").write(s)
         asflags = [x for x in flags if not x.startswith(("-I", "-D", "-U"))]

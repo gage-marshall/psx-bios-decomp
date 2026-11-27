@@ -274,7 +274,8 @@ def main():
                 obj = f"{B}/obj/{name}.o"
                 extra = file_cflags.get(name, '') or ("-unsigned" if a.toolchain == "news" else "")
                 lo, hi = vram + sub_start - start, vram + sub_end - start
-                if splicecc.marked(open(os.path.join(ROOT, f"src/{name}.c")).read()):
+                ctext = open(os.path.join(ROOT, f"src/{name}.c")).read()
+                if splicecc.marked(ctext) or splicecc.hand_written(ctext):
                     w(f"build {obj}: scc src/{name}.c | {tool_dep} cflags.yaml tools/splicecc.py symbol_addrs.txt\n"
                       f"  extra = {extra}\n  base = {lo:#x}:{sub_start:#x}\n  end = {hi:#x}\n")
                 else:
