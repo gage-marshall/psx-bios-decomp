@@ -50,7 +50,7 @@ extern char D_80079DE4[];
 extern char D_80079E00[];
 extern char D_800DFED0[];
 static void (*D_800DFF20[11])();
-extern int D_800DFF4C;
+extern volatile int D_800DFF4C;    /* interrupt-mask word, changed from interrupt context */
 extern char D_800DFF50[];
 extern char *D_800DFF54;
 static void (*D_800DFF80)();

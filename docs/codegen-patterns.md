@@ -217,6 +217,23 @@ it to a fresh agent with minimal context; record what it finds here.
   `if (!a || (...))`: the nested form also gives uopt shared loads of the globals involved.
   Found: func_80032E78 (504 -> 279 from this alone).
 
+### Load scheduled above stores and register saves: `volatile`
+- **Symptom:** a global's load sits above an unrelated store and the prologue saves in the ROM;
+  ours loads it later, after other loads.
+- **Cause:** the global is `volatile` (an interrupt-mask word changed from interrupt context);
+  the scheduler treats volatile loads differently. Found: libetc func_8005A190 (card nm-5a190).
+
+### Entry masks before a parameter copy: `unsigned short` K&R parameters
+- **Symptom:** the ROM has `andi a0; slti; andi a1; bnez` with the copy of another parameter
+  in the branch delay slot; ours copies first, then masks.
+- **Cause:** the parameters are declared `unsigned short` (the compiler's own entry narrowing
+  comes first), not `int` with `&= 0xFFFF` in the body; an `(int)` cast keeps a signed compare.
+  ```c
+  int f(port, baud, flags) unsigned short port, baud; int flags;
+  { if ((int)port >= 3) return 0; ... }
+  ```
+- **Found:** libetc func_80059E60 (card nm-59e60).
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list
@@ -255,6 +272,9 @@ declaration order (it moves stack slots), compound vs expanded assignment (`x -=
 differently from `x = x - e` in func_80034BBC).
 
 ## Unsolved
+- **char argument narrowed into a temp, then moved to its argument register** (func_80053F40):
+  only reproduced by an identity arithmetic node (`arg * 1`, `arg << 0`): not applied (a
+  trick), but evidence that the original had an expression there, probably a macro (card nm-53f40).
 - **CSE'd value allocated to `$v0`/an argument register where ours picks a `$t`:** function-
   table pointer D_8007928C (libgpu func_8004F0D0 family), GP0/count registers, colour pointers.
   Instruction order, frame and branches otherwise identical. Candidate for a pattern card.

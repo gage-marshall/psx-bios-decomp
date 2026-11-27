@@ -32,18 +32,15 @@ extern int D_80079F70;
 extern int D_800DEF10;
 extern int D_800DEF14;
 
-/* NON_MATCHING: 2/42 words: the ROM puts the `move $a3,$a2` (flags copy) after the `andi baud` in the delay slot of the port check; ours has it first */
 int func_80059E60(port, baud, flags)
-    int port;
-    int baud;
+    unsigned short port;
+    unsigned short baud;
     int flags;
 {
     struct Port *p;
     int ctrl;
 
-    port &= 0xFFFF;
-    baud &= 0xFFFF;
-    if (port >= 3) {
+    if ((int)port >= 3) {
         return 0;
     }
     p = &D_80079CF4[port];
