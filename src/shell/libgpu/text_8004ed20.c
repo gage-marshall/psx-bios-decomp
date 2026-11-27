@@ -258,12 +258,13 @@ DRAWENV *func_8004F4EC(env)
     return env;
 }
 
+/* NON_MATCHING: 22 instructions differ, all register choice ($v1 vs $v0 for the clamp/lim temps, y2 spill slot 0x1c vs 0x18) */
+/* GP1(08h) display mode bits */
 #define GP1_HRES_256 0
 #define GP1_VRES_240 0
 #define GP1_VRES_480 0x04
 #define GP1_INTERLACE_V 0x20
 
-/* NON_MATCHING: 22 instructions differ, all register choice ($v1 vs $v0 for the clamp/lim temps, y2 spill slot 0x1c vs 0x18) */
 DISPENV *func_8004F51C(env)
     DISPENV *env;
 {
@@ -378,7 +379,7 @@ void func_8004FA7C(p, dfe, dtd, tpage, tw)
     p[2] = func_800500C0(tw);
 }
 
-/* NON_MATCHING: 189 diffs; SetDrawEnv recovered from asm, ROM keeps the length counter/pointer differently (size 0x318 vs 0x304) */
+/* NON_MATCHING: 191 diffs; ROM keeps env/len/dr in s0/s1/s2 and p in v1 (spilled round each call at 0x2C), mine spills dr/len/p and takes one saved register (size 0x314 vs 0x304) */
 void func_8004FAF4(dr, env)
     unsigned long *dr;
     DRAWENV *env;
@@ -402,7 +403,10 @@ void func_8004FAF4(dr, env)
     len++;
     len++;
     if (env->isbg) {
-        r = env->clip;
+        r.x = env->clip.x;
+        r.y = env->clip.y;
+        r.w = env->clip.w;
+        r.h = env->clip.h;
         r.w = r.w < 0 ? 0 : (r.w > 0x3FF ? 0x3FF : r.w);
         r.h = r.h < 0 ? 0 : ((D_80079294 ? 0x3FF : 0x1FF) < r.h ? (D_80079294 ? 0x3FF : 0x1FF) : r.h);
         if ((r.x & 0x3F) == 0 && (r.w & 0x3F) == 0) {
@@ -439,25 +443,31 @@ int func_8004FDF8(dfe, dtd, tpage)
     return (dtd ? 0x200 : 0) | 0xE1000000 | (dfe ? 0x400 : 0) | (tpage & 0x1FF);
 }
 
-/* NON_MATCHING: 18 diffs; register allocation of the clamp temporaries (ROM clamps y through a separate temp) */
+/* NON_MATCHING: 11 diffs; D_80079294 copied into g first (18 -> 11). Left: ROM's x-clamp temp is v0, y clamp uses lim=v1 and a separate result temp a2, mine v1/a1/v1 */
 int func_8004FE90(x, y)
     short x, y;
 {
+    int g;
+
+    g = D_80079294;
     x = x < 0 ? 0 : (x > 0x3FF ? 0x3FF : x);
-    y = y < 0 ? 0 : ((D_80079294 ? 0x3FF : 0x1FF) < y ? (D_80079294 ? 0x3FF : 0x1FF) : y);
-    if (D_80079294 != 0) {
+    y = y < 0 ? 0 : ((g ? 0x3FF : 0x1FF) < y ? (g ? 0x3FF : 0x1FF) : y);
+    if (g != 0) {
         return ((y & 0xFFF) << 12) | 0xE3000000 | (x & 0xFFF);
     }
     return ((y & 0x3FF) << 10) | 0xE3000000 | (x & 0x3FF);
 }
 
-/* NON_MATCHING: 18 diffs; register allocation of the clamp temporaries (ROM clamps y through a separate temp) */
+/* NON_MATCHING: 11 diffs; same residue as func_8004FE90 (g copy first: 18 -> 11) */
 int func_8004FF7C(x, y)
     short x, y;
 {
+    int g;
+
+    g = D_80079294;
     x = x < 0 ? 0 : (x > 0x3FF ? 0x3FF : x);
-    y = y < 0 ? 0 : ((D_80079294 ? 0x3FF : 0x1FF) < y ? (D_80079294 ? 0x3FF : 0x1FF) : y);
-    if (D_80079294 != 0) {
+    y = y < 0 ? 0 : ((g ? 0x3FF : 0x1FF) < y ? (g ? 0x3FF : 0x1FF) : y);
+    if (g != 0) {
         return ((y & 0xFFF) << 12) | 0xE4000000 | (x & 0xFFF);
     }
     return ((y & 0x1FF) << 10) | 0xE4000000 | (x & 0x3FF);
@@ -835,11 +845,11 @@ int func_80050FBC(mode)
     return (*D_800792E4 & 0x1000) ? 1 : 0;
 }
 
-/* NON_MATCHING: 141 diffs; DrawSync wait loops use different branch layout (size 0x254 vs 0x268) */
+/* NON_MATCHING: 54 diffs (was 140); the stat pointer local was ours (it took a 4th saved register): write *D_800792E4 each time. Left: frame 0x30 vs 0x28 (dead local gives the ROM's save slots but grows the frame by 8), size 0x260 vs 0x268 */
 int func_800510B0(mode)
     int mode;
 {
-    volatile unsigned long *stat;
+    int unused;
 
     if (mode == 0) {
         func_80051318();
@@ -855,19 +865,18 @@ int func_800510B0(mode)
             if (func_80051330() != 0) {
                 return -1;
             }
-            stat = D_800792E4;
-            if (!(*stat & 0x60000000)) {
-                if (*stat & 0x10000000) {
+            if (!(*D_800792E4 & 0x60000000)) {
+                if (*D_800792E4 & 0x10000000) {
                     break;
                 }
                 continue;
             }
             if (!(*D_800792F0 & 0x01000000)) {
-                *stat = 0x04000000;
+                *D_800792E4 = 0x04000000;
                 break;
             }
         }
-        while (!(*stat & 0x04000000)) {
+        while (!(*D_800792E4 & 0x04000000)) {
             if (func_80051330() != 0) {
                 return -1;
             }
@@ -891,7 +900,7 @@ void func_80051318()
     D_800DEA9C = D_80079DDC + 0xF0;
 }
 
-/* NON_MATCHING: 17 diffs; ROM loads all register pointers up front */
+/* NON_MATCHING: 12 diffs; pure register numbering: ROM's volatile load temps are v0/t9 (mine t9/t0) */
 int func_80051330()
 {
     if (D_800DEA9C < D_80079DDC) {
