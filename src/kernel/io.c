@@ -11,14 +11,15 @@
 /* Kernel file I/O: FCB table, device (DCB) table, open/read/write/... */
 
 #ifdef BIOS_DTLH2000
-/* the DTL-H2000 kernel's FCB: signed fields, no fileid (0x28 bytes), 16 of them. (Its cdev.c
+/* the DTL-H2000 kernel's FCB: tlen signed, no fileid (0x28 bytes), 16 of them. (Its cdev.c
  * declares a different, 0x38-byte FCB: the copies of the struct were out of step.) */
 struct FCB {
-    long status, unit;
+    unsigned long status, unit;
     char *taddr;
-    long tlen, pos, flags, errno;
+    long tlen;
+    unsigned long pos, flags, errno;
     struct DCB *dcb;
-    long size, lba;
+    unsigned long size, lba;
 };
 #define NFCB 16
 #else
@@ -277,7 +278,9 @@ int lseek(int fd, long offset, int whence)
     default:
         A_printf("invalid lseek arg");
         kerrno = 22;
+#ifndef BIOS_DTLH2000
         f->errno = 22;
+#endif
         return -1;
     }
     return f->pos;
@@ -352,6 +355,22 @@ int close(int fd)
     struct FCB *f;
     int r;
 
+#ifdef BIOS_DTLH2000
+    f = get_fcb(fd);
+    post_tty_putc(0xC0);
+    if (f == NULL || f->status == 0) {
+        kerrno = 9;
+        return -1;
+    }
+    post_tty_putc(0xC1);
+    r = (*f->dcb->close)(f);
+    post_tty_putc(0xC2);
+    if (r != 0)
+        kerrno = f->errno;
+    post_tty_putc(0xC3);
+    f->status = 0;
+    return r;
+#else
     if ((f = get_fcb(fd)) == NULL || f->status == 0) {
         kerrno = 9;
         return -1;
@@ -363,6 +382,7 @@ int close(int fd)
         return -1;
     }
     return fd;
+#endif
 }
 
 #ifndef BIOS_DTLH2000   /* _get_error/_get_errno came after the DTL-H2000 */
@@ -386,6 +406,22 @@ int _get_errno(void)
 int ioctl(int fd, int cmd, int arg)
 {
     struct FCB *f;
+#ifdef BIOS_DTLH2000
+    int r;
+
+    f = get_fcb(fd);            /* (not checked on the DTL-H2000) */
+    switch (cmd) {
+    case 0x6601:                /* FIONBIO */
+        if (arg)
+            f->status |= 4;
+        else
+            f->status &= ~4;
+        return 0;
+    }
+    if ((r = (*f->dcb->ioctl)(f, cmd, arg)) < 0)
+        kerrno = f->errno;
+    return r;
+#else
 
     if ((f = get_fcb(fd)) == NULL || f->status == 0) {
         kerrno = 9;
@@ -404,6 +440,7 @@ int ioctl(int fd, int cmd, int arg)
         return 0;
     }
     return 1;
+#endif
 }
 
 /* old-style: _circgetc calls it with one argument */
