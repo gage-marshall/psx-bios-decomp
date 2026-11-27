@@ -62,12 +62,12 @@ static BLK *D_800DEE84;
 static int D_800DEE80;
 extern unsigned short *D_80079C30;
 
-/* NON_MATCHING: 125/133 (was 128); i is now $v0 and the i+1 shared with `i = j` as in the ROM; remaining: register numbers of the constants (ROM keeps 0x80000000 in $t3, 0x40000000 in $s0) and the ROM's unrotated `while (p->addr == DEAD)` skip loop (the for(;;) form made it worse, 127) */
+/* NON_MATCHING: 79/133 (was 125). Unrotated skip loop (while(1){b=p->addr; if (b != DEAD) break; p++;}), `break` out of the swap loop with i = i + 1, swap through a temp t = cur->addr, mirrored size compare. Remaining: in the merge loop the ROM indexes p with the copy j ($7) and sets i from the shared i+1 temp ($8); ours does the opposite; constant-first bne on BLK_DEAD; 0x40000000 const in $16 */
 void func_80056140()
 {
     int i, j, n;
     BLK *tbl, *cur, *p;
-    unsigned long a, b, size;
+    unsigned long a, b, size, t;
 
     i = 0;
     n = D_80079C34;
@@ -79,10 +79,13 @@ void func_80056140()
             j = i + 1;
             if (a & BLK_FREE) {
                 p = tbl + j;
-                while (p->addr == BLK_DEAD)
+                while (1) {
+                    b = p->addr;
+                    if (b != BLK_DEAD)
+                        break;
                     p++;
-                b = p->addr;
-                if ((b & BLK_FREE) && (a & BLK_MASK) + cur->size == (b & BLK_MASK)) {
+                }
+                if ((b & BLK_FREE) && (b & BLK_MASK) == (a & BLK_MASK) + cur->size) {
                     p->addr = BLK_DEAD;
                     cur->size = cur->size + p->size;
                     continue;
@@ -103,15 +106,15 @@ void func_80056140()
                 p = tbl + j;
                 do {
                     b = p->addr;
-                    i = j;
                     if (b & BLK_END)
-                        goto next;
+                        break;
                     a = cur->addr;
                     if ((b & BLK_MASK) < (a & BLK_MASK)) {
+                        t = cur->addr;
                         cur->addr = b;
                         size = cur->size;
                         cur->size = p->size;
-                        p->addr = a;
+                        p->addr = t;
                         p->size = size;
                     }
                     j++;
@@ -119,7 +122,6 @@ void func_80056140()
                 } while (j < n);
             }
             i = i + 1;
-        next:
             cur++;
         } while (i < n);
         i = 0;
@@ -169,7 +171,7 @@ extern char D_80079C3C[];
 extern int func_80056664();
 extern void func_8005A950();
 
-/* NON_MATCHING: 134/169 differ in register numbers only (ROM: n $t2, reserve $t4, tbl $t5, 0x80000000 in $a0; mine: n $a0, reserve $t1, tbl $t4); 0x29c vs 0x2a4 */
+/* NON_MATCHING: 125/169 (was 134); the rounding is three statements (`size = size + up; size = (long)size >> s; size = size << s;`), in place as in the ROM; the search loop now has the ROM's block layout (no `a` local there: fresh b->addr tests; `if (!(END)) { free test } else { idx = i; break; }` puts the END exit stub last). Remaining: register numbers (ROM: n $t2, reserve $t4, tbl $t5, 0x80000000 in $a0; ours runs out of temps and puts tbl in $31, plus a `move` copying a); 0x29c vs 0x2a4. Declaration order of the locals makes no difference (1500 permutations) */
 int func_800563C0(size)
     unsigned long size;
 {
@@ -191,7 +193,9 @@ int func_800563C0(size)
         up = round;
     else
         up = 0;
-    size = ((long)(size + up) >> D_800DEE80) << D_800DEE80;
+    size = size + up;
+    size = (long)size >> D_800DEE80;
+    size = size << D_800DEE80;
     if (D_800DEE84->addr & BLK_END) {
         idx = 0;
     } else {
@@ -199,12 +203,12 @@ int func_800563C0(size)
         if (D_80079C34 > 0) {
             b = D_800DEE84;
             do {
-                a = b->addr;
-                if (a & BLK_END) {
-                    idx = i;
-                    break;
-                }
-                if ((a & BLK_FREE) && b->size >= size) {
+                if (!(b->addr & BLK_END)) {
+                    if ((b->addr & BLK_FREE) && b->size >= size) {
+                        idx = i;
+                        break;
+                    }
+                } else {
                     idx = i;
                     break;
                 }
@@ -247,7 +251,7 @@ int func_800563C0(size)
     return b->addr;
 }
 
-/* NON_MATCHING: 191/211, size 0x348 vs 0x34c. Rebuilt against the ROM: volatile `left` (the ROM stores it to 0($sp) and reloads at each use), D_80079C38 used directly (promoted into $t1), the common code duplicated per END/not-END arm. Remaining: register numbers (ROM: ent $v0, a copied $v1, nb $a3, reserve $t3), the ROM's dead `addiu nb, 8` after stores (nb++ in the source?), frame 0x28 vs 0x30 */
+/* NON_MATCHING: 197/211 by the aligned metric (was 191) but now the ROM's size 0x34c: the `n - 2 < idx` compare is written `D_80079C38 > D_80079C34 - 2` (gives the ROM's addiu -2 / slt order) and the tail is `nb++; nb->addr..; nb->size..` (ROM's trailing addiu nb,8). Remaining: ent in $v0 (ours $v1), a copied into $v1 (ours no copy), nb in $a3 (ours $t1 plus a `move` copy), frame 0x30 vs 0x28, the ROM's dead `addiu nb, 8` in the gap>0 arm. Earlier notes: Rebuilt against the ROM: volatile `left` (the ROM stores it to 0($sp) and reloads at each use), D_80079C38 used directly (promoted into $t1), the common code duplicated per END/not-END arm. Remaining: register numbers (ROM: ent $v0, a copied $v1, nb $a3, reserve $t3), the ROM's dead `addiu nb, 8` after stores (nb++ in the source?), frame 0x28 vs 0x30 */
 int func_80056664(idx, start, size)
     int idx;
     unsigned long start;
@@ -280,7 +284,7 @@ int func_80056664(idx, start, size)
         return -1;
     if (a & BLK_END) {
         if (gap > 0) {
-            if (D_80079C34 - 2 < D_80079C38)
+            if (D_80079C38 > D_80079C34 - 2)
                 return -1;
             nb = D_800DEE84 + D_80079C38;
             nb->addr = nb->addr & BLK_MASK;
@@ -297,14 +301,15 @@ int func_80056664(idx, start, size)
             nb->addr = nb->addr & BLK_MASK;
             nb->size = size;
         }
-        nb[1].addr = (base + gap + size) | BLK_END;
+        nb++;
+        nb->addr = (base + gap + size) | BLK_END;
         D_80079C38++;
-        nb[1].size = left - size;
+        nb->size = left - size;
         return start;
     }
     if (gap > 0) {
         if (usable == size) {
-            if (D_80079C34 - 2 < D_80079C38)
+            if (D_80079C38 > D_80079C34 - 2)
                 return -1;
         } else if (D_80079C38 >= D_80079C34) {
             return -1;
@@ -345,7 +350,7 @@ int func_80056664(idx, start, size)
     return start;
 }
 
-/* NON_MATCHING: 151/206, size 0x328 vs 0x338. Rounding of both sizes is now if/else into ONE temp (as in the ROM), BLK.size is signed (the ROM compares sizes with slt, addresses with sltu). Remaining: register numbers (ROM keeps rounded a0 in $a1-style separate var, table pointer in $v1), the 0x38 frame and the spills across func_80056140 */
+/* NON_MATCHING: 141/206 (was 151), size 0x328 vs 0x338. The two roundings are written as three statements each (`a1 = a1 + rb; a1 = a1 >> s; a1 = a1 << s;`), which makes them in-place like the ROM's (the a1 one now matches exactly); `n - 2 < idx` is written `idx > n - 2`. Still different: the ROM rounds a0 into a separate register ($a1; a0's entry copy stays in $a3) with a `move` in a delay slot, tbl in $v1/i in $t0, saves at 40/60/24 of a 0x38 frame. Earlier: Rounding of both sizes is now if/else into ONE temp (as in the ROM), BLK.size is signed (the ROM compares sizes with slt, addresses with sltu). Remaining: register numbers (ROM keeps rounded a0 in $a1-style separate var, table pointer in $v1), the 0x38 frame and the spills across func_80056140 */
 int func_800569B0(a0, a1)
     long a0, a1;
 {
@@ -369,12 +374,16 @@ int func_800569B0(a0, a1)
         rb = mask;
     else
         rb = 0;
-    a1 = ((a1 + rb) >> D_800DEE80) << D_800DEE80;
+    a1 = a1 + rb;
+    a1 = a1 >> D_800DEE80;
+    a1 = a1 << D_800DEE80;
     if (a0 & ~mask)
         rb = mask;
     else
         rb = 0;
-    a0 = ((a0 + rb) >> D_800DEE80) << D_800DEE80;
+    a0 = a0 + rb;
+    a0 = a0 >> D_800DEE80;
+    a0 = a0 << D_800DEE80;
     if (a0 < 0x1000)
         return -1;
     end = a0 + a1;
@@ -383,7 +392,7 @@ int func_800569B0(a0, a1)
     if (D_800DEE84->addr & BLK_END) {
         avail = ((D_800DEE84->size - a0) - a1) + 0x1000;
         if (a0 > 0x1000) {
-            if (D_80079C34 - 2 < D_80079C38)
+            if (D_80079C38 > D_80079C34 - 2)
                 return -1;
             D_800DEE84[1].addr = a0;
             D_800DEE84[1].size = a1;

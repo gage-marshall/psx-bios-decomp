@@ -682,6 +682,17 @@ it to a fresh agent with minimal context; record what it finds here.
 - With a static struct, `if (X.f == 0) ...; s.f = X.f;` keeps the register; store-then-test
   reloads.
 
+### Rounding in place; `n - 2 < i`; exit stubs; unrotated skip loops
+- `x = ((x + r) >> s) << s;` uses three temps; the ROM rounds in place: write
+  `x = x + r; x = x >> s; x = x << s;` (exact for func_800569B0's a1 rounding).
+- ccom turns `n - 2 < i` into `n < i + 2` (loads swapped); `i > n - 2` gives `addiu -2; slt`.
+- A search-loop exit stub placed after the loop's other exit (`bnez; stub; stub`) comes from
+  `if (!(f & END)) { ... } else { idx = i; break; }`, not `if (f & END) { idx = i; break; }`.
+- `while (1) { b = p->addr; if (b != K) break; p++; }` gives load / `bne` / `b top` with the
+  value reused after the loop; `while (p->addr == K) p++;` rotates.
+- Unsolved (heap compaction func_800563C0/56664/569B0): the ROM gives hoisted constants and
+  loop pointers the low temps ($a0/$a2) and the scalars the high ones ($t0-$t5); ours reverses.
+
 ### Arguments already in place; dead K&R parameters
 - When the ROM sets only `$a0` before a call, the other arguments may already sit in
   `$a1..$a3` and cost nothing. Each call's arity decides whether uopt keeps values in argument
