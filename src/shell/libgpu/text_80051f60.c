@@ -158,7 +158,7 @@ SVMCUR D_800DEE18 = { 0 };
 extern int D_800DEE38[], D_800DEE3C[], D_800DEE40[], D_800DEE44[], D_800DEE48[];
 extern char D_800DEE50[];
 extern short D_800797C0;
-static short D_80079630;                /* programs per VAB: 0x40 or 0x80 */
+short D_80079630;      /* the ROM reloads it: not static */                /* programs per VAB: 0x40 or 0x80 */
 extern volatile unsigned short *D_80079634;     /* SPU voice registers */
 extern short D_80079638;
 extern unsigned short D_8007963C[];     /* pitch table, 12 x 16 */
@@ -612,14 +612,14 @@ short func_8005333C(vab, unused)
 }
 
 /* open a VAB header: claim a slot, check the id and sizes, compute the SPU addresses */
-/* NON_MATCHING: frame layout (sizes[] array and slot spills) and branch tails differ (312/317 instructions) */
+/* NON_MATCHING: frame layout (spill slots of slot/ntones/acc) and register numbering differ */
 short func_80053398(vab, id)
     char *vab;
     short id;
 {
-    int sizes[0x100];
     short slot;
     unsigned char ntones;
+    int sizes[0x100];
     int total, i, acc;
     char *prog;
     unsigned short *vagsz;
@@ -627,9 +627,9 @@ short func_80053398(vab, id)
 
     if (func_80056118(vab) == 1)
         return -1;
-    func_800560F0(1, 1);
+    func_800560F0(1);
     if (id > 0) {
-        func_800560F0(0, 1);
+        func_800560F0(0);
         return -1;
     }
     if (id == -1) {
@@ -642,9 +642,9 @@ short func_80053398(vab, id)
             }
         }
     } else {
-        if (D_800DEDF2[id] != 0) {
-            slot = 0;
-        } else {
+        if (D_800DEDF2[id] != 0)
+            ;
+        else {
             D_800DEDF2[id] = 1;
             D_800DEDF0++;
             slot = id;
@@ -677,16 +677,17 @@ short func_80053398(vab, id)
     prog = vab + 0x20;
     D_800DEE3C[slot] = (int)prog;
     D_80079F3C = (int)prog;
+    vagsz = (unsigned short *)(D_80079F3C + D_80079630 * 0x10);
     acc = 0;
     for (i = 0; i < D_80079630; i++) {
         *(int *)(D_80079F3C + i * 0x10 + 8) = acc;
         if (*(unsigned char *)(D_80079F3C + i * 0x10) != 0)
             acc++;
     }
-    D_800DEE40[slot] = (int)prog + D_80079630 * 0x10;
-    D_80079F40 = D_800DEE40[slot];
+    D_800DEE40[slot] = (int)vagsz;
+    D_80079F40 = (int)vagsz;
     ntones = *(unsigned char *)(D_80079F38 + 0x16);
-    vagsz = (unsigned short *)(D_80079F40 + (*(unsigned short *)(D_80079F38 + 0x12) << 9));
+    vagsz = (unsigned short *)((int)vagsz + (*(unsigned short *)(D_80079F38 + 0x12) << 9));
     total = 0;
     for (i = 0; i < 0x100; i++, vagsz++) {
         if (ntones >= i) {
