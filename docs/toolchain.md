@@ -100,3 +100,16 @@ hand-written asm via symbol_addrs.txt, and every partial file). The ROM stayed b
 each batch and every partial file kept exactly the same match counts, so neither global nor
 function names influence 2.11's output (local names were already shown irrelevant by
 tools/sweep.py's rename test).
+
+## Known miscompile (2026-11-27)
+
+MIPS 2.11 drops a constant load when storing through an `unsigned long *` in some branch
+shapes. In libspu func_80054740, case 2:
+
+```c
+unsigned long *arg;  ...  if (reg & 0x4000) *arg = 0; else *arg = 1;
+```
+compiles the else path to `sw $v0, 0($a2)` with no `li $v0, 1` anywhere on that path (an unset
+register is stored); with `long *arg` it correctly emits `li $t3, 1; sw $t3, 0($a2)`. The ROM's
+code is the correct form, so the original used a signed pointer here. Keep `long *` and cast
+where unsigned arithmetic is needed. Not yet isolated into a minimal reproducer.

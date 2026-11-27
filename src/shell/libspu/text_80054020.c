@@ -294,59 +294,67 @@ void func_80054510(src, len)
     D_800DEE60 = i;
 }
 
-/* NON_MATCHING: 496/494; command dispatcher, ROM compares status/shift as u16 and uses a different case layout */
+/* Command dispatcher. Status/shift are read once (status as the polled SPU status, shift = transfer
+ * mode); D_800797E0 is re-read after each call since the compiler reloads the global. The ROM has
+ * the same cases as before; the odd `x &= m` / `& 0xFFFF` forms reproduce its 16-bit narrowing. Residue:
+ * temp register numbering (the ROM keeps the data local in $a1) and `sw $0` vs `sw $v0` for D_800DEE60 = i
+ * on the already-ready path. */
 int func_80054740(unused, cmd, arg)
     int unused;
     unsigned long cmd;
     long *arg;
 {
-    unsigned short status, tmp;
-    unsigned long shift;
+    int pad[2];   /* dead: the ROM frame has 8 bytes more */
+    unsigned short status, tmp, x;
+    int shift;
     long v;
     int i, sh;
-    volatile unsigned short *spu;
 
-    spu = D_800797E0;
-    status = spu[0xD7] & 0x7FF;
-    shift = (spu[0xD6] & 0xE) >> 1;
+    status = D_800797E0[0xD7] & 0x7FF;
+    shift = (D_800797E0[0xD6] & 0xE) >> 1;
     switch (cmd) {
     case 0x0:
-        func_800541CC(spu, status);
+        func_800541CC();
         break;
     case 0x1:
         if (arg == NULL)
-            spu[0xD5] = spu[0xD5] | 0x4000;
+            D_800797E0[0xD5] = D_800797E0[0xD5] | 0x4000;
         else
-            spu[0xD5] = spu[0xD5] & 0xBFFF;
+            D_800797E0[0xD5] = D_800797E0[0xD5] & 0xBFFF;
         break;
     case 0x2:
-        if (spu[0xD5] & 0x4000)
+        if (D_800797E0[0xD5] & 0x4000)
             *arg = 0;
         else
             *arg = 1;
         break;
     case 0x10:
-        if (arg == NULL)
-            spu[0xD5] = spu[0xD5] & 0xFFBF;
-        else
-            spu[0xD5] = spu[0xD5] | 0x40;
+        if (arg == NULL) {
+            x = D_800797E0[0xD5];
+            x &= 0xFFBF;
+            D_800797E0[0xD5] = x;
+        } else {
+            x = D_800797E0[0xD5];
+            x |= 0x40;
+            D_800797E0[0xD5] = x;
+        }
         break;
     case 0x16:
-        if (spu[0xD5] & 0x40)
+        if (D_800797E0[0xD5] & 0x40)
             *arg = 1;
         else
             *arg = 0;
         break;
     case 0x29:
     case 0x20:
-        tmp = *arg;
-        spu[0xD3] = tmp;
+        tmp = (unsigned short)*arg & 0xFFFF;
+        D_800797E0[0xD3] = tmp;
         D_800DEE64 = tmp;
         func_80054170();
         func_80054170();
         i = 0;
-        if (status == (spu[0xD7] & 0x7FF)) {
-            D_800DEE60 = 0;
+        if (status == (D_800797E0[0xD7] & 0x7FF)) {
+            D_800DEE60 = i;
         } else {
             for (;;) {
                 i++;
@@ -355,7 +363,7 @@ int func_80054740(unused, cmd, arg)
                     func_8005A950(D_800798D8, D_800798EC);
                     break;
                 }
-                if (status == (spu[0xD7] & 0x7FF)) {
+                if (status == (D_800797E0[0xD7] & 0x7FF)) {
                     D_800DEE60 = i;
                     break;
                 }
@@ -369,14 +377,15 @@ int func_80054740(unused, cmd, arg)
         if (shift != 0 && v % shift != 0)
             v += shift;
         tmp = v >> sh;
-        spu[0xD3] = tmp;
+        tmp &= 0xFFFF;
+        D_800797E0[0xD3] = tmp;
         D_800DEE64 = tmp;
         func_80054170();
         func_80054170();
         func_80054170();
         i = 0;
-        if (status == (spu[0xD7] & 0x7FF)) {
-            D_800DEE60 = 0;
+        if (status == (D_800797E0[0xD7] & 0x7FF)) {
+            D_800DEE60 = i;
         } else {
             for (;;) {
                 i++;
@@ -385,7 +394,7 @@ int func_80054740(unused, cmd, arg)
                     func_8005A950(D_80079900, D_80079914);
                     break;
                 }
-                if (status == (spu[0xD7] & 0x7FF)) {
+                if (status == (D_800797E0[0xD7] & 0x7FF)) {
                     D_800DEE60 = i;
                     break;
                 }
@@ -397,13 +406,17 @@ int func_80054740(unused, cmd, arg)
         sh = shift + 1;
         if (shift != 0 && v % shift != 0)
             v += shift;
-        D_800DEE64 = v >> sh;
+        tmp = v >> sh;
+        tmp &= 0xFFFF;
+        D_800DEE64 = tmp;
         break;
     case 0x2C:
-        *arg = D_800DEE64;
+        tmp = D_800DEE64;
+        *(unsigned short *)arg = tmp;
         break;
     case 0x2D:
-        *arg = D_800DEE64 << (shift + 1);
+        tmp = D_800DEE64;
+        *arg = tmp << (shift + 1);
         break;
     case 0x2E:
     case 0x21:
@@ -413,64 +426,81 @@ int func_80054740(unused, cmd, arg)
         *arg = D_800DEE68;
         break;
     case 0x22:
-        spu[0xD5] = spu[0xD5] & 0xFFCF;
+        x = D_800797E0[0xD5];
+        x &= 0xFFCF;
+        D_800797E0[0xD5] = x;
         func_80054170();
         break;
     case 0x24:
+        x = (D_800797E0[0xD6] & 0xE) >> 1;
         tmp = *arg;
-        if (((spu[0xD6] & 0xE) >> 1) != tmp)
-            spu[0xD6] = (tmp * 2) | (spu[0xD6] & 1);
+        if (x != tmp) {
+            x = D_800797E0[0xD6] & 1;
+            D_800797E0[0xD6] = (tmp << 1) | x;
+        }
         break;
     case 0x25:
-        *arg = (spu[0xD6] & 0xE) >> 1;
+        *(unsigned short *)arg = (D_800797E0[0xD6] & 0xE) >> 1;
         break;
     case 0x60:
-        spu[0xD5] = (spu[0xD5] & 0xFF7F) | ((*arg & 1) << 7);
+        x = D_800797E0[0xD5];
+        x &= 0xFF7F;
+        x |= ((unsigned short)*arg & 1) << 7;
+        D_800797E0[0xD5] = x;
         break;
     case 0x6A:
-        if (spu[0xD5] & 0x80)
+        if (D_800797E0[0xD5] & 0x80)
             *arg = 1;
         else
             *arg = 0;
         break;
     case 0x61:
-        spu[0xD1] = *arg;
+        D_800797E0[0xD1] = (unsigned short)*arg & 0xFFFF;
         break;
     case 0x68:
         v = *arg;
         sh = shift + 1;
         if (shift != 0 && v % shift != 0)
             v += shift;
-        spu[0xD1] = v >> sh;
+        D_800797E0[0xD1] = (v >> sh) & 0xFFFF;
         break;
     case 0x62:
-        *arg = spu[0xD1];
+        *(unsigned short *)arg = D_800797E0[0xD1] & 0xFFFF;
         break;
     case 0x69:
-        *arg = spu[0xD1] << (shift + 1);
+        x = D_800797E0[0xD1] & 0xFFFF;
+        *arg = x << (shift + 1);
         break;
     case 0x63:
-        func_80054EF8(arg, status);
+        func_80054EF8(arg);
         break;
     case 0x65:
-        spu[0xCC] = spu[0xCC] | (*arg & 0xFFFF);
-        spu[0xCD] = spu[0xCD] | ((*arg >> 16) & 0xFF);
+        x = D_800797E0[0xCC];
+        x |= *arg & 0xFFFF;
+        D_800797E0[0xCC] = x;
+        x = D_800797E0[0xCD];
+        x |= (unsigned short)(((unsigned long)*arg >> 16) & 0xFF);
+        D_800797E0[0xCD] = x;
         break;
     case 0x66:
-        *arg = ((spu[0xCD] & 0xFF) << 16) | spu[0xCC];
+        *arg = ((D_800797E0[0xCD] & 0xFF) << 16) | (D_800797E0[0xCC] & 0xFFFF);
         break;
     case 0x67:
-        spu[0xCC] = spu[0xCC] & ~(*arg & 0xFFFF);
-        spu[0xCD] = spu[0xCD] & ~((*arg >> 16) & 0xFF);
+        x = D_800797E0[0xCC];
+        x &= (unsigned short)~(*arg & 0xFFFF);
+        D_800797E0[0xCC] = x;
+        x = D_800797E0[0xCD];
+        x &= (unsigned short)~(((unsigned long)*arg >> 16) & 0xFF);
+        D_800797E0[0xCD] = x;
         break;
     case 0x100:
-        func_80055334(arg, status);
+        func_80055334(arg);
         break;
     case 0x101:
-        func_8005568C(arg, status);
+        func_8005568C(arg);
         break;
     default:
-        func_8005A950(D_80079928, status);
+        func_8005A950(D_80079928);
         break;
     }
     return 0;

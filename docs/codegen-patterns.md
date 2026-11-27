@@ -369,6 +369,12 @@ it to a fresh agent with minimal context; record what it finds here.
 - **Found:** memory card func_8003CA58 (281 -> 0 differing; also fixed a missing early exit and
   [idx] vs [idx+1] indexing). Its sibling func_8003C650 has the same shape.
 
+### Extra `andi 0xFFFF` after 16-bit operations: an `unsigned short` local with compound ops
+- `x &= m` / `x |= m` on an `unsigned short` local adds the redundant narrowing `andi 0xFFFF`
+  the ROM has in read-modify-write register sequences (`lhu; andi m; andi 0xFFFF; sh`); a plain
+  assignment doesn't. Found: libspu func_80054740 (size gap closed: 0x714 -> 0x7B8 = ROM).
+- Beware `unsigned long *` pointers in that function: see the miscompile in docs/toolchain.md.
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list
