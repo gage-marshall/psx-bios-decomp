@@ -33,6 +33,7 @@ shell:
     - [0x80083D80, 0x10, shell/text_258f0]              # one file static (D_80083D80)
     - [0x80089DF0, 0x10, shell/text_2cc40]              # sprite system: one file static (D_80089DF0)
     - [0x800CDE30, 0x10030, shell/text_31800]          # VRAM page allocator: cell storage, bitmaps, rects
+    - [0x800DE9D0, 0xD0, shell/libgpu/text_8004ed20]  # libgpu sys.c: packet buffer, a 33-word table, a counter
     - [0x800DEE60, 0x20, shell/libspu/text_80054020]  # libspu: poll count, transfer state
     - [0x800DEE80, 0x10, shell/text_3e050]              # SPU memory allocator: table, block shift
     - [0x800DEE90, 0x80, shell/libetc/text_80056eb0]   # libcd: driver state, result buffers

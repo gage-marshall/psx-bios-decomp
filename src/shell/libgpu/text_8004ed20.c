@@ -7,28 +7,58 @@
 #include "common.h"
 
 typedef struct {
-    int (*f0)();
-    void (*f1)();
-    void (*f2)();
-    int f3;
+    char *ver;          /* the library's version string */
+    int (*f1)();
+    int (*f2)();
+    int (*f3)();
     void (*f4)();
     int (*f5)();
-    int f6, f7, f8;
+    void (*f6)();
+    int (*f7)();
+    int (*f8)();
     int (*f9)();
-    int (*f10)();
+    unsigned long (*f10)();
     int (*f11)();
     int (*f12)();
     int (*f13)();
-    int (*f14)();
-    void (*f15)();
+    unsigned long (*f14)();
+    int (*f15)();
 } GPUFUNCS;
 
+unsigned long func_8005021C();
+int func_80050234(), func_80050310(), func_80050554(), func_80050804(), func_80050B20();
+int func_80050BB0(), func_80050C18(), func_80050C98(), func_80050DDC(), func_80050FBC(), func_800510B0();
+void func_80050AD4(), func_80050B58();
+unsigned long func_80050B04();
+extern void func_8005A950();    /* printf */
+
+/* this file's .data (ROM 0x61220) */
+static char D_80079220[] = "sys.c,v 1.5 1995/06/02 01:51:14 shima Exp";
+static GPUFUNCS D_8007924C = {
+    D_80079220, func_80050C98, func_80050C18, func_80050310, func_80050AD4, func_80050B20,
+    func_80050B58, func_80050804, func_80050554, func_80050DDC, func_80050B04, func_80050234,
+    func_80050BB0, func_80050FBC, func_8005021C, func_800510B0
+};
 /* static: file-local (uopt then allocates its loads from $v0; pattern card 9) */
-static GPUFUNCS *D_8007928C;
-extern int D_80079290, D_80079294, D_80079298;
-extern void (*D_8007929C)();
-extern char D_800792A0[], D_800792CC[];
-extern void (*D_80079338)();
+static GPUFUNCS *D_8007928C = &D_8007924C;
+int D_80079290 = 0, D_80079294 = 0, D_80079298 = 0;
+void (*D_8007929C)() = 0;
+char D_800792A0[] = "SetGraphDebug:level:%d,type:%d reverse:%d\n";
+char D_800792CC[] = "DrawPrim";
+volatile int D_800792D8 = 0, D_800792DC = 0;     /* GPU queue indices, shared with the DMA/interrupt side */
+/* GPU / DMA registers (pointers held in variables) */
+static volatile unsigned long *D_800792E0 = (volatile unsigned long *)0x1F801810;    /* GP0 */
+static volatile unsigned long *D_800792E4 = (volatile unsigned long *)0x1F801814;    /* GP1 / GPUSTAT */
+static volatile unsigned long *D_800792E8 = (volatile unsigned long *)0x1F8010A0;    /* DMA2 MADR */
+static volatile unsigned long *D_800792EC = (volatile unsigned long *)0x1F8010A4;    /* DMA2 BCR */
+static volatile unsigned long *D_800792F0 = (volatile unsigned long *)0x1F8010A8;    /* DMA2 CHCR */
+static volatile unsigned long *D_800792F4 = (volatile unsigned long *)0x1F8010E0;    /* DMA6 MADR */
+static volatile unsigned long *D_800792F8 = (volatile unsigned long *)0x1F8010E4;    /* DMA6 BCR */
+static volatile unsigned long *D_800792FC = (volatile unsigned long *)0x1F8010E8;    /* DMA6 CHCR */
+static volatile unsigned long *D_80079300 = (volatile unsigned long *)0x1F8010F0;    /* DPCR */
+int D_80079304 = 0;
+char D_80079308[] = "GPU timeout:QUE=(%2d,%2d),CODE=(%d,%d,%08X)\n";
+void (*D_80079338)() = func_8005A950;    /* library printf hook */
 extern char D_800DDE60[], D_800DDEC0[];
 
 extern void func_8005ABB0(), func_8005A090(), func_8005A0F0();
@@ -491,24 +521,14 @@ int func_800500C0(tw)
     return 0;
 }
 
-/* GPU / DMA registers (pointers held in variables) */
-static volatile unsigned long *D_800792E0;     /* GP0 */
-static volatile unsigned long *D_800792E4;     /* GP1 / GPUSTAT */
-static volatile unsigned long *D_800792E8;     /* DMA2 MADR */
-static volatile unsigned long *D_800792EC;     /* DMA2 BCR */
-static volatile unsigned long *D_800792F0;     /* DMA2 CHCR */
-static volatile unsigned long *D_800792F4;     /* DMA6 MADR */
-static volatile unsigned long *D_800792F8;     /* DMA6 BCR */
-static volatile unsigned long *D_800792FC;     /* DMA6 CHCR */
-static volatile unsigned long *D_80079300;     /* DPCR */
-extern volatile int D_800792D8, D_800792DC;      /* GPU queue indices, shared with the DMA/interrupt side */
-extern int D_80079304, D_80079DDC;
-extern int D_800DEA9C;
-extern unsigned long D_800DEA18[];
+extern int D_80079DDC;
 typedef struct { unsigned long a[2], b[2], c, d, e[2], f, g, h, i; } PKT12;
-/* file-local .bss: only then does as1 share a lui between the two words of a pair */
+/* this file's .bss (0x800DE9D0); file-local, so as1 shares a lui between the two words of a pair */
+static int D_800DE9D0[2];               /* unreferenced */
 static PKT12 D_800DE9D8;
-extern char D_80079308[];
+static int D_800DEA08[4];               /* unreferenced */
+static unsigned long D_800DEA18[33];
+static int D_800DEA9C;
 extern void func_8005ABC0(), func_80050B58(), func_80051318();
 extern int func_80051330(), func_80050BB0(), func_80050C98(), func_80050DDC(), func_80050FBC();
 
