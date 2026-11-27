@@ -645,6 +645,14 @@ declaration order (it moves stack slots), compound vs expanded assignment (`x -=
 differently from `x = x - e` in func_80034BBC).
 
 ## Unsolved
+- **Callee-saved register swaps** (libsnd func_80053084 $s2/$s3, qsort_sub $s5/$s6, and
+  others): card sreg-swap (~60 variants). The allocator seems to rank saved-register
+  candidates by use weight relative to live-range length: i, count, then the table base (range
+  starts after the guard), then n (its load is hoisted above the guard). The ROM's order needs n
+  to gain weight without emitting code (three real extra uses reproduce it, with extra stores).
+  Either a source form not yet found, or one more data point (with the libspu poll-loop store
+  and func_80036400's delay slot, docs/toolchain.md) that the ROM's compiler build differs
+  slightly from ours. Files: build/cards/work-sreg-swap/.
 - **libgpu clamp temps (func_8004FE90/FF7C, 11 each):** the ROM has x and g sharing $v0, lim in
   $v1, the y result in $a2. A `lim` assigned inside the compare and its arm gives the ROM's
   shape (one lim temp) but not its numbering; ~60 variants tried (card clamp-swap,
