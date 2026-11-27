@@ -543,6 +543,14 @@ it to a fresh agent with minimal context; record what it finds here.
 - Found: libcd 34 -> 57 of 67 (also: a byte buffer written to [0] only, a spurious `a = 0xE6`,
   wrong argument counts in six functions).
 
+### Global kept in a saved register, reloaded after each call: index loops, no pointer walker
+- uopt promotes a global, even a read-only one, over a loop into a callee-saved register
+  (reloading it after each call and at joins) only when the loop's accesses are `tab[i].field`
+  style; any explicit pointer induction variable (`o++`, `o = &tab[i]`) in the loop disables it.
+  It's also cost-based: few uses per call-free stretch don't promote. Found: func_80045110
+  (card promote: D_80079E64 in a saved register as in the ROM; size gap +11 -> +1). This
+  supersedes the earlier "walker pointer and index mixed" note for that function.
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list
@@ -581,10 +589,6 @@ declaration order (it moves stack slots), compound vs expanded assignment (`x -=
 differently from `x = x - e` in func_80034BBC).
 
 ## Unsolved
-- **Read-only global promoted to a saved register, re-read after calls and at joins**
-  (func_80045110: D_80079E64, the display-buffer index, lives in $s5). Direct use gives a plain
-  `lw` per use; only a local re-assigned after every call reproduces it (rejected as a trick).
-  The store-back variant is solved (func_800417A0); the read-only trigger isn't.
 - **Element pointer through a `$v0` temp instead of straight into `$s0`** (text_3e050
   func_80056DE4, `b = D_800DEE84 + i` in a do/while): uopt makes the address an available
   expression in a temp. Only `i++` between the assignment and the test removes it (but moves
