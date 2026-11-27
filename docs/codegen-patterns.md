@@ -375,6 +375,15 @@ it to a fresh agent with minimal context; record what it finds here.
   assignment doesn't. Found: libspu func_80054740 (size gap closed: 0x714 -> 0x7B8 = ROM).
 - Beware `unsigned long *` pointers in that function: see the miscompile in docs/toolchain.md.
 
+### Global stored before a call and reloaded after: used directly, no local copy
+- uopt promotes a global used directly in the source to a temp register, storing it back
+  before calls and reloading after. A local copy (`n = D_x; ...`) instead takes a saved
+  register, more frame and extra saves. Found: func_800417A0 (palette fade; 201 -> 0).
+
+### `divu` where the ROM has `div`: an unsigned bitfield operand
+- `px.r * t / n` with an `unsigned short` bitfield divides unsigned; the ROM's signed `div`
+  needs `(int)px.r * t / n`. Found: func_800417A0.
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list

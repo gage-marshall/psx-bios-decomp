@@ -12,6 +12,12 @@ typedef struct {
 } RECT;
 
 typedef struct {
+    char pad[0x4A];
+    short x, y;     /* CLUT position in VRAM */
+    char pad2[0x70 - 0x4E];
+} SPR;     /* sprite, 0x70 bytes */
+
+typedef struct {
     char b[0x150];
 } SET;      /* three 0x70-byte sprites / 0x54-byte mesh objects per display buffer */
 
@@ -203,64 +209,51 @@ int func_800411F4(arg0, arg1, arg2)
     return 0;
 }
 
-/* NON_MATCHING: 199 diffs; ROM runs the second loop over pointers (dst < &D_80083FA8) with the step/total in a3/t0 and 6 inline divides each with its own zero check; size 0x32c vs 0x370 */
+/*
+ * Fades the three logo CLUTs towards their source palettes, one step per call. The step
+ * counter and the total (D_80083FC4, D_80083FC8) are globals the compiler keeps in
+ * registers around func_8004F124; arg0 != 0 starts a fade of arg0 steps (and re-uploads
+ * the source palettes), arg0 == 0 continues it. Returns -1 once the fade is finished.
+ * Each colour channel becomes c * step / total + (total - step) * 22 / total.
+ */
 int func_800417A0(arg0)
     short arg0;
 {
-    int i, j, t, n, lo;
-    RECT *r;
-    short *src, *dst;
+    int i, j;
     PIX px;
 
-    if (arg0 == 0) {
-        n = D_80083FC8;
-        t = D_80083FC4;
-    } else {
-        r = D_80083ED0;
-        src = D_80083EE8[0];
+    if (arg0 != 0) {
         for (i = 0; i < 3; i++) {
-            r->w = 0x10;
-            r->h = 1;
-            r->x = *(short *)(D_80138208[D_80079E64].b + i * 0x70 + 0x4A);
-            r->y = *(short *)(D_80138208[D_80079E64].b + i * 0x70 + 0x4C);
-            func_8004F160(r, src);
+            D_80083ED0[i].x = ((SPR *)&D_80138208[D_80079E64])[i].x;
+            D_80083ED0[i].y = ((SPR *)&D_80138208[D_80079E64])[i].y;
+            D_80083ED0[i].w = 0x10;
+            D_80083ED0[i].h = 1;
+            func_8004F160(&D_80083ED0[i], D_80083EE8[i]);
             func_8004F0A0(0);
-            r++;
-            src += 16;
         }
-        n = arg0;
-        t = 0;
+        D_80083FC8 = arg0;
+        D_80083FC4 = 0;
     }
-    if (t < 0x1000) {
-        t++;
+    if (D_80083FC4 < 0x1000) {
+        D_80083FC4++;
     }
-    if (n < t) {
-        D_80083FC4 = t;
-        D_80083FC8 = n;
+    if (D_80083FC8 < D_80083FC4) {
         return -1;
     }
-    r = D_80083ED0;
-    dst = D_80083F48[0];
-    src = D_80083EE8[0];
-    do {
+    for (i = 0; i < 3; i++) {
         for (j = 0; j < 16; j++) {
-            *(short *)&px = src[j];
+            *(short *)&px = D_80083EE8[i][j];
             if (*(short *)&px != 0) {
-                lo = (n - t) * 22 / n;
-                px.r = px.r * t / n + lo;
-                px.g = px.g * t / n + lo;
-                px.b = px.b * t / n + lo;
+                px.r = (int)px.r * D_80083FC4 / D_80083FC8 +
+                       (D_80083FC8 - D_80083FC4) * 22 / D_80083FC8;
+                px.g = (int)px.g * D_80083FC4 / D_80083FC8 +
+                       (D_80083FC8 - D_80083FC4) * 22 / D_80083FC8;
+                px.b = (int)px.b * D_80083FC4 / D_80083FC8 +
+                       (D_80083FC8 - D_80083FC4) * 22 / D_80083FC8;
             }
-            dst[j] = *(short *)&px;
+            D_80083F48[i][j] = *(short *)&px;
         }
-        D_80083FC4 = t;
-        D_80083FC8 = n;
-        func_8004F124(r, dst);
-        dst += 16;
-        r++;
-        src += 16;
-        n = D_80083FC8;
-        t = D_80083FC4;
-    } while (dst < (short *)&D_80083FA8);
+        func_8004F124(&D_80083ED0[i], D_80083F48[i]);
+    }
     return 0;
 }
