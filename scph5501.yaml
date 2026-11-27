@@ -293,7 +293,19 @@ segments:
       - [0x42C10, asm, shell/text_42c10]
       - [0x42C20, asm, shell/text_42c20]
       - [0x42C30, asm, shell/text_42c30]
-      - [0x42C40, data, shell/data]
+      - [0x42C40, data, shell/data_8005ac40]
+      - [0x42F20, data, shell/timdata_8005af20]
+      - [0x4EFA0, data, shell/tim_80066fa0]
+      - [0x4FF80, data, shell/tim_80067f80]
+      - [0x50F60, data, shell/tim_80068f60]
+      - [0x50FF0, data, shell/data_80068ff0]
+      - [0x51000, data, shell/vab_80069000]
+      - [0x5CA80, data, shell/data_80074a80]
+      - [0x5CC70, data, shell/tim_80074c70]
+      - [0x5E330, data, shell/tim_80076330]
+      - [0x5FF90, data, shell/tim_80077f90]
+      - [0x60060, data, shell/data_80078060]
+      - [0x61E20, data, shell/data_80079e20]
 
   # Fonts and other data read directly from ROM.
   - name: fonts
