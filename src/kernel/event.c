@@ -334,7 +334,9 @@ int syscall_handler(void)
             tcb->reg[2] = 1;
             break;
         default:
-            DeliverEvent(0xF0000010, 0x4000);
+#ifndef BIOS_DTLH2000
+            DeliverEvent(0xF0000010, 0x4000);   /* unknown syscall (not reported on the DTL-H2000) */
+#endif
             break;
         }
         ReturnFromException();
