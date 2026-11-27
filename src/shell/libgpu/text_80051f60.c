@@ -244,28 +244,28 @@ void func_800522F0(n)
 }
 
 /* pick a voice to use: a free one, else steal the best candidate; 0x63 = none */
-/* NON_MATCHING: ROM scans with different register/branch structure (ROM is 13 instructions longer); logic believed equivalent (107/123 instructions) */
+/* NON_MATCHING: 108/123; the ROM keeps the voice count and the current priority in registers across the scan (we reload the priority per iteration and copy n), logic identical */
 int func_8005247C()
 {
-    unsigned a, b, c, d;
-    unsigned best, best2;
-    unsigned i;
+    unsigned short a, b, c, d;
+    unsigned char best, best2;
+    unsigned char i;
     VOICE *v;
-    int n;
+    unsigned n;
 
-    n = D_800DEAA0;
     a = 0xFFFF;
     b = 0xFFFF;
     c = 0xFFFF;
     d = 0xFFFF;
     best = 0x63;
     best2 = 0x63;
+    n = D_800DEAA0;
     for (i = 0; i < n; i++) {
         v = &D_800DEAA8[i];
         if (v->state == 0) {
             if (v->spu6 == 0)
                 return i;
-            if ((unsigned)v->pri < a) {
+            if (v->pri < a) {
                 a = v->pri;
                 c = v->spu6;
                 best = i;
@@ -274,7 +274,7 @@ int func_8005247C()
                 best = i;
             }
         } else if (best == 0x63 && D_800DEE18.pri >= v->pri) {
-            if ((unsigned)v->pri < b) {
+            if (v->pri < b) {
                 d = v->spu6;
                 b = v->pri;
                 best2 = i;
@@ -301,19 +301,22 @@ int func_8005247C()
     return best2;
 }
 
-/* NON_MATCHING: ROM keeps channel entry/volume temporaries in different registers and reloads D_800DEE18 fields; logic equivalent (163/201 instructions) */
+/* NON_MATCHING: 166/201; ROM keeps the voice number in one register (ours reloads/copies it) and uses different registers for the l/r/vol temporaries; logic identical */
 void func_80052668(nvoices, pitch)
     int nvoices;
     unsigned short pitch;
 {
     CHAN *ch;
     unsigned l, r;
-    int lo, hi;
+    unsigned short lo, hi;
     int vox;
+    int voice;
 
     ch = &D_800DECE8[D_800DEE18.ch];
-    l = ch->b * 0x3FFF * D_800DEE18.vol / 16129 * D_800DEE18.pvol / 127;
-    r = ch->c * 0x3FFF * D_800DEE18.vol / 16129 * D_800DEE18.pvol / 127;
+    l = ch->b * 0x3FFF * D_800DEE18.vol / 16129;
+    r = ch->c * 0x3FFF * D_800DEE18.vol / 16129;
+    l = l * D_800DEE18.pvol / 127;
+    r = r * D_800DEE18.pvol / 127;
     if (D_800DEE18.tpan < 0x40) {
         r = r * D_800DEE18.tpan >> 6;
     } else {
@@ -335,18 +338,19 @@ void func_80052668(nvoices, pitch)
         else
             r = l;
     }
-    vox = ((short)D_800DEE18.voice * 8) & 0xFFFF;
+    voice = (short)D_800DEE18.voice;
+    vox = (voice * 8) & 0xFFFF;
     D_80079634[vox + 2] = pitch;
     D_80079634[vox] = l * l / 0x3FFF;
     D_80079634[vox + 1] = r * r / 0x3FFF;
-    D_800DEAA8[(short)D_800DEE18.voice].pitch = pitch;
-    D_800DEAA8[(short)D_800DEE18.voice].state = 1;
-    if ((short)D_800DEE18.voice < 0x10) {
-        lo = (1 << (short)D_800DEE18.voice) & 0xFFFF;
+    D_800DEAA8[voice].pitch = pitch;
+    D_800DEAA8[voice].state = 1;
+    if (voice < 0x10) {
+        lo = (1 << voice) & 0xFFFF;
         hi = 0;
     } else {
         lo = 0;
-        hi = (1 << ((short)D_800DEE18.voice + 0x10)) & 0xFFFF;
+        hi = (1 << (voice + 0x10)) & 0xFFFF;
     }
     if (D_800DEE18.mode & 4) {
         D_80079F54 |= lo;

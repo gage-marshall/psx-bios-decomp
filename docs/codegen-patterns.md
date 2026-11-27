@@ -395,6 +395,13 @@ it to a fresh agent with minimal context; record what it finds here.
 - `px.r * t / n` with an `unsigned short` bitfield divides unsigned; the ROM's signed `div`
   needs `(int)px.r * t / n`. Found: func_800417A0.
 
+### Register order follows the order of first assignment
+- uopt hands out `$v0`..`$a3` in order of first assignment: initialise the accumulators first
+  and load `n = global` just before the loop if the ROM has them that way round. Two-stage
+  arithmetic (`l = x*a/b; r = ...; l = l*c/d; r = r*c/d;`) differs from one expression `x*a/b*c/d`.
+  `int v = (short)field;` gives a plain `lh` of an unsigned field. Found: libsnd func_8005247C,
+  func_80052668 (size gaps -14/+10 -> -2/+2).
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list
