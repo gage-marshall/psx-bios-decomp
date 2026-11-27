@@ -686,21 +686,19 @@ int func_80046F30(id)
     return n;
 }
 
-/* NON_MATCHING: 61/98 */
+/* NON_MATCHING: body now in ROM order (o assigned inside the call arguments, no `m` local); remaining: n's spill slot is 72 in the ROM vs 76 here (one more word of locals without growing the frame), and the loop tail schedules `lw $9/$10` before `addu $2` / `addiu i` after the `lw n` */
 int func_80046F70(id, base)
     int id, base;
 {
-    int n, i, slot;
+    int slot, i, n;
     OBJ *o;
-    MOVE *m;
 
     n = func_80046F30(id);
     i = 0;
     if (n > 0) {
         do {
             slot = func_800465F0(0);
-            o = &D_80110F08[slot];
-            func_80047204(&D_80110F08[func_80046E9C(id, i)], o, 0x688);
+            func_80047204(&D_80110F08[func_80046E9C(id, i)], o = &D_80110F08[slot], 0x688);
             if (id < 0x3C) {
                 o->h.type = 4;
                 o->h.id = base + 0x3C;
@@ -708,9 +706,8 @@ int func_80046F70(id, base)
                 o->h.type = 3;
                 o->h.id = base + 0x1E;
             }
-            m = &D_800ED2E0[slot];
-            m->x = o->h.x;
-            m->y = o->h.y;
+            D_800ED2E0[slot].x = o->h.x;
+            D_800ED2E0[slot].y = o->h.y;
             i++;
         } while (i < n);
     }
