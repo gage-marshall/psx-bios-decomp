@@ -1,17 +1,34 @@
 #!/usr/bin/env python3
 """Write absolute-symbol equates for one segment's IRIX ld link.
 
-    tools/mkexterns.py <segment> <out.s> <layout.json>
+    tools/mkexterns.py <segment> <out.s> <layout.json> [C objects of the segment...]
 
 layout.json (written by configure.py) describes every segment: vram, rom start,
 its asm .syms files and its C functions. Each segment is linked on its own, so any
 symbol it references from another segment (or that splat only knows by address,
 e.g. mid-function or hardware addresses) is given here as `name = 0xADDR`. Symbols
-the segment defines itself are left out, so there are no duplicate definitions.
+the segment defines itself are left out, so there are no duplicate definitions: those in
+its asm (.syms), in its C code ranges, and anything its C objects define (their global
+symbols, read with nm: data a C file defines also has a symbol_addrs.txt name).
 """
 import json
+import os
 import re
+import subprocess
 import sys
+
+NM = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "build/newscc/usr/bin/nm2.11")
+
+
+def defined_globals(objs):
+    out = set()
+    for o in objs:
+        r = subprocess.run([NM, "-B", o], capture_output=True, text=True)
+        for line in r.stdout.splitlines():
+            f = line.split()
+            if len(f) == 3 and f[1] in "TDBRS":     # not C: a common takes the equate's address
+                out.add(f[2])
+    return out
 
 
 def read_syms(path, seg):
@@ -38,6 +55,7 @@ def read_assignments(path):
 
 def main():
     segname, out_path, layout_path = sys.argv[1:4]
+    own = defined_globals(sys.argv[4:])
     layout = json.load(open(layout_path))
     known, defined_by = {}, {}
     for seg in layout["segments"]:
@@ -53,7 +71,7 @@ def main():
             known.setdefault(name, addr)
     lines = []
     for name in sorted(known):
-        if defined_by.get(name) == segname:
+        if defined_by.get(name) == segname or name in own:
             continue
         lines.append(f"\t.globl {name}\n\t{name} = 0x{known[name] & 0xFFFFFFFF:08X}")
     open(out_path, "w").write("\n".join(lines) + "\n")

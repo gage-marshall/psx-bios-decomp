@@ -192,7 +192,7 @@ def main():
     rom_file = yaml.safe_load(open(os.path.join(ROOT, YAML)))["options"]["target_path"]
     w(f"rule scc\n  command = python3 tools/splicecc.py --cc '{CC_CMD}' --rom {rom_file} --base $base --end $end $rodata "
       f"-o $out -EL {cflags} $extra -Iinclude $in\n  description = CC $in (NON_MATCHING functions from the ROM)\n\n")
-    w(f"rule externs\n  command = python3 tools/mkexterns.py $seg $out {B}/layout.json\n"
+    w(f"rule externs\n  command = python3 tools/mkexterns.py $seg $out {B}/layout.json $cobjs\n"
       "  description = EXTERNS $seg\n\n")
     w(f"rule mld\n  command = {LD_CMD} -N -T $text -D $data -e $entry -o $out $in\n"
       "  description = LD $out\n\n")
@@ -324,7 +324,9 @@ def main():
                 sys.exit(f"bss.yaml: {seg['name']}: owners not found as C subsegments: {sorted(holders)}")
         all_syms += syms
         ext_s, ext_o = f"{B}/sgi/{seg['name']}_externs.s", f"{B}/obj/{seg['name']}_externs.o"
-        w(f"build {ext_s}: externs | {B}/layout.json tools/mkexterns.py ALLSYMS\n  seg = {seg['name']}\n")
+        cobjs = " ".join(o for o in objs if "/obj/asm/" not in o and "/obj/bss/" not in o)
+        w(f"build {ext_s}: externs | {B}/layout.json tools/mkexterns.py ALLSYMS {cobjs}\n  seg = {seg['name']}\n"
+          f"  cobjs = {cobjs}\n")
         w(f"build {ext_o}: mas {ext_s} | {tool_dep}\n")
         data_vram = vram + ((data_start if data_start is not None else end) - start)
         # entry: the function at the segment start (named func_<vram> or in symbol_addrs.txt)
