@@ -75,7 +75,7 @@ segments:
       - [0xA6A0, c, rom/alloc]
       - [0xA8E0, c, rom/padtest]
       - [0xAB90, asm, dtlh2000/rom/pcfile]   # host file calls (BREAK), hand-written
-      - [0xAD90, asm, dtlh2000/rom/text_ad90]
+      - [0xAD90, c, dtlh2000/rom/pcdrv]
       - [0xAF80, c, rom/cdrom]
       - [0xE0F0, c, rom/main]
       - [0xE8E0, c, rom/cdfs]
@@ -153,7 +153,7 @@ segments:
       - [0x15510, .data, rom/gpu]
       - [0x155A0, .data, rom/alloc]
       - [0x155D0, .data, rom/padtest]
-      - [0x15650, data, dtlh2000/rom/data_15650]
+      - [0x15650, .data, dtlh2000/rom/pcdrv]
       - [0x156B0, .data, rom/cdrom]
       - [0x15710, .data, rom/main]
       - [0x15980, .data, rom/cdfs]
