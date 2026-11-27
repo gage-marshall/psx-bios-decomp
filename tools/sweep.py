@@ -6,6 +6,7 @@
   rename  rename every local (one test): any change means identifiers matter
   scope   move a local's declaration into the innermost block that holds all its uses
   reuse   count a for loop with another same-typed local (verify with difftest)
+  dead    compiled-out checks: `if (f() == 0) ;`, `if (v) ;` (empty bodies that still shape code)
   shape   per site: `x op= y` <-> `x = x op y`; swap the operands of + * & | ^
 
 Transformations are tried one site at a time and kept while they lower the diff count.
@@ -186,6 +187,23 @@ def reuse_candidates(body):
     return cands
 
 
+def dead_candidates(body):
+    """Compiled-out checks: `f(...);` -> `if (f(...) OP K) ;` and a dead `if (v) ;` after `v = ...;`."""
+    cands = []
+    for m in re.finditer(r"^(\s+)(\w+\([^;]*\));\n", body, re.M):
+        ind, call = m.groups()
+        if call.split("(")[0] in ("if", "while", "for", "switch", "return", "sizeof"):
+            continue
+        for cond in ("== 0", "!= 0", "!= 1", "== 1", "< 0"):
+            nb = body[:m.start()] + f"{ind}if ({call} {cond})\n{ind}    ;\n" + body[m.end():]
+            cands.append((f"dead test {call[:30]} {cond}", nb))
+    for m in re.finditer(r"^(\s+)(\w+) = [^;=]+;\n", body, re.M):
+        ind, var = m.groups()
+        nb = body[:m.end()] + f"{ind}if ({var})\n{ind}    ;\n" + body[m.end():]
+        cands.append((f"dead if ({var}) after line {body[:m.start()].count(chr(10)) + 1}", nb))
+    return cands
+
+
 def shape_candidates(body):
     cands = []
     for m in re.finditer(r"\b(\w+(?:\[[^\]]*\])?) ([+\-*&|^]|<<|>>)= ([^;]+);", body):
@@ -230,6 +248,7 @@ def main():
         cands = (scope_candidates(body) if "scope" in kinds else []) + \
                 (split_candidates(body) if "scope" in kinds else []) + \
                 (reuse_candidates(body) if "reuse" in kinds else []) + \
+                (dead_candidates(body) if "dead" in kinds else []) + \
                 (shape_candidates(body) if "shape" in kinds else [])
         for label, nb in cands:
             sc = score(a.src, a.asm, a.func, a.cflags, pre + nb + post)
