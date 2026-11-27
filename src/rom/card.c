@@ -1084,7 +1084,6 @@ int dev_card_format(struct FCB *f)
 }
 
 /* format: header frame "MC", 15 free directory frames, empty broken-sector list */
-/* NON_MATCHING: register allocation / frame layout */
 int func_BFC0B170(int chan)
 {
     unsigned char *buf;
@@ -1099,7 +1098,8 @@ int func_BFC0B170(int chan)
     B__new_card();
     if (B__card_write(chan, 0, buf) != 1)
         return 0;
-    func_BFC09144();
+    if (func_BFC09144() == 0)
+        ;   /* failure handling compiled out */
     for (i = 0; i != 15; i++) {
         e = &D_A000BA88[chan / 16][i];
         bzero(e, 0x20);
@@ -1118,7 +1118,8 @@ int func_BFC0B170(int chan)
         func_BFC087C4(buf);
         if (B__card_write(chan, i + 0x10, buf) != 1)
             return 0;
-        func_BFC0895C();
+        if (func_BFC0895C() != 1)
+            ;   /* failure handling compiled out */
     }
     return 1;
 }
