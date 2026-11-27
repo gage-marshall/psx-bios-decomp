@@ -512,6 +512,13 @@ it to a fresh agent with minimal context; record what it finds here.
 - Found: func_8003A730, func_8003CF10, func_8003ABE0, func_8003B33C, func_8003999C, func_8003C650
   (memory card 16 -> 22 of 29).
 
+### A statement copied into a branch delay slot belongs to the target block
+- When as1 fills a branch's delay slot with a copy of the target's first instruction, that
+  statement sits after the branch in the source: `if (b != 0x63) return b; d = 0; ...` (not
+  `d = 0;` before the `if`). Found: libsnd func_8005247C.
+- `static` on a global lets uopt hoist it out of a loop of narrow stores (D_800DEAA0); the same
+  on a global the ROM reloads around calls (D_800DEE18) is wrong: check each against the ROM.
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list
