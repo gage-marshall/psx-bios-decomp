@@ -190,7 +190,7 @@ def main():
     cflags = "-O2 -G 0" if a.toolchain == "news" else CFLAGS
     w(f"rule mcc\n  command = {CC_CMD} -c -EL {cflags} $extra -Iinclude -o $out $in\n  description = CC $in\n\n")
     rom_file = yaml.safe_load(open(os.path.join(ROOT, YAML)))["options"]["target_path"]
-    w(f"rule scc\n  command = python3 tools/splicecc.py --cc '{CC_CMD}' --rom {rom_file} --base $base --end $end "
+    w(f"rule scc\n  command = python3 tools/splicecc.py --cc '{CC_CMD}' --rom {rom_file} --base $base --end $end $rodata "
       f"-o $out -EL {cflags} $extra -Iinclude $in\n  description = CC $in (NON_MATCHING functions from the ROM)\n\n")
     w(f"rule externs\n  command = python3 tools/mkexterns.py $seg $out {B}/layout.json\n"
       "  description = EXTERNS $seg\n\n")
@@ -250,8 +250,14 @@ def main():
         data_only = set()
         pending = {}  # owner name -> data/rodata objects to place right after the owner
         prev_owner = None  # owner of the previous data piece (a data-only C file links after it)
+        rodata_of = {}     # file -> (vram, rom offset, end vram) of its rodata piece (its jump tables)
+        for j, (sub_start, kind, name, order) in enumerate(subs):
+            if kind == ".rodata" and order != ".text":   # C-owned: the splice re-emits spliced functions' tables
+                sub_end = subs[j + 1][0] if j + 1 < len(subs) else end
+                rodata_of[name] = (vram + sub_start - start, sub_start, vram + sub_end - start)
         for j, (sub_start, kind, name, order) in enumerate(subs):
             sub_end = subs[j + 1][0] if j + 1 < len(subs) else end
+            owner_before = prev_owner
             if kind.lstrip(".") in ("data", "rodata", "rdata") and order != ".text" and data_start is None:
                 data_start = sub_start
             if kind in C_OWNED:
@@ -276,8 +282,10 @@ def main():
                 lo, hi = vram + sub_start - start, vram + sub_end - start
                 ctext = open(os.path.join(ROOT, f"src/{name}.c")).read()
                 if splicecc.marked(ctext) or splicecc.hand_written(ctext):
+                    ro = rodata_of.get(name)
+                    ro = f"--rodata {ro[0]:#x}:{ro[1]:#x}:{ro[2]:#x}" if ro else ""
                     w(f"build {obj}: scc src/{name}.c | {tool_dep} cflags.yaml tools/splicecc.py symbol_addrs.txt\n"
-                      f"  extra = {extra}\n  base = {lo:#x}:{sub_start:#x}\n  end = {hi:#x}\n")
+                      f"  extra = {extra}\n  base = {lo:#x}:{sub_start:#x}\n  end = {hi:#x}\n  rodata = {ro}\n")
                 else:
                     w(f"build {obj}: mcc src/{name}.c | {tool_dep} cflags.yaml\n  extra = {extra}\n")
                 c_syms.update({k: v for k, v in symaddrs.items() if lo <= v < hi})
@@ -292,6 +300,10 @@ def main():
                 syms.append(sy)
             if kind in ("data", "rodata") and order != ".text" and name in text_names:
                 pending.setdefault(name, []).append(obj)
+                continue
+            if kind in ("data", "rodata") and order != ".text" and owner_before is not None:
+                # data with no code of its own (a data-only object): after the previous piece's owner
+                pending.setdefault(owner_before, []).append(obj)
                 continue
             objs.append(obj)
         # IRIX ld lays out .rdata and .data in object order: each piece follows its owner.

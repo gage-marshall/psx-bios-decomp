@@ -205,7 +205,7 @@ segments:
       - [0x18000, c, shell/text_18000]
       - [0x18900, c, shell/text_18900]
       - [0x193D0, c, shell/text_193d0]
-      - [0x19640, asm, shell/text_19640]
+      - [0x19640, c, shell/text_19640]
       - [0x21510, c, shell/text_21510]
       - [0x253A0, c, shell/text_253a0]
       - [0x258F0, c, shell/text_258f0]
@@ -299,16 +299,17 @@ segments:
       - [0x42C10, asm, shell/libapi/setjmp]
       - [0x42C20, asm, shell/libapi/HookEntryInt]
       - [0x42C30, asm, shell/libapi/ChangeClearRCnt]
-      - [0x42C40, rodata, shell/text_19640]
+      - [0x42C40, .rodata, shell/text_19640]
       - [0x42DA0, .rodata, shell/text_27940]
       - [0x42DC0, .rodata, shell/text_2a460]
       - [0x42DD0, .rodata, shell/text_2ffa0]
-      - [0x42DF0, rodata, shell/text_33ea0]
+      - [0x42DF0, .rodata, shell/text_33ea0]
       - [0x42E20, .rodata, shell/libgpu/text_8004ed20]
       - [0x42E30, .rodata, shell/libetc/text_80056eb0]
       - [0x42E50, data, shell/text_18000]
       - [0x42F00, data, shell/text_18900]
-      - [0x42F20, data, shell/text_19640]
+      - [0x42F20, data, shell/data_42f20]    # data-only object (CD player graphics?) before the CD player's data
+      - [0x4E970, .data, shell/text_19640]
       - [0x4EA30, data, shell/text_21510]
       - [0x4EBA0, data, shell/text_253a0]
       - [0x4EC90, .data, shell/text_258f0]
@@ -337,7 +338,6 @@ segments:
       - [0x61D40, .data, shell/libetc/text_8005a090]
       - [0x61DD0, .data, shell/libetc/text_8005a570]
       - [0x61DE0, .data, shell/libetc/text_8005a670]
-      - [0x61E20, data, shell/bss_80079e20]
 
   # Fonts and other data read directly from ROM.
   - name: fonts

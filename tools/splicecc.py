@@ -89,7 +89,52 @@ def rom_block(name, rom, base_vram, base_rom, lo, hi, glob):
     return (f"\t.globl\t{name}\n" if glob else "") + f"\t.ent\t{name} 2\n{name}:\n\t.frame\t$sp, 0, $31\n{body}\t.end\t{name}\n"
 
 
-def splice(s, rom, base_vram, base_rom, end_vram, funcs, hand=()):
+def jump_tables(rom, rodata, lo, hi):
+    """The ROM's jump tables for code in [lo, hi): maximal runs of words in the file's
+    rodata ([vram, romoff, end]) that all point into that range."""
+    if not rodata:
+        return []
+    rv, ro, re_ = rodata
+    words = [int.from_bytes(rom[ro + k:ro + k + 4], "little") for k in range(0, re_ - rv, 4)]
+    runs, cur = [], []
+    for w in words:
+        if lo <= w < hi and w % 4 == 0:
+            cur.append(w)
+        elif cur:
+            runs.append(cur)
+            cur = []
+    if cur:
+        runs.append(cur)
+    return runs
+
+
+def pad_rdata(s, rom, rodata):
+    """Walk the file's .rdata chunks (jump tables, in order) against the ROM's rodata words:
+    where the ROM has zero words before a table that the compiler output doesn't, put that
+    much padding in front of it. (CD player: 8 zero bytes before func_80034DE8's table that
+    no source construct found so far explains.) Each table must be followed in the ROM by
+    the same number of non-zero words, or nothing is changed."""
+    rv, ro, re_ = rodata
+    words = [int.from_bytes(rom[ro + k:ro + k + 4], "little") for k in range(0, re_ - rv, 4)]
+    chunks = list(re.finditer(r"(?m)^\t\.rdata\t?\n((?:\t\.align\t\d+\n)?)((?:[^\t\n][^\n]*:\n)?)((?:\t\.word\t[^\n]*\n)+)", s))
+    p, inserts = 0, []
+    for m in chunks:
+        n = m.group(3).count(".word")
+        z = 0
+        while p < len(words) and words[p] == 0:
+            p += 1
+            z += 1
+        if p + n > len(words) or 0 in words[p:p + n]:
+            return s
+        if z:
+            inserts.append((m.start(2), f"\t.space\t{4 * z}\n"))
+        p += n
+    for k, txt in reversed(inserts):
+        s = s[:k] + txt + s[k:]
+    return s
+
+
+def splice(s, rom, base_vram, base_rom, end_vram, funcs, hand=(), rodata=None):
     syms = addresses()
     names = re.findall(r"(?m)^\t\.ent\t(\w+) \d+$", s) + [h for h, _ in hand]
     order = sorted(names, key=lambda n: addr(n, syms))
@@ -106,7 +151,14 @@ def splice(s, rom, base_vram, base_rom, end_vram, funcs, hand=()):
         m = re.search(rf"(?m)^\t\.ent\t{re.escape(f)} \d+\n.*?^\t\.end\t{re.escape(f)}\n", s, re.S)
         if not m:
             sys.exit(f"splicecc: {f}: no .ent/.end block in the compiler output")
-        s = s[:m.start()] + rom_block(f, rom, base_vram, base_rom, *extent[f], False) + s[m.end():]
+        block = rom_block(f, rom, base_vram, base_rom, *extent[f], False)
+        # the draft's own jump tables went away with it (the compiler emits them inside the
+        # function's block); put the ROM's tables for this function in their place
+        for t in jump_tables(rom, rodata, *extent[f]):
+            block += "\t.rdata\n\t.align\t2\n" + "".join(f"\t.word\t0x{w:08X}\n" for w in t) + "\t.text\n"
+        s = s[:m.start()] + block + s[m.end():]
+    if rodata:
+        s = pad_rdata(s, rom, rodata)
     for h, nxt in hand:
         block = "\t.text\n\t.align\t2\n" + rom_block(h, rom, base_vram, base_rom, *extent[h], True)
         if nxt is None:
@@ -125,6 +177,7 @@ def main():
     ap.add_argument("--rom", required=True)
     ap.add_argument("--base", required=True, help="VRAM:ROMOFFSET of the file's first byte")
     ap.add_argument("--end", required=True, help="VRAM just past the file's code")
+    ap.add_argument("--rodata", help="VRAM:ROMOFFSET:ENDVRAM of the file's rodata (its jump tables)")
     ap.add_argument("-o", dest="out", required=True)
     a, rest = ap.parse_known_args()
     src = os.path.abspath(rest[-1])
@@ -138,7 +191,8 @@ def main():
         base = os.path.splitext(os.path.basename(src))[0]
         subprocess.run(cc + ["-S"] + flags + [src], cwd=tmp, check=True)
         s = open(os.path.join(tmp, base + ".s")).read()
-        s = splice(s, open(a.rom, "rb").read(), bv, br, int(a.end, 0), funcs, hand)
+        rodata = tuple(int(x, 0) for x in a.rodata.split(":")) if a.rodata else None
+        s = splice(s, open(a.rom, "rb").read(), bv, br, int(a.end, 0), funcs, hand, rodata)
         sp = os.path.join(tmp, base + "_spliced.s")
         open(sp, "w").write(s)
         asflags = [x for x in flags if not x.startswith(("-I", "-D", "-U"))]
