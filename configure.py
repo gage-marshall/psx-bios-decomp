@@ -235,7 +235,7 @@ def main():
     w(f"rule asm2mips\n  command = python3 tools/asm2mips.py $in $out --syms $syms $flags\n"
       "  description = CONVERT $in\n\n")
     w(f"rule mas\n  command = {CC_CMD} -c -EL -G 0 -o $out $in\n  description = AS $in\n\n")
-    w(f"rule sas\n  command = {CC_CMD} -c -EL -G 0 -Iinclude -o $out $in\n  description = AS $in\n\n")
+    w(f"rule sas\n  command = {CC_CMD} -c -EL -G 0 {defs} -Iinclude -o $out $in\n  description = AS $in\n\n")
     cflags = "-O2 -G 0" if a.toolchain == "news" else CFLAGS
     w(f"rule mcc\n  command = {CC_CMD} -c -EL {cflags} {defs} $extra -Iinclude -o $out $in\n  description = CC $in\n\n")
     rom_file = opts["target_path"]

@@ -226,6 +226,7 @@ tty_flag = 0xa000b640;
 cd_sector_buf = 0xa000b6f0;
 heap_first = 0xa000bef8;
 heap_rover = 0xa000befc;
+delay_scratch = 0xa000bf00;
 boot_file = 0xa000bf48;
 cd_resp_dr8_buf = 0xa000bfc8;
 cd_auto_abort = 0xa000bfd0;

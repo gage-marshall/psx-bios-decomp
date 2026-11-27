@@ -2017,3 +2017,4 @@ heap_first = 0xA000B060; // absolute:True  heap - first block
 heap_rover = 0xA000B064; // absolute:True  heap - allocation rover
 a_table_rom = 0xBFC04300; // ROM copy of the A(00h-B4h) function table
 a_table_rom_end = 0xBFC04604; // end of the ROM A table
+delay_scratch = 0xA000B068; // uncached RAM word delay4_rom writes to
