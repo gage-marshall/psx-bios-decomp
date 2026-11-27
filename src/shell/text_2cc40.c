@@ -7,11 +7,52 @@
  */
 #include "common.h"
 
+struct Sprt {
+    unsigned int tag;
+    unsigned char r, g, b, code;
+    short x, y;
+    unsigned char u, v;
+    unsigned short clut;
+    short w, h;
+};
+struct PolyFt4 {
+    unsigned int tag;
+    unsigned char r, g, b, code;
+    short x0, y0;
+    unsigned char u0, v0;
+    unsigned short clut;
+    short x1, y1;
+    unsigned char u1, v1;
+    unsigned short tpage;
+    short x2, y2;
+    unsigned char u2, v2;
+    unsigned short pad1;
+    short x3, y3;
+    unsigned char u3, v3;
+    unsigned short pad2;
+};
+struct Sprite {
+    short type;                 /* 0: SPRT, else POLY_FT4 */
+    short pad;
+    struct Sprt sprt;           /* 0x04 */
+    struct PolyFt4 poly;        /* 0x18 */
+    short tpage;                /* 0x40 */
+    short x, y;                 /* 0x42 */
+    short w, h;                 /* 0x46 */
+    short cx, cy, cw, ch;       /* 0x4A clut rect */
+    short ix, iy, iw, ih;       /* 0x52 image rect */
+    short hw, hh;               /* 0x5A half size */
+    short pad2;
+    char mode[0xC];             /* 0x60 DR_MODE */
+    int depth;                  /* 0x6C */
+};
+
 typedef union {
     struct {
         long w[0x10];
         short u40, x, y;        /* 0x42, 0x44: position */
     } s;
+    struct Sprite f;            /* the real layout (text_2c320) */
     char b[0x70];
 } SPRITE;
 
@@ -449,7 +490,7 @@ int func_8004647C(id)
 
 int func_80046500()
 {
-    return D_80110F08[D_80078360].h.type;
+    return D_80110F08[D_80078360].h.id;
 }
 
 void func_80046538(id, level)
@@ -499,9 +540,9 @@ int func_800465F0(id)
     }
 }
 
-SPRITE *func_80046630()
+struct PolyFt4 *func_80046630()
 {
-    return &D_80110F08[func_800465F0()].spr[D_80079E64] + 0;
+    return &D_80110F08[func_800465F0()].spr[D_80079E64].f.poly;
 }
 
 SPRITE *func_8004668C()

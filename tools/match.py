@@ -98,6 +98,45 @@ def load_function_ecoff(data, symbol):
     return bytes(code), bytes(mask)
 
 
+def function_relocs(path, symbol):
+    """[(byte offset in the function, reloc type, external symbol name or None)] for an ECOFF
+    object's function: lets callers check WHICH symbol each relocated field refers to."""
+    data = open(path, "rb").read()
+    E = "<" if data[:2] in (b"\x60\x01", b"\x62\x01") else ">"
+    _, nscns, _, symptr, _, opthdr, _ = struct.unpack_from(E + "HHIIIHH", data, 0)
+    text = None
+    for i in range(nscns):
+        name, _, vaddr, size, scnptr, relptr, _, nreloc = struct.unpack_from(E + "8sIIIIIIH", data, 20 + opthdr + 40 * i)
+        if name.split(b"\0")[0] == b".text":
+            text = dict(vaddr=vaddr, size=size, relptr=relptr, nreloc=nreloc)
+    hdr = struct.unpack_from(E + "hh23I", data, symptr)
+    iext_max, cb_ext, cb_ss_ext = hdr[23], hdr[24], hdr[18]
+    ext, starts = [], {}
+    for i in range(iext_max):
+        iss, value, bits = struct.unpack_from(E + "III", data, cb_ext + 16 * i + 4)
+        nm = data[cb_ss_ext + iss:data.index(b"\0", cb_ss_ext + iss)].decode()
+        ext.append(nm)
+        sc = (bits >> 21) & 0x1F if E == ">" else (bits >> 6) & 0x1F
+        if sc == 1:
+            starts[nm] = value
+    code, _ = load_function(path, symbol)
+    start = starts.get(symbol)
+    if start is None:
+        return []
+    start -= text["vaddr"]
+    out = []
+    for i in range(text["nreloc"]):
+        vaddr, info = struct.unpack_from(E + "II", data, text["relptr"] + 8 * i)
+        if E == ">":
+            rtype, extern, symndx = (info >> 1) & 0xF, info & 1, info >> 8
+        else:
+            rtype, extern, symndx = (info >> 27) & 0xF, (info >> 31) & 1, info & 0xFFFFFF
+        off = vaddr - text["vaddr"] - start
+        if 0 <= off < len(code):
+            out.append((off, rtype, ext[symndx] if extern and symndx < len(ext) else None))
+    return out
+
+
 def load_function(path, symbol):
     raw = open(path, "rb").read(2)
     if raw in (b"\x01\x62", b"\x01\x60", b"\x62\x01", b"\x60\x01"):  # MIPS ECOFF, either header order

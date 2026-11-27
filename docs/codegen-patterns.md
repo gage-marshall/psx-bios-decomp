@@ -310,7 +310,10 @@ it to a fresh agent with minimal context; record what it finds here.
 ### Chained assignment stores the rightmost target first
 - `a = b = 3;` stores `b` then `a`. The ROM's store order tells you which way round the source
   wrote the chain. Invisible to check.py (it masks relocated operands, so the symbol in each
-  store isn't compared); caught by the byte-exact build. Found: text_2f240.
+  store wasn't compared); caught by the byte-exact build. Found: text_2f240. check.py now
+  compares the address each %lo/jal relocation points at with the ROM's symbol (2026-11-27);
+  that also exposed two hidden errors (text_2cc40: `.h.type` for `.h.id`, and a `+ 0` trick
+  standing in for `&spr.f.poly`, the POLY_FT4 inside the sprite).
 
 ### Operation on a constant that survives: a constant-valued local
 - **Symptom:** a divide of two constants at run time (`li $v1,1; li $t7,0x122; div` with all

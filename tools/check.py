@@ -18,7 +18,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-from match import load_function  # noqa: E402
+from match import load_function, function_relocs  # noqa: E402
 
 # CHECK_NATIVE / CHECK_SYSROOT select another recompiled toolchain (e.g. build/irix4-native for
 # plain 2.10). The default is the build's: 2.10 with IDO 4.0.1's ugen (configure.py MIXDIR).
@@ -47,6 +47,61 @@ def asm_functions(path):
                 cur[1] = int(m.group(1), 16)
             cur[2] = int(m.group(1), 16) + 4 - cur[1]
     return [tuple(f) for f in funcs if f[1] is not None]
+
+
+def asm_symbol_refs(path):
+    """{rom_offset: symbol} for instructions whose operand names a symbol (%lo(...) or a jal)."""
+    refs = {}
+    pat = re.compile(r"^\s*/\*\s*([0-9A-F]+)\s+[0-9A-F]+\s+[0-9A-F]{8}\s*\*/\s*(\S+)\s+(.*)$")
+    for line in open(path):
+        m = pat.match(line)
+        if not m:
+            continue
+        lo = re.search(r"%lo\((\w+)\)", m.group(3))
+        if lo:
+            refs[int(m.group(1), 16)] = lo.group(1)
+        elif m.group(2) == "jal":
+            refs[int(m.group(1), 16)] = m.group(3).strip()
+    return refs
+
+
+_SYMADDR = None
+
+
+def sym_address(name):
+    """Address of a symbol: from its auto name (D_/func_/L_<hex>) or symbol_addrs.txt."""
+    global _SYMADDR
+    m = re.fullmatch(r"(?:D|func|L|jtbl)_([0-9A-Fa-f]{4,8})", name)
+    if m:
+        v = int(m.group(1), 16)
+        return v if v >= 0x10000 or v < 0x10000 and len(m.group(1)) > 4 else v
+    if _SYMADDR is None:
+        _SYMADDR = {}
+        for l in open(os.path.join(ROOT, "symbol_addrs.txt")):
+            mm = re.match(r"\s*(\w+)\s*=\s*(0x[0-9A-Fa-f]+)", l)
+            if mm:
+                _SYMADDR[mm.group(1)] = int(mm.group(2), 16)
+    return _SYMADDR.get(name)
+
+
+def symbol_mismatches(obj, name, code, off, refs):
+    """Instructions whose relocation points at a different address than the original's symbol."""
+    bad = []
+    for roff, rtype, sym in function_relocs(obj, name):
+        if sym is None or rtype not in (3, 5) or roff >= len(code):
+            continue
+        want = refs.get(off + roff)
+        if want is None:
+            continue
+        w, = struct.unpack_from("<I", code, roff)
+        addend = (w & 0xFFFF) - ((w & 0x8000) << 1) if rtype == 5 else (w & 0x03FFFFFF) << 2
+        a, b = sym_address(sym), sym_address(want)
+        if a is None or b is None:
+            if sym != want:
+                bad.append((roff, sym, want))
+        elif (rtype == 5 and (a + addend - b) & 0xFFFF) or (rtype == 3 and (a + addend) & 0x0FFFFFFF != b & 0x0FFFFFFF):
+            bad.append((roff, sym if not addend else f"{sym}+{addend:#x}", want))
+    return bad
 
 
 def compile_c(src, obj, cflags):
@@ -110,6 +165,7 @@ def main():
         off = next(o for n, o, _ in funcs if n == a.diff)
         return subprocess.call([sys.executable, os.path.join(ROOT, "tools/fdiff.py"), obj, a.diff, hex(off)])
     total_ok = 0
+    refs = asm_symbol_refs(a.asm)
     for name, off, size in funcs:
         try:
             code, mask = load_function(obj, name)
@@ -119,6 +175,8 @@ def main():
         while len(code) > size and code[-4:] == b"\0\0\0\0":   # 2.11 pads the last function
             code, mask = code[:-4], mask[:-4]
         bad = compare(code, mask, off)
+        symbad = symbol_mismatches(obj, name, code, off, refs)
+        bad += len(symbad)
         rom = open(ROM, "rb").read()
         pad_ok = len(code) < size and not any(rom[off + len(code):off + size])  # trailing nop padding
         size_note = "" if len(code) == size or pad_ok else f" (size {len(code):#x} vs {size:#x})"
@@ -126,7 +184,8 @@ def main():
             total_ok += 1
             print(f"  MATCH    {name}")
         else:
-            print(f"  DIFF     {name}: {bad}/{size // 4} instructions{size_note}")
+            print(f"  DIFF     {name}: {bad}/{size // 4} instructions{size_note}"
+                  + (f"  [{len(symbad)} wrong symbol(s), e.g. +{symbad[0][0]:#x}: {symbad[0][1]} where the ROM has {symbad[0][2]}]" if symbad else ""))
     # definition order must follow the ROM (the compiler emits functions in source order)
     import re
     src_text = open(a.src).read()
