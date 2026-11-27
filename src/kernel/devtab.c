@@ -16,9 +16,9 @@ struct DCB {
     int (*format)(), (*chdir)(), (*rename)(), (*remove)(), (*testdevice)();
 };
 
-extern int func_000035A4();     /* io.c: does nothing, returns 0 */
+extern int io_nop();     /* io.c: does nothing, returns 0 */
 
-#define NOP func_000035A4
+#define NOP io_nop
 #define NODEV { 0, 0, 0, 0, NOP, NOP, NOP, NOP, NOP, NOP, NOP, NOP, NOP, \
                 (struct DIRENTRY *(*)())NOP, (struct DIRENTRY *(*)())NOP, NOP, NOP, NOP, NOP, NOP }
 

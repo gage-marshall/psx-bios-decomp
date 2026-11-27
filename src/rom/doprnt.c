@@ -38,7 +38,7 @@ extern char D_BFC0DDB0[];           /* ctype */
     _ulong = flags & LONGINT ? *ap++ :                          \
              flags & SHORTINT ? (long)(short)*ap++ : (long)*ap++
 
-int func_BFC00DA0(fd, fmt0, ap)
+int doprnt(fd, fmt0, ap)
     int fd;
     unsigned char *fmt0;
     long *ap;

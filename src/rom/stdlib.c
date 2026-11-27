@@ -226,7 +226,7 @@ long labs(long n)
     return r;
 }
 
-/* NON_MATCHING: frame 8 bytes larger here (save slots shift), nothing else; see func_BFC0D11C */
+/* NON_MATCHING: frame 8 bytes larger here (save slots shift), nothing else; see duart_getc */
 int atoi(char *s)
 {
     unsigned long val, d, base, max, cutoff;

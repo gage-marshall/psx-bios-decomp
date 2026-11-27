@@ -38,18 +38,18 @@ extern void C_SysInitMemory(unsigned long addr, unsigned long size);
 extern void C_EnqueueSyscallHandler(int prio);
 extern void C_InitDefInt(int prio);
 extern void C_EnqueueTimerAndVblankIrqs(int prio);
-extern void func_BFC01A60(int step);         /* boot progress (POST) */
+extern void post_code(int step);         /* boot progress (POST) */
 extern unsigned long func_BFC03968(void);
 extern void func_BFC03978(unsigned long sr);
 extern void func_BFC00420(void);
 extern void func_BFC042D0(void);
-extern void func_BFC04610(int n);
-extern void func_BFC04678(int n);
-extern void func_BFC0472C(int a, int n);
-extern void func_BFC008A0(char *cnf, int *conf, char *bootfile);
-extern void func_BFC071A0(void);
+extern void alloc_excb(int n);
+extern void alloc_evcb(int n);
+extern void alloc_pcb_tcb(int a, int n);
+extern void parse_system_cnf(char *cnf, int *conf, char *bootfile);
+extern void cd_open_events(void);
 extern void func_BFC0D850(void);
-extern void func_BFC0D570(struct EXEC *exec, int a, int b);
+extern void cd_reset_exec(struct EXEC *exec, int a, int b);
 
 extern char D_A000B070[0x800];      /* SYSTEM.CNF buffer */
 extern struct EXEC D_A000B870;
@@ -148,40 +148,40 @@ void boot_system(char *cnf, char *exe)
 {
     int fd, n;
 
-    func_BFC01A60(1);
+    post_code(1);
     func_BFC03978(func_BFC03968() & ~0x401);
     SPU_MUTE();
-    func_BFC01A60(2);
+    post_code(2);
     func_BFC00420();
-    func_BFC01A60(3);
+    post_code(3);
     func_BFC042D0();
     init_a0_b0_c0_vectors();
     C_AdjustA0Table();
     C_InstallExceptionHandlers();
     B_ResetEntryInt();
-    func_BFC01A60(4);
+    post_code(4);
     SPU_MUTE();
     IRQ_CLEAR();
     C_InstallDevices(D_A000B9B0);
-    func_BFC01A60(5);
+    post_code(5);
     printf(kernel_banner);
-    func_BFC01A60(6);
+    post_code(6);
     SPU_MUTE();
     memcpy(&D_A000B940, default_conf, 12);
     printf(kernel_setup_msg);
     C_SysInitMemory(0xA000E000, 0x2000);
-    func_BFC04610(4);
+    alloc_excb(4);
     C_EnqueueSyscallHandler(0);
     C_InitDefInt(3);
-    func_BFC04678(D_A000B944);
-    func_BFC0472C(1, D_A000B940);
+    alloc_evcb(D_A000B944);
+    alloc_pcb_tcb(1, D_A000B940);
     C_EnqueueTimerAndVblankIrqs(1);
     SPU_MUTE();
     if (setjmp(D_A000B980))
         boot_error(0x385);
-    func_BFC01A60(7);
+    post_code(7);
     run_shell();
-    func_BFC01A60(8);
+    post_code(8);
     IRQ_CLEAR();
     _96_init();
     if (setjmp(D_A000B980))
@@ -191,7 +191,7 @@ void boot_system(char *cnf, char *exe)
     printf(bootstrap_banner);
     if (setjmp(D_A000B980))
         boot_error(0x386);
-    func_BFC01A60(9);
+    post_code(9);
     if (setjmp(D_A000B980))
         boot_error(0x387);
     if ((fd = B_open(cnf, 1)) >= 0) {
@@ -206,7 +206,7 @@ void boot_system(char *cnf, char *exe)
             B_close(fd);
             if (setjmp(D_A000B980))
                 boot_error(0x390);
-            func_BFC008A0(D_A000B070, &D_A000B940, D_A000B8B0);
+            parse_system_cnf(D_A000B070, &D_A000B940, D_A000B8B0);
         }
     } else {
         if (setjmp(D_A000B980))
@@ -232,7 +232,7 @@ void boot_system(char *cnf, char *exe)
     EnterCriticalSection();
     if (setjmp(D_A000B980))
         boot_error(0x38B);
-    func_BFC0D570(&D_A000B870, 1, 0);
+    cd_reset_exec(&D_A000B870, 1, 0);
     printf("End of Main\n");
     boot_error(0x38C);
 }
@@ -249,13 +249,13 @@ void _boot(void)
     IRQ_CLEAR();
     C_InstallDevices(D_A000B9B0);
     printf(kernel_banner);
-    func_BFC01A60(6);
+    post_code(6);
     C_SysInitMemory(0xA000E000, 0x2000);
-    func_BFC04610(4);
+    alloc_excb(4);
     C_EnqueueSyscallHandler(0);
     C_InitDefInt(3);
-    func_BFC04678(D_A000B944);
-    func_BFC0472C(1, D_A000B940);
+    alloc_evcb(D_A000B944);
+    alloc_pcb_tcb(1, D_A000B940);
     C_EnqueueTimerAndVblankIrqs(1);
     printf(boot_file_msg, D_A000B8B0);
     if (setjmp(D_A000B980))
@@ -274,18 +274,18 @@ void _boot(void)
     EnterCriticalSection();
     if (setjmp(D_A000B980))
         boot_error(0x38B);
-    func_BFC0D570(&D_A000B870, 1, 0);
+    cd_reset_exec(&D_A000B870, 1, 0);
     printf("End of Main\n");
     boot_error(0x38C);
 }
 
 void boot_main(void)
 {
-    func_BFC01A60(0xF);
+    post_code(0xF);
     SPU_MUTE();
     if (exp_preboot_present() == 1)
         exp_preboot();
-    func_BFC01A60(0xE);
+    post_code(0xE);
     D_A000B9B0 = 0;
     boot_cdrom();
 }
@@ -294,27 +294,27 @@ void kernel_setup(void)
 {
     printf(kernel_setup_msg);
     C_SysInitMemory(0xA000E000, 0x2000);
-    func_BFC04610(4);
+    alloc_excb(4);
     C_EnqueueSyscallHandler(0);
     C_InitDefInt(3);
-    func_BFC04678(D_A000B944);
-    func_BFC0472C(1, D_A000B940);
+    alloc_evcb(D_A000B944);
+    alloc_pcb_tcb(1, D_A000B940);
     C_EnqueueTimerAndVblankIrqs(1);
-    func_BFC071A0();
+    cd_open_events();
 }
 
 void boot_error(int code)
 {
-    func_BFC01A60(0xF);
+    post_code(0xF);
     SystemError('B', code);
 }
 
-int func_BFC06FD4(void)
+int dev_err(void)
 {
     return -1;
 }
 
-int func_BFC06FDC(void)
+int dev_ok(void)
 {
     return 0;
 }

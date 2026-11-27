@@ -52,9 +52,9 @@ extern void C__cdevinput(struct ttybuf *q, int c);
 extern void C__cdevscan(void);
 extern int C__circgetc(struct ttybuf *q);
 extern int C__ioabort(char *msg);
-extern void func_BFC01A60(int step);
+extern void post_code(int step);
 extern void func_BFC03990();            /* bus settle delay after a DUART access */
-extern int func_BFC06FDC();
+extern int dev_ok();
 extern long D_BFC00100[];               /* ROM header: date, version */
 extern char D_BFC0012C[];               /* "CEX-3000/1001/1002 by K.S." */
 
@@ -65,10 +65,10 @@ extern struct ttybuf D_A000BF48[2];
 
 volatile struct duart *D_BFC0E530 = (struct duart *)0x1F802020;
 
-int func_BFC0CD80(unsigned int ch);
-int func_BFC0CF84(long baud);
-int func_BFC0D11C(unsigned int ch);
-void func_BFC0D34C(char c, unsigned int ch);
+int duart_set_baud(unsigned int ch);
+int duart_baud_code(long baud);
+int duart_getc(unsigned int ch);
+void duart_putc(char c, unsigned int ch);
 
 #define DELAY(n) for (d = (n); --d > 0; )
 
@@ -121,7 +121,7 @@ int dev_tty_open(struct FCB *fcb)
     int unused;                 /* dead local (frame gap) */
 
     ch = fcb->unit;
-    func_BFC01A60(0xC);
+    post_code(0xC);
     if (ch >= 2) {
         fcb->errno = 6;
         return -1;
@@ -141,7 +141,7 @@ int dev_tty_open(struct FCB *fcb)
     u->cr = 0x05;
     func_BFC03990();
     D_A000A020[ch] = 9600;
-    func_BFC0CD80(ch);
+    duart_set_baud(ch);
     D_A000A030 = 1;
     return 0;
 }
@@ -155,7 +155,7 @@ int dev_tty_in_out(struct FCB *fcb, int cmd)
     if (cmd == 1) {
         q = &D_A000BF48[fcb->unit];
         while (fcb->tlen != 0) {
-            while ((c = func_BFC0D11C(fcb->unit)) != 0)
+            while ((c = duart_getc(fcb->unit)) != 0)
                 C__cdevinput(q, c);
             if (!(fcb->status & 4))
                 while (q->head == q->tail)
@@ -170,7 +170,7 @@ int dev_tty_in_out(struct FCB *fcb, int cmd)
     }
     if (cmd == 2 && (fcb->status & 2)) {
         while (fcb->tlen-- != 0)
-            func_BFC0D34C(*fcb->taddr++, fcb->unit);
+            duart_putc(*fcb->taddr++, fcb->unit);
         return n;
     }
     return C__ioabort("tty(s2681) bad function");
@@ -187,7 +187,7 @@ int dev_tty_ioctl(struct FCB *fcb, int cmd, int arg)
     r = 0;
     switch (cmd) {
     case 0x6602:            /* FIONREAD-ish: poll input */
-        while ((c = func_BFC0D11C(fcb->unit)) != 0)
+        while ((c = duart_getc(fcb->unit)) != 0)
             C__cdevinput(q, c);
         break;
     case 0x7401:
@@ -211,7 +211,7 @@ int dev_tty_ioctl(struct FCB *fcb, int cmd, int arg)
 
 /* program the baud rate of channel ch */
 /* NON_MATCHING: save/spill area 8 bytes higher in the ROM; code kept in $4 */
-int func_BFC0CD80(unsigned int ch)
+int duart_set_baud(unsigned int ch)
 {
     int unused[2];
     volatile struct duart *u;
@@ -224,7 +224,7 @@ int func_BFC0CD80(unsigned int ch)
     int n, sr;
 
     baud = &D_A000A020[ch];
-    if ((code = func_BFC0CF84(*baud)) < 0)
+    if ((code = duart_baud_code(*baud)) < 0)
         return;
     u = D_A000A028[ch];
     sr = code | (code << 4);
@@ -243,7 +243,7 @@ int func_BFC0CD80(unsigned int ch)
     func_BFC03990();
     ((volatile unsigned char *)D_BFC0E530)[14] = 1;
     func_BFC03990();
-    func_BFC01A60(ch + 10);
+    post_code(ch + 10);
     for (d1 = 30000; --d1 > 0; )
         ;
     n = 999;
@@ -259,12 +259,12 @@ int func_BFC0CD80(unsigned int ch)
     u->cr = 0x40;
     func_BFC03990();
     D_A000BF48[ch].tail = D_A000BF48[ch].head = D_A000BF48[ch].buf;
-    func_BFC01A60(0xB);
+    post_code(0xB);
 }
 
 
 /* CSR code for a baud rate (ACR bit 7 set), -1 if unsupported */
-int func_BFC0CF84(long baud)
+int duart_baud_code(long baud)
 {
     int code;
 
@@ -315,7 +315,7 @@ int func_BFC0CF84(long baud)
 static long D_BFC0E54C[7] = { 110, 300, 1200, 2400, 4800, 9600, 19200 };
 
 /* previous baud rate in the table (a BREAK on the line steps down); 19200 if unknown */
-long func_BFC0D0CC(long baud)
+long duart_prev_baud(long baud)
 {
     int i;
 
@@ -327,7 +327,7 @@ long func_BFC0D0CC(long baud)
 
 /* read a character from channel ch: 0x100 | c, or 0 */
 /* NON_MATCHING: one spill slot (baud at sp+36 in the ROM, 32 here) */
-int func_BFC0D11C(unsigned int ch)
+int duart_getc(unsigned int ch)
 {
     volatile struct duart *u;
     int sr;
@@ -362,10 +362,10 @@ int func_BFC0D11C(unsigned int ch)
         u->cr = 0x40;
         func_BFC03990();
         baud = &D_A000A020[ch];
-        *baud = func_BFC0D0CC(*baud);
+        *baud = duart_prev_baud(*baud);
         func_BFC03990();
         D_A000A030 = 1;
-        func_BFC0CD80(ch);
+        duart_set_baud(ch);
         printf(" \n\n%s baud rate set to %d\n\n", baud != D_A000A020 ? "s2681(1)" : "s2681(0)", *baud);
         return 0;
     }
@@ -375,7 +375,7 @@ int func_BFC0D11C(unsigned int ch)
     return c | 0x100;
 }
 
-void func_BFC0D34C(char c, unsigned int ch)
+void duart_putc(char c, unsigned int ch)
 {
     volatile struct duart *u;
     struct ttybuf *q;
@@ -401,10 +401,10 @@ void func_BFC0D34C(char c, unsigned int ch)
 
 struct DCB D_BFC0E59C = {
     "tty", 3, 1, "CONSOLE",
-    dev_tty_init, dev_tty_open, dev_tty_in_out, func_BFC06FDC, dev_tty_ioctl, func_BFC06FDC,
-    func_BFC06FDC, func_BFC06FDC, func_BFC06FDC,
-    (void *(*)())func_BFC06FDC, (void *(*)())func_BFC06FDC, func_BFC06FDC,
-    func_BFC06FDC, func_BFC06FDC, func_BFC06FDC, func_BFC06FDC,
+    dev_tty_init, dev_tty_open, dev_tty_in_out, dev_ok, dev_tty_ioctl, dev_ok,
+    dev_ok, dev_ok, dev_ok,
+    (void *(*)())dev_ok, (void *(*)())dev_ok, dev_ok,
+    dev_ok, dev_ok, dev_ok, dev_ok,
 };
 
 void AddDuartTtyDevice(void)

@@ -1,7 +1,7 @@
 /*
  * WIP: replaces asm/rom/text_0460.s up to 0xDA0 (boot helpers; -signed) and owns .data
  * 0xDD10..0xDD60. The formatter at 0xDA0 is a separate object (its data starts at 0xDD60).
- * 7/9. Open: func_BFC00B7C (22 off: compare operand canonicalisation), func_BFC00944
+ * 7/9. Open: cnf_get_boot (22 off: compare operand canonicalisation), cnf_get_hex
  * (the ROM keeps `x = c` register copies that 2.10 copy-propagates away).
  */
 #include "common.h"
@@ -25,14 +25,14 @@ extern char D_BFC0DDB0[];           /* ctype */
 #define isdigit(c) ((D_BFC0DDB0 + 1)[(unsigned char)(c)] & 4)
 #define isxdigit(c) ((D_BFC0DDB0 + 1)[(unsigned char)(c)] & 0x44)
 
-void func_BFC006D8(int r, int g, int b);
-void func_BFC00778(void);
-void func_BFC00810(int x, int y, int w, int h, int r, int g, int b);
-void func_BFC00944(char *p, long *val, char *key);
-void func_BFC00B7C(char *p, char *boot, char *arg, char *key);
+void fill_screen(int r, int g, int b);
+void clear_vram(void);
+void fill_rect(int x, int y, int w, int h, int r, int g, int b);
+void cnf_get_hex(char *p, long *val, char *key);
+void cnf_get_boot(char *p, char *boot, char *arg, char *key);
 
 /* colour bars */
-int func_BFC00460(void)
+int color_bars(void)
 {
     SendGP1Command(0x00000000);
     func_BFC03990();
@@ -54,35 +54,35 @@ int func_BFC00460(void)
     func_BFC03990();
     SendGP1Command(0x08000000);
     func_BFC03990();
-    func_BFC00778();
+    clear_vram();
     SendGP1Command(0x08000000);
     func_BFC03990();
-    func_BFC00778();
-    func_BFC00810(0x00, 0, 0x20, 0xF1, 0xFF, 0xFF, 0xFF);
-    func_BFC00810(0x20, 0, 0x20, 0xF1, 0xFF, 0xFF, 0x00);
-    func_BFC00810(0x40, 0, 0x20, 0xF1, 0x00, 0xFF, 0xFF);
-    func_BFC00810(0x60, 0, 0x20, 0xF1, 0x00, 0xFF, 0x00);
-    func_BFC00810(0x80, 0, 0x20, 0xF1, 0xFF, 0x00, 0xFF);
-    func_BFC00810(0xA0, 0, 0x20, 0xF1, 0xFF, 0x00, 0x00);
-    func_BFC00810(0xC0, 0, 0x20, 0xF1, 0x00, 0x00, 0xFF);
-    func_BFC00810(0xE0, 0, 0x20, 0xF1, 0x00, 0x00, 0x00);
+    clear_vram();
+    fill_rect(0x00, 0, 0x20, 0xF1, 0xFF, 0xFF, 0xFF);
+    fill_rect(0x20, 0, 0x20, 0xF1, 0xFF, 0xFF, 0x00);
+    fill_rect(0x40, 0, 0x20, 0xF1, 0x00, 0xFF, 0xFF);
+    fill_rect(0x60, 0, 0x20, 0xF1, 0x00, 0xFF, 0x00);
+    fill_rect(0x80, 0, 0x20, 0xF1, 0xFF, 0x00, 0xFF);
+    fill_rect(0xA0, 0, 0x20, 0xF1, 0xFF, 0x00, 0x00);
+    fill_rect(0xC0, 0, 0x20, 0xF1, 0x00, 0x00, 0xFF);
+    fill_rect(0xE0, 0, 0x20, 0xF1, 0x00, 0x00, 0x00);
     return 0;
 }
 
-void func_BFC00678(void)
+void fill_blue(void)
 {
     wait_vblank();
-    func_BFC006D8(0, 0, 0x45);
+    fill_screen(0, 0, 0x45);
 }
 
-void func_BFC006A8(void)
+void fill_green(void)
 {
     wait_vblank();
-    func_BFC006D8(0, 0x45, 0);
+    fill_screen(0, 0x45, 0);
 }
 
 /* fill the screen with one colour */
-void func_BFC006D8(int r, int g, int b)
+void fill_screen(int r, int g, int b)
 {
     SendGP1Command(0x00000000);
     SendGP1Command(0x03000000);
@@ -92,20 +92,20 @@ void func_BFC006D8(int r, int g, int b)
     GPU_cw(0xE407FFFF);
     GPU_cw(0xE5000000);
     SendGP1Command(0x08000023);
-    func_BFC00810(0, 0, 0x280, 0xF0, r, g, b);
+    fill_rect(0, 0, 0x280, 0xF0, r, g, b);
 }
 
 /* clear VRAM */
-void func_BFC00778(void)
+void clear_vram(void)
 {
-    func_BFC00810(0x000, 0x000, 0x201, 0x101, 0, 0, 0);
-    func_BFC00810(0x000, 0x100, 0x201, 0x101, 0, 0, 0);
-    func_BFC00810(0x200, 0x000, 0x201, 0x101, 0, 0, 0);
-    func_BFC00810(0x200, 0x100, 0x201, 0x101, 0, 0, 0);
+    fill_rect(0x000, 0x000, 0x201, 0x101, 0, 0, 0);
+    fill_rect(0x000, 0x100, 0x201, 0x101, 0, 0, 0);
+    fill_rect(0x200, 0x000, 0x201, 0x101, 0, 0, 0);
+    fill_rect(0x200, 0x100, 0x201, 0x101, 0, 0, 0);
 }
 
 /* flat rectangle */
-void func_BFC00810(int x, int y, int w, int h, int r, int g, int b)
+void fill_rect(int x, int y, int w, int h, int r, int g, int b)
 {
     unsigned long p[5];
 
@@ -118,7 +118,7 @@ void func_BFC00810(int x, int y, int w, int h, int r, int g, int b)
 }
 
 /* parse SYSTEM.CNF: TCB, EVENT, STACK (hex) and BOOT */
-void func_BFC008A0(char *cnf, long *conf, char *boot)
+void parse_system_cnf(char *cnf, long *conf, char *boot)
 {
     int i;
 
@@ -126,15 +126,15 @@ void func_BFC008A0(char *cnf, long *conf, char *boot)
         conf[i] = 0;
     *boot = '\0';
     *(char *)0x180 = '\0';
-    func_BFC00944(cnf, &conf[0], "TCB");
-    func_BFC00944(cnf, &conf[1], "EVENT");
-    func_BFC00944(cnf, &conf[2], "STACK");
-    func_BFC00B7C(cnf, boot, (char *)0x180, "BOOT");
+    cnf_get_hex(cnf, &conf[0], "TCB");
+    cnf_get_hex(cnf, &conf[1], "EVENT");
+    cnf_get_hex(cnf, &conf[2], "STACK");
+    cnf_get_boot(cnf, boot, (char *)0x180, "BOOT");
 }
 
 /* key = hex value */
-/* NON_MATCHING: compare operand order only (beq $17,$4 in the ROM, 3 sites); see func_BFC00B7C */
-void func_BFC00944(char *cnf, long *val, char *key)
+/* NON_MATCHING: compare operand order only (beq $17,$4 in the ROM, 3 sites); see cnf_get_boot */
+void cnf_get_hex(char *cnf, long *val, char *key)
 {
     char *p;
     long v;
@@ -193,7 +193,7 @@ void func_BFC00944(char *cnf, long *val, char *key)
 
 /* key = file argument */
 /* NON_MATCHING: compare operand order only (beq $17,$x in the ROM) */
-void func_BFC00B7C(char *cnf, char *boot, char *arg, char *key)
+void cnf_get_boot(char *cnf, char *boot, char *arg, char *key)
 {
     int unused;                 /* dead local (frame layout) */
     char c;

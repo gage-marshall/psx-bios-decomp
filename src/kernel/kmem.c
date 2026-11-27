@@ -1,6 +1,6 @@
 /*
  * WIP: replaces asm/kernel/text_10b30.s (kernel memory; same allocator as the ROM heap).
- * 2/4. func_00001030 is 18 off exactly like the ROM heap grow function (func_BFC01B80).
+ * 2/4. kmem_grow is 18 off exactly like the ROM heap grow function (heap_grow).
  */
 #include "common.h"
 
@@ -17,7 +17,7 @@ extern unsigned long *D_85F8;       /* first block */
 extern unsigned long *D_85FC;       /* rover */
 
 /* grow the arena by size bytes (or by its whole size, if larger) */
-int func_00001030(unsigned long size)
+int kmem_grow(unsigned long size)
 {
     unsigned long n, big, small, avail;
 
@@ -72,7 +72,7 @@ void *alloc_kernel_memory(unsigned long size)
         *D_00007460 = -2;
         D_85FC = D_00007460;
         D_00007460++;
-        if (func_00001030(size) != 0)
+        if (kmem_grow(size) != 0)
             return 0;
         D_85F8 = D_85FC;
         D_00006D30 = 1;
@@ -94,7 +94,7 @@ void *alloc_kernel_memory(unsigned long size)
                 next = *p;
                 if (next == (unsigned long)-2) {
                     if (--tries <= 0) {
-                        if (func_00001030(size) != 0)
+                        if (kmem_grow(size) != 0)
                             return 0;
                     } else
                         D_85FC = D_85F8;
@@ -107,7 +107,7 @@ void *alloc_kernel_memory(unsigned long size)
             D_85FC += (h >> 2) + 1;
         else {                          /* end of the arena */
             if (--tries <= 0) {
-                if ((p = (unsigned long *)func_00001030(size)) != 0)
+                if ((p = (unsigned long *)kmem_grow(size)) != 0)
                     return p;
             } else
                 D_85FC = D_85F8;

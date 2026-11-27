@@ -5,7 +5,7 @@ extern void C_KernelRedirect(int ttyflag);
 extern void _exit(int code);
 
 /* ROM-side exit(): close every file, reset the tty redirection, then _exit(). */
-void func_BFC0C830(int code)
+void rom_exit(int code)
 {
     int fd;
 

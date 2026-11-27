@@ -28,7 +28,7 @@ extern char *strcat(char *dst, char *src);
 extern char *memcpy(char *dst, char *src, int n);
 extern int toupper(int c);
 
-int func_BFC03C90(int fd, struct EXEC *exec);
+int read_exe_header(int fd, struct EXEC *exec);
 
 int LoadTest(char *name, struct EXEC *exec)
 {
@@ -36,7 +36,7 @@ int LoadTest(char *name, struct EXEC *exec)
 
     if ((fd = B_open(name, 1)) < 0)
         return 0;
-    if (func_BFC03C90(fd, exec) == 0) {
+    if (read_exe_header(fd, exec) == 0) {
         B_close(fd);
         return 0;
     }
@@ -51,7 +51,7 @@ int Load(char *name, struct EXEC *exec)
 
     if ((fd = B_open(name, 1)) < 0)
         return 0;
-    if (func_BFC03C90(fd, exec) == 0) {
+    if (read_exe_header(fd, exec) == 0) {
         B_close(fd);
         return 0;
     }
@@ -104,7 +104,7 @@ void LoadExec(char *file, unsigned long s_addr, unsigned long s_size)
         ;
 }
 
-int func_BFC03C90(int fd, struct EXEC *exec)
+int read_exe_header(int fd, struct EXEC *exec)
 {
     if (B_read(fd, D_A000B070, 0x800) < 0x800)
         return 0;

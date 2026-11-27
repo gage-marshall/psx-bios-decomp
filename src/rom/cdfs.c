@@ -1,9 +1,9 @@
 /*
  * WIP: replaces asm/rom/text_71a0.s (CD file system + nullcon DCBs; needs -signed) and owns
  * its .data (strings, then the two DCBs with their names after them).
- * Open: func_BFC07410 (constant-1 register sharing), func_BFC07700, dev_cd_open (5, tail
+ * Open: cdfs_read_pvd (constant-1 register sharing), cdfs_load_dir, dev_cd_open (5, tail
  * scheduling), CdReadSector, dev_cd_nextfile (ROM recomputes i*24 for the name),
- * dev_cd_firstfile, func_BFC083CC.
+ * dev_cd_firstfile, cdfs_lookup.
  */
 #include "common.h"
 
@@ -66,7 +66,7 @@ extern int A_CdAsyncSeekL(unsigned char *msf);
 extern int A_CdAsyncReadSector(int count, void *buf, int mode);
 extern int A_CdAsyncGetStatus(unsigned char *status);
 extern int func_BFC0DC50(void);
-extern int func_BFC06FDC();             /* return 0 */
+extern int dev_ok();             /* return 0 */
 
 extern struct cddir D_A00091F0[40];     /* current directory */
 extern struct cdpath D_A00095B0[45];    /* path table */
@@ -87,12 +87,12 @@ extern char D_A000B070[0x800];          /* sector buffer */
 extern int D_A000B9B4;                  /* errno */
 extern long D_A000B9B8, D_A000B9BC, D_A000B9C0, D_A000B9C4, D_A000B9C8;   /* CD events */
 
-int func_BFC07410(void);
+int cdfs_read_pvd(void);
 int CdReadSector(int count, int sector, void *buf);
 int CdGetStatus(void);
-int func_BFC083CC(int start, char *name);
+int cdfs_lookup(int start, char *name);
 
-void func_BFC071A0(void)
+void cd_open_events(void)
 {
     A_EnqueueCdIntr();
     D_A000B9B8 = B_OpenEvent(0xF0000003, 0x10, 0x2000, 0);
@@ -120,16 +120,16 @@ void _96_remove(void)
     A_DequeueCdIntr();
 }
 
-void func_BFC07330(void)
+void cd_init(void)
 {
-    func_BFC071A0();
+    cd_open_events();
     while (A_CdInitSubFunc() == 0)
         ;
 }
 
-void func_BFC07370(void)
+void cdfs_init(void)
 {
-    func_BFC07330();
+    cd_init();
     bzero(&D_A0009D70, 16);
 }
 
@@ -137,15 +137,15 @@ void _96_init(void)
 {
     volatile int i;
 
-    func_BFC07330();
+    cd_init();
     for (i = 0; i < 50000; i++)
         i = i;
-    func_BFC07410();
+    cdfs_read_pvd();
 }
 
 /* read the primary volume descriptor and the path table */
 /* NON_MATCHING: prologue store/load scheduling of the D_A0009D7x globals */
-int func_BFC07410(void)
+int cdfs_read_pvd(void)
 {
     unsigned char *p;
     struct cdpath *pt;
@@ -207,7 +207,7 @@ int func_BFC07410(void)
 }
 
 /* path table index (1-based) of directory name under parent, or -1 */
-int func_BFC07664(int parent, char *name)
+int cdfs_find_dir(int parent, char *name)
 {
     struct cdpath *pt;
     int i;
@@ -222,7 +222,7 @@ int func_BFC07664(int parent, char *name)
 }
 
 /* load directory id into D_A00091F0 */
-int func_BFC07700(int id)
+int cdfs_load_dir(int id)
 {
     unsigned char *p;
     struct cddir *d;
@@ -275,7 +275,7 @@ int dev_cd_open(struct FCB *fcb, char *name, int mode)
     char *p, *q;
 
     if (CdGetStatus() & 0x10) {
-        if (func_BFC07410() == 0) {
+        if (cdfs_read_pvd() == 0) {
             fcb->errno = 16;
             return -1;
         }
@@ -291,7 +291,7 @@ int dev_cd_open(struct FCB *fcb, char *name, int mode)
             break;
     if (*p == '\0')
         strcat(path, ";1");
-    if ((i = func_BFC083CC(0, path)) == -1) {
+    if ((i = cdfs_lookup(0, path)) == -1) {
         fcb->errno = 2;
         return -1;
     }
@@ -320,7 +320,7 @@ int dev_cd_read(struct FCB *fcb, void *buf, int n)
         fcb->errno = 22;
         return -1;
     }
-    if ((CdGetStatus() & 0x10) && func_BFC07410() == 0) {
+    if ((CdGetStatus() & 0x10) && cdfs_read_pvd() == 0) {
         fcb->errno = 16;
         return -1;
     }
@@ -345,11 +345,11 @@ int CdGetLbn(char *name)
 {
     int i;
 
-    if ((CdGetStatus() & 0x10) && func_BFC07410() == 0) {
+    if ((CdGetStatus() & 0x10) && cdfs_read_pvd() == 0) {
         D_A000B9B4 = 16;
         return -1;
     }
-    if ((i = func_BFC083CC(0, name)) == 0) {
+    if ((i = cdfs_lookup(0, name)) == 0) {
         D_A000B9B4 = 2;
         return -1;
     }
@@ -446,7 +446,7 @@ int CdGetStatus(void)
 }
 
 /* name matches pattern, '?' matching any character */
-int func_BFC08020(char *name, char *pat)
+int cdfs_match_name(char *name, char *pat)
 {
     while (*name != '\0') {
         if (*pat != '?' && *name != *pat)
@@ -466,7 +466,7 @@ struct DIRENTRY *dev_cd_nextfile(struct FCB *fcb, struct DIRENTRY *d)
 
     if (CdGetStatus() & 0x10) {
         id = D_A0009D7C;
-        if (func_BFC07410() == 0) {
+        if (cdfs_read_pvd() == 0) {
             D_A000B9B4 = 16;
             return NULL;
         }
@@ -479,7 +479,7 @@ struct DIRENTRY *dev_cd_nextfile(struct FCB *fcb, struct DIRENTRY *d)
     if (D_A0009E0C == 0 && D_A0009E08 != D_A0009E14)
         return NULL;
     D_A0009E0C = 0;
-    if ((i = func_BFC083CC(D_A0009E10 + 1, D_A0009E98)) == -1) {
+    if ((i = cdfs_lookup(D_A0009E10 + 1, D_A0009E98)) == -1) {
         D_A000B9B4 = 2;
         return NULL;
     }
@@ -497,7 +497,7 @@ struct DIRENTRY *dev_cd_firstfile(struct FCB *fcb, char *pattern, struct DIRENTR
     char *p, *q;
     int unused[2];
 
-    if (func_BFC07410() == 0) {
+    if (cdfs_read_pvd() == 0) {
         D_A000B9B4 = 16;
         return NULL;
     }
@@ -533,12 +533,12 @@ int dev_cd_chdir(struct FCB *fcb, char *path)
     while (*p != '\0')
         *q++ = toupper(*p++);
     *q = '\0';
-    func_BFC07410();
+    cdfs_read_pvd();
 }
 
 /* look up name (relative to the current directory); index into D_A00091F0 or -1 */
 /* NON_MATCHING: n = D_A0009E04 loads via $v0 + move instead of straight into $s1 */
-int func_BFC083CC(int start, char *name)
+int cdfs_lookup(int start, char *name)
 {
     char *p;
     char *q;
@@ -567,7 +567,7 @@ int func_BFC083CC(int start, char *name)
             break;
         p++;
         *q = '\0';
-        if ((dir = func_BFC07664(dir, elem)) == -1) {
+        if ((dir = cdfs_find_dir(dir, elem)) == -1) {
             elem[0] = '\0';
             break;
         }
@@ -577,12 +577,12 @@ int func_BFC083CC(int start, char *name)
     if (elem[0] == '\0')
         return -1;
     *q = '\0';
-    if (func_BFC07700(dir) == 0)
+    if (cdfs_load_dir(dir) == 0)
         return -1;
     n = D_A0009E04;
     for (i = start; i < n; i++) {
         e = &D_A00091F0[i];
-        if (func_BFC08020(e->name, elem)) {
+        if (cdfs_match_name(e->name, elem)) {
             D_A0009E10 = i;
             return i;
         }
@@ -598,7 +598,7 @@ void AddCDROMDevice(void)
 }
 
 /* no return value on success (falls off the end) */
-int func_BFC085D4(void)
+int cdfs_wait_ready(void)
 {
     int i;
 
@@ -628,16 +628,16 @@ void add_nullcon_driver(void)
 
 struct DCB D_BFC0E2F0 = {
     "cdrom", 0x14, 0x800, "CD-ROM",
-    func_BFC06FDC, dev_cd_open, func_BFC06FDC, dev_cd_close, func_BFC06FDC, dev_cd_read,
-    func_BFC06FDC, func_BFC06FDC, func_BFC06FDC,
-    dev_cd_firstfile, dev_cd_nextfile, func_BFC06FDC, dev_cd_chdir, func_BFC06FDC,
-    (int (*)())_96_remove, func_BFC06FDC,
+    dev_ok, dev_cd_open, dev_ok, dev_cd_close, dev_ok, dev_cd_read,
+    dev_ok, dev_ok, dev_ok,
+    dev_cd_firstfile, dev_cd_nextfile, dev_ok, dev_cd_chdir, dev_ok,
+    (int (*)())_96_remove, dev_ok,
 };
 
 struct DCB D_BFC0E350 = {
     "tty", 1, 1, "CONSOLE",
-    func_BFC06FDC, func_BFC06FDC, func_BFC06FDC, func_BFC06FDC, func_BFC06FDC, func_BFC06FDC,
-    func_BFC06FDC, func_BFC06FDC, func_BFC06FDC,
-    (struct DIRENTRY *(*)())func_BFC06FDC, (struct DIRENTRY *(*)())func_BFC06FDC, func_BFC06FDC,
-    func_BFC06FDC, func_BFC06FDC, func_BFC06FDC, func_BFC06FDC,
+    dev_ok, dev_ok, dev_ok, dev_ok, dev_ok, dev_ok,
+    dev_ok, dev_ok, dev_ok,
+    (struct DIRENTRY *(*)())dev_ok, (struct DIRENTRY *(*)())dev_ok, dev_ok,
+    dev_ok, dev_ok, dev_ok, dev_ok,
 };

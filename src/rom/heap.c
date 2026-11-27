@@ -2,7 +2,7 @@
  * WIP: replaces asm/rom/text_1b80.s (heap: InitHeap/malloc/free/realloc/calloc).
  * 4/7 match (InitHeap, free, realloc, calloc). Heap globals at 0xA0009000-0xA000900C are
  * file-statics (uopt keeps them in registers); 0xA000B060/64 are separate globals.
- * func_BFC01B80 (grow): 18 instructions off, tail scheduling. 01C8C: size now matches (61/102 off, register numbering + -4 constant hoisting; the three exits each reload *hdr, hence the gotos). 01E5C: rough draft. Both round sizes with WORDALIGN (three increments).
+ * heap_grow (grow): 18 instructions off, tail scheduling. 01C8C: size now matches (61/102 off, register numbering + -4 constant hoisting; the three exits each reload *hdr, hence the gotos). 01E5C: rough draft. Both round sizes with WORDALIGN (three increments).
  */
 #include "common.h"
 
@@ -21,12 +21,12 @@ unsigned long *D_A000B064; /* heap_rover */
 extern char *bcopy(char *src, char *dst, int n);
 extern char *bzero(char *p, int n);
 
-int func_BFC01B80(unsigned long size);
-void *func_BFC01C8C(void *ptr, unsigned long size);
+int heap_grow(unsigned long size);
+void *heap_resize(void *ptr, unsigned long size);
 void *malloc(unsigned long size);
 void free(void *ptr);
 
-int func_BFC01B80(unsigned long size)
+int heap_grow(unsigned long size)
 {
     unsigned long n, big, small, avail;
 
@@ -54,7 +54,7 @@ int func_BFC01B80(unsigned long size)
 #define WORDALIGN(n) ((n)++, (n)++, (n)++, (n) &= ~3)
 
 /* NON_MATCHING: the ROM loads ptr[-1] twice and hoists only -2; we CSE the load and hoist -4 too */
-void *func_BFC01C8C(void *ptr, unsigned long size)
+void *heap_resize(void *ptr, unsigned long size)
 {
     unsigned long *hdr, *p;
     unsigned long have, total, need;
@@ -128,7 +128,7 @@ void *malloc(unsigned long size)
         *D_A0009000 = -2;
         D_A000B064 = D_A0009000;
         D_A0009000++;
-        if (func_BFC01B80(size) != 0)
+        if (heap_grow(size) != 0)
             return 0;
         D_A000B060 = D_A000B064;
         D_A000900C = 1;
@@ -150,7 +150,7 @@ void *malloc(unsigned long size)
                 next = *p;
                 if (next == (unsigned long)-2) {
                     if (--tries <= 0) {
-                        if (func_BFC01B80(size) != 0)
+                        if (heap_grow(size) != 0)
                             return 0;
                     } else
                         D_A000B064 = D_A000B060;
@@ -163,7 +163,7 @@ void *malloc(unsigned long size)
             D_A000B064 += (h >> 2) + 1;
         else {                          /* end of the arena */
             if (--tries <= 0) {
-                if ((p = (unsigned long *)func_BFC01B80(size)) != 0)
+                if ((p = (unsigned long *)heap_grow(size)) != 0)
                     return p;
             } else
                 D_A000B064 = D_A000B060;
@@ -186,7 +186,7 @@ void *realloc(void *ptr, unsigned long size)
     } else if (size == 0) {
         free(ptr);
     } else {
-        new = func_BFC01C8C(ptr, size);
+        new = heap_resize(ptr, size);
         if (new == 0) {
             new = malloc(size);
             if (new != 0) {

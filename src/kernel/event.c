@@ -64,29 +64,29 @@ extern long D_8610[11];         /* IRQ auto-ack */
 extern volatile long D_863C;
 
 void DeliverEvent(unsigned long class, long spec);
-void func_000027A0(void);
-int func_00001794(void);
-int func_000017F4(void);
-int func_00001858(void);
-int func_000018BC(void);
-void func_00001920(void);
-void func_00001958(void);
-void func_00001990(void);
-void func_000019C8(void);
-int func_00001A00(void);
-int func_00002458(void);
+void delay4(void);
+int rcnt0_handler(void);
+int rcnt1_handler(void);
+int rcnt2_handler(void);
+int rcnt3_handler(void);
+void rcnt0_ack(void);
+void rcnt1_ack(void);
+void rcnt2_ack(void);
+void rcnt3_ack(void);
+int syscall_handler(void);
+int deliver_irq_events(void);
 
 static volatile long *D_00006D40 = (long *)0x1F801070;            /* I_STAT, I_MASK */
 static volatile struct rcnt *D_00006D44 = (struct rcnt *)0x1F801100;
 static long D_00006D48[4] = { 0x10, 0x20, 0x40, 0x01 };           /* IRQ bit per counter */
 struct INTRQ D_00006D58[4] = {
-    { 0, (int (*)())func_00001920, func_00001794, 0 },
-    { 0, (int (*)())func_00001958, func_000017F4, 0 },
-    { 0, (int (*)())func_00001990, func_00001858, 0 },
-    { 0, (int (*)())func_000019C8, func_000018BC, 0 },
+    { 0, (int (*)())rcnt0_ack, rcnt0_handler, 0 },
+    { 0, (int (*)())rcnt1_ack, rcnt1_handler, 0 },
+    { 0, (int (*)())rcnt2_ack, rcnt2_handler, 0 },
+    { 0, (int (*)())rcnt3_ack, rcnt3_handler, 0 },
 };
-struct INTRQ D_00006D98 = { 0, 0, func_00002458, 0 };
-struct INTRQ D_00006DA8 = { 0, 0, func_00001A00, 0 };
+struct INTRQ D_00006D98 = { 0, 0, deliver_irq_events, 0 };
+struct INTRQ D_00006DA8 = { 0, 0, syscall_handler, 0 };
 
 int SysEnqIntRP(int prio, struct INTRQ *q)
 {
@@ -132,17 +132,17 @@ void EnqueueTimerAndVblankIrqs(int prio)
 
     t = D_00006D44;
     D_00006D40[1] &= ~0x71;
-    func_000027A0();
+    delay4();
     for (i = 0; i < 4; i++) {
         D_8600[i] = 1;
         SysEnqIntRP(prio, &D_00006D58[i]);
     }
     for (i = 0; i != 3; i++, t++) {
         t->mode = 0;
-        func_000027A0();
+        delay4();
         t->target = 0;
         t->count = 0;
-        func_000027A0();
+        delay4();
     }
 }
 
@@ -227,7 +227,7 @@ int restart_timer(int n)
     return 1;
 }
 
-int func_00001794(void)
+int rcnt0_handler(void)
 {
     volatile long *I;
 
@@ -238,7 +238,7 @@ int func_00001794(void)
     return 1;
 }
 
-int func_000017F4(void)
+int rcnt1_handler(void)
 {
     volatile long *I;
 
@@ -249,7 +249,7 @@ int func_000017F4(void)
     return 1;
 }
 
-int func_00001858(void)
+int rcnt2_handler(void)
 {
     volatile long *I;
 
@@ -260,7 +260,7 @@ int func_00001858(void)
     return 1;
 }
 
-int func_000018BC(void)
+int rcnt3_handler(void)
 {
     volatile long *I;
 
@@ -271,7 +271,7 @@ int func_000018BC(void)
     return 1;
 }
 
-void func_00001920(void)
+void rcnt0_ack(void)
 {
     if (D_8600[0]) {
         D_00006D40[0] = ~0x10;
@@ -279,7 +279,7 @@ void func_00001920(void)
     }
 }
 
-void func_00001958(void)
+void rcnt1_ack(void)
 {
     if (D_8600[1]) {
         D_00006D40[0] = ~0x20;
@@ -287,7 +287,7 @@ void func_00001958(void)
     }
 }
 
-void func_00001990(void)
+void rcnt2_ack(void)
 {
     if (D_8600[2]) {
         D_00006D40[0] = ~0x40;
@@ -295,7 +295,7 @@ void func_00001990(void)
     }
 }
 
-void func_000019C8(void)
+void rcnt3_ack(void)
 {
     if (D_8600[3]) {
         D_00006D40[0] = ~1;
@@ -304,7 +304,7 @@ void func_000019C8(void)
 }
 
 /* syscall exception handler */
-int func_00001A00(void)
+int syscall_handler(void)
 {
     struct PCB *pcb;
     struct TCB *tcb;
@@ -505,7 +505,7 @@ void ChangeTh(unsigned long th)
 }
 
 /* kernel-private memcpy / bzero */
-unsigned char *func_00002114(unsigned char *src, unsigned char *dst, int n)
+unsigned char *kmemcpy(unsigned char *src, unsigned char *dst, int n)
 {
     unsigned char *s;
 
@@ -519,7 +519,7 @@ unsigned char *func_00002114(unsigned char *src, unsigned char *dst, int n)
     return s;
 }
 
-char *func_00002150(char *p, int n)
+char *kbzero(char *p, int n)
 {
     char *s;
 
@@ -538,7 +538,7 @@ char *func_00002150(char *p, int n)
         DeliverEvent((class), 0x1000)
 
 /* default interrupt handler (unused copy) */
-int func_0000218C(void)
+int default_irq_handler_copy(void)
 {
     long *p;
     int i, mask;
@@ -562,7 +562,7 @@ int func_0000218C(void)
     return 0;
 }
 
-int func_00002458(void)
+int deliver_irq_events(void)
 {
     long *p;
     int i, mask;
@@ -601,7 +601,7 @@ void SetIrqAutoAck(int irq, long flag)
 }
 
 /* short delay: four writes */
-void func_000027A0(void)
+void delay4(void)
 {
     volatile long *p;
 

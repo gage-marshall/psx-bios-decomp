@@ -109,37 +109,37 @@ int CdromIoIrqFunc1(void);
 int CdromDmaIrqFunc1(void);
 void CdromIoIrqFunc2(void);
 void CdromDmaIrqFunc2(void);
-void func_BFC050FC(void);
-void func_BFC05120(void);
-void func_BFC05194(void);
-void func_BFC05558(void);
-void func_BFC057B0(void);
-void func_BFC0593C(void);
-void func_BFC05A44(void);
-void func_BFC05C18(int seek);
-void func_BFC05C50(void);
-void func_BFC05D04(void);
-void func_BFC05DB0(unsigned char c);
-void func_BFC05DF4(void);
-void func_BFC05E58(void);
-void func_BFC05F08(void);
-void func_BFC06010(void);
-void func_BFC06038(unsigned char c);
-void func_BFC060DC(unsigned char c);
-void func_BFC0615C(void);
-void func_BFC061A0(void);
-void func_BFC061D4(void);
-void func_BFC06218(void);
-void func_BFC06288(void);
-void func_BFC062CC(void);
-void func_BFC063CC(void);
-void func_BFC064D8(void);
-void func_BFC06548(void);
-void func_BFC065C0(long addr, long words);
-void func_BFC0661C(void);
+void cd_irq_enable(void);
+void cd_irq_ack_all(void);
+void cd_int3(void);
+void cd_int2(void);
+void cd_int5(void);
+void cd_int1(void);
+void cd_int4(void);
+void cd_send_seek(int seek);
+void cd_resp_getlocl(void);
+void cd_resp_getlocp(void);
+void cd_resp_status(unsigned char c);
+void cd_resp_first(void);
+void cd_send_read(void);
+void cd_dma_sector(void);
+void cd_deliver_dr(void);
+void cd_resp_dr8(unsigned char c);
+void cd_resp_bytes(unsigned char c);
+void cd_resp_done_next(void);
+void cd_resp_done(void);
+void cd_resp_done_next2(void);
+void cd_send_gettd(void);
+void cd_toc_start(void);
+void cd_toc_gettn(void);
+void cd_toc_gettd(void);
+void cd_undeliver_comp(void);
+void cd_undeliver_all(void);
+void cd_dma_start(long addr, long words);
+void cd_send_init(void);
 
 /* ExCB table: n entries of 8 bytes */
-int func_BFC04610(int n)
+int alloc_excb(int n)
 {
     void *p;
 
@@ -153,7 +153,7 @@ int func_BFC04610(int n)
 }
 
 /* EvCB table */
-int func_BFC04678(int n)
+int alloc_evcb(int n)
 {
     int cnt;
     long *p, *q, *e;
@@ -172,7 +172,7 @@ int func_BFC04678(int n)
 }
 
 /* PCB and TCB tables */
-int func_BFC0472C(int npcb, int ntcb)
+int alloc_pcb_tcb(int npcb, int ntcb)
 {
     int cpcb, ctcb;
     long *pcb, *q;
@@ -248,8 +248,8 @@ int CdInitSubFunc(void)
     D_A0009154 = 0xCCC;
     D_A0009160 = 0;
     D_A000915C = 0;
-    func_BFC05120();
-    func_BFC050FC();
+    cd_irq_ack_all();
+    cd_irq_enable();
     I_REG[0] = ~4;
     I_REG[1] |= 4;
     I_REG[1] |= 8;
@@ -289,7 +289,7 @@ int CdAsyncSeekL(unsigned char *msf)
     }
     if (((st = *CD_INDEX) & 0x10) != 0x10)
         return 0;
-    func_BFC064D8();
+    cd_undeliver_comp();
     if (D_A0009154 == 0xE6 || D_A0009154 == 0xEB)
         D_A0009158 = D_A0009154;
     *CD_INDEX = 0;
@@ -305,7 +305,7 @@ int CdAsyncGetStatus(unsigned char *status)
 {
     if (D_A0009154 != 0xFFFF)
         return 0;
-    func_BFC06548();
+    cd_undeliver_all();
     D_A0009164 = status;
     *CD_INDEX = 0;
     D_A0009154 = 1;
@@ -319,7 +319,7 @@ int CdAsyncReadSector(int count, long addr, int mode)
 
     if (D_A0009154 != 0xFFFF || count <= 0)
         return 0;
-    func_BFC06548();
+    cd_undeliver_all();
     D_A0009180 = count;
     D_A000917C = count;
     D_A0009188 = addr;
@@ -346,7 +346,7 @@ int CdAsyncSetMode(int mode)
 
     if (D_A0009154 != 0xFFFF)
         return 0;
-    func_BFC06548();
+    cd_undeliver_all();
     D_A0009190 = mode;
     if (((st = *CD_INDEX) & 0x10) != 0x10)
         return 0;
@@ -384,19 +384,19 @@ int CdromIoIrqFunc1(void)
     }
     switch (irq) {
     case 1:
-        func_BFC0593C();
+        cd_int1();
         return 1;
     case 2:
-        func_BFC05558();
+        cd_int2();
         return 1;
     case 3:
-        func_BFC05194();
+        cd_int3();
         return 1;
     case 4:
-        func_BFC05A44();
+        cd_int4();
         return 1;
     case 5:
-        func_BFC057B0();
+        cd_int5();
         return 1;
     }
     if (bits == 0)
@@ -447,13 +447,13 @@ long SetCdromIrqAutoAbort(int which, long flag)
     return old;
 }
 
-void func_BFC050FC(void)
+void cd_irq_enable(void)
 {
     *CD_INDEX = 1;
     *CD_REG2 = 0x1F;
 }
 
-void func_BFC05120(void)
+void cd_irq_ack_all(void)
 {
     int unused;
     volatile int i;
@@ -465,25 +465,25 @@ void func_BFC05120(void)
 }
 
 /* INT3: command acknowledged */
-void func_BFC05194(void)
+void cd_int3(void)
 {
     unsigned char c;
 
     if (D_A0009154 == 0x10) {
-        func_BFC05C50();
+        cd_resp_getlocl();
         return;
     }
     if (D_A0009154 == 0x11) {
-        func_BFC05D04();
+        cd_resp_getlocp();
         return;
     }
     c = *CD_REG1;
     switch (D_A0009154) {
     case 0xF2:
-        func_BFC05C18(0);
+        cd_send_seek(0);
         break;
     case 0xE2:
-        func_BFC05C18(1);
+        cd_send_seek(1);
         break;
     case 0xF6:
     case 0xE6:
@@ -498,37 +498,37 @@ void func_BFC05194(void)
         B_DeliverEvent(HwCdRom, EvSpCOMP);
         break;
     case 0x01:
-        func_BFC05DB0(c);
+        cd_resp_status(c);
         break;
     case 0x0F:
-        func_BFC05DF4();
+        cd_resp_first();
         break;
     case 0xFE:
     case 0xEE:
-        func_BFC05E58();
+        cd_send_read();
         break;
     case 0x50:
-        func_BFC061D4();
+        cd_resp_done_next2();
         break;
     case 0x0B:
     case 0x0C:
-        func_BFC0615C();
+        cd_resp_done_next();
         break;
     case 0xF14:
-        func_BFC06288();
+        cd_toc_start();
         break;
     case 0x14:
-        func_BFC063CC();
+        cd_toc_gettd();
         break;
     case 0x0E:
     case 0x17:
-        func_BFC061A0();
+        cd_resp_done();
         break;
     case 0x13:
-        func_BFC062CC();
+        cd_toc_gettn();
         break;
     case 0x19:
-        func_BFC060DC(c);
+        cd_resp_bytes(c);
         break;
     case 0x08:
     case 0x12:
@@ -548,13 +548,13 @@ void func_BFC05194(void)
 }
 
 /* INT2: command complete */
-void func_BFC05558(void)
+void cd_int2(void)
 {
     int i;
 
     *CD_REG1;
     if (D_A0009154 == 0x12) {
-        func_BFC06218();
+        cd_send_gettd();
         return;
     }
     switch (D_A0009154) {
@@ -597,7 +597,7 @@ void func_BFC05558(void)
 }
 
 /* INT5: error */
-void func_BFC057B0(void)
+void cd_int5(void)
 {
     int unused[2];
     volatile int i;
@@ -633,21 +633,21 @@ void func_BFC057B0(void)
 }
 
 /* INT1: data ready */
-void func_BFC0593C(void)
+void cd_int1(void)
 {
     unsigned char c;
 
     c = *CD_REG1;
     if (D_A0009154 == 0xF6 || D_A0009154 == 0xFB || D_A0009158 == 0xF6 || D_A0009158 == 0xFB) {
-        func_BFC05F08();
+        cd_dma_sector();
         return;
     }
     if (D_A0009154 == 0xE6 || D_A0009154 == 0xEB || D_A0009158 == 0xE6 || D_A0009158 == 0xEB) {
-        func_BFC06010();
+        cd_deliver_dr();
         return;
     }
     if (D_A0009154 == 3 || D_A0009154 == 4 || D_A0009154 == 5) {
-        func_BFC06038(c);
+        cd_resp_dr8(c);
         return;
     }
     if (D_A0009154 == 0xFFFF) {
@@ -658,7 +658,7 @@ void func_BFC0593C(void)
 }
 
 /* INT4: data end */
-void func_BFC05A44(void)
+void cd_int4(void)
 {
     if (D_A0009154 == 0xF6 || D_A0009154 == 0xFB || D_A0009158 == 0xF6 || D_A0009158 == 0xFB) {
         if (D_A0009180 > 0)
@@ -688,7 +688,7 @@ void func_BFC05A44(void)
     B_DeliverEvent(HwCdRom, EvSpUNKNOWN);
 }
 
-void func_BFC05C18(int seek)
+void cd_send_seek(int seek)
 {
     unsigned char cmd;
 
@@ -701,7 +701,7 @@ void func_BFC05C18(int seek)
     D_A0009154 = cmd;
 }
 
-void func_BFC05C50(void)
+void cd_resp_getlocl(void)
 {
     int i;
 
@@ -719,7 +719,7 @@ void func_BFC05C50(void)
     B_DeliverEvent(HwCdRom, EvSpCOMP);
 }
 
-void func_BFC05D04(void)
+void cd_resp_getlocp(void)
 {
     int i;
 
@@ -737,14 +737,14 @@ void func_BFC05D04(void)
     B_DeliverEvent(HwCdRom, EvSpCOMP);
 }
 
-void func_BFC05DB0(unsigned char c)
+void cd_resp_status(unsigned char c)
 {
     *D_A0009164 = c;
     D_A0009154 = 0xFFFF;
     B_DeliverEvent(HwCdRom, EvSpCOMP);
 }
 
-void func_BFC05DF4(void)
+void cd_resp_first(void)
 {
     int i;
 
@@ -755,7 +755,7 @@ void func_BFC05DF4(void)
     B_DeliverEvent(HwCdRom, EvSpCOMP);
 }
 
-void func_BFC05E58(void)
+void cd_send_read(void)
 {
     *CD_INDEX = 0;
     if (!(D_A0009190 & 0x100)) {
@@ -773,7 +773,7 @@ void func_BFC05E58(void)
     *CD_REG1 = 0x1B;            /* ReadS */
 }
 
-void func_BFC05F08(void)
+void cd_dma_sector(void)
 {
     if (D_A000917C > 0) {
         D_A000918C = D_A0009188;
@@ -786,7 +786,7 @@ void func_BFC05F08(void)
         *DMA3_MADR = 0x20943;
         *DMA3_BCR = 0x132C;
         D_A000917C--;
-        func_BFC065C0(D_A0009188, D_A0009198);
+        cd_dma_start(D_A0009188, D_A0009198);
         D_A0009188 += D_A0009198 * 4;
         if (D_A000917C == 0) {
             *CD_INDEX = 0;
@@ -798,12 +798,12 @@ void func_BFC05F08(void)
     }
 }
 
-void func_BFC06010(void)
+void cd_deliver_dr(void)
 {
     B_DeliverEvent(HwCdRom, EvSpDR);
 }
 
-void func_BFC06038(unsigned char c)
+void cd_resp_dr8(unsigned char c)
 {
     int i;
 
@@ -813,7 +813,7 @@ void func_BFC06038(unsigned char c)
     B_DeliverEvent(HwCdRom, EvSpDR);
 }
 
-void func_BFC060DC(unsigned char c)
+void cd_resp_bytes(unsigned char c)
 {
     unsigned char n;
     int i;
@@ -832,32 +832,32 @@ void func_BFC060DC(unsigned char c)
     B_DeliverEvent(HwCdRom, EvSpCOMP);
 }
 
-void func_BFC0615C(void)
+void cd_resp_done_next(void)
 {
     D_A0009154 = D_A0009158;
     D_A0009158 = 0xFFFF;
     B_DeliverEvent(HwCdRom, EvSpCOMP);
 }
 
-void func_BFC061A0(void)
+void cd_resp_done(void)
 {
     D_A0009154 = 0xFFFF;
     B_DeliverEvent(HwCdRom, EvSpCOMP);
 }
 
-void func_BFC061D4(void)
+void cd_resp_done_next2(void)
 {
     D_A0009154 = D_A0009158;
     D_A0009158 = 0xFFFF;
     B_DeliverEvent(HwCdRom, EvSpCOMP);
 }
 
-void func_BFC06218(void)
+void cd_send_gettd(void)
 {
     unsigned char st;
 
     if (((st = *CD_INDEX) & 0x10) != 0x10) {
-        func_BFC0661C();
+        cd_send_init();
         return;
     }
     D_A0009154 = 0xF14;
@@ -866,7 +866,7 @@ void func_BFC06218(void)
     *CD_REG1 = 0x14;            /* GetTD */
 }
 
-void func_BFC06288(void)
+void cd_toc_start(void)
 {
     D_A00091A4[0] = *CD_REG1;
     D_A00091A4[1] = *CD_REG1;
@@ -882,7 +882,7 @@ void func_BFC06288(void)
  * `mul rd,rs,10` macro through $at). 2.11 only leaves `x *= 10` to as1 when x is a
  * register-resident parameter; our locals get folded into shift sequences (3 words shorter).
  * K&R/ANSI parameter forms reproduce the macro but home the parameters to the stack. */
-void func_BFC062CC(void)
+void cd_toc_gettn(void)
 {
     unsigned c, st;
     unsigned char first, last;
@@ -900,7 +900,7 @@ void func_BFC062CC(void)
     D_A00091B7 = last;
     if (((st = *CD_INDEX) & 0x10) != 0x10) {
         D_A00091B8 = first;
-        func_BFC0661C();
+        cd_send_init();
         return;
     }
     *CD_INDEX = 0;
@@ -911,7 +911,7 @@ void func_BFC062CC(void)
 }
 
 /* NON_MATCHING: register numbering and the order of two li only */
-void func_BFC063CC(void)
+void cd_toc_gettd(void)
 {
     unsigned char st;
 
@@ -925,7 +925,7 @@ void func_BFC063CC(void)
         return;
     }
     if (((st = *CD_INDEX) & 0x10) != 0x10) {
-        func_BFC0661C();
+        cd_send_init();
         return;
     }
     *CD_INDEX = 0;
@@ -935,7 +935,7 @@ void func_BFC063CC(void)
     D_A00091B8++;
 }
 
-void func_BFC064D8(void)
+void cd_undeliver_comp(void)
 {
     B_UnDeliverEvent(HwCdRom, EvSpCOMP);
     B_UnDeliverEvent(HwCdRom, EvSpDE);
@@ -944,11 +944,11 @@ void func_BFC064D8(void)
     B_UnDeliverEvent(HwCdRom, EvSpUNKNOWN);
 }
 
-void func_BFC06540(void)
+void cd_nop(void)
 {
 }
 
-void func_BFC06548(void)
+void cd_undeliver_all(void)
 {
     B_UnDeliverEvent(HwCdRom, EvSpDR);
     B_UnDeliverEvent(HwCdRom, EvSpDACK);
@@ -959,7 +959,7 @@ void func_BFC06548(void)
     B_UnDeliverEvent(HwCdRom, EvSpUNKNOWN);
 }
 
-void func_BFC065C0(long addr, long words)
+void cd_dma_start(long addr, long words)
 {
     long v;
 
@@ -972,7 +972,7 @@ void func_BFC065C0(long addr, long words)
     DMA3[2] = 0x11000000;
 }
 
-void func_BFC0661C(void)
+void cd_send_init(void)
 {
     D_A00091C8 = 1;
     D_A00091B4 = 1;

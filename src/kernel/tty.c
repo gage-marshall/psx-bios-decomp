@@ -22,7 +22,7 @@ extern int write(int fd, void *buf, int n);
 extern int ioctl(int fd, int cmd, int arg);
 extern void _circputc(int c, struct ttybuf *q);
 extern void A_ioabort_raw(int code);
-extern void func_000027A0();
+extern void delay4();
 
 extern struct FCB D_8648[16];
 extern int D_890C;              /* ignore ^S */
@@ -159,8 +159,8 @@ void puts(char *s)
         putchar(c);
 }
 
-void func_00004360(unsigned char c)
+void post_tty_putc(unsigned char c)
 {
     *(volatile unsigned char *)0x1F802041 = c;
-    func_000027A0(c);
+    delay4(c);
 }

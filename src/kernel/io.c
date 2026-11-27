@@ -2,7 +2,7 @@
  * WIP: replaces asm/kernel/text_122c0.s (kernel file I/O; -signed) and owns kernel .data
  * 0x6DC0..0x7204 (strings, then the 10-slot DCB table + count). D_00007480 is a file static
  * in the kernel BSS (0x7460..), which still has to be laid out like the ROM BSS.
- * 26/36. Open: open (scheduling), read/write, func_000031E8 (path parser), func_000033A4,
+ * 26/36. Open: open (scheduling), read/write, split_path (path parser), _is_samedev,
  * _circgetc/_circputc (ROM keeps p+1 instead of folding the compare), format, firstfile2,
  * rename.
  */
@@ -42,8 +42,8 @@ extern void A_AddMemCardDevice(void);
 extern void A_AddDuartTtyDevice(void);
 extern void A_add_nullcon_driver(void);
 extern void _cdevscan(void);
-extern char *func_00002150(void *p, int n);     /* kernel bzero */
-extern void func_00004360(int code);            /* POST code */
+extern char *kbzero(void *p, int n);     /* kernel bzero */
+extern void post_tty_putc(int code);            /* POST code */
 
 extern struct FCB *D_A0000140;
 extern long D_A0000144;
@@ -62,18 +62,18 @@ extern struct DCB D_00006EE0[];     /* device table (defined at the end: its .da
 extern int D_00007200;              /* number of slots */
 static struct FCB *D_00007480;      /* firstfile/nextfile FCB */
 
-int func_000035A4();
+int io_nop();
 int DelDrv(char *name);
 void FlushStdInOutPut(void);
 void KernelRedirect(int ttyflag);
 void PrintInstalledDevices(void);
 int open(char *name, int mode);
 int close(int fd);
-struct FCB *func_00003060(void);
-struct FCB *func_000030C8(int fd);
-char *func_000031E8(char *path, struct DCB **dcb, int *unit);
+struct FCB *alloc_fcb(void);
+struct FCB *get_fcb(int fd);
+char *split_path(char *path, struct DCB **dcb, int *unit);
 
-#define NOP func_000035A4
+#define NOP io_nop
 #define NODEV { 0, 0, 0, 0, NOP, NOP, NOP, NOP, NOP, NOP, NOP, NOP, NOP, \
                 (struct DIRENTRY *(*)())NOP, (struct DIRENTRY *(*)())NOP, NOP, NOP, NOP, NOP, NOP }
 
@@ -84,10 +84,10 @@ void InstallDevices(int ttyflag)
     D_A0000144 = sizeof(D_8648);
     D_A0000150 = D_00006EE0;
     D_A0000154 = D_00007200 * sizeof(struct DCB);
-    func_00002150(D_8648, sizeof(D_8648));
-    func_00004360(1);
+    kbzero(D_8648, sizeof(D_8648));
+    post_tty_putc(1);
     KernelRedirect(ttyflag);
-    func_00004360(2);
+    post_tty_putc(2);
     D_00007480 = NULL;
     D_8644 = 0;
     A_AddCDROMDevice();
@@ -96,11 +96,11 @@ void InstallDevices(int ttyflag)
 
 void KernelRedirect(int ttyflag)
 {
-    func_00004360(3);
+    post_tty_putc(3);
     D_8910 = 0;
     D_890C = 0;
     DelDrv("tty");
-    func_00004360(4);
+    post_tty_putc(4);
     switch (ttyflag) {
     case 0:
         A_add_nullcon_driver();
@@ -111,9 +111,9 @@ void KernelRedirect(int ttyflag)
     default:
         return;
     }
-    func_00004360(5);
+    post_tty_putc(5);
     FlushStdInOutPut();
-    func_00004360(6);
+    post_tty_putc(6);
 }
 
 void FlushStdInOutPut(void)
@@ -132,11 +132,11 @@ int open(char *name, int mode)
     struct DCB *dcb;
     int unit;
 
-    if ((f = func_00003060()) == NULL) {
+    if ((f = alloc_fcb()) == NULL) {
         D_8640 = 24;
         return -1;
     }
-    if ((rest = func_000031E8(name, &dcb, &unit)) == (char *)-1) {
+    if ((rest = split_path(name, &dcb, &unit)) == (char *)-1) {
         D_8640 = 19;
         f->status = 0;
         return -1;
@@ -160,7 +160,7 @@ int lseek(int fd, long offset, int whence)
 {
     struct FCB *f;
 
-    if ((f = func_000030C8(fd)) == NULL || f->status == 0) {
+    if ((f = get_fcb(fd)) == NULL || f->status == 0) {
         D_8640 = 9;
         return -1;
     }
@@ -188,7 +188,7 @@ int read(int fd, char *buf, int n)
     struct DCB *dcb;
     int r;
 
-    if ((f = func_000030C8(fd)) == NULL || f->status == 0) {
+    if ((f = get_fcb(fd)) == NULL || f->status == 0) {
         D_8640 = 9;
         return -1;
     }
@@ -220,7 +220,7 @@ int write(int fd, char *buf, int n)
     struct DCB *dcb;
     int r;
 
-    if ((f = func_000030C8(fd)) == NULL || f->status == 0) {
+    if ((f = get_fcb(fd)) == NULL || f->status == 0) {
         D_8640 = 9;
         return -1;
     }
@@ -251,7 +251,7 @@ int close(int fd)
     struct FCB *f;
     int r;
 
-    if ((f = func_000030C8(fd)) == NULL || f->status == 0) {
+    if ((f = get_fcb(fd)) == NULL || f->status == 0) {
         D_8640 = 9;
         return -1;
     }
@@ -268,7 +268,7 @@ int _get_error(int fd)
 {
     struct FCB *f;
 
-    if ((f = func_000030C8(fd)) == NULL || f->status == 0) {
+    if ((f = get_fcb(fd)) == NULL || f->status == 0) {
         D_8640 = 9;
         return -1;
     }
@@ -284,7 +284,7 @@ int ioctl(int fd, int cmd, int arg)
 {
     struct FCB *f;
 
-    if ((f = func_000030C8(fd)) == NULL || f->status == 0) {
+    if ((f = get_fcb(fd)) == NULL || f->status == 0) {
         D_8640 = 9;
         return -1;
     }
@@ -322,7 +322,7 @@ void exit(int code)
 }
 
 /* first free FCB */
-struct FCB *func_00003060(void)
+struct FCB *alloc_fcb(void)
 {
     struct FCB *f;
 
@@ -333,7 +333,7 @@ struct FCB *func_00003060(void)
     return NULL;
 }
 
-struct FCB *func_000030C8(int fd)
+struct FCB *get_fcb(int fd)
 {
     if (fd < 0 || fd >= 16)
         return NULL;
@@ -341,7 +341,7 @@ struct FCB *func_000030C8(int fd)
 }
 
 /* DCB by device name */
-struct DCB *func_00003108(char *name)
+struct DCB *find_dcb(char *name)
 {
     struct DCB *d;
 
@@ -359,7 +359,7 @@ struct DCB *func_00003108(char *name)
 #define isdigit(c) ((D_000073D0 + 1)[(unsigned char)(c)] & 4)
 
 /* split "dev<unit>:rest"; returns rest, or -1 if the device is unknown */
-char *func_000031E8(char *path, struct DCB **dcb, int *unit)
+char *split_path(char *path, struct DCB **dcb, int *unit)
 {
     int i;
     char *q;
@@ -387,13 +387,13 @@ char *func_000031E8(char *path, struct DCB **dcb, int *unit)
             *unit = *unit * 16 + A_toupper(name[i]) - (isdigit(name[i]) ? '0' : 'A' - 10);
         *q = '\0';
     }
-    if ((*dcb = func_00003108(name)) == NULL)
+    if ((*dcb = find_dcb(name)) == NULL)
         return (char *)-1;
     return p;
 }
 
 
-int func_000033A4(unsigned int a, unsigned int b)
+int _is_samedev(unsigned int a, unsigned int b)
 {
     struct FCB *fa, *fb;
 
@@ -410,7 +410,7 @@ int isatty(int fd)
 {
     struct FCB *f;
 
-    f = func_000030C8(fd);
+    f = get_fcb(fd);
     return f != NULL && (f->dcb->flags & 2) != 0;
 }
 
@@ -444,14 +444,14 @@ void _circputc(int c, struct ttybuf *q)
     }
 }
 
-int func_00003570(struct FCB *f)
+int io_unsupported(struct FCB *f)
 {
     A_printf("io request for unsupported operation\n");
     f->errno = 6;
     return -1;
 }
 
-int func_000035A4()
+int io_nop()
 {
     return 0;
 }
@@ -465,11 +465,11 @@ int fn(char *path)                                              \
     struct DCB *dcb;                                            \
     int unit;                                                   \
                                                                 \
-    if ((f = func_00003060()) == NULL) {                        \
+    if ((f = alloc_fcb()) == NULL) {                        \
         D_8640 = 24;                                            \
         return 0;                                               \
     }                                                           \
-    if ((rest = func_000031E8(path, &dcb, &unit)) == (char *)-1) { \
+    if ((rest = split_path(path, &dcb, &unit)) == (char *)-1) { \
         nofree                                                  \
         D_8640 = 19;                                            \
         return 0;                                               \
@@ -499,11 +499,11 @@ int format(char *path)
     struct DCB *dcb;
     int unit;
 
-    if ((f = func_00003060()) == NULL) {
+    if ((f = alloc_fcb()) == NULL) {
         D_8640 = 24;
         return 0;
     }
-    if ((rest = func_000031E8(path, &dcb, &unit)) == (char *)-1) {
+    if ((rest = split_path(path, &dcb, &unit)) == (char *)-1) {
         D_8640 = 19;
         f->status = 0;
         return 0;
@@ -525,11 +525,11 @@ struct DIRENTRY *firstfile2(char *path, struct DIRENTRY *dir)
     struct DCB *dcb;
     int unit;
 
-    if (D_00007480 == NULL && (D_00007480 = func_00003060()) == NULL) {
+    if (D_00007480 == NULL && (D_00007480 = alloc_fcb()) == NULL) {
         D_8640 = 24;
         return 0;
     }
-    if ((rest = func_000031E8(path, &dcb, &unit)) == (char *)-1) {
+    if ((rest = split_path(path, &dcb, &unit)) == (char *)-1) {
         D_8640 = 19;
         D_00007480->status = 0;
         return 0;
@@ -555,20 +555,20 @@ int rename(char *old, char *new)
     int u1, u2;
     int r;
 
-    if ((f1 = func_00003060()) == NULL) {
+    if ((f1 = alloc_fcb()) == NULL) {
         D_8640 = 24;
         return 0;
     }
-    if ((f2 = func_00003060()) == NULL) {
+    if ((f2 = alloc_fcb()) == NULL) {
         D_8640 = 24;
         f1->status = 0;
         return 0;
     }
-    if ((r1 = func_000031E8(old, &d1, &u1)) == (char *)-1) {
+    if ((r1 = split_path(old, &d1, &u1)) == (char *)-1) {
         D_8640 = 19;
         goto fail;
     }
-    r2 = func_000031E8(new, &d2, &u2);
+    r2 = split_path(new, &d2, &u2);
     if (d1 != d2) {
         D_8640 = 18;
         goto fail;

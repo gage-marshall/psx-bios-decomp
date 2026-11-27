@@ -16,16 +16,16 @@ extern void ExitCriticalSection(void);
 extern void SystemError(int type, int code);
 extern int Exec();
 
-int func_BFC0D72C(void);
-int func_BFC0D7BC(void);
+int cdx_read_toc(void);
+int cdx_get_id(void);
 
-void func_BFC0D570(int a0, int a1, int a2)
+void cd_reset_exec(int a0, int a1, int a2)
 {
     ExitCriticalSection();
     if (CD_RESET_FLAG != 0) {
-        if (func_BFC0D72C() < 0)
+        if (cdx_read_toc() < 0)
             SystemError('D', 0x38B);
-        if (func_BFC0D7BC() < 0)
+        if (cdx_get_id() < 0)
             SystemError('D', 0x38B);
     }
     EnterCriticalSection();
@@ -33,7 +33,7 @@ void func_BFC0D570(int a0, int a1, int a2)
 }
 
 /* acknowledge all CD interrupts */
-void func_BFC0D600(void)
+void cdx_ack_all(void)
 {
     int i;
 
@@ -43,20 +43,20 @@ void func_BFC0D600(void)
         *(int *)0 = i;
 }
 
-void func_BFC0D640(void)
+void cdx_irq_enable(void)
 {
     *CD_INDEX = 1;
     *CD_REG2 = 0x1F;
 }
 
-void func_BFC0D664(void)
+void cdx_irq_mask(void)
 {
     *CD_INDEX = 1;
     *CD_REG2 = 0x18;
 }
 
 /* wait until the interrupt numbers seen add up to 5; -1 on INT5 (error) */
-int func_BFC0D688(void)
+int cdx_wait_ints(void)
 {
     unsigned char c;
     volatile unsigned char *resp = CD_REG1;
@@ -69,7 +69,7 @@ int func_BFC0D688(void)
         c = *CD_REG3;
         if ((irq = c & 7) != 0) {
             sum += irq;
-            func_BFC0D600();
+            cdx_ack_all();
             stat = *resp;
         }
     } while (sum < 5);
@@ -78,44 +78,44 @@ int func_BFC0D688(void)
     return stat;
 }
 
-int func_BFC0D72C(void)
+int cdx_read_toc(void)
 {
     int r;
 
-    func_BFC0D600();
-    func_BFC0D664();
+    cdx_ack_all();
+    cdx_irq_mask();
     *CD_INDEX = 0;
     *CD_REG1 = 0x1E;
-    if ((r = func_BFC0D688()) < 0) {
-        func_BFC0D640();
+    if ((r = cdx_wait_ints()) < 0) {
+        cdx_irq_enable();
         return -1;
     }
     if (r & 0x1D) {
-        func_BFC0D640();
+        cdx_irq_enable();
         return -1;
     }
-    func_BFC0D600();
-    func_BFC0D640();
+    cdx_ack_all();
+    cdx_irq_enable();
     return 0;
 }
 
-int func_BFC0D7BC(void)
+int cdx_get_id(void)
 {
     int r;
 
-    func_BFC0D600();
-    func_BFC0D664();
+    cdx_ack_all();
+    cdx_irq_mask();
     *CD_INDEX = 0;
     *CD_REG1 = 0x1A;
-    if ((r = func_BFC0D688()) < 0) {
-        func_BFC0D640();
+    if ((r = cdx_wait_ints()) < 0) {
+        cdx_irq_enable();
         return -1;
     }
     if (r & 0x1D) {
-        func_BFC0D640();
+        cdx_irq_enable();
         return -1;
     }
-    func_BFC0D600();
-    func_BFC0D640();
+    cdx_ack_all();
+    cdx_irq_enable();
     return 0;
 }

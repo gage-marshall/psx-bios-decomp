@@ -16,7 +16,7 @@ static volatile unsigned long *DMA_DICR = (unsigned long *)0x1F8010F4;
 
 extern int printf();
 
-void func_BFC04260(char *who);
+void gpu_timeout(char *who);
 int gpu_sync(void);
 void gpu_abort_dma(void);
 
@@ -33,7 +33,7 @@ void GPU_dw(int x, int y, unsigned long w, unsigned long h, unsigned long *src)
     i = 0x100000;
     while (!(*GPU_STAT & 0x04000000)) {
         if (i-- == 0)
-            func_BFC04260("GPU_dw");
+            gpu_timeout("GPU_dw");
     }
     *GPU_DATA = 0xA0000000;
     *GPU_DATA = (y << 16) | (x & 0xFFFF);
@@ -63,7 +63,7 @@ void SendGP1Command(unsigned long cmd)
     *GPU_STAT = cmd;
 }
 
-void func_BFC03F9C(unsigned long cmd)
+void gpu_send_gp1(unsigned long cmd)
 {
     *GPU_STAT = cmd;
 }
@@ -118,7 +118,7 @@ int gpu_sync(void)
         /* no DMA: wait for "ready to receive command word" */
         while (!(*GPU_STAT & 0x10000000)) {
             if (i-- == 0) {
-                func_BFC04260("GPU_sync(FG)");
+                gpu_timeout("GPU_sync(FG)");
                 return -1;
             }
         }
@@ -126,7 +126,7 @@ int gpu_sync(void)
     }
     while (*DMA2_CHCR & 0x01000000) {
         if (i-- == 0) {
-            func_BFC04260("GPU_sync(BG)");
+            gpu_timeout("GPU_sync(BG)");
             return -1;
         }
     }
@@ -135,14 +135,14 @@ int gpu_sync(void)
         ;
     /* sic: the timeout test sits after the wait loop, so it never fires */
     if (i-- == 0) {
-        func_BFC04260("GPU_sync(BG2)");
+        gpu_timeout("GPU_sync(BG2)");
         return -1;
     }
     *GPU_STAT = 0x04000000;
     return 0;
 }
 
-void func_BFC04260(char *who)
+void gpu_timeout(char *who)
 {
     printf("%s timeout: gp1=%08x\n", who, *GPU_STAT);
     gpu_abort_dma();

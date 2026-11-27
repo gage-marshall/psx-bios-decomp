@@ -6,7 +6,7 @@ struct kromtab {
     unsigned short start, base;
 };
 
-extern unsigned char *func_00002114(unsigned char *src, unsigned char *dst, int n);  /* kernel memcpy */
+extern unsigned char *kmemcpy(unsigned char *src, unsigned char *dst, int n);  /* kernel memcpy */
 extern struct kromtab D_00007300[];     /* non-kanji rows (0x81xx..0x84xx) */
 extern struct kromtab D_0000734C[];     /* kanji rows, two per lead byte from 0x88 */
 
@@ -37,7 +37,7 @@ int Krom2Offset(unsigned short sjis)
     unsigned char c[2];
     unsigned char idx;
 
-    func_00002114((unsigned char *)&sjis, c, 2);
+    kmemcpy((unsigned char *)&sjis, c, 2);
     switch (c[1]) {
     case 0x81:
         if (IN(c[0], 0x40, 0x7F))

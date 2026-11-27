@@ -29,15 +29,15 @@ extern int A_printf();
 extern void ChangeClearRCnt(int n, int flag);
 extern struct INTRQ *SysDeqIntRP(int prio, struct INTRQ *q);
 extern int SysEnqIntRP(int prio, struct INTRQ *q);
-extern char *func_00002150(void *p, int n);     /* kernel bzero */
+extern char *kbzero(void *p, int n);     /* kernel bzero */
 extern void func_00006B80(void);                /* enter critical */
 extern void func_00006B90(void);                /* exit critical */
 long PAD_dr(void);
-int func_00005000(void);
+int sio_card_vblank(void);
 
 static volatile long *D_00007220 = (long *)0x1F801070;
 
-void func_00004390(void)
+void pad_wait_vblank(void)
 {
     while (!(*D_00007220 & 1))
         ;
@@ -85,18 +85,18 @@ static unsigned char D_00007570[34];    /* pad 1 reply */
 static unsigned char D_00007598[34];    /* pad 2 reply */
 extern int func_000063BC(void);
 extern int func_000063F8(void);
-int func_00004D6C(void);
-int func_00004F90(void);
-int func_000051F4(void);
-int func_00005688(void);
-int func_00005B64(void);
+int sio_card_handler(void);
+int sio_card_verifier(void);
+int sio_card_write_step(void);
+int sio_card_read_step(void);
+int sio_card_info_step(void);
 
-void func_0000445C(volatile int n);
-int func_00004498(int port);
-int func_00004A4C(void);
-int func_00004B70(char *b0, int n0, char *b1, int n1);
-void func_00004C54(void);
-void func_00004C64(void);
+void pad_delay(volatile int n);
+int pad_poll(int port);
+int pad_vblank_verifier(void);
+int pad_set_buffers(char *b0, int n0, char *b1, int n1);
+void pad_enable(void);
+void pad_disable(void);
 
 long ChangeClearPAD(long flag)
 {
@@ -107,7 +107,7 @@ long ChangeClearPAD(long flag)
     return old;
 }
 
-void func_000043E8(void)
+void pad_sio_init(void)
 {
     volatile struct sio *s;
 
@@ -116,17 +116,17 @@ void func_000043E8(void)
     s->baud = 0x88;
     s->mode = 0x0D;
     s->ctrl = 0;
-    func_0000445C(10);
+    pad_delay(10);
     s->ctrl = 2;
-    func_0000445C(10);
+    pad_delay(10);
     s->ctrl = 0x2002;
-    func_0000445C(10);
+    pad_delay(10);
     s->ctrl = 0;
     D_000074C0 = 0;
 }
 
 /* busy-wait */
-void func_0000445C(volatile int n)
+void pad_delay(volatile int n)
 {
     while (n--)
         ;
@@ -148,7 +148,7 @@ void func_0000445C(volatile int n)
 
 /* poll the pad on port: returns 0, or 0xFFFF if nothing answered */
 /* NON_MATCHING: frame 120 bytes vs 104 (two addiu $sp); slot offsets match */
-int func_00004498(int port)
+int pad_poll(int port)
 {
     register char **outp;
     register char *out;
@@ -179,22 +179,22 @@ int func_00004498(int port)
         enable = -1;
     s->data;
     out++;
-    func_0000445C(40);
+    pad_delay(40);
     s->ctrl = sel | 0x1003;
     D_000074A0 = sel;
     while (!(s->stat & 1))
         ;
     s->data = 0x01;
-    func_0000445C(20);
+    pad_delay(20);
     I = D_0000725C;
     SEND();
     while (!(s->stat & 2))
         ;
     s->data;
-    func_0000445C(40);
+    pad_delay(40);
     WAIT_ACK();
     s->data = 0x42;
-    func_0000445C(25);
+    pad_delay(25);
     SEND();
     while (!(s->stat & 2))
         ;
@@ -205,7 +205,7 @@ int func_00004498(int port)
         n = 16;
     WAIT_ACK();
     s->data = 0;
-    func_0000445C(20);
+    pad_delay(20);
     SEND();
     while (!(s->stat & 2))
         ;
@@ -214,7 +214,7 @@ int func_00004498(int port)
         for (; n > 0; n--) {
             WAIT_ACK();
             s->data = *out++ != 0 && enable != 0;
-            func_0000445C(10);
+            pad_delay(10);
             SEND();
             while (!(s->stat & 2)) {
                 if (*I & 0x80) {
@@ -228,7 +228,7 @@ int func_00004498(int port)
             *in++ = c;
             WAIT_ACK();
             s->data = *out++ != 0 && enable != 0;
-            func_0000445C(10);
+            pad_delay(10);
             SEND();
             while (!(s->stat & 2))
                 ;
@@ -245,37 +245,37 @@ fail:
         s->ctrl = 2;
     else
         s->ctrl = 0x2002;
-    func_0000445C(10);
+    pad_delay(10);
     s->ctrl = 0;
     return 0xFFFF;
 }
 
-int func_000049BC(void)
+int pad_vblank_handler(void)
 {
     if (D_000074B8) {
-        func_00004498(0);
-        func_00004498(1);
+        pad_poll(0);
+        pad_poll(1);
         if (D_000074C4 != NULL)
             PAD_dr();
     }
     if (D_8914)
         *D_0000725C = ~1;
     if (D_000074BC)
-        func_00005000();
+        sio_card_vblank();
     return 0;
 }
 
-int func_00004A4C(void)
+int pad_vblank_verifier(void)
 {
     if (!(D_0000725C[1] & 1) || !(D_0000725C[0] & 1))
         return 0;
     return 1;
 }
 
-void func_00004A94(void)
+void pad_setup_intrq(void)
 {
-    D_000074A8.func2 = func_000049BC;
-    D_000074A8.func1 = func_00004A4C;
+    D_000074A8.func2 = pad_vblank_handler;
+    D_000074A8.func1 = pad_vblank_verifier;
     D_000074A8.next = NULL;
     D_000074A8.pad = 0;
 }
@@ -284,20 +284,20 @@ int InitPAD2(unsigned char *buf0, int n0, unsigned char *buf1, int n1)
 {
     A_printf("%s\n", D_00007230);
     D_000074C4 = NULL;
-    func_00004C64();
-    func_00004B70(NULL, 0, NULL, 0);
+    pad_disable();
+    pad_set_buffers(NULL, 0, NULL, 0);
     D_000074C8[0] = buf0;
     D_000074C8[1] = buf1;
     D_000074D8[0] = n0;
     D_000074D8[1] = n1;
-    func_00002150(buf0, n0);
-    func_00002150(buf1, n1);
-    func_00004A94();
-    func_00004C54();
+    kbzero(buf0, n0);
+    kbzero(buf1, n1);
+    pad_setup_intrq();
+    pad_enable();
     return 1;
 }
 
-int func_00004B70(char *b0, int n0, char *b1, int n1)
+int pad_set_buffers(char *b0, int n0, char *b1, int n1)
 {
     D_000074D0[0] = b0;
     D_000074D0[1] = b1;
@@ -308,7 +308,7 @@ int func_00004B70(char *b0, int n0, char *b1, int n1)
 
 int StartPAD2(void)
 {
-    func_000043E8();
+    pad_sio_init();
     func_00006B80();
     SysDeqIntRP(2, &D_000074A8);
     SysEnqIntRP(2, &D_000074A8);
@@ -328,19 +328,19 @@ void StopPAD2(void)
     func_00006B90();
 }
 
-void func_00004C54(void)
+void pad_enable(void)
 {
     D_000074B8 = 1;
 }
 
-void func_00004C64(void)
+void pad_disable(void)
 {
     D_000074B8 = 0;
 }
 
 int StartCARD2(void)
 {
-    func_000043E8();
+    pad_sio_init();
     func_00006B80();
     SysDeqIntRP(2, &D_000074A8);
     SysEnqIntRP(2, &D_000074A8);
@@ -367,7 +367,7 @@ void _new_card(void)
     D_000074C0 = 1;
 }
 
-long func_00004D4C(long flag)
+long sio_card_set_flag(long flag)
 {
     long old;
 
@@ -376,12 +376,12 @@ long func_00004D4C(long flag)
     return old;
 }
 
-void func_00004D64(void)
+void sio_card_nop(void)
 {
 }
 
 /* card SIO interrupt: run the state function of the current port */
-int func_00004D6C(void)
+int sio_card_handler(void)
 {
     int sel;
 
@@ -439,7 +439,7 @@ done:
     return 0;
 }
 
-int func_00004F90(void)
+int sio_card_verifier(void)
 {
     if (!(D_0000725C[1] & 0x80) || !(D_0000725C[0] & 0x80))
         return 0;
@@ -448,7 +448,7 @@ int func_00004F90(void)
     return 1;
 }
 
-int func_00005000(void)
+int sio_card_vblank(void)
 {
     struct INTRQ *r;
 
@@ -484,11 +484,11 @@ int func_00005000(void)
     SysEnqIntRP(1, &D_00007540);
     D_00007514 = 0;
     D_00007520 = 0;
-    return func_00004D6C();
+    return sio_card_handler();
 }
 
 /* card write, one step per SIO interrupt: 1 if done, 0 to continue, -1 on error */
-int func_000051F4(void)
+int sio_card_write_step(void)
 {
     int unused;
     unsigned char c;
@@ -628,7 +628,7 @@ int func_000051F4(void)
 }
 
 /* card read, one step per SIO interrupt: 1 if done, 0 to continue, -1 on error */
-int func_00005688(void)
+int sio_card_read_step(void)
 {
     volatile struct sio *s;
     int port, sel;
@@ -781,7 +781,7 @@ int func_00005688(void)
 }
 
 /* card "info" transfer, one step per SIO interrupt: 1 if done, 0 to continue, -1 on error */
-int func_00005B64(void)
+int sio_card_info_step(void)
 {
     volatile struct sio *s;
     int port, sel;
@@ -854,17 +854,17 @@ int func_00005B64(void)
 
 void InitCARD2(long pads)
 {
-    func_00004A94();
+    pad_setup_intrq();
     D_0000755A = 0;
     D_00007264 = 0;
     D_00007568[0] = 1;
     D_00007568[1] = 1;
-    D_00007540.func2 = func_00004D6C;
-    D_00007540.func1 = func_00004F90;
+    D_00007540.func2 = sio_card_handler;
+    D_00007540.func1 = sio_card_verifier;
     D_00007540.next = NULL;
     D_00007540.pad = 0;
     func_000063BC();
-    func_00004D4C(1);
+    sio_card_set_flag(1);
     D_000074B8 = pads;
 }
 
@@ -888,7 +888,7 @@ int _card_read(int chan, int sector, unsigned char *buf)
     D_000074A4 = 0;
     D_00007500[port] = chan;
     D_00007550[port] = buf;
-    D_00007528[port] = func_00005688;
+    D_00007528[port] = sio_card_read_step;
     D_00007508[port] = sector;
     *st = 2;
     return 1;
@@ -909,7 +909,7 @@ int _card_write(int chan, int sector, unsigned char *buf)
     D_000074A4 = 0;
     D_00007500[port] = chan;
     D_00007550[port] = buf;
-    D_00007528[port] = func_000051F4;
+    D_00007528[port] = sio_card_write_step;
     D_00007508[port] = sector;
     *st = 4;
     return 1;
@@ -930,7 +930,7 @@ int _card_info_subfunc(int chan)
     D_000074A4 = 0;
     D_00007500[port] = chan;
     D_00007550[port] = 0;
-    D_00007528[port] = func_00005B64;
+    D_00007528[port] = sio_card_info_step;
     D_00007508[port] = 0;
     *st = 8;
     return 1;
