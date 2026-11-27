@@ -120,17 +120,16 @@ void func_8004089C(arg0)
     }
 }
 
-/* NON_MATCHING: 354 diffs; same call sequence, ROM keeps the half-size in s6 directly where mine goes through a1 (+2 moves, 8 bytes) */
+/* Builds the three animated mesh objects per display buffer: a fan of quads coloured
+ * (r, g) from the brightness D_80078064, sized by half/quarter of the screen scale. */
 void func_80040BB4(arg0)
     short arg0;
 {
     short r, g;
-    int hw, h, nhw, nh;
+    int hw, h;
 
     hw = D_80078060 / 2;
     h = D_80078060 / (arg0 ? 2 : 4);
-    nhw = -hw;
-    nh = -h;
     r = D_80078064 * 0xFF / 100;
     g = D_80078064 * 0xC8 / 100;
     for (D_80079E64 = 0; D_80079E64 < 2; D_80079E64++) {
@@ -139,8 +138,8 @@ void func_80040BB4(arg0)
         func_800481DC(&D_80138C88[D_80079E64], 1, r, g, 0);
         func_800481DC(&D_80138C88[D_80079E64], 2, r, g, 0);
         func_800481DC(&D_80138C88[D_80079E64], 3, r, 0, 0);
-        func_8004825C(&D_80138C88[D_80079E64], 0, nhw, 0);
-        func_8004825C(&D_80138C88[D_80079E64], 1, 0, nh);
+        func_8004825C(&D_80138C88[D_80079E64], 0, -hw, 0);
+        func_8004825C(&D_80138C88[D_80079E64], 1, 0, -h);
         func_8004825C(&D_80138C88[D_80079E64], 2, 0, h);
         func_8004825C(&D_80138C88[D_80079E64], 3, hw, 0);
         func_8004834C(&D_80138C88[D_80079E64], 0, 0);
@@ -149,16 +148,16 @@ void func_80040BB4(arg0)
         func_800481DC(&D_80138CDC[D_80079E64], 1, r, g, 0);
         func_800481DC(&D_80138CDC[D_80079E64], 2, r, g, 0);
         func_8004825C(&D_80138CDC[D_80079E64], 0, 0, 0);
-        func_8004825C(&D_80138CDC[D_80079E64], 1, hw, nh);
+        func_8004825C(&D_80138CDC[D_80079E64], 1, hw, -h);
         func_8004825C(&D_80138CDC[D_80079E64], 2, hw, h);
-        func_8004834C(&D_80138CDC[D_80079E64], nhw, 0);
+        func_8004834C(&D_80138CDC[D_80079E64], -hw, 0);
         func_8004818C(&D_80138D30[D_80079E64]);
         func_800481DC(&D_80138D30[D_80079E64], 0, r, 0, 0);
         func_800481DC(&D_80138D30[D_80079E64], 1, r, g, 0);
         func_800481DC(&D_80138D30[D_80079E64], 2, r, g, 0);
         func_8004825C(&D_80138D30[D_80079E64], 0, 0, 0);
-        func_8004825C(&D_80138D30[D_80079E64], 1, nhw, nh);
-        func_8004825C(&D_80138D30[D_80079E64], 2, nhw, h);
+        func_8004825C(&D_80138D30[D_80079E64], 1, -hw, -h);
+        func_8004825C(&D_80138D30[D_80079E64], 2, -hw, h);
         func_8004834C(&D_80138D30[D_80079E64], hw, 0);
     }
 }
