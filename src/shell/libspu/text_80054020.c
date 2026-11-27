@@ -574,76 +574,73 @@ int func_80054EF8(a)
     return 0;
 }
 
-/* NON_MATCHING: 188/214; register pointer reloaded per branch in the ROM */
+/* NON_MATCHING: 49/214, 4 instructions short: probably & 0xFFFF on some 16-bit copies/RMW stores but not others (all-masked copies: 180, all-masked RMW: right size but 130) */
 int func_80055334(a)
     long *a;
 {
     unsigned long mask;
     int all;
-    short *w;
-    volatile unsigned short *spu;
 
     mask = a[0];
-    w = (short *)a;
-    all = 0;
     if (mask == 0)
         all = 1;
-    spu = D_800797E0;
+    else
+        all = 0;
     if (all || (mask & 1))
-        spu[0xC0] = w[2];
+        D_800797E0[0xC0] = ((unsigned short *)a)[2];
     if (all || (mask & 2))
-        spu[0xC1] = w[3];
+        D_800797E0[0xC1] = ((unsigned short *)a)[3];
     if (all || (mask & 4))
-        spu[0xC2] = w[4];
+        D_800797E0[0xC2] = ((unsigned short *)a)[4];
     if (all || (mask & 8))
-        spu[0xC3] = w[5];
+        D_800797E0[0xC3] = ((unsigned short *)a)[5];
     if (all || (mask & 0x10))
-        spu[0xD8] = w[6];
+        D_800797E0[0xD8] = ((unsigned short *)a)[6];
     if (all || (mask & 0x20))
-        spu[0xD9] = w[7];
+        D_800797E0[0xD9] = ((unsigned short *)a)[7];
     if (all || (mask & 0x100)) {
         if (a[4] == 0)
-            spu[0xD5] = spu[0xD5] & 0xFFFB;
+            D_800797E0[0xD5] = D_800797E0[0xD5] & 0xFFFB;
         else
-            spu[0xD5] = spu[0xD5] | 4;
+            D_800797E0[0xD5] = D_800797E0[0xD5] | 4;
     }
     if (all || (mask & 0x400)) {
         if (a[5] == 0)
-            spu[0xD5] = spu[0xD5] & 0xFFFE;
+            D_800797E0[0xD5] = D_800797E0[0xD5] & 0xFFFE;
         else
-            spu[0xD5] = spu[0xD5] | 1;
+            D_800797E0[0xD5] = D_800797E0[0xD5] | 1;
     }
     if (all || (mask & 0x40))
-        spu[0xDA] = w[12];
+        D_800797E0[0xDA] = ((unsigned short *)a)[12];
     if (all || (mask & 0x80))
-        spu[0xDB] = w[13];
+        D_800797E0[0xDB] = ((unsigned short *)a)[13];
     if (all || (mask & 0x200)) {
         if (a[7] == 0)
-            spu[0xD5] = spu[0xD5] & 0xFFF7;
+            D_800797E0[0xD5] = D_800797E0[0xD5] & 0xFFF7;
         else
-            spu[0xD5] = spu[0xD5] | 8;
+            D_800797E0[0xD5] = D_800797E0[0xD5] | 8;
     }
     if (all || (mask & 0x800)) {
         if (a[8] == 0)
-            spu[0xD5] = spu[0xD5] & 0xFFFD;
+            D_800797E0[0xD5] = D_800797E0[0xD5] & 0xFFFD;
         else
-            spu[0xD5] = spu[0xD5] | 2;
+            D_800797E0[0xD5] = D_800797E0[0xD5] | 2;
     }
     if (all || (mask & 0x1000)) {
-        spu[0xD5] = spu[0xD5] & 0xC0FF;
-        spu[0xD5] = spu[0xD5] | ((w[18] & 0x3F) << 8);
+        D_800797E0[0xD5] = D_800797E0[0xD5] & 0xC0FF;
+        D_800797E0[0xD5] = D_800797E0[0xD5] | ((((unsigned short *)a)[18] & 0x3F) << 8);
     }
     if (all || (mask & 0x2000)) {
-        spu[0xD5] = spu[0xD5] & 0xFF7F;
-        spu[0xD5] = spu[0xD5] | ((w[19] & 1) << 7);
+        D_800797E0[0xD5] = D_800797E0[0xD5] & 0xFF7F;
+        D_800797E0[0xD5] = D_800797E0[0xD5] | ((((unsigned short *)a)[19] & 1) << 7);
     }
     if (all || (mask & 0x4000)) {
-        spu[0xD6] = spu[0xD6] & 0xFFF1;
-        spu[0xD6] = spu[0xD6] | ((w[20] & 7) * 2);
+        D_800797E0[0xD6] = D_800797E0[0xD6] & 0xFFF1;
+        D_800797E0[0xD6] = D_800797E0[0xD6] | ((((unsigned short *)a)[20] & 7) * 2);
     }
     if (all || (mask & 0x8000)) {
-        spu[0xD6] = spu[0xD6] & 0xFFFE;
-        spu[0xD6] = spu[0xD6] | (w[21] & 1);
+        D_800797E0[0xD6] = D_800797E0[0xD6] & 0xFFFE;
+        D_800797E0[0xD6] = D_800797E0[0xD6] | (((unsigned short *)a)[21] & 1);
     }
     return 0;
 }
