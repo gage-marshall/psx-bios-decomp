@@ -289,6 +289,7 @@ void func_8004CB20(a, b)
  * ROM's store/reload of d.m[1][1], d.m[1][2] appear; no temp -> 209 differ. The switch arms
  * are in ROM order (6-8, 3-5, 0-2).
  */
+/* NON_MATCHING: 71/218, register naming only (see above) */
 void func_8004CB88(m, out)
     MATRIX *m;
     MATRIX *out;

@@ -517,7 +517,7 @@ extern int func_80051330(), func_80050BB0(), func_80050C98(), func_80050DDC(), f
 
 typedef struct {
     int (*fn)();
-    int a1, a2;
+    volatile int a1, a2;
     char saved[0x20];   /* 0x2C bytes in all */
 } DRAWQ;
 
@@ -791,7 +791,6 @@ int func_80050C98(fn, a1, a2)
 int func_80050DDC()
 {
     int busy;
-    int unused;
 
     if (D_80079304 != 0) {
         return -1;
@@ -848,12 +847,10 @@ int func_80050FBC(mode)
     return (*D_800792E4 & 0x1000) ? 1 : 0;
 }
 
-/* NON_MATCHING: 54 diffs (was 140); the stat pointer local was ours (it took a 4th saved register): write *D_800792E4 each time. Left: frame 0x30 vs 0x28 (dead local gives the ROM's save slots but grows the frame by 8), size 0x260 vs 0x268 */
+/* NON_MATCHING: size now equal (0x268): the ROM falls off the end of the mode == 0 branch (no `return 0`, v0 is left holding the GPUSTAT pointer), so the rest is an else. Left: the 3 saved-register slots sit 4 bytes lower than the ROM's (ROM has a 4-byte hole at sp+24, same frame 0x28). A dead local gives the ROM's slots but frame 0x30; ?: tails, block-scope dead locals, call-result locals tried */
 int func_800510B0(mode)
     int mode;
 {
-    int unused;
-
     if (mode == 0) {
         func_80051318();
         while (D_800792D8 != D_800792DC) {
@@ -884,18 +881,18 @@ int func_800510B0(mode)
                 return -1;
             }
         }
+    } else {
+        if (D_800792D8 != D_800792DC) {
+            return (D_800792D8 - D_800792DC) & 0x3F;
+        }
+        if (!(*D_800792E4 & 0x10000000)) {
+            return 1;
+        }
+        if (*D_800792E4 & 0x04000000) {
+            return 1;
+        }
         return 0;
     }
-    if (D_800792D8 != D_800792DC) {
-        return (D_800792D8 - D_800792DC) & 0x3F;
-    }
-    if (!(*D_800792E4 & 0x10000000)) {
-        return 1;
-    }
-    if (*D_800792E4 & 0x04000000) {
-        return 1;
-    }
-    return 0;
 }
 
 void func_80051318()

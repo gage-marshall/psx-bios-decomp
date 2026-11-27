@@ -300,6 +300,7 @@ void func_80054510(src, len)
  * the same cases as before; the odd `x &= m` / `& 0xFFFF` forms reproduce its 16-bit narrowing. Residue:
  * temp register numbering (the ROM keeps the data local in $a1) and `sw $0` vs `sw $v0` for D_800DEE60 = i
  * on the already-ready path. */
+/* NON_MATCHING: temp register numbering and the D_800DEE60 store (see above) */
 int func_80054740(unused, cmd, arg)
     int unused;
     unsigned long cmd;

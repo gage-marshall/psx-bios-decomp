@@ -865,7 +865,6 @@ struct DIRENTRY *dev_card_firstfile(struct FCB *f, char *pattern, struct DIRENTR
     return dev_card_nextfile(f, d);
 }
 
-/* NON_MATCHING: frame is 8 bytes too big (88 vs 80); the dead local u is what places the saved registers */
 int card_find_file(int chan, int start, char *name)
 {
     struct cardent *dir, *e;

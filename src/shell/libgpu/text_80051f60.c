@@ -488,10 +488,10 @@ int func_80052CCC(vab, prog)
 }
 
 /* key on: allocate a voice for every tone of the program that covers the note */
-/* NON_MATCHING: 170/187 (positional; most of it is one shift), size 0x2f4 vs 0x2ec, frame matches. tbase/tv locals dropped (static D_800DEE18 is read directly), `ntones = f()` without `& 0xFF` (the extra andi). Remaining: ROM has i in $s0 and t in $s1 (ours reversed; decl order and compiled-out i/t uses do not flip it); the ROM hoists vol/pan loads and the F3C load above the first field stores so all five stores sit under one lui, ours emits ch/note/fine first */
 #define TONE(f) (D_80079F40[(D_800DEE18.base * 0x10 + t) & 0xFFFF].f)
 #define PROG(f) (D_80079F3C[prog].f)
 
+/* NON_MATCHING: 170/187 (positional; most of it is one shift), size 0x2f4 vs 0x2ec, frame matches. tbase/tv locals dropped (static D_800DEE18 is read directly), `ntones = f()` without `& 0xFF` (the extra andi). Remaining: ROM has i in $s0 and t in $s1 (ours reversed; decl order and compiled-out i/t uses do not flip it); the ROM hoists vol/pan loads and the F3C load above the first field stores so all five stores sit under one lui, ours emits ch/note/fine first */
 int func_80052D98(ch, vab, prog, note, vol, pan)
     short ch, vab, prog;
     unsigned short note;

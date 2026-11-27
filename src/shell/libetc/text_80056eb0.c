@@ -1031,7 +1031,6 @@ void func_800587E8()
 }
 
 /* CD "complete" (INT2) handler */
-/* NON_MATCHING: 11/160 words differ: the case 0x1A byte `r` is in $a2 here, $v1 in the ROM */
 void func_80058B98()
 {
     unsigned char r;
@@ -1439,7 +1438,6 @@ void func_80059A74()
     *D_80079C6C = 0x14;
 }
 
-/* NON_MATCHING: 2/23 words differ: one `lui` (0x1100 constant) scheduled one slot later in the ROM */
 void func_80059BD8(addr, size)
     int addr;
     int size;

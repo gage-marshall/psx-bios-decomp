@@ -1930,9 +1930,8 @@ int func_800359D4(arg0)
     return 1;
 }
 
-/* NON_MATCHING: 90/126 insns in file order, but MATCHes when compiled alone or after func_80034DE8 (prefix starting at
- * func_80034DE8 or later matches; starting at func_80034DA0 or earlier does not). uopt CSEs D_80079F04 after the ++ in the
- * joined file; the ROM reloads it. Not source: the original unit apparently started at/after func_80034DE8 */
+/* (matched only when compiled alone until the file's other functions settled: uopt CSE'd
+ * D_80079F04 after the ++ in the joined file, where the ROM reloads it) */
 void func_80035C04()
 {
     D_80079F04 = (Hook *)func_8005A970(0x20);
@@ -2162,6 +2161,7 @@ void func_80036200(arg0)
  * variable for each queue loop so it gets a temp register instead of s1; D_8006697C/D_80066974 are
  * static (promoted in the tail, loop unrolled with the `<`-test) and D_80066970 is extern.
  */
+/* NON_MATCHING: 5/1219: one `li $v0,0x3A` in a jal delay slot (probably an as1 difference, docs/toolchain.md) */
 void func_80036400()
 {
     int found;
