@@ -9,21 +9,21 @@ typedef struct {
     s8 a, b, c, d;  /* arguments for SpuVmSeKeyOn */
 } SndEvent;
 
-extern SndEvent D_80074A80[];
-extern SndEvent D_80074BC8[];
-extern int D_80083EB0;
-extern u32 D_80083EB4;
-extern u32 D_80083EB8;
-extern int D_80083EBC;
-extern u32 D_80083EC0;
-extern u32 D_80083EC4;
-extern s16 D_80079F22;
-extern s16 D_80079F24;
-extern s16 D_80079F26;
-extern s16 D_80079F28;
-extern s16 D_80079F2A;
-extern s16 D_80079F2C;
-extern char D_80069000[];
+extern SndEvent jingle_script1[];
+extern SndEvent jingle_script2[];
+extern int jingle_script1_index;
+extern u32 jingle_script1_tick;
+extern u32 jingle_script1_next_time;
+extern int jingle_script2_index;
+extern u32 jingle_script2_tick;
+extern u32 jingle_script2_next_time;
+extern s16 audio_vab_id;
+extern s16 audio_tone_a_on;
+extern s16 audio_tone_b_on;
+extern s16 audio_tone_c_on;
+extern s16 audio_unused_f2a;
+extern s16 audio_unused_f2c;
+extern char audio_vab_header[];
 
 extern void SpuVmInit();
 extern void SpuVmSeKeyOn();
@@ -46,17 +46,17 @@ extern void audio_set_master_volume();
 int jingle_catch_up_script1(int flag)
 {
     audio_set_master_volume(0x5E);
-    if (D_80074A80[D_80083EB0].time != 0x270F) {
-        while (D_80083EB4 >= D_80083EB8) {
-            SpuVmSeKeyOn(0, D_80079F22, D_80074A80[D_80083EB0].a, D_80074A80[D_80083EB0].b, D_80074A80[D_80083EB0].c, D_80074A80[D_80083EB0].d);
-            D_80083EB0++;
-            D_80083EB8 = D_80074A80[D_80083EB0].time;
+    if (jingle_script1[jingle_script1_index].time != 0x270F) {
+        while (jingle_script1_tick >= jingle_script1_next_time) {
+            SpuVmSeKeyOn(0, audio_vab_id, jingle_script1[jingle_script1_index].a, jingle_script1[jingle_script1_index].b, jingle_script1[jingle_script1_index].c, jingle_script1[jingle_script1_index].d);
+            jingle_script1_index++;
+            jingle_script1_next_time = jingle_script1[jingle_script1_index].time;
         }
         SsUtFlush();
         if (flag)
-            D_80083EB4 = 0x4A;
+            jingle_script1_tick = 0x4A;
         else
-            D_80083EB4 = 0x59;
+            jingle_script1_tick = 0x59;
         return 1;
     }
     return 0;
@@ -64,14 +64,14 @@ int jingle_catch_up_script1(int flag)
 
 int jingle_step_script1(void)
 {
-    if (D_80074A80[D_80083EB0].time != 0x270F) {
-        while (D_80083EB4 >= D_80083EB8) {
-            SpuVmSeKeyOn(0, D_80079F22, D_80074A80[D_80083EB0].a, D_80074A80[D_80083EB0].b, D_80074A80[D_80083EB0].c, D_80074A80[D_80083EB0].d);
-            D_80083EB0++;
-            D_80083EB8 = D_80074A80[D_80083EB0].time;
+    if (jingle_script1[jingle_script1_index].time != 0x270F) {
+        while (jingle_script1_tick >= jingle_script1_next_time) {
+            SpuVmSeKeyOn(0, audio_vab_id, jingle_script1[jingle_script1_index].a, jingle_script1[jingle_script1_index].b, jingle_script1[jingle_script1_index].c, jingle_script1[jingle_script1_index].d);
+            jingle_script1_index++;
+            jingle_script1_next_time = jingle_script1[jingle_script1_index].time;
         }
         SsUtFlush();
-        D_80083EB4++;
+        jingle_script1_tick++;
         return 1;
     }
     return 0;
@@ -80,23 +80,23 @@ int jingle_step_script1(void)
 void audio_send_startup_notes(void)
 {
     VSync(0);
-    SpuVmSeKeyOn(0, D_80079F22, 3, 0x3E, 0, 0x40);
-    SpuVmSeKeyOn(0, D_80079F22, 3, 0x40, 0, 0x40);
-    SpuVmSeKeyOn(0, D_80079F22, 1, 0x1D, 0, 0x40);
-    SpuVmSeKeyOn(0, D_80079F22, 1, 0x29, 0, 0x40);
+    SpuVmSeKeyOn(0, audio_vab_id, 3, 0x3E, 0, 0x40);
+    SpuVmSeKeyOn(0, audio_vab_id, 3, 0x40, 0, 0x40);
+    SpuVmSeKeyOn(0, audio_vab_id, 1, 0x1D, 0, 0x40);
+    SpuVmSeKeyOn(0, audio_vab_id, 1, 0x29, 0, 0x40);
     SsUtFlush();
 }
 
 int jingle_step_script2(void)
 {
-    if (D_80074BC8[D_80083EBC].time != 0x270F) {
-        while (D_80083EC4 == D_80083EC0) {
-            SpuVmSeKeyOn(0, D_80079F22, D_80074BC8[D_80083EBC].a, D_80074BC8[D_80083EBC].b, D_80074BC8[D_80083EBC].c, D_80074BC8[D_80083EBC].d);
-            D_80083EBC++;
-            D_80083EC4 = D_80074BC8[D_80083EBC].time;
+    if (jingle_script2[jingle_script2_index].time != 0x270F) {
+        while (jingle_script2_next_time == jingle_script2_tick) {
+            SpuVmSeKeyOn(0, audio_vab_id, jingle_script2[jingle_script2_index].a, jingle_script2[jingle_script2_index].b, jingle_script2[jingle_script2_index].c, jingle_script2[jingle_script2_index].d);
+            jingle_script2_index++;
+            jingle_script2_next_time = jingle_script2[jingle_script2_index].time;
         }
         SsUtFlush();
-        D_80083EC0++;
+        jingle_script2_tick++;
         return 1;
     }
     return 0;
@@ -106,12 +106,12 @@ void jingle_reset_scripts(void)
 {
     SpuInit();
     SpuVmInit(0x18);
-    D_80083EB0 = 0;
-    D_80083EB4 = 0;
-    D_80083EB8 = D_80074A80[0].time;
-    D_80083EBC = 0;
-    D_80083EC0 = 0;
-    D_80083EC4 = D_80074BC8[0].time;
+    jingle_script1_index = 0;
+    jingle_script1_tick = 0;
+    jingle_script1_next_time = jingle_script1[0].time;
+    jingle_script2_index = 0;
+    jingle_script2_tick = 0;
+    jingle_script2_next_time = jingle_script2[0].time;
 }
 
 typedef struct {
@@ -153,11 +153,11 @@ void audio_init_mixer(int init)
     spu_set_input_flag(0, 0, 1);
     spu_set_input_flag(0, 1, 1);
     spu_set_input_flag(1, 0, 0);
-    D_80079F24 = 0;
-    D_80079F26 = 0;
-    D_80079F28 = 0;
-    D_80079F2A = 0;
-    D_80079F2C = 0;
+    audio_tone_a_on = 0;
+    audio_tone_b_on = 0;
+    audio_tone_c_on = 0;
+    audio_unused_f2a = 0;
+    audio_unused_f2c = 0;
     SpuSetMute(0);
 }
 
@@ -168,7 +168,7 @@ void audio_mute_all(void)
 
 void audio_open_sound_bank(void)
 {
-    D_80079F22 = SsVabOpen(D_80069000, 0);
+    audio_vab_id = SsVabOpen(audio_vab_header, 0);
 }
 
 /* select the reverb mode (0..5) or, for 6, clear the reverb work area in SPU RAM */
@@ -228,63 +228,63 @@ void audio_set_master_volume(s16 v)
 
 void audio_tone_set_a_on(void)
 {
-    if (D_80079F24 == 0) {
-        SpuVmSeKeyOn(0, D_80079F22, 1, 0x1D, 0xA, 0x40);
-        SpuVmSeKeyOn(0, D_80079F22, 1, 0x24, 0x7F, 0x40);
-        SpuVmSeKeyOn(0, D_80079F22, 1, 0x29, 0x1E, 0x40);
+    if (audio_tone_a_on == 0) {
+        SpuVmSeKeyOn(0, audio_vab_id, 1, 0x1D, 0xA, 0x40);
+        SpuVmSeKeyOn(0, audio_vab_id, 1, 0x24, 0x7F, 0x40);
+        SpuVmSeKeyOn(0, audio_vab_id, 1, 0x29, 0x1E, 0x40);
         SsUtFlush();
-        D_80079F24 = 1;
+        audio_tone_a_on = 1;
     }
 }
 
 void audio_tone_set_a_off(void)
 {
-    if (D_80079F24 == 1) {
-        SpuVmSeKeyOn(0, D_80079F22, 1, 0x1D, 0, 0x40);
-        SpuVmSeKeyOn(0, D_80079F22, 1, 0x24, 0, 0x40);
-        SpuVmSeKeyOn(0, D_80079F22, 1, 0x29, 0, 0x40);
+    if (audio_tone_a_on == 1) {
+        SpuVmSeKeyOn(0, audio_vab_id, 1, 0x1D, 0, 0x40);
+        SpuVmSeKeyOn(0, audio_vab_id, 1, 0x24, 0, 0x40);
+        SpuVmSeKeyOn(0, audio_vab_id, 1, 0x29, 0, 0x40);
         SsUtFlush();
-        D_80079F24 = 0;
+        audio_tone_a_on = 0;
     }
 }
 
 void audio_tone_set_b_on(void)
 {
-    if (D_80079F26 == 0) {
-        SpuVmSeKeyOn(0, D_80079F22, 0, 0x48, 0x1E, 0x40);
-        SpuVmSeKeyOn(0, D_80079F22, 0, 0x3C, 0x7F, 0x40);
+    if (audio_tone_b_on == 0) {
+        SpuVmSeKeyOn(0, audio_vab_id, 0, 0x48, 0x1E, 0x40);
+        SpuVmSeKeyOn(0, audio_vab_id, 0, 0x3C, 0x7F, 0x40);
         SsUtFlush();
-        D_80079F26 = 1;
+        audio_tone_b_on = 1;
     }
 }
 
 void audio_tone_set_b_off(void)
 {
-    if (D_80079F26 == 1) {
-        SpuVmSeKeyOn(0, D_80079F22, 0, 0x48, 0, 0x40);
-        SpuVmSeKeyOn(0, D_80079F22, 0, 0x3C, 0, 0x40);
+    if (audio_tone_b_on == 1) {
+        SpuVmSeKeyOn(0, audio_vab_id, 0, 0x48, 0, 0x40);
+        SpuVmSeKeyOn(0, audio_vab_id, 0, 0x3C, 0, 0x40);
         SsUtFlush();
-        D_80079F26 = 0;
+        audio_tone_b_on = 0;
     }
 }
 
 void audio_tone_set_c_on(void)
 {
-    if (D_80079F28 == 0) {
-        SpuVmSeKeyOn(0, D_80079F22, 2, 0x1F, 0x7F, 0x40);
-        SpuVmSeKeyOn(0, D_80079F22, 0, 0x24, 0x3C, 0x40);
+    if (audio_tone_c_on == 0) {
+        SpuVmSeKeyOn(0, audio_vab_id, 2, 0x1F, 0x7F, 0x40);
+        SpuVmSeKeyOn(0, audio_vab_id, 0, 0x24, 0x3C, 0x40);
         SsUtFlush();
-        D_80079F28 = 1;
+        audio_tone_c_on = 1;
     }
 }
 
 void audio_tone_set_c_off(void)
 {
-    if (D_80079F28 == 1) {
-        SpuVmSeKeyOn(0, D_80079F22, 2, 0x1F, 0, 0x40);
-        SpuVmSeKeyOn(0, D_80079F22, 0, 0x24, 0, 0x40);
+    if (audio_tone_c_on == 1) {
+        SpuVmSeKeyOn(0, audio_vab_id, 2, 0x1F, 0, 0x40);
+        SpuVmSeKeyOn(0, audio_vab_id, 0, 0x24, 0, 0x40);
         SsUtFlush();
-        D_80079F28 = 0;
+        audio_tone_c_on = 0;
     }
 }
 
@@ -297,15 +297,15 @@ int scale;
     if (scale) {
         i = 0;
         while (1) {
-            if (0x270F == D_80074A80[i].time) break;
-            D_80074A80[i].time = D_80074A80[i].time * 5 / 6;
+            if (0x270F == jingle_script1[i].time) break;
+            jingle_script1[i].time = jingle_script1[i].time * 5 / 6;
             i++;
         }
         i = 0;
         while (1) {
-            t = D_80074BC8[i].time;
+            t = jingle_script2[i].time;
             if (0x270F == t) break;
-            D_80074BC8[i].time = t * 5 / 6;
+            jingle_script2[i].time = t * 5 / 6;
             i++;
         }
     }

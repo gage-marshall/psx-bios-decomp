@@ -9,11 +9,11 @@ typedef struct {
     int w[0x1C];
 } SPRITE;
 
-extern volatile int D_80079E64;
-extern int D_800EA7C0;
-extern int D_800E6FB4;
-extern char D_800DFFB0[];
-extern SPRITE D_800E6FB8[][0x40];
+extern volatile int disp_buffer_index;
+extern int menu_pending_screen;
+extern int menu_btn_a_count;
+extern char menu_btn_b_sprites[];
+extern SPRITE menu_btn_a_sprites[][0x40];
 extern void ClearOTagR(), AddPrim(), ring_add_to_ot(), spr_add_to_ot_by_depth();
 extern void gfx_wait_frame_queue(), gfx_queue_frame();
 
@@ -25,18 +25,18 @@ void gfx_flip_display_buffer(cur, pbuf, arg2)
 
     if (cur == *pbuf) {
         *pbuf = cur + 0x1420;
-        D_80079E64 = 0;
+        disp_buffer_index = 0;
     } else {
         *pbuf = cur;
-        D_80079E64 = 0;
+        disp_buffer_index = 0;
     }
     ClearOTagR(*pbuf + 0x70, 0x400);
     AddPrim(*pbuf + 0x106C, *pbuf + 0x1070);
     ring_add_to_ot(*pbuf + 0x1088, *pbuf + 0x1064);
-    if (D_800EA7C0 == -1) {
-        for (i = 0; i < D_800E6FB4; i++) {
-            if (((SPRITE (*)[0x40])D_800DFFB0)[D_80079E64][i].w[0x1C1D] != 0x3FE) {
-                spr_add_to_ot_by_depth(*pbuf, &D_800E6FB8[D_80079E64][i]);
+    if (menu_pending_screen == -1) {
+        for (i = 0; i < menu_btn_a_count; i++) {
+            if (((SPRITE (*)[0x40])menu_btn_b_sprites)[disp_buffer_index][i].w[0x1C1D] != 0x3FE) {
+                spr_add_to_ot_by_depth(*pbuf, &menu_btn_a_sprites[disp_buffer_index][i]);
             }
         }
     }

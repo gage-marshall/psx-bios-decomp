@@ -50,7 +50,7 @@ it to a fresh agent with minimal context; record what it finds here.
   initialised definition (`.data`) or a `static` one in `.bss`. Extern declarations, separate
   scalars and non-static `.bss` (common) definitions each get their own `lui`.
   Check where the ROM keeps the object before picking: libsnd's snd_reverb_param/DEE08/DEE18 and the
-  CD player's D_8007A148 matched as initialised definitions, but they live in the ROM's .bss;
+  CD player's cdp_getid_status matched as initialised definitions, but they live in the ROM's .bss;
   as `static` uninitialised definitions they match just the same and link at their addresses
   (2026-11-27, during the splice integration).
   ```c
@@ -213,7 +213,7 @@ it to a fresh agent with minimal context; record what it finds here.
 - **Found:** cdp_install_event_handlers matches only when its unit starts at cdp_build_time_display. That address is
   not 16-aligned (the only such boundary in the ROM), and every aligned start before it
   (cdp_get_track_start_time, ...D90, ...D80, ...D50, ...B00) breaks the match: so it is NOT a file
-  boundary. Suspect our cdp_get_track_start_time (D_80079FF0 index, /10 and %10) differs from the
+  boundary. Suspect our cdp_get_track_start_time (cdp_toc index, /10 and %10) differs from the
   original in a way that changes uopt's treatment of a later function. Unresolved.
 
 ### Locals in odd slots below the others: declared in a block
@@ -272,7 +272,7 @@ it to a fresh agent with minimal context; record what it finds here.
   `j`: text_27940 audio_set_reverb_mode) before adding dead ones.
 
 ### Condition split across lines
-- `D_80079EB0 < D_80079E9C` with the operands on two lines keeps the ROM's load order
+- `cdp_first_track < cdp_play_index` with the operands on two lines keeps the ROM's load order
   (line layout again). Found: text_19640 cdp_prev_track.
 
 ### Assignment in an else, not hoisted
@@ -383,8 +383,8 @@ it to a fresh agent with minimal context; record what it finds here.
 ### `volatile` sweep (2026-11-27): no further cases
 - `tools/staticsweep.py --volatile` tried `volatile` on every scalar global declared in the
   unintegrated shell files. No function newly matched; four declarations only shrank diffs in
-  still-non-matching functions (D_80079E64, the display-buffer index used by 10 files; D_80079E5C;
-  D_80066CA8; spu_trans_addr) and were rejected. Real cases make a function match outright and are
+  still-non-matching functions (disp_buffer_index, the display-buffer index used by 10 files; menu_pad;
+  ptr_press_anim_timer; spu_trans_addr) and were rejected. Real cases make a function match outright and are
   values an interrupt changes (intr_enabled_mask, vsync_count, the GPU queue indices).
 
 ### Global re-read at every use (function too short): `volatile`
@@ -497,7 +497,7 @@ it to a fresh agent with minimal context; record what it finds here.
   sll/sra pairs come from the macro itself, not from a cast in the source.
 - Which temp gets `$v0` there can depend on a *loop elsewhere in the function*: an int loop
   value vs a pointer-typed one changes the order uopt colors temps in. intro_init_buffer_bg matched
-  with `POLY3 *p = D_80083FD0[k ? ...]; f(&p[i]);` instead of an int `k` (card narrow-sra).
+  with `POLY3 *p = intro_polys[k ? ...]; f(&p[i]);` instead of an int `k` (card narrow-sra).
 
 ### A branch the ROM keeps that adds nothing: a zero-valued constant
 - `beqz; nop; b end; nop` around an if/else chain that ours collapses: the kept branch ORs in a
@@ -521,7 +521,7 @@ it to a fresh agent with minimal context; record what it finds here.
 - check.py's ccom warnings ("illegal combination of pointer and integer") can be real bugs: an
   undefined macro compiles as an implicit function call.
 - A no-op `g = g;` store exists in the ROM where the source used the global directly
-  (mc_render_label_sprite ends `return D_8007A8E8++;`).
+  (mc_render_label_sprite ends `return mc_label_count++;`).
 - Found: mc_handle_pad_file_list, mc_poll_card_event, mc_handle_pad_cursor, mc_render_label_sprite, mc_read_directory, mc_start_copy_file
   (memory card 16 -> 22 of 29).
 
@@ -561,7 +561,7 @@ it to a fresh agent with minimal context; record what it finds here.
   (reloading it after each call and at joins) only when the loop's accesses are `tab[i].field`
   style; any explicit pointer induction variable (`o++`, `o = &tab[i]`) in the loop disables it.
   It's also cost-based: few uses per call-free stretch don't promote. Found: obj_update_and_draw_all
-  (card promote: D_80079E64 in a saved register as in the ROM; size gap +11 -> +1). This
+  (card promote: disp_buffer_index in a saved register as in the ROM; size gap +11 -> +1). This
   supersedes the earlier "walker pointer and index mixed" note for that function.
 
 ### A promoted static stored in each arm: use the static directly, no state copy
@@ -642,7 +642,7 @@ it to a fresh agent with minimal context; record what it finds here.
   `mode*8` in the ROM, or a loop that recomputes `i*0x70` each pass, mean the original indexed
   a typed array where we wrote `(char *)T + i * size` (mc_init_screen, mc_update_screen; also fixed
   saved-register roles in mc_select_entry). Locals that only hold such addresses cost frame slots.
-- Sweep results: typing `D_800EDBE0` as `SaveEnt [2][16]` took obj_update_and_draw_all 1180 -> 1016;
+- Sweep results: typing `mc_dir_entries` as `SaveEnt [2][16]` took obj_update_and_draw_all 1180 -> 1016;
   `VagAtr *` for the libsnd tone table took snd_vm_set_voice_regs 43 -> 21. But a *negative* index
   (`*(short *)((char *)T + -2*a)`) must stay byte arithmetic: `T[-a]` compiles differently and
   broke two matching functions (rsin_lookup/C9E8).

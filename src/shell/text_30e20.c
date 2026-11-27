@@ -13,7 +13,7 @@ extern void SetBlockFill(), DrawPrim(), AddPrim(), SetPolyG3();
 extern int gfx_get_hires_flag();
 extern int rsin();     /* rsin */
 extern int rcos();     /* rcos */
-extern char D_80089E30[], D_800C9E30[], D_800CBE30[];
+extern char gen_fill_stack[], gen_bitmap_buf_a[], gen_bitmap_buf_b[];
 
 #define ABS(a) ((a) < 0 ? -(a) : (a))
 
@@ -64,9 +64,9 @@ void gen_noise_image(tim, w, h, n)
     data = tim->data;
     StoreImage(&r, data);
     bmp_size_words(w, h, 1);
-    bmp_init(sp94, w, h, D_800C9E30, 1);
-    bmp_init(sp84, w, h, D_800CBE30, 1);
-    bmp_set_fill_stack(D_80089E30, 0xFFFF);
+    bmp_init(sp94, w, h, gen_bitmap_buf_a, 1);
+    bmp_init(sp84, w, h, gen_bitmap_buf_b, 1);
+    bmp_set_fill_stack(gen_fill_stack, 0xFFFF);
     size = w * h;
     bg_make_blob_mask(sp94, sp84, size * 45 / 100, size * 10 / 100);
     while ((rx = n--) != 0) {

@@ -2,7 +2,7 @@
  * shell: small packed-bitmap library (bits-per-pixel image with 32-bit row words): clear,
  * invert, copy, AND, get/set pixel, init, rectangle search (bmp_find_free_rect looks for a free
  * rectangle by scanning with bmp_test_rect) and a 4-connected flood fill (bmp_flood_fill)
- * using an explicit point stack at D_80079F30 (capacity D_80079F34).
+ * using an explicit point stack at bmp_fill_stack (capacity bmp_fill_stack_size).
  */
 #include "common.h"
 
@@ -27,8 +27,8 @@ struct rect {
     short h;
 };
 
-extern struct point *D_80079F30;
-extern int D_80079F34;
+extern struct point *bmp_fill_stack;
+extern int bmp_fill_stack_size;
 
 extern unsigned bmp_get_pixel();
 extern void bmp_set_pixel();
@@ -258,8 +258,8 @@ void bmp_set_fill_stack(stack, size)
     struct point *stack;
     int size;
 {
-    D_80079F30 = stack;
-    D_80079F34 = size;
+    bmp_fill_stack = stack;
+    bmp_fill_stack_size = size;
 }
 
 /* flood fill from (x, y) with value v */
@@ -275,13 +275,13 @@ void bmp_flood_fill(b, x, y, v)
 
     old = bmp_get_pixel(b, x, y);
     if (old != -1) {
-        D_80079F30[0].x = x;
+        bmp_fill_stack[0].x = x;
         sp = 1;
-        D_80079F30[0].y = y;
+        bmp_fill_stack[0].y = y;
         do {
             sp--;
-            p.x = D_80079F30[sp].x;
-            p.y = D_80079F30[sp].y;
+            p.x = bmp_fill_stack[sp].x;
+            p.y = bmp_fill_stack[sp].y;
             if (bmp_get_pixel(b, p.x, p.y) == old) {
                 bmp_set_pixel(b, p.x, p.y, v);
                 sp = bmp_push_neighbors(b, &p, old, sp);
@@ -302,10 +302,10 @@ int bmp_push_neighbors(b, p, old, sp)
 
     for (dir = 0; dir < 4; dir++) {
         if (bmp_get_neighbor(b, p, &q, dir) == old) {
-            D_80079F30[sp].x = q.x;
-            D_80079F30[sp].y = q.y;
+            bmp_fill_stack[sp].x = q.x;
+            bmp_fill_stack[sp].y = q.y;
             sp++;
-            if (sp >= D_80079F34) {
+            if (sp >= bmp_fill_stack_size) {
                 sp--;
             }
         }

@@ -32,15 +32,15 @@ extern int disc_check_license(), func_8005A940(), jingle_step_script2(), func_80
 extern void notps_build_text_sprites(), intro_run_scene(), notps_fade_in(), func_8005A950();
 extern void util_clear_bytes();
 
-extern int D_8005AE50, D_8005AE58;
-extern char *D_8005AE5C;
-extern char D_8005AE60[], D_8005AEA4[], D_8005AEBC[], D_8005AEF8[], D_8005AEFC[];
-extern int D_80079E20, D_80079E24, D_80079E28, D_80079E2C, D_80079E30, D_80079E34;
-extern int D_80079E38, D_80079E3C, D_80079E40, D_80079E44, D_80079E50, D_80079E54;
-extern int D_80079E58, D_80079E5C, D_80079E64, D_80079E68, D_80079E6C;
-extern SPRLIST D_800DFFB0;
-extern int D_800E6FB4, D_800EA7C0;
-extern char D_800EA8A8[], D_800ED0E8[];
+extern int menu_prev_pad, shell_license_check_arg;
+extern char *disp_cur_buffer;
+extern char shell_license_ref_text[], shell_default_version_text[], shell_default_copyright_text[], shell_version_line_fmt[], shell_copyright_line_fmt[];
+extern int shell_is_pal, disc_license_lba, obj_select_scale_off, shell_strict_license_check, cdp_firmware_ok, cdp_disc_unidentified;
+extern int cdp_lid_open, cdp_licensed_disc, cdp_audio_disc, cdp_unused_e44, mc_card_icon_count, D_80079E54;
+extern int cdp_left_player, menu_pad, disp_buffer_index, shell_exit_flag, menu_current_screen;
+extern SPRLIST menu_btn_b_sprites;
+extern int menu_btn_a_count, menu_pending_screen;
+extern char disp_buffers[], disc_license_text[];
 
 void shell_run_frame_loop();
 int shell_check_disc_and_show_logo();
@@ -50,18 +50,18 @@ int shell_format_bios_version();
 void shell_main()
 {
     func_8005A900();
-    D_80079E68 = 0;
-    D_8005AE58 = 0;
+    shell_exit_flag = 0;
+    shell_license_check_arg = 0;
     func_8005A910(0x80140000, 0x20000);
-    D_80079E20 = shell_format_bios_version();
-    D_80079E24 = 4;
-    D_80079E28 = 0;
-    D_80079E2C = 0;
-    jingle_scale_timing_for_pal(D_80079E20);
+    shell_is_pal = shell_format_bios_version();
+    disc_license_lba = 4;
+    obj_select_scale_off = 0;
+    shell_strict_license_check = 0;
+    jingle_scale_timing_for_pal(shell_is_pal);
     SetGraphDebug(0);
     audio_init_mixer(1);
     audio_open_sound_bank();
-    jingle_catch_up_script1(D_80079E20);
+    jingle_catch_up_script1(shell_is_pal);
     logo_run_until_done(0);
     shell_set_post_code(0);
     VSync(0);
@@ -69,29 +69,29 @@ void shell_main()
     cdp_install_event_handlers();
     shell_set_post_code(1);
     cdp_init_state();
-    D_80079E34 = 1;
-    D_80079E38 = 1;
-    D_80079E3C = 0;
-    D_80079E40 = 0;
-    D_80079E68 = 0;
-    D_80079E58 = 0;
+    cdp_disc_unidentified = 1;
+    cdp_lid_open = 1;
+    cdp_licensed_disc = 0;
+    cdp_audio_disc = 0;
+    shell_exit_flag = 0;
+    cdp_left_player = 0;
     if (cdp_check_controller_firmware() < 0) {
-        D_80079E30 = 0;
+        cdp_firmware_ok = 0;
     } else {
-        D_80079E30 = 1;
+        cdp_firmware_ok = 1;
     }
     shell_set_post_code(2);
-    if (cdp_check_disc_status(1) >= 0 && D_80079E3C != 0) {
-        if (D_80079E30 != 0) {
+    if (cdp_check_disc_status(1) >= 0 && cdp_licensed_disc != 0) {
+        if (cdp_firmware_ok != 0) {
             cd_cmd_readtoc();
         }
-        if (cdp_check_disc_status(1) >= 0 && D_80079E3C != 0) {
+        if (cdp_check_disc_status(1) >= 0 && cdp_licensed_disc != 0) {
             audio_send_startup_notes();
             if (shell_check_disc_and_show_logo(1) < 0) {
-                D_80079E3C = 0;
-                D_80079E38 = 1;
-                D_80079E34 = 1;
-                D_80079E40 = 0;
+                cdp_licensed_disc = 0;
+                cdp_lid_open = 1;
+                cdp_disc_unidentified = 1;
+                cdp_audio_disc = 0;
             } else {
                 cdp_remove_event_handlers();
                 shell_set_post_code(5);
@@ -100,13 +100,13 @@ void shell_main()
             }
         }
     }
-    D_80079E5C = 0x02000200;
-    D_8005AE50 = 0x04000400;
+    menu_pad = 0x02000200;
+    menu_prev_pad = 0x04000400;
     ptr_init();
     sio_init_port(0xF2000002, 0x1000, 0x1000);
     sio_enable_port(0xF2000002);
     fx_init_gte();
-    D_80079E50 = 0;
+    mc_card_icon_count = 0;
     D_80079E54 = 0;
     shell_run_frame_loop();
     func_8005A920(0x20000001, 0);
@@ -124,65 +124,65 @@ void shell_run_frame_loop()
     }
     sio_init_port(0xF2000002, 0, 0x2000);
     sio_disable_port(0xF2000002);
-    menu_init_display_buffers(D_800EA8A8);
-    if (D_80079E34 != 0 || D_80079E38 != 0) {
-        if (D_80079E38 != 0) {
-            D_80079E44 = 0;
+    menu_init_display_buffers(disp_buffers);
+    if (cdp_disc_unidentified != 0 || cdp_lid_open != 0) {
+        if (cdp_lid_open != 0) {
+            cdp_unused_e44 = 0;
         }
-        D_800DFFB0.count = 0;
-        D_800E6FB4 = 0;
-        D_800EA7C0 = 0;
-    } else if (D_80079E3C == 0 && D_80079E40 == 0) {
-        D_800DFFB0.count = 0;
-        D_800E6FB4 = 0;
-        D_800EA7C0 = 4;
-    } else if (D_80079E40 != 0) {
+        menu_btn_b_sprites.count = 0;
+        menu_btn_a_count = 0;
+        menu_pending_screen = 0;
+    } else if (cdp_licensed_disc == 0 && cdp_audio_disc == 0) {
+        menu_btn_b_sprites.count = 0;
+        menu_btn_a_count = 0;
+        menu_pending_screen = 4;
+    } else if (cdp_audio_disc != 0) {
         if (cdp_read_toc() != 0) {
-            D_800DFFB0.count = 0;
-            D_800E6FB4 = 0;
-            D_800EA7C0 = 3;
+            menu_btn_b_sprites.count = 0;
+            menu_btn_a_count = 0;
+            menu_pending_screen = 3;
         } else {
-            D_800DFFB0.count = 0;
-            D_800E6FB4 = 0;
-            D_800EA7C0 = 0;
+            menu_btn_b_sprites.count = 0;
+            menu_btn_a_count = 0;
+            menu_pending_screen = 0;
         }
     } else {
-        D_800DFFB0.count = 0;
-        D_800E6FB4 = 0;
-        D_800EA7C0 = 0;
+        menu_btn_b_sprites.count = 0;
+        menu_btn_a_count = 0;
+        menu_pending_screen = 0;
     }
     audio_send_startup_notes();
     audio_mute_all();
     SetDispMask(1);
     gfx_start_frame_queue();
-    while (menu_poll_frame() == 0 && D_80079E68 == 0) {
-        if (D_800EA7C0 >= 0 && ptr_get_press_anim_timer() == 0) {
-            gfx_flip_display_buffer(D_800EA8A8, &D_8005AE5C, 0);
-            gfx_submit_buffer(D_8005AE5C);
-            gfx_flip_display_buffer(D_800EA8A8, &D_8005AE5C, 0);
-            gfx_submit_buffer(D_8005AE5C);
-            menu_setup_screen(D_800EA7C0);
-            D_800EA7C0 = -1;
+    while (menu_poll_frame() == 0 && shell_exit_flag == 0) {
+        if (menu_pending_screen >= 0 && ptr_get_press_anim_timer() == 0) {
+            gfx_flip_display_buffer(disp_buffers, &disp_cur_buffer, 0);
+            gfx_submit_buffer(disp_cur_buffer);
+            gfx_flip_display_buffer(disp_buffers, &disp_cur_buffer, 0);
+            gfx_submit_buffer(disp_cur_buffer);
+            menu_setup_screen(menu_pending_screen);
+            menu_pending_screen = -1;
             audio_set_master_volume(0);
-        } else if (D_800EA7C0 == -2 && ptr_get_press_anim_timer() == 0) {
+        } else if (menu_pending_screen == -2 && ptr_get_press_anim_timer() == 0) {
             menu_setup_screen(1);
-            D_800EA7C0 = -1;
+            menu_pending_screen = -1;
         } else {
-            ptr_poll_pad(D_8005AE5C);
-            gfx_flip_display_buffer(D_800EA8A8, &D_8005AE5C, 1);
+            ptr_poll_pad(disp_cur_buffer);
+            gfx_flip_display_buffer(disp_buffers, &disp_cur_buffer, 1);
             cdp_poll_events();
-            if (D_80079E6C == 1) {
-                mc_update_screen(D_80079E5C, D_8005AE5C);
+            if (menu_current_screen == 1) {
+                mc_update_screen(menu_pad, disp_cur_buffer);
                 mc_continue_copy();
             }
-            obj_update_and_draw_all(D_8005AE5C);
-            for (i = 0; i < D_800DFFB0.count; i++) {
-                if (D_800DFFB0.spr[D_80079E64][i].w[0x1B] != 0x3FE) {
-                    spr_add_to_ot_by_depth(D_8005AE5C, &D_800DFFB0.spr[D_80079E64][i]);
+            obj_update_and_draw_all(disp_cur_buffer);
+            for (i = 0; i < menu_btn_b_sprites.count; i++) {
+                if (menu_btn_b_sprites.spr[disp_buffer_index][i].w[0x1B] != 0x3FE) {
+                    spr_add_to_ot_by_depth(disp_cur_buffer, &menu_btn_b_sprites.spr[disp_buffer_index][i]);
                 }
             }
-            ptr_update_press_anim_and_draw(D_8005AE5C);
-            gfx_submit_buffer(D_8005AE5C);
+            ptr_update_press_anim_and_draw(disp_cur_buffer);
+            gfx_submit_buffer(disp_cur_buffer);
         }
     }
 }
@@ -190,11 +190,11 @@ void shell_run_frame_loop()
 int shell_check_disc_and_show_logo(arg0)
     int arg0;
 {
-    if (disc_check_license(&D_8005AE58) < 0) {
+    if (disc_check_license(&shell_license_check_arg) < 0) {
         return -1;
     }
-    if (D_80079E2C != 0) {
-        if (func_8005A940(D_800ED0E8, D_8005AE60) == 0) {
+    if (shell_strict_license_check != 0) {
+        if (func_8005A940(disc_license_text, shell_license_ref_text) == 0) {
             notps_build_text_sprites(1);
         } else {
             return -1;
@@ -251,11 +251,11 @@ int shell_format_bios_version()
     }
     b[i] = 0;
     if (a[0] == 0) {
-        func_8005A950(D_8005AEA4);
-        func_8005A950(D_8005AEBC);
+        func_8005A950(shell_default_version_text);
+        func_8005A950(shell_default_copyright_text);
     } else {
-        func_8005A950(D_8005AEF8, a);
-        func_8005A950(D_8005AEFC, b);
+        func_8005A950(shell_version_line_fmt, a);
+        func_8005A950(shell_copyright_line_fmt, b);
     }
     if (a[func_8005A960(a) - 1] == 0x45) {
         return 1;

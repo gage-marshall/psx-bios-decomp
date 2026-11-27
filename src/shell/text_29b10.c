@@ -1,6 +1,6 @@
 /*
  * shell: 3D start-up scene (the spinning logo model). intro_run_scene runs the scene for 0x5B
- * frames, intro_unpack_model unpacks the model's faces into D_80138F28, intro_init_buffer_bg initialises
+ * frames, intro_unpack_model unpacks the model's faces into intro_faces, intro_init_buffer_bg initialises
  * the background polygons of one display buffer.
  */
 #include "common.h"
@@ -46,9 +46,9 @@ typedef struct {            /* per-buffer drawing state */
     POLY4 bg;
 } BUF;
 
-extern FACE D_80138F28[];
-extern POLY3 D_80083FD0[2][600];
-extern BUF D_800EA8A8;
+extern FACE intro_faces[];
+extern POLY3 intro_polys[2][600];
+extern BUF disp_buffers;
 extern void SetPolyF4();
 extern void SetPolyF3();
 
@@ -71,14 +71,14 @@ extern void AddPrim();    /* AddPrim-like */
 extern void VSync();
 extern int intro_unpack_model();
 extern void intro_init_buffer_bg();
-extern BUF *D_8005AE5C;
-extern BUF D_800EBCC8, D_800EA8A8;
+extern BUF *disp_cur_buffer;
+extern BUF disp_buffer1, disp_buffers;
 extern char D_800EA904[], D_800EBD24[];
-extern char D_80078070[], D_80078090[], D_800780B0[], D_800780C4[], D_800780CC[];
-extern int D_800780C0, D_80079E20;
-extern int *D_80079F18;
-extern char D_8013E3C8[];
-extern FACE D_80138F28[], D_80138F30[], D_80138F38[], D_80138F40[], D_80138F48[];
+extern char intro_light_matrix[], intro_color_matrix[], intro_scale_vector[], intro_rotation[], intro_translation[];
+extern int intro_frame, shell_is_pal;
+extern int *disc_sector_buffer;
+extern char intro_matrix[];
+extern FACE intro_faces[], D_80138F30[], D_80138F38[], D_80138F40[], D_80138F48[];
 extern short D_800EA90C, D_800EA90E, D_800EA910, D_800EA912;
 extern short D_800EBD2C, D_800EBD2E, D_800EBD30, D_800EBD32;
 extern char D_800EA916, D_800EBD36, D_800EA8BF, D_800EBCDF;
@@ -89,18 +89,18 @@ void intro_run_scene(flag)
     int i, nfaces, buf;
     int sa0, s9c, s98, cnt;
 
-    D_800780C0 = 0;
+    intro_frame = 0;
     fx_init_gte();
-    nfaces = intro_unpack_model(D_80079F18);
+    nfaces = intro_unpack_model(disc_sector_buffer);
     if (flag)
         disp_fade_out(0xC);
-    SetDefDispEnv(&D_800EA8A8, 0, 0, 0x280, 0x1E0);
-    SetDefDispEnv(&D_800EBCC8, 0, 0, 0x280, 0x1E0);
+    SetDefDispEnv(&disp_buffers, 0, 0, 0x280, 0x1E0);
+    SetDefDispEnv(&disp_buffer1, 0, 0, 0x280, 0x1E0);
     SetDefDrawEnv(D_800EA904, 0, 2, 0x280, 0x1DE);
     SetDefDrawEnv(D_800EBD24, 0, 2, 0x280, 0x1DE);
     D_800EBCDF = 0;
     D_800EA8BF = 0;
-    if (D_80079E20) {
+    if (shell_is_pal) {
         D_800EBD2C = 3;
         D_800EA90C = 3;
         D_800EBD2E = 0x1B;
@@ -117,41 +117,41 @@ void intro_run_scene(flag)
     SetBackColor(0x64, 0x64, 0x64);
     SetFarColor(0, 0, 0);
     SetFogFar(0x2710, 0x400);
-    intro_init_buffer_bg(&D_800EA8A8);
-    intro_init_buffer_bg(&D_800EBCC8);
-    SetColorMatrix(D_80078090);
-    SetLightMatrix(D_80078070);
-    ScaleMatrix(D_8013E3C8, D_800780B0);
-    D_800780C0 = 0x3C;
+    intro_init_buffer_bg(&disp_buffers);
+    intro_init_buffer_bg(&disp_buffer1);
+    SetColorMatrix(intro_color_matrix);
+    SetLightMatrix(intro_light_matrix);
+    ScaleMatrix(intro_matrix, intro_scale_vector);
+    intro_frame = 0x3C;
     audio_tone_set_c_on();
-    RotMatrix(D_800780C4, D_8013E3C8);
-    TransMatrix(D_8013E3C8, D_800780CC);
+    RotMatrix(intro_rotation, intro_matrix);
+    TransMatrix(intro_matrix, intro_translation);
     do {
-        D_8005AE5C = D_8005AE5C == &D_800EA8A8 ? &D_800EBCC8 : &D_800EA8A8;
-        buf = D_8005AE5C == &D_800EA8A8 ? 0 : 1;
-        ClearOTagR(D_8005AE5C->ot, 0x400);
-        AddPrim(&D_8005AE5C->ot[0x3FF], &D_8005AE5C->bg);
+        disp_cur_buffer = disp_cur_buffer == &disp_buffers ? &disp_buffer1 : &disp_buffers;
+        buf = disp_cur_buffer == &disp_buffers ? 0 : 1;
+        ClearOTagR(disp_cur_buffer->ot, 0x400);
+        AddPrim(&disp_cur_buffer->ot[0x3FF], &disp_cur_buffer->bg);
         DrawSync(0);
         VSync(0);
-        if (D_800780C0 >= 0x3C) {
-            SetRotMatrix(D_8013E3C8);
-            SetTransMatrix(D_8013E3C8);
-            SetFogFar(D_800780C0 * 0x85 - 0x1B44, 0x400);
+        if (intro_frame >= 0x3C) {
+            SetRotMatrix(intro_matrix);
+            SetTransMatrix(intro_matrix);
+            SetFogFar(intro_frame * 0x85 - 0x1B44, 0x400);
             for (i = 0; i < nfaces; i++) {
-                cnt = RotAverageNclip3(&D_80138F28[i], &D_80138F30[i], &D_80138F38[i],
-                                    &D_80083FD0[buf][i].x0, &D_80083FD0[buf][i].x1,
-                                    &D_80083FD0[buf][i].x2, &s9c, &sa0, &s98);
-                NormalColorDpq(&D_80138F40[i], &D_80138F48[i], s9c, &D_80083FD0[buf][i].r0);
+                cnt = RotAverageNclip3(&intro_faces[i], &D_80138F30[i], &D_80138F38[i],
+                                    &intro_polys[buf][i].x0, &intro_polys[buf][i].x1,
+                                    &intro_polys[buf][i].x2, &s9c, &sa0, &s98);
+                NormalColorDpq(&D_80138F40[i], &D_80138F48[i], s9c, &intro_polys[buf][i].r0);
                 sa0 >>= 2;
                 if (sa0 > 0 && sa0 < 0x400 && cnt > 0)
-                    AddPrim(D_8005AE5C->ot + sa0, &D_80083FD0[buf][i]);
+                    AddPrim(disp_cur_buffer->ot + sa0, &intro_polys[buf][i]);
             }
-            PutDrawEnv(D_8005AE5C);
-            PutDispEnv(D_8005AE5C->disp);
-            DrawOTag(&D_8005AE5C->ot[0x3FF]);
+            PutDrawEnv(disp_cur_buffer);
+            PutDispEnv(disp_cur_buffer->disp);
+            DrawOTag(&disp_cur_buffer->ot[0x3FF]);
         }
-        D_800780C0++;
-    } while (D_800780C0 < 0x5B);
+        intro_frame++;
+    } while (intro_frame < 0x5B);
     audio_tone_set_c_off();
 }
 
@@ -178,7 +178,7 @@ int intro_unpack_model(base)
         case 0x20:
             s2 = base[2];
             s5 = base[3];
-            o = &D_80138F28[i];
+            o = &intro_faces[i];
             p0 = vert + (s2 >> 16) * 2;
             o->v0.x = p0[0] & 0xFFFF;
             o->v0.y = p0[0] >> 16;
@@ -202,7 +202,7 @@ int intro_unpack_model(base)
             s2 = base[2];
             s5 = base[3];
             ra = base[4];
-            o = &D_80138F28[i];
+            o = &intro_faces[i];
             p0 = vert + (s2 >> 16) * 2;
             o->v0.x = p0[0] & 0xFFFF;
             o->v0.y = p0[0] >> 16;
@@ -242,7 +242,7 @@ void intro_init_buffer_bg(buf)
     buf->bg.b0 = 0;
     setXYWH(&buf->bg, buf->clip.x, buf->clip.y, 0x280, 0x1E0);
     for (i = 0; i < 0x258; i++) {
-        p = D_80083FD0[buf == &D_800EA8A8 ? 0 : 1];     /* this buffer's polygon row */
+        p = intro_polys[buf == &disp_buffers ? 0 : 1];     /* this buffer's polygon row */
         SetPolyF3(&p[i]);
     }
 }

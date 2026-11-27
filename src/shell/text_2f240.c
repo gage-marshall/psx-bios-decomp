@@ -1,8 +1,8 @@
 /*
- * shell: screen/display management. Double-buffered draw/display environments (D_800EA8A8 /
- * D_800EBCC8, the "current" one is D_8005AE5C), NTSC/PAL-style interlace (640x480) vs
+ * shell: screen/display management. Double-buffered draw/display environments (disp_buffers /
+ * disp_buffer1, the "current" one is disp_cur_buffer), NTSC/PAL-style interlace (640x480) vs
  * 640x240 setup in disp_set_video_mode, fade helpers that interpolate the three brightness
- * values D_80078394/98/9C over N frames, and builders for TIM-like image packets
+ * values disp_fade_r/98/9C over N frames, and builders for TIM-like image packets
  * (tim_build_image_packet: 4bpp / 8bpp / 16bpp, clut + pixels).
  */
 #include "common.h"
@@ -64,20 +64,20 @@ extern int VSync();
 extern int PadRead();
 extern void util_copy_bytes_b();
 
-extern char *D_8005AE5C;
-extern int D_80078390;
-extern int D_80078394;
-extern int D_80078398;
-extern int D_8007839C;
-extern int D_800783B0;
-extern int D_800783B4;
-extern int D_800783B8;
-extern int D_80079E20;
-extern int D_80079E64;
-extern struct bytes8 D_80089E00;
-extern struct words28 D_80089E08;
-extern int D_80089E24;
-extern int D_80089E28;
+extern char *disp_cur_buffer;
+extern int disp_overlay_enabled;
+extern int disp_fade_r;
+extern int disp_fade_g;
+extern int disp_fade_b;
+extern int disp_pad_filter_mask;
+extern int disp_video_refcount;
+extern int disp_pad_last;
+extern int shell_is_pal;
+extern int disp_buffer_index;
+extern struct bytes8 disp_overlay_bytes;
+extern struct words28 disp_overlay_words;
+extern int disp_width;
+extern int disp_height;
 /* the two per-display-buffer structs (same layout as text_29b10's BUF): the clip rect
  * loads and the background polygon stores must address the same object for as1 to
  * schedule them as in the ROM (pattern card nm-47240) */
@@ -86,7 +86,7 @@ typedef struct { unsigned long tag; unsigned char r0, g0, b0, code;
                  short x0, y0, x1, y1, x2, y2, x3, y3; } BUFPOLY4;
 typedef struct { BUFRECT clip; char env[0x5C - 8]; char disp[0x14];
                  unsigned long ot[0x400]; BUFPOLY4 bg; } BUF;
-extern BUF D_800EA8A8, D_800EBCC8;
+extern BUF disp_buffers, disp_buffer1;
 #define setXYWH(p, _x0, _y0, _w, _h) \
     (p)->x0 = (_x0), (p)->y0 = (_y0), (p)->x1 = (_x0) + (_w), (p)->y1 = (_y0), \
     (p)->x2 = (_x0), (p)->y2 = (_y0) + (_h), (p)->x3 = (_x0) + (_w), (p)->y3 = (_y0) + (_h)
@@ -107,52 +107,52 @@ extern char D_800EBD36;
 void disp_set_video_mode(arg)
     short arg;
 {
-    if (D_800783B4 == 0 || gfx_get_hires_flag() != arg) {
+    if (disp_video_refcount == 0 || gfx_get_hires_flag() != arg) {
         ResetGraph(0);
         gfx_set_hires_flag(arg);
         if (arg != 0) {
-            D_80089E24 = 640;
-            D_80089E28 = 480;
-            SetDefDispEnv(&D_800EA8A8, 0, 0, 640, 480);
-            SetDefDispEnv(&D_800EBCC8, 0, 0, D_80089E24, D_80089E28);
-            SetDefDrawEnv(D_800EA904, 0, 2, D_80089E24, D_80089E28 - 2);
-            SetDefDrawEnv(D_800EBD24, 0, 2, D_80089E24, D_80089E28 - 2);
-            if (D_80079E20 != 0) {
+            disp_width = 640;
+            disp_height = 480;
+            SetDefDispEnv(&disp_buffers, 0, 0, 640, 480);
+            SetDefDispEnv(&disp_buffer1, 0, 0, disp_width, disp_height);
+            SetDefDrawEnv(D_800EA904, 0, 2, disp_width, disp_height - 2);
+            SetDefDrawEnv(D_800EBD24, 0, 2, disp_width, disp_height - 2);
+            if (shell_is_pal != 0) {
                 D_800EA90C = D_800EBD2C = 3;
                 D_800EA90E = D_800EBD2E = 27;
                 D_800EA910 = D_800EBD30 = 0;
                 D_800EA916 = D_800EBD36 = 1;
             }
-            D_800EA912 = D_800EBD32 = (D_80089E28 - 2) / 2;
+            D_800EA912 = D_800EBD32 = (disp_height - 2) / 2;
         } else {
-            D_80089E24 = 640;
-            D_80089E28 = 240;
-            SetDefDispEnv(&D_800EA8A8, 0, 1, 640, 240);
-            SetDefDispEnv(&D_800EBCC8, 0, 241, D_80089E24, D_80089E28);
-            SetDefDrawEnv(D_800EA904, 0, 241, D_80089E24, D_80089E28 - 1);
-            SetDefDrawEnv(D_800EBD24, 0, 1, D_80089E24, D_80089E28 - 1);
-            if (D_80079E20 != 0) {
+            disp_width = 640;
+            disp_height = 240;
+            SetDefDispEnv(&disp_buffers, 0, 1, 640, 240);
+            SetDefDispEnv(&disp_buffer1, 0, 241, disp_width, disp_height);
+            SetDefDrawEnv(D_800EA904, 0, 241, disp_width, disp_height - 1);
+            SetDefDrawEnv(D_800EBD24, 0, 1, disp_width, disp_height - 1);
+            if (shell_is_pal != 0) {
                 D_800EA90C = D_800EBD2C = 3;
                 D_800EA90E = D_800EBD2E = 27;
                 D_800EA910 = D_800EBD30 = 0;
                 D_800EA916 = D_800EBD36 = 1;
             }
-            D_800EA912 = D_800EBD32 = D_80089E28 - 1;
+            D_800EA912 = D_800EBD32 = disp_height - 1;
         }
-        SetPolyF4(&D_800EA8A8.bg);
-        setXYWH(&D_800EA8A8.bg, D_800EA8A8.clip.x, D_800EA8A8.clip.y, D_80089E24, D_80089E28);
-        SetPolyF4(&D_800EBCC8.bg, D_800EA8A8.clip.x, D_800EA8A8.clip.y);
-        setXYWH(&D_800EBCC8.bg, D_800EBCC8.clip.x, D_800EBCC8.clip.y, D_80089E24, D_80089E28);
-        D_800783B4++;
+        SetPolyF4(&disp_buffers.bg);
+        setXYWH(&disp_buffers.bg, disp_buffers.clip.x, disp_buffers.clip.y, disp_width, disp_height);
+        SetPolyF4(&disp_buffer1.bg, disp_buffers.clip.x, disp_buffers.clip.y);
+        setXYWH(&disp_buffer1.bg, disp_buffer1.clip.x, disp_buffer1.clip.y, disp_width, disp_height);
+        disp_video_refcount++;
     }
 }
 
 void disp_release_video()
 {
-    if (D_800783B4 != 0) {
-        D_800783B4--;
+    if (disp_video_refcount != 0) {
+        disp_video_refcount--;
     }
-    if (D_800783B4 == 0) {
+    if (disp_video_refcount == 0) {
         ResetGraph(1);
         ResetGraph(0);
     }
@@ -160,10 +160,10 @@ void disp_release_video()
 
 void disp_release_video_sync()
 {
-    if (D_800783B4 != 0) {
-        D_800783B4--;
+    if (disp_video_refcount != 0) {
+        disp_video_refcount--;
     }
-    if (D_800783B4 == 0) {
+    if (disp_video_refcount == 0) {
         VSync(0);
         ResetGraph(3);
     }
@@ -174,13 +174,13 @@ short disp_swap_buffer()
 {
     int v;
 
-    if (D_8005AE5C == (char *)&D_800EA8A8) {
-        D_8005AE5C = (char *)&D_800EBCC8;
+    if (disp_cur_buffer == (char *)&disp_buffers) {
+        disp_cur_buffer = (char *)&disp_buffer1;
     } else {
-        D_8005AE5C = (char *)&D_800EA8A8;
+        disp_cur_buffer = (char *)&disp_buffers;
     }
-    ClearOTagR(D_8005AE5C + 0x70, 0x400);
-    if (D_8005AE5C == (char *)&D_800EA8A8) {
+    ClearOTagR(disp_cur_buffer + 0x70, 0x400);
+    if (disp_cur_buffer == (char *)&disp_buffers) {
         v = 0;
     } else {
         v = 1;
@@ -192,22 +192,22 @@ void disp_end_frame()
 {
     DrawSync(0);
     VSync(0);
-    PutDrawEnv(D_8005AE5C);
-    PutDispEnv(D_8005AE5C + 0x5C);
-    DrawOTag(D_8005AE5C + 0x106C);
-    if (D_80079E64 == 0) {
-        D_80079E64 = 1;
+    PutDrawEnv(disp_cur_buffer);
+    PutDispEnv(disp_cur_buffer + 0x5C);
+    DrawOTag(disp_cur_buffer + 0x106C);
+    if (disp_buffer_index == 0) {
+        disp_buffer_index = 1;
     } else {
-        D_80079E64 = 0;
+        disp_buffer_index = 0;
     }
 }
 
 void disp_apply_fade_color()
 {
-    D_8005AE5C[0x1074] = D_80078394;
-    D_8005AE5C[0x1075] = D_80078398;
-    D_8005AE5C[0x1076] = D_8007839C;
-    AddPrim(D_8005AE5C + 0x106C, D_8005AE5C + 0x1070);
+    disp_cur_buffer[0x1074] = disp_fade_r;
+    disp_cur_buffer[0x1075] = disp_fade_g;
+    disp_cur_buffer[0x1076] = disp_fade_b;
+    AddPrim(disp_cur_buffer + 0x106C, disp_cur_buffer + 0x1070);
 }
 
 int pad_read_filtered(arg)
@@ -215,10 +215,10 @@ int pad_read_filtered(arg)
 {
     int v = PadRead(arg);
 
-    if (v == D_800783B8) {
-        return v & D_800783B0;
+    if (v == disp_pad_last) {
+        return v & disp_pad_filter_mask;
     }
-    D_800783B8 = v;
+    disp_pad_last = v;
     return v;
 }
 
@@ -239,15 +239,15 @@ void disp_fade_in(n)
 {
     short r, g, b;
     int i;
-    short sr = D_80078394 / n;
-    short sg = D_80078398 / n;
-    short sb = D_8007839C / n;
+    short sr = disp_fade_r / n;
+    short sg = disp_fade_g / n;
+    short sb = disp_fade_b / n;
 
     for (i = 0; i <= n; i++) {
         if (i == n) {
-            r = D_80078394;
-            g = D_80078398;
-            b = D_8007839C;
+            r = disp_fade_r;
+            g = disp_fade_g;
+            b = disp_fade_b;
         } else {
             r = sr * i;
             g = sg * i;
@@ -263,9 +263,9 @@ void disp_fade_in(n)
 void disp_fade_out(n)
     short n;
 {
-    short sr = D_80078394 / n;
-    short sg = D_80078398 / n;
-    short sb = D_8007839C / n;
+    short sr = disp_fade_r / n;
+    short sg = disp_fade_g / n;
+    short sb = disp_fade_b / n;
     short r, g, b;
     int i;
 
@@ -286,23 +286,23 @@ void disp_set_fade_color(r, g, b)
     short g;
     short b;
 {
-    D_80078394 = r;
-    D_80078398 = g;
-    D_8007839C = b;
+    disp_fade_r = r;
+    disp_fade_g = g;
+    disp_fade_b = b;
 }
 
 void disp_enable_overlay_prims(a, b)
     struct bytes8 *a;
     struct words28 *b;
 {
-    D_80089E00 = *a;
-    D_80089E08 = *b;
-    D_80078390 = 1;
+    disp_overlay_bytes = *a;
+    disp_overlay_words = *b;
+    disp_overlay_enabled = 1;
 }
 
 void disp_disable_overlay_prims()
 {
-    D_80078390 = 0;
+    disp_overlay_enabled = 0;
 }
 
 /* fill in a TIM-style image packet (header, clut, pixels): 4bpp (0), 8bpp (1) or 16bpp (2) */

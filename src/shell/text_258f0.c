@@ -1,9 +1,9 @@
 /*
  * shell: pointer/pad input for the main menu. Reads the pad (or mouse, pad type 0x12) from the
- * raw pad buffers at D_80083E70, keeps a cursor position clamped to a rectangle
+ * raw pad buffers at ptr_pad_buf, keeps a cursor position clamped to a rectangle
  * (ptr_set_bounds sets the rectangle, ptr_set_position moves the cursor), hit-tests the cursor
- * against the on-screen buttons (array of 0x688-byte records at D_80110F08 holding two
- * sprites each) and produces a pad-like button word in D_80079E5C (0xF000F0 = "cancel").
+ * against the on-screen buttons (array of 0x688-byte records at obj_table holding two
+ * sprites each) and produces a pad-like button word in menu_pad (0xF000F0 = "cancel").
  * Many of the small functions are empty stubs (debug hooks compiled out of the retail build).
  */
 #include "common.h"
@@ -94,19 +94,19 @@ extern int cdp_exit_to_main_menu();
 extern int mc_handle_pad_no_card();
 extern int mc_handle_pad_cursor();
 
-extern int D_80066BF0;
+extern int mc_state;
 /* this file's .data (ROM 0x4EC90) */
-static int D_80066C90 = 0;          /* unreferenced */
-int D_80066C94 = 0;
-int D_80066C98 = 0;
-int D_80066C9C = 0;
-int D_80066CA0 = 0;
-int D_80066CA4 = 0;
-int D_80066CA8 = 0;
-int D_80066CAC = 0;
-int D_80066CB0 = 0x40;
-int D_80066CB4 = 0x40;
-char D_80066CB8[0x240] = {          /* a TIM image: 4bpp with a CLUT */
+static int ptr_unused_c90 = 0;          /* unreferenced */
+int ptr_unused_c94 = 0;
+int ptr_unused_c98 = 0;
+int ptr_unused_c9c = 0;
+int ptr_unused_ca0 = 0;
+int ptr_aux_sprite_shown = 0;
+int ptr_press_anim_timer = 0;
+int ptr_flash_timer = 0;
+int ptr_unused_cb0 = 0x40;
+int ptr_unused_cb4 = 0x40;
+char ptr_cursor_tim[0x240] = {          /* a TIM image: 4bpp with a CLUT */
     0x10, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x2C, 0x00, 0x00, 0x00, 0x00, 0x00, 0xE0, 0x01,
     0x10, 0x00, 0x01, 0x00, 0xFF, 0x7F, 0x65, 0x2C, 0x0E, 0x7D, 0xCB, 0x64, 0xA9, 0x4C, 0x66, 0x38,
     0xED, 0x6C, 0xAA, 0x54, 0x88, 0x44, 0xAA, 0x58, 0x30, 0x7D, 0x73, 0x7D, 0x95, 0x7D, 0x7B, 0x7E,
@@ -144,43 +144,43 @@ char D_80066CB8[0x240] = {          /* a TIM image: 4bpp with a CLUT */
     0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
     0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
 };
-int D_80066EF8 = 0;
-int D_80066EFC = 0x1;
-int D_80066F00 = 0;
-int D_80066F04[3] = { 0, 0, 0 };
-int D_80066F10 = 0;
-int D_80066F14 = 0;
-char *D_80066F18[1] = { D_80066CB8 };
-int D_80066F1C = 0x1;
-int D_80066F20 = 0;
-int D_80066F24 = 0;
-int D_80066F28 = 0;
-int D_80066F2C = 0x280;
-int D_80066F30 = 0x1e0;
-int D_80066F34 = 0xa;
-int D_80066F38 = 0xa;
-int D_80066F3C = 0;
-int D_80066F40 = 0x1;
-extern int D_80079E5C;
-extern int D_80079E64;
-extern int D_80079E6C;
-extern int D_80079F08;
-extern char D_80083CA0[];
+int ptr_wait_release = 0;
+int ptr_center_panel_mode = 0x1;
+int ptr_unused_f00 = 0;
+int ptr_unused_f04[3] = { 0, 0, 0 };
+int ptr_unused_f10 = 0;
+int ptr_debug_flag = 0;
+char *ptr_cursor_tims[1] = { ptr_cursor_tim };
+int ptr_visible = 0x1;
+int ptr_cursor_index = 0;
+int ptr_bound_x0 = 0;
+int ptr_bound_y0 = 0;
+int ptr_bound_x1 = 0x280;
+int ptr_bound_y1 = 0x1e0;
+int ptr_cursor_x = 0xa;
+int ptr_cursor_y = 0xa;
+int ptr_unused_f3c = 0;
+int ptr_click_ready = 0x1;
+extern int menu_pad;
+extern int disp_buffer_index;
+extern int menu_current_screen;
+extern int mc_input_lock;
+extern char ptr_aux_sprite[];
 extern int D_80083D0C;
 extern short D_80083D52;
 extern short D_80083D54;
-static struct Sprite *D_80083D80;
-extern struct Sprite *D_80083D84;
-extern int D_80083D88;
-extern char D_80083D90[];
-extern struct Sprite D_80083E00[];
-extern struct Pad D_80083E70[];
+static struct Sprite *ptr_press_sprite_ptr;
+extern struct Sprite *ptr_hit_sprite;
+extern int ptr_pad_type;
+extern char ptr_press_sprite[];
+extern struct Sprite ptr_cursor_sprites[];
+extern struct Pad ptr_pad_buf[];
 extern char D_80083E90[];
 typedef struct { char b[0x70]; } Spr;
-extern Spr D_800EA7C4[];
-extern struct Button D_80110F08[];
+extern Spr menu_btn_c_sprites[];
+extern struct Button obj_table[];
 struct SpritePair { struct Sprite spr[2]; char pad[0x688 - 0xE0]; };
-extern struct SpritePair D_80110F44[];   /* the object table's sprites (D_80110F08 + 0x3C), indexed separately */
+extern struct SpritePair D_80110F44[];   /* the object table's sprites (obj_table + 0x3C), indexed separately */
 
 /* swap the button-assignment bytes of two entries (e.g. cross <-> circle) */
 void obj_flip_sprite_horizontal(p)
@@ -197,17 +197,17 @@ void obj_flip_sprite_horizontal(p)
 void ptr_set_cursor_sprite(n)
     int n;
 {
-    D_80066F20 = n;
+    ptr_cursor_index = n;
 }
 
 void ptr_show_cursor()
 {
-    D_80066F1C = 1;
+    ptr_visible = 1;
 }
 
 void ptr_hide_cursor()
 {
-    D_80066F1C = 0;
+    ptr_visible = 0;
 }
 
 /* move the cursor, clamped to the rectangle */
@@ -215,28 +215,28 @@ void ptr_set_position(x, y)
     int x;
     int y;
 {
-    if (x < D_80066F24) {
-        x = D_80066F24;
-    } else if (x > D_80066F2C) {
-        x = D_80066F2C;
+    if (x < ptr_bound_x0) {
+        x = ptr_bound_x0;
+    } else if (x > ptr_bound_x1) {
+        x = ptr_bound_x1;
     }
-    if (y < D_80066F28) {
-        y = D_80066F28;
-    } else if (y > D_80066F30) {
-        y = D_80066F30;
+    if (y < ptr_bound_y0) {
+        y = ptr_bound_y0;
+    } else if (y > ptr_bound_y1) {
+        y = ptr_bound_y1;
     }
-    D_80066F34 = x;
-    D_80066F38 = y;
+    ptr_cursor_x = x;
+    ptr_cursor_y = y;
 }
 
 int ptr_get_x()
 {
-    return D_80066F34;
+    return ptr_cursor_x;
 }
 
 int ptr_get_y()
 {
-    return D_80066F38;
+    return ptr_cursor_y;
 }
 
 /* decode raw pad `port`: dx/dy (mouse), button word (active-high); returns pad type or -1 */
@@ -252,7 +252,7 @@ int ptr_read_pad(port, dx, dy, buttons)
     *dx = 0;
     *dy = 0;
     *buttons = 0;
-    p = &D_80083E70[port];
+    p = &ptr_pad_buf[port];
     if (p->status != 0) {
         return -1;
     }
@@ -268,7 +268,7 @@ int ptr_read_pad(port, dx, dy, buttons)
         if (~p->b3 & 8) {
             *buttons |= 0x200020;
         }
-        if (D_80079E6C == 1) {
+        if (menu_current_screen == 1) {
             if (~p->b3 & 4) {
                 *buttons |= 0x08000800;
             }
@@ -277,9 +277,9 @@ int ptr_read_pad(port, dx, dy, buttons)
             }
         }
         ret = p->type & 0xF0;
-        if (D_80066EF8 == 1) {
+        if (ptr_wait_release == 1) {
             if (*buttons == 0) {
-                D_80066EF8 = 0;
+                ptr_wait_release = 0;
             } else {
                 *buttons = 0;
                 *dx = 0;
@@ -318,11 +318,11 @@ int ptr_poll_input(px, py, pbuttons)
     if (ret == -1) {
         ret = ptr_read_pad(1, &dx, &dy, &buttons);
     }
-    if (D_80079F08 == 0) {
+    if (mc_input_lock == 0) {
         unused = ret;
-        ptr_set_position(D_80066F34 + dx, D_80066F38 + dy);
-        *px = D_80066F34;
-        *py = D_80066F38;
+        ptr_set_position(ptr_cursor_x + dx, ptr_cursor_y + dy);
+        *px = ptr_cursor_x;
+        *py = ptr_cursor_y;
         *pbuttons = buttons;
     }
     return ret;
@@ -404,17 +404,17 @@ void ptr_draw_cursor(mode, arg)
     struct Sprite *s;
     int x, y;
 
-    ptr_set_position(D_80066F34, D_80066F38);
-    x = D_80066F34;
-    y = D_80066F38;
-    if ((mode == 0 && D_80066F1C == 1) || mode == 1) {
-        s = &D_80083E00[D_80066F20];
+    ptr_set_position(ptr_cursor_x, ptr_cursor_y);
+    x = ptr_cursor_x;
+    y = ptr_cursor_y;
+    if ((mode == 0 && ptr_visible == 1) || mode == 1) {
+        s = &ptr_cursor_sprites[ptr_cursor_index];
         spr_set_position(s, x + s->offx, y + s->offy);
-        spr_add_to_ot_by_depth(arg, &D_80083E00[D_80066F20]);
+        spr_add_to_ot_by_depth(arg, &ptr_cursor_sprites[ptr_cursor_index]);
     }
 }
 
-/* NON_MATCHING: 8/53. Loop is `for (i = 0; i < 1; i++)` (the ROM's end pointer is D_80066F1C = D_80066F18 + 4: one iteration; the dead `move $2,$0` is the strength-reduced i = 0). Remaining: the ROM shares neither the constant 1 with the spr_set_shade_tex argument/compare (only the s->flag store uses the hoisted register, so it and the end pointer swap saved registers) */
+/* NON_MATCHING: 8/53. Loop is `for (i = 0; i < 1; i++)` (the ROM's end pointer is ptr_visible = ptr_cursor_tims + 4: one iteration; the dead `move $2,$0` is the strength-reduced i = 0). Remaining: the ROM shares neither the constant 1 with the spr_set_shade_tex argument/compare (only the s->flag store uses the hoisted register, so it and the end pointer swap saved registers) */
 int ptr_init_cursor_sprites()
 {
     int i;
@@ -424,14 +424,14 @@ int ptr_init_cursor_sprites()
     ptr_debug_stub_11();
     ptr_debug_stub_7();
     for (i = 0; i < 1; i++) {
-        spr_init_from_tim(&D_80083E00[i], D_80066F18[i], 0);
-        spr_set_position(&D_80083E00[i], 200, 100);
-        spr_set_semi_trans(&D_80083E00[i], 0);
-        spr_set_shade_tex(&D_80083E00[i], 1);
-        D_80083E00[i].flag = 1;
+        spr_init_from_tim(&ptr_cursor_sprites[i], ptr_cursor_tims[i], 0);
+        spr_set_position(&ptr_cursor_sprites[i], 200, 100);
+        spr_set_semi_trans(&ptr_cursor_sprites[i], 0);
+        spr_set_shade_tex(&ptr_cursor_sprites[i], 1);
+        ptr_cursor_sprites[i].flag = 1;
     }
-    if (D_80079E6C != 1) {
-        D_80079F08 = 0;
+    if (menu_current_screen != 1) {
+        mc_input_lock = 0;
     }
     return 0;
 }
@@ -443,16 +443,16 @@ void ptr_set_bounds(x, y, w, h)
     int w;
     int h;
 {
-    D_80066F24 = x;
-    D_80066F28 = y;
-    D_80066F2C = x + w;
-    D_80066F30 = y + h;
+    ptr_bound_x0 = x;
+    ptr_bound_y0 = y;
+    ptr_bound_x1 = x + w;
+    ptr_bound_y1 = y + h;
 }
 
 int ptr_init()
 {
     ptr_reset_state();
-    func_8005AB80(D_80083E70, 2, D_80083E90, 2);
+    func_8005AB80(ptr_pad_buf, 2, D_80083E90, 2);
     ptr_set_bounds(0, 8, 0x260, 0x1B0);
     ptr_set_position(0x50, 0x64);
     func_8005AB90();
@@ -482,18 +482,18 @@ int ptr_hit_test_buttons(x, y, hit, pad, result)
     int by;
     int unused[2];
 
-    if (D_80066F14 != 0) {
-        D_80066F14 = 0;
+    if (ptr_debug_flag != 0) {
+        ptr_debug_flag = 0;
         ptr_debug_stub_14(0);
     }
     id = obj_get_selected_id();
     for (i = 0;; i++) {
-        if (D_80110F08[i].id != 0 && id == D_80110F08[i].id) {
-            type = D_80110F08[i].type;
+        if (obj_table[i].id != 0 && id == obj_table[i].id) {
+            type = obj_table[i].type;
             break;
         }
     }
-    if (D_80079E6C == 1 && D_80066EFC == 0) {
+    if (menu_current_screen == 1 && ptr_center_panel_mode == 0) {
         if (x >= 0xB4 && type == 3) {
             *result = 0x20002000;
             return 1;
@@ -503,34 +503,34 @@ int ptr_hit_test_buttons(x, y, hit, pad, result)
             return 1;
         }
     }
-    cur = &D_80083E00[D_80066F20];
+    cur = &ptr_cursor_sprites[ptr_cursor_index];
     x += cur->h / 2;
     y += cur->w / 2;
     for (i = 0; i != 0x60; i++) {
-        if (D_80110F08[i].id != 0 && D_80110F08[i].func != 0 && D_80110F08[i].spr[D_80079E64].flag != 0x3FE) {
-            spr = &D_80110F44[i].spr[D_80079E64];
-            bx = spr->cx - D_80110F08[i].w / 2;
-            by = spr->cy - D_80110F08[i].h / 2;
-            if (bx < x && x < bx + D_80110F08[i].w && by < y && y < by + D_80110F08[i].h) {
-                if (id != D_80110F08[i].id && !(D_80110F08[i].flags & 0x20)) {
-                    if (D_80079E6C == 3 && D_80110F08[i].id == 0x16) {
+        if (obj_table[i].id != 0 && obj_table[i].func != 0 && obj_table[i].spr[disp_buffer_index].flag != 0x3FE) {
+            spr = &D_80110F44[i].spr[disp_buffer_index];
+            bx = spr->cx - obj_table[i].w / 2;
+            by = spr->cy - obj_table[i].h / 2;
+            if (bx < x && x < bx + obj_table[i].w && by < y && y < by + obj_table[i].h) {
+                if (id != obj_table[i].id && !(obj_table[i].flags & 0x20)) {
+                    if (menu_current_screen == 3 && obj_table[i].id == 0x16) {
                         obj_select(10);
                     } else {
-                        obj_select(D_80110F08[i].id);
+                        obj_select(obj_table[i].id);
                     }
                 }
                 *hit = spr;
-                if (D_80110F08[i].func == mc_handle_pad_cursor) {
-                    if (!(D_80110F08[i].flags & 0x20)) {
+                if (obj_table[i].func == mc_handle_pad_cursor) {
+                    if (!(obj_table[i].flags & 0x20)) {
                         mc_refresh_cursor(1);
-                        mc_select_entry(D_80110F08[i].id);
+                        mc_select_entry(obj_table[i].id);
                     }
-                } else if (D_80066F40 != 0) {
-                    if (D_80110F08[i].func == mc_handle_pad_no_card && (pad & 0xF000F0)) {
+                } else if (ptr_click_ready != 0) {
+                    if (obj_table[i].func == mc_handle_pad_no_card && (pad & 0xF000F0)) {
                         ptr_start_press_anim();
                         return -2;
                     }
-                    if (D_80110F08[i].func == cdp_exit_to_main_menu && (pad & 0xF000F0)) {
+                    if (obj_table[i].func == cdp_exit_to_main_menu && (pad & 0xF000F0)) {
                         ptr_start_press_anim();
                         return -2;
                     }
@@ -539,8 +539,8 @@ int ptr_hit_test_buttons(x, y, hit, pad, result)
             }
         }
     }
-    if (D_80079E6C == 1) {
-        if (D_80066EFC == 0 && y >= 0x72 && y < 0x16B) {
+    if (menu_current_screen == 1) {
+        if (ptr_center_panel_mode == 0 && y >= 0x72 && y < 0x16B) {
             if (x >= 0x15 && x < 0xB3) {
                 mc_select_entry(0);
             } else if (x >= 0x1A7 && x < 0x245) {
@@ -561,14 +561,14 @@ int ptr_check_hot_buttons(pad)
     struct Button *b;
     int t;
 
-    if (D_80066F14 != 0) {
-        D_80066F14 = 0;
+    if (ptr_debug_flag != 0) {
+        ptr_debug_flag = 0;
         ptr_debug_stub_14(0);
     }
     id = obj_get_selected_id();
-    for (b = D_80110F08, i = 0; (t = b->id) != 0 && id != t; b++) {
+    for (b = obj_table, i = 0; (t = b->id) != 0 && id != t; b++) {
     }
-    for (b = D_80110F08, i = 0; (t = b->id) != 0; b++) {
+    for (b = obj_table, i = 0; (t = b->id) != 0; b++) {
         if (id == t) {
             t = (int)b->func;
             if (t == (int)mc_handle_pad_no_card && (pad & 0xF000F0)) {
@@ -588,38 +588,38 @@ void ptr_reset_bounds_full_screen()
 {
     ptr_set_bounds(0, 8, 0x260, 0x1B0);
     ptr_set_position(0x64, 0x64);
-    D_80066F00 = 2;
-    D_80066EF8 = 1;
-    D_80066EFC = 0;
+    ptr_unused_f00 = 2;
+    ptr_wait_release = 1;
+    ptr_center_panel_mode = 0;
 }
 
 void ptr_set_bounds_center_panel()
 {
     struct Button *b;
 
-    if (D_80066CA4 == 1) {
-        D_80066CA4 = 0;
-        spr_set_depth(D_80083CA0, 0x3FE);
-        spr_set_position(D_80083CA0, D_80083D52, D_80083D54);
+    if (ptr_aux_sprite_shown == 1) {
+        ptr_aux_sprite_shown = 0;
+        spr_set_depth(ptr_aux_sprite, 0x3FE);
+        spr_set_position(ptr_aux_sprite, D_80083D52, D_80083D54);
     }
     ptr_debug_stub_15();
     ptr_set_bounds(0xDE, 0x65, 0xAC, 0x107);
     b = obj_get_sprite(obj_get_selected_id());
     ptr_set_position(((struct Sprite *)b)->cx - 0xC, ((struct Sprite *)b)->cy - 0xC);
-    D_80066EF8 = 1;
-    D_80066EFC = 1;
+    ptr_wait_release = 1;
+    ptr_center_panel_mode = 1;
 }
 
 void ptr_set_bounds_confirm_dialog()
 {
     ptr_set_bounds(0xB2, 0xA8, 0x104, 0x78);
-    if (D_80066BF0 == 6) {
+    if (mc_state == 6) {
         ptr_set_position(0x164, 0xE4);
     } else {
         ptr_set_position(0x104, 0xE4);
     }
-    D_80066EF8 = 1;
-    D_80066EFC = 0;
+    ptr_wait_release = 1;
+    ptr_center_panel_mode = 0;
 }
 
 void ptr_set_bounds_card1_list()
@@ -627,8 +627,8 @@ void ptr_set_bounds_card1_list()
     ptr_debug_stub_14(0);
     ptr_set_bounds(0x14, 0x71, 0xAE, 0xFA);
     ptr_set_position(0x6B, 0xEE);
-    D_80066EF8 = 1;
-    D_80066EFC = 0;
+    ptr_wait_release = 1;
+    ptr_center_panel_mode = 0;
 }
 
 void ptr_set_bounds_card2_list()
@@ -636,27 +636,27 @@ void ptr_set_bounds_card2_list()
     ptr_debug_stub_14(1);
     ptr_set_bounds(0x1A6, 0x71, 0xAE, 0xFA);
     ptr_set_position(0x1FD, 0xEE);
-    D_80066EF8 = 1;
-    D_80066EFC = 0;
+    ptr_wait_release = 1;
+    ptr_center_panel_mode = 0;
 }
 
 int ptr_get_press_anim_timer()
 {
-    return D_80066CA8;
+    return ptr_press_anim_timer;
 }
 
 void ptr_start_press_anim()
 {
     obj_get_selected_id();
-    D_80083D80 = (struct Sprite *)D_80083D90;
-    D_80066CA8 = 0x50;
+    ptr_press_sprite_ptr = (struct Sprite *)ptr_press_sprite;
+    ptr_press_anim_timer = 0x50;
 }
 
 void ptr_debug_stub_16()
 {
 }
 
-/* poll the pad/mouse and compute the pad word D_80079E5C */
+/* poll the pad/mouse and compute the pad word menu_pad */
 /* NON_MATCHING: 142/143, size 0x260 vs 0x23c. `hit` and `buttons` are one variable (the ROM keeps both in $a3); remaining: ROM hoists the load of buttons above the type test and has 8 more frame bytes (dead locals did not move it) */
 void ptr_poll_pad(arg)
     int arg;
@@ -667,56 +667,56 @@ void ptr_poll_pad(arg)
     int type;
     int res;
 
-    if (D_80066CA8 <= 0) {
-        if (D_80066CAC == 0) {
+    if (ptr_press_anim_timer <= 0) {
+        if (ptr_flash_timer == 0) {
             type = ptr_poll_input(&dx, &dy, &buttons);
-            D_80083D88 = type;
+            ptr_pad_type = type;
             if (type == 0x10) {
-                D_80079E5C = buttons;
-                res = ptr_hit_test_buttons(dx, dy, &D_80083D84, buttons, &pad);
-                buttons = D_80079E5C;
+                menu_pad = buttons;
+                res = ptr_hit_test_buttons(dx, dy, &ptr_hit_sprite, buttons, &pad);
+                buttons = menu_pad;
                 if (buttons == 0) {
-                    D_80066F40 = 1;
+                    ptr_click_ready = 1;
                 }
                 if (res == 0) {
                     if (!(buttons & 0x08000800)) {
                         if (buttons != 0) {
-                            D_80066F40 = 0;
+                            ptr_click_ready = 0;
                         }
                         buttons = 0;
                     }
                 } else if (res == -2) {
-                    D_80066CA8 = 0;
-                    D_80066CAC = 0x40;
+                    ptr_press_anim_timer = 0;
+                    ptr_flash_timer = 0x40;
                     buttons = 0;
                 } else if (res == 1 && buttons == 0) {
                     buttons = pad;
                 }
-                if (D_80066F40 == 0) {
+                if (ptr_click_ready == 0) {
                     buttons = 0;
                 }
-                if (D_80079E6C != 0) {
-                    D_80079E5C = buttons;
+                if (menu_current_screen != 0) {
+                    menu_pad = buttons;
                 } else if (!(buttons & 0xF000F0)) {
-                    D_80079E5C = buttons;
+                    menu_pad = buttons;
                 } else {
-                    D_80066CAC = 0x40;
-                    D_80079E5C = 0;
+                    ptr_flash_timer = 0x40;
+                    menu_pad = 0;
                 }
             } else if (type == -1) {
-                D_80079E5C = buttons;
+                menu_pad = buttons;
             } else {
-                D_80079E5C = buttons;
+                menu_pad = buttons;
                 if (ptr_check_hot_buttons(buttons) == -2) {
-                    D_80066CA8 = 0;
-                    D_80066CAC = 0x40;
-                    D_80079E5C = 0;
-                    D_80083D84 = (struct Sprite *)obj_get_sprite(obj_get_selected_id());
+                    ptr_press_anim_timer = 0;
+                    ptr_flash_timer = 0x40;
+                    menu_pad = 0;
+                    ptr_hit_sprite = (struct Sprite *)obj_get_sprite(obj_get_selected_id());
                 }
-                if (D_80079E6C == 0 && (D_80079E5C & 0xF000F0)) {
-                    D_80066CAC = 0x40;
-                    D_80079E5C = 0;
-                    D_80083D84 = (struct Sprite *)obj_get_sprite(obj_get_selected_id());
+                if (menu_current_screen == 0 && (menu_pad & 0xF000F0)) {
+                    ptr_flash_timer = 0x40;
+                    menu_pad = 0;
+                    ptr_hit_sprite = (struct Sprite *)obj_get_sprite(obj_get_selected_id());
                 }
             }
         }
@@ -730,13 +730,13 @@ void ptr_update_press_anim_and_draw(arg)
     int n;
     int v;
 
-    if (D_80079E6C != 4) {
-        if (D_80066CA8 > 0) {
-            D_80066CA8--;
-            if (D_80066CA8 == 0) {
-                D_80079E5C = 0xF000F0;
-            } else if (D_80066CA8 % 10 == 0) {
-                struct Sprite *s = D_80083D80;
+    if (menu_current_screen != 4) {
+        if (ptr_press_anim_timer > 0) {
+            ptr_press_anim_timer--;
+            if (ptr_press_anim_timer == 0) {
+                menu_pad = 0xF000F0;
+            } else if (ptr_press_anim_timer % 10 == 0) {
+                struct Sprite *s = ptr_press_sprite_ptr;
 
                 s->y32 = s->y32;
                 s->x30 = s->x30;
@@ -750,55 +750,55 @@ void ptr_update_press_anim_and_draw(arg)
             } else {
                 ptr_debug_stub_10(arg);
             }
-        } else if (D_80066CAC != 0) {
-            D_80066CAC -= 2;
-            v = (D_80066CAC * 2 - 8) & 0x7F;
-            spr_set_color(D_80083D84, v, v, v);
-            if (D_80066CAC <= 0) {
-                D_80079E5C = 0xF000F0;
-                spr_set_color(D_80083D84, 0x80, 0x80, 0x80);
+        } else if (ptr_flash_timer != 0) {
+            ptr_flash_timer -= 2;
+            v = (ptr_flash_timer * 2 - 8) & 0x7F;
+            spr_set_color(ptr_hit_sprite, v, v, v);
+            if (ptr_flash_timer <= 0) {
+                menu_pad = 0xF000F0;
+                spr_set_color(ptr_hit_sprite, 0x80, 0x80, 0x80);
             }
         } else {
             ptr_debug_stub_10(arg);
-            if (D_80083D88 == 0x10) {
+            if (ptr_pad_type == 0x10) {
                 ptr_draw_cursor(0, arg);
-            } else if (D_80083D88 != -1) {
-                menu_draw_pointer_sprite(arg, &D_800EA7C4[D_80079E64]);
+            } else if (ptr_pad_type != -1) {
+                menu_draw_pointer_sprite(arg, &menu_btn_c_sprites[disp_buffer_index]);
             }
         }
     }
 }
 
-/* D_80066F04..F0C: one initialised array in the original (shared lui) */
+/* ptr_unused_f04..F0C: one initialised array in the original (shared lui) */
 void ptr_reset_state()
 {
-    D_80066EF8 = 0;
-    D_80066EFC = 1;
-    D_80066F00 = 0;
-    D_80066F04[0] = 0;
-    D_80066F04[1] = 0;
-    D_80066F04[2] = 0;
-    D_80066F10 = 0;
-    D_80066F14 = 0;
-    D_80066F18[0] = D_80066CB8;
-    D_80066F1C = 1;
-    D_80066F20 = 0;
-    D_80066F24 = 0;
-    D_80066F28 = 0;
-    D_80066F2C = 0x280;
-    D_80066F30 = 0x1E0;
-    D_80066F34 = 0xA;
-    D_80066F38 = 0xA;
-    D_80066F3C = 0;
-    D_80066C94 = 0;
-    D_80066C98 = 0;
-    D_80066C9C = 0;
-    D_80066CA0 = 0;
-    D_80066CA4 = 0;
-    D_80066CA8 = 0;
-    D_80066CAC = 0;
-    D_80066CB0 = 0x40;
-    D_80066CB4 = 0x40;
+    ptr_wait_release = 0;
+    ptr_center_panel_mode = 1;
+    ptr_unused_f00 = 0;
+    ptr_unused_f04[0] = 0;
+    ptr_unused_f04[1] = 0;
+    ptr_unused_f04[2] = 0;
+    ptr_unused_f10 = 0;
+    ptr_debug_flag = 0;
+    ptr_cursor_tims[0] = ptr_cursor_tim;
+    ptr_visible = 1;
+    ptr_cursor_index = 0;
+    ptr_bound_x0 = 0;
+    ptr_bound_y0 = 0;
+    ptr_bound_x1 = 0x280;
+    ptr_bound_y1 = 0x1E0;
+    ptr_cursor_x = 0xA;
+    ptr_cursor_y = 0xA;
+    ptr_unused_f3c = 0;
+    ptr_unused_c94 = 0;
+    ptr_unused_c98 = 0;
+    ptr_unused_c9c = 0;
+    ptr_unused_ca0 = 0;
+    ptr_aux_sprite_shown = 0;
+    ptr_press_anim_timer = 0;
+    ptr_flash_timer = 0;
+    ptr_unused_cb0 = 0x40;
+    ptr_unused_cb4 = 0x40;
     D_80083D0C = 0x3FE;
-    D_80066F40 = 1;
+    ptr_click_ready = 1;
 }

@@ -38,7 +38,7 @@ struct Grid {
     short w, h;
 };
 
-extern unsigned char D_800783D0[6][4];  /* palette */
+extern unsigned char bg_palette[6][4];  /* palette */
 
 extern void bmp_clear();
 extern void bmp_invert();
@@ -108,7 +108,7 @@ void bg_random_color(c)
 {
     unsigned char *src;
 
-    src = D_800783D0[func_8005A930() % 6];
+    src = bg_palette[func_8005A930() % 6];
     c->r = src[0];
     c->g = src[1];
     c->b = src[2];

@@ -25,55 +25,55 @@ extern void SYS_ExitCriticalSection();
 extern void SYS_EnterCriticalSection();
 extern void func_8005AB70();
 
-extern int D_80066C80;
-extern int D_80066C84;
-extern int D_80079E20;
-extern struct Env1 D_80083BB0[2];
-extern struct Env2 D_80083C68[2];
-extern volatile short D_80083C90;
-extern volatile int D_80083C94;
-extern int D_80083C98;
-extern char D_800F0F08[2][0x10000];
+extern int gfx_queue_event;
+extern int gfx_queue_active;
+extern int shell_is_pal;
+extern struct Env1 gfx_queued_draw_env[2];
+extern struct Env2 gfx_queued_disp_env[2];
+extern volatile short gfx_queue_index;
+extern volatile int gfx_queue_pending;
+extern int gfx_queue_unused;
+extern char gfx_packet_buffer[2][0x10000];
 
 void gfx_send_queued_frame() {
     int n;
 
-    if (D_80083C94 != 0) {
-        if (D_80079E20 != 0)
+    if (gfx_queue_pending != 0) {
+        if (shell_is_pal != 0)
             n = 0x4A;
         else
             n = 0x16;
         sio_clear_status(0xF2000002);
         while (sio_get_status(0xF2000002) < n * 0x108)
             ;
-        PutDrawEnv(&D_80083BB0[D_80083C90]);
-        PutDispEnv(&D_80083C68[D_80083C90]);
-        DrawOTag(D_800F0F08[D_80083C90]);
-        D_80083C94--;
+        PutDrawEnv(&gfx_queued_draw_env[gfx_queue_index]);
+        PutDispEnv(&gfx_queued_disp_env[gfx_queue_index]);
+        DrawOTag(gfx_packet_buffer[gfx_queue_index]);
+        gfx_queue_pending--;
     }
 }
 
 void gfx_start_frame_queue() {
     SYS_EnterCriticalSection();
-    D_80066C80 = func_8005AA10(0xF2000003, 2, 0x1000, gfx_send_queued_frame);
-    func_8005AA20(D_80066C80);
+    gfx_queue_event = func_8005AA10(0xF2000003, 2, 0x1000, gfx_send_queued_frame);
+    func_8005AA20(gfx_queue_event);
     sio_init_port(0xF2000003, 1, 0x1000);
     sio_enable_port(0xF2000003);
     sio_init_port(0xF2000002, 0xFFFF, 0x2000);
     sio_enable_port(0xF2000002);
     SYS_ExitCriticalSection();
-    D_80083C94 = 0;
-    D_80083C98 = 0;
-    D_80083C90 = 0;
-    D_80066C84 = 1;
+    gfx_queue_pending = 0;
+    gfx_queue_unused = 0;
+    gfx_queue_index = 0;
+    gfx_queue_active = 1;
 }
 
 void gfx_stop_frame_queue() {
-    if (D_80066C84 != 0) {
-        func_8005AB70(D_80066C80);
+    if (gfx_queue_active != 0) {
+        func_8005AB70(gfx_queue_event);
         sio_init_port(0xF2000002, 0, 0x2000);
         sio_disable_port(0xF2000002);
-        D_80066C84 = 0;
+        gfx_queue_active = 0;
     }
 }
 
@@ -84,22 +84,22 @@ void gfx_queue_frame(list, env1, env2)
 {
     int i;
 
-    i = D_80083C90 ^ 1;
-    gfx_copy_packet_chain(list, D_800F0F08[i]);
-    D_80083BB0[i] = env1;
-    D_80083C68[i] = env2;
-    D_80083C90 = i;
-    D_80083C94 = 2;
+    i = gfx_queue_index ^ 1;
+    gfx_copy_packet_chain(list, gfx_packet_buffer[i]);
+    gfx_queued_draw_env[i] = env1;
+    gfx_queued_disp_env[i] = env2;
+    gfx_queue_index = i;
+    gfx_queue_pending = 2;
 }
 
 int gfx_wait_frame_queue(mode) int mode; {
     if (mode == 1)
-        while (D_80083C94 >= 2)
+        while (gfx_queue_pending >= 2)
             ;
     if (mode == 0)
-        while (D_80083C94 != 0)
+        while (gfx_queue_pending != 0)
             ;
-    return D_80083C94;
+    return gfx_queue_pending;
 }
 
 struct Tag {

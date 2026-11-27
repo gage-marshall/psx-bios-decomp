@@ -10,13 +10,13 @@ typedef struct {
     u16 index;  /* glyph index of the first code */
 } SjisRun;
 
-extern char D_800780E0[];       /* "bad sjis code" format strings */
-extern char D_800780F4[];
-extern char D_80078224[];
-extern SjisRun D_80078108[];
-extern SjisRun D_80078154[];
-extern u16 D_800781A2[];
-extern SjisRun D_800781D4[];
+extern char font_bad_sjis_fmt[];       /* "bad sjis code" format strings */
+extern char font_bad_sjis_fmt_b[];
+extern char font_bad_hankaku_fmt[];
+extern SjisRun font_sjis_symbol_runs[];
+extern SjisRun font_sjis_kanji_runs[];
+extern u16 font_ascii_punct_sjis[];
+extern SjisRun font_ascii_runs[];
 
 extern void func_8005A950();    /* printf */
 
@@ -112,7 +112,7 @@ int font_render_string(str, out, x, y, cx, cy, c1, c0, bold)
                     dst = (u8 *)raw + n * 32;
                     rom = (u8 *)0xBFC69D68;
                 } else {
-                    func_8005A950(D_800780E0, code);
+                    func_8005A950(font_bad_sjis_fmt, code);
                     return -1;
                 }
                 util_copy_bytes(rom + font_sjis_to_glyph_index(code) * 0x1E, dst, 0x1E);
@@ -192,7 +192,7 @@ int font_get_glyph_addr(int code)
     else if (c >= 0x889F && c < 0x9873)
         base = 0xBFC69D68;
     else {
-        func_8005A950(D_800780F4, c);
+        func_8005A950(font_bad_sjis_fmt_b, c);
         return -1;
     }
     return base + font_sjis_to_glyph_index(c) * 0x1E;
@@ -222,7 +222,7 @@ int font_sjis_to_glyph_index(u16 code)
             r = 5;
         else if (buf[0] == 0xFC)
             r = 6;
-        t = code - D_80078108[r].lo + D_80078108[r].index;
+        t = code - font_sjis_symbol_runs[r].lo + font_sjis_symbol_runs[r].index;
         break;
     case 0x82:
         if (buf[0] >= 0x4F && buf[0] < 0x59)
@@ -233,7 +233,7 @@ int font_sjis_to_glyph_index(u16 code)
             r = 9;
         else if (buf[0] >= 0x9F && buf[0] < 0xF2)
             r = 10;
-        t = code - D_80078108[r].lo + D_80078108[r].index;
+        t = code - font_sjis_symbol_runs[r].lo + font_sjis_symbol_runs[r].index;
         break;
     case 0x83:
         if (buf[0] >= 0x40 && buf[0] < 0x7F)
@@ -244,7 +244,7 @@ int font_sjis_to_glyph_index(u16 code)
             r = 13;
         else if (buf[0] >= 0xBF && buf[0] < 0xD7)
             r = 14;
-        t = code - D_80078108[r].lo + D_80078108[r].index;
+        t = code - font_sjis_symbol_runs[r].lo + font_sjis_symbol_runs[r].index;
         break;
     case 0x84:
         if (buf[0] >= 0x40 && buf[0] < 0x61)
@@ -255,11 +255,11 @@ int font_sjis_to_glyph_index(u16 code)
             r = 17;
         else if (buf[0] >= 0x9F && buf[0] < 0xBF)
             r = 18;
-        t = code - D_80078108[r].lo + D_80078108[r].index;
+        t = code - font_sjis_symbol_runs[r].lo + font_sjis_symbol_runs[r].index;
         break;
     default:
         r = buf[1] * 2 + (buf[0] < 0x7F ? 0 : 1) - 0x111;
-        t = code - D_80078154[r].lo + D_80078154[r].index;
+        t = code - font_sjis_kanji_runs[r].lo + font_sjis_kanji_runs[r].index;
         break;
     }
     return t;
@@ -288,13 +288,13 @@ int font_ascii_to_sjis(u8 c)
     else if (c >= 0x7B && c < 0x7F)
         off = 0x3F;
     else {
-        func_8005A950(D_80078224, c);
+        func_8005A950(font_bad_hankaku_fmt, c);
         return 0;
     }
     if (off != 0)
-        t = D_800781A2[c - off];
+        t = font_ascii_punct_sjis[c - off];
     else
-        t = D_800781D4[ch].lo + c - D_800781D4[ch].index;
+        t = font_ascii_runs[ch].lo + c - font_ascii_runs[ch].index;
     return t;
 }
 

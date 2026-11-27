@@ -1,5 +1,5 @@
 /*
- * shell: 2D sprite/menu object manager. D_80110F08 is a table of 0x60 objects (0x688 bytes each):
+ * shell: 2D sprite/menu object manager. obj_table is a table of 0x60 objects (0x688 bytes each):
  * a 0x3C-byte header (type, id, position, key handlers), two double-buffered 0x70-byte sprites
  * and per-buffer animation frames. obj_update_and_draw_all runs every object once per frame (animation,
  * the fly-in/fly-out transitions of the menu icons, fade levels) and then queues the sprites;
@@ -90,20 +90,20 @@ typedef struct {
 } MOVE;
 
 #define NOBJ 0x60
-#define OBJ_END ((OBJ *)D_80138208)     /* the table is followed by the sprite buffers */
+#define OBJ_END ((OBJ *)shell_sprite_pool)     /* the table is followed by the sprite buffers */
 
-extern char D_80138208[];
-extern OBJ D_80110F08[NOBJ];
-extern MOVE D_800ED2E0[NOBJ];
-extern char D_8013E3E8[NOBJ];
+extern char shell_sprite_pool[];
+extern OBJ obj_table[NOBJ];
+extern MOVE obj_move_state[NOBJ];
+extern char obj_move_done[NOBJ];
 /* this file's .data (ROM 0x60360) */
-static int D_80078360 = 0, D_80078364 = 0;
-int D_80078368 = 0x80, D_8007836C = 0xC0, D_80078370 = 0x40, D_80078374 = 0;
-int D_80078378 = 0x1000, D_8007837C = 0x1400, D_80078380 = 0x1000, D_80078384 = 8;
-static int D_80078388 = 0;
-int D_8007838C = 0x1000;
-extern int D_80079E64;
-extern int D_80089DB0[];
+static int obj_selected_slot = 0, obj_selected_id = 0;
+int obj_blink_level = 0x80, obj_blink_max = 0xC0, obj_blink_min = 0x40, obj_blink_step = 0;
+int obj_select_scale = 0x1000, obj_select_scale_big = 0x1400, obj_unused_scale = 0x1000, obj_unused_84 = 8;
+static int obj_selection_depth = 0;
+int obj_explode_scale = 0x1000;
+extern int disp_buffer_index;
+extern int obj_selection_stack[];
 
 extern void util_clear_bytes();
 extern void spr_init_from_tim();
@@ -118,14 +118,14 @@ void obj_reset_all()
     int i;
 
     for (i = 0; i < NOBJ; i++) {
-        util_clear_bytes(&D_800ED2E0[i], 0x18);
-        D_8013E3E8[i] = 0;
+        util_clear_bytes(&obj_move_state[i], 0x18);
+        obj_move_done[i] = 0;
     }
     for (i = 0; i < NOBJ; i++)
-        D_80110F08[i].h.id = 0;
-    D_80078360 = -1;
-    D_80078364 = 0;
-    D_80078388 = 0;
+        obj_table[i].h.id = 0;
+    obj_selected_slot = -1;
+    obj_selected_id = 0;
+    obj_selection_depth = 0;
 }
 
 void obj_stub()
@@ -140,13 +140,13 @@ int obj_create_from_tim(src)
     n = obj_find_slot_by_id(0);
     if (n < 0)
         return -1;
-    D_80110F08[n].h = *src;
-    spr_init_from_tim(&D_80110F08[n].spr[0], src->tim, 1);
-    spr_set_position(&D_80110F08[n].spr[0], src->x, src->y);
-    spr_set_depth(&D_80110F08[n].spr[0], 4);
-    obj_copy_bytes(&D_80110F08[n].spr[0], &D_80110F08[n].spr[1], 0x70);
-    D_80110F08[n].level = 0x80;
-    D_80110F08[n].nframes = 0;
+    obj_table[n].h = *src;
+    spr_init_from_tim(&obj_table[n].spr[0], src->tim, 1);
+    spr_set_position(&obj_table[n].spr[0], src->x, src->y);
+    spr_set_depth(&obj_table[n].spr[0], 4);
+    obj_copy_bytes(&obj_table[n].spr[0], &obj_table[n].spr[1], 0x70);
+    obj_table[n].level = 0x80;
+    obj_table[n].nframes = 0;
     return n;
 }
 
@@ -159,13 +159,13 @@ int obj_create_from_image(src, a, b)
     n = obj_find_slot_by_id(0);
     if (n < 0)
         return -1;
-    D_80110F08[n].h = *src;
-    spr_init_from_image(&D_80110F08[n].spr[0], a, b, 1);
-    spr_set_position(&D_80110F08[n].spr[0], src->x, src->y);
-    spr_set_depth(&D_80110F08[n].spr[0], 4);
-    obj_copy_bytes(&D_80110F08[n].spr[0], &D_80110F08[n].spr[1], 0x70);
-    D_80110F08[n].level = 0x80;
-    D_80110F08[n].nframes = 0;
+    obj_table[n].h = *src;
+    spr_init_from_image(&obj_table[n].spr[0], a, b, 1);
+    spr_set_position(&obj_table[n].spr[0], src->x, src->y);
+    spr_set_depth(&obj_table[n].spr[0], 4);
+    obj_copy_bytes(&obj_table[n].spr[0], &obj_table[n].spr[1], 0x70);
+    obj_table[n].level = 0x80;
+    obj_table[n].nframes = 0;
     return n;
 }
 
@@ -178,13 +178,13 @@ int obj_create_from_sprite(hdr, spr)
     n = obj_find_slot_by_id(0);
     if (n < 0)
         return -1;
-    D_80110F08[n].h = *hdr;
-    D_80110F08[n].spr[0] = *spr;
-    obj_copy_bytes(&D_80110F08[n].spr[0], &D_80110F08[n].spr[1], 0x70, n);
-    D_80110F08[n].nframes = 0;
-    D_80110F08[n].h.x = D_80110F08[n].spr[0].s.x;
-    D_80110F08[n].h.y = D_80110F08[n].spr[0].s.y;
-    D_80110F08[n].level = 0x80;
+    obj_table[n].h = *hdr;
+    obj_table[n].spr[0] = *spr;
+    obj_copy_bytes(&obj_table[n].spr[0], &obj_table[n].spr[1], 0x70, n);
+    obj_table[n].nframes = 0;
+    obj_table[n].h.x = obj_table[n].spr[0].s.x;
+    obj_table[n].h.y = obj_table[n].spr[0].s.y;
+    obj_table[n].level = 0x80;
     return n;
 }
 
@@ -194,8 +194,8 @@ void obj_remove_by_id(id)
     int i;
 
     for (i = 0; i < NOBJ; i++)
-        if (id == D_80110F08[i].h.id)
-            D_80110F08[i].h.id = 0;
+        if (id == obj_table[i].h.id)
+            obj_table[i].h.id = 0;
 }
 
 extern void spr_set_scale();
@@ -205,11 +205,11 @@ extern void mc_select_entry();
 extern int mc_copy_file_step();
 extern int obj_count_by_id_alt();
 extern int obj_select();
-extern int D_80066BE8;
+extern int mc_last_button;
 typedef struct { short x, y; } Pt;
-extern Pt D_80066BF4[][15];
-extern int D_80079E28, D_80079F08, D_80079F0C, D_80079F10, D_80079F14;
-static int D_80089DF0;
+extern Pt mc_icon_positions[][15];
+extern int obj_select_scale_off, mc_input_lock, mc_fly_slot, mc_copy_group_id, mc_copy_slot;
+static int obj_copy_src_slot;
 /* one directory entry of the memory card screen (0x5C bytes; 16 per card, entry 0 is the header) */
 typedef struct {
     int f00, f04, f08, f0C, f10;
@@ -217,14 +217,14 @@ typedef struct {
     int id;                     /* 0x18 */
     char name[0x40];            /* 0x1C */
 } SaveEnt;
-extern SaveEnt D_800EDBE0[2][16];
+extern SaveEnt mc_dir_entries[2][16];
 
 /*
  * NON_MATCHING: size 0x1368 vs ROM 0x136c (one instruction), frame 176 = ROM. Remaining: uopt promotes
- * D_80079E64 into $s4, the ROM into $s5 (other saved registers permuted to follow); m/done pointer
- * locals dropped (indexed D_800ED2E0[i]/D_8013E3E8[i]) because they cost frame words.
+ * disp_buffer_index into $s4, the ROM into $s5 (other saved registers permuted to follow); m/done pointer
+ * locals dropped (indexed obj_move_state[i]/obj_move_done[i]) because they cost frame words.
  * Flag bits in OBJ.h.flags: 1 pulse+scale, 2 blink, 4 animate, 8 colour select (0x80 = alt),
- * 0x10 fade-out/explode into child icons, 0x20 fly-in A (drives D_80079F0C/F10/F14, loads a
+ * 0x10 fade-out/explode into child icons, 0x20 fly-in A (drives mc_fly_slot/F10/F14, loads a
  * sub-menu), 0x40 fly-in B, 0x80 colour alt.
  */
 void obj_update_and_draw_all(layer)
@@ -235,56 +235,56 @@ void obj_update_and_draw_all(layer)
     char *done;
 
     for (i = 0; i < NOBJ; i++) {
-        if (D_80110F08[i].h.id == 0)
+        if (obj_table[i].h.id == 0)
             continue;
-        if (D_80110F08[i].h.update != NULL) {
-            D_80110F08[i].h.update(D_80078364 == D_80110F08[i].h.id, &D_80110F08[i].spr[D_80079E64], D_80138208);
+        if (obj_table[i].h.update != NULL) {
+            obj_table[i].h.update(obj_selected_id == obj_table[i].h.id, &obj_table[i].spr[disp_buffer_index], shell_sprite_pool);
             continue;
         }
-        if (D_80078364 == D_80110F08[i].h.id && !(D_80110F08[i].h.flags & 0xF0)) {
-            if (D_80110F08[i].h.flags & 4) {
-                D_80110F08[i].tick++;
-                if (0x1E / D_80110F08[i].nframes < D_80110F08[i].tick) {
-                    D_80110F08[i].frame++;
-                    if (D_80110F08[i].frame >= D_80110F08[i].nframes)
-                        D_80110F08[i].frame = 0;
-                    D_80110F08[i].spr[D_80079E64] = D_80110F08[i].anim[D_80079E64][D_80110F08[i].frame];
-                    D_80110F08[i].tick = 0;
+        if (obj_selected_id == obj_table[i].h.id && !(obj_table[i].h.flags & 0xF0)) {
+            if (obj_table[i].h.flags & 4) {
+                obj_table[i].tick++;
+                if (0x1E / obj_table[i].nframes < obj_table[i].tick) {
+                    obj_table[i].frame++;
+                    if (obj_table[i].frame >= obj_table[i].nframes)
+                        obj_table[i].frame = 0;
+                    obj_table[i].spr[disp_buffer_index] = obj_table[i].anim[disp_buffer_index][obj_table[i].frame];
+                    obj_table[i].tick = 0;
                 }
             }
-            if (D_80110F08[i].h.flags & 2)
-                spr_set_color(&D_80110F08[i].spr[D_80079E64], D_80078368, D_80078368, D_80078368);
-            if (D_80110F08[i].h.flags & 1) {
-                spr_set_color(&D_80110F08[i].spr[D_80079E64], D_80110F08[i].level, D_80110F08[i].level, D_80110F08[i].level);
-                spr_set_scale(&D_80110F08[i].spr[D_80079E64], D_80078378, D_80078378);
+            if (obj_table[i].h.flags & 2)
+                spr_set_color(&obj_table[i].spr[disp_buffer_index], obj_blink_level, obj_blink_level, obj_blink_level);
+            if (obj_table[i].h.flags & 1) {
+                spr_set_color(&obj_table[i].spr[disp_buffer_index], obj_table[i].level, obj_table[i].level, obj_table[i].level);
+                spr_set_scale(&obj_table[i].spr[disp_buffer_index], obj_select_scale, obj_select_scale);
             }
-            if (D_80110F08[i].h.flags & 8)
-                spr_set_color(&D_80110F08[i].spr[D_80079E64], 0xFF,
-                              (D_80110F08[i].h.flags & 0x80) ? 0xFF : 0, (D_80110F08[i].h.flags & 0x80) ? 0 : 0xFF);
+            if (obj_table[i].h.flags & 8)
+                spr_set_color(&obj_table[i].spr[disp_buffer_index], 0xFF,
+                              (obj_table[i].h.flags & 0x80) ? 0xFF : 0, (obj_table[i].h.flags & 0x80) ? 0 : 0xFF);
         } else {
-        if (D_80110F08[i].h.flags & 4) {
-            D_80110F08[i].tick++;
-            if (0x1E / D_80110F08[i].nframes < D_80110F08[i].tick) {
-                D_80110F08[i].frame++;
-                if (D_80110F08[i].frame >= D_80110F08[i].nframes)
-                    D_80110F08[i].frame = 0;
-                D_80110F08[i].spr[D_80079E64] = D_80110F08[i].anim[D_80079E64][D_80110F08[i].frame];
-                D_80110F08[i].tick = 0;
+        if (obj_table[i].h.flags & 4) {
+            obj_table[i].tick++;
+            if (0x1E / obj_table[i].nframes < obj_table[i].tick) {
+                obj_table[i].frame++;
+                if (obj_table[i].frame >= obj_table[i].nframes)
+                    obj_table[i].frame = 0;
+                obj_table[i].spr[disp_buffer_index] = obj_table[i].anim[disp_buffer_index][obj_table[i].frame];
+                obj_table[i].tick = 0;
             }
-            spr_set_color(&D_80110F08[i].spr[D_80079E64], D_80110F08[i].level / 2, D_80110F08[i].level / 2, D_80110F08[i].level / 2);
+            spr_set_color(&obj_table[i].spr[disp_buffer_index], obj_table[i].level / 2, obj_table[i].level / 2, obj_table[i].level / 2);
         }
-        if (D_80110F08[i].h.flags & 0x10) {
+        if (obj_table[i].h.flags & 0x10) {
             /* explode into the child icons of this entry, one frame at a time */
             int cnt, made, base, slot, nth, tot, lim, kind;
 
             made = 0;
             tot = 0;
-            cnt = obj_count_by_id_alt(D_80110F08[i].h.id);
+            cnt = obj_count_by_id_alt(obj_table[i].h.id);
             if (cnt > 0)
-                D_8007838C -= 0x20 / cnt;
-            if (D_8007838C < 0) {
-                D_8007838C = 0x1000;
-                cur = D_80110F08[i].h.id;
+                obj_explode_scale -= 0x20 / cnt;
+            if (obj_explode_scale < 0) {
+                obj_explode_scale = 0x1000;
+                cur = obj_table[i].h.id;
                 if (cur < 0x3C) {
                     lim = 0x2D;
                     base = 0x1E;
@@ -296,7 +296,7 @@ void obj_update_and_draw_all(layer)
                 }
                 for (j = base; j < cur; j++)
                     tot += obj_count_by_id_alt(j);
-                obj_remove_by_id(D_80110F08[i].h.id);
+                obj_remove_by_id(obj_table[i].h.id);
                 for (j = cur + 1; j < lim; j++) {
                     int want = obj_count_by_id_alt(j);
 
@@ -304,34 +304,34 @@ void obj_update_and_draw_all(layer)
                         slot = obj_find_slot_by_id(j);
                         if (slot == -1)
                             break;
-                        D_80110F08[slot].h.id = j - 1;
-                        D_800ED2E0[slot].tx = D_80066BF4[kind][tot].x + 0x19;
-                        D_800ED2E0[slot].ty = D_80066BF4[kind][tot].y + 0x19;
-                        D_800ED2E0[slot].x = D_80110F08[slot].h.x;
+                        obj_table[slot].h.id = j - 1;
+                        obj_move_state[slot].tx = mc_icon_positions[kind][tot].x + 0x19;
+                        obj_move_state[slot].ty = mc_icon_positions[kind][tot].y + 0x19;
+                        obj_move_state[slot].x = obj_table[slot].h.x;
                         tot++;
                         made = 1;
-                        D_800ED2E0[slot].y = D_80110F08[slot].h.y;
-                        D_800ED2E0[slot].dx = (D_80110F08[slot].h.x < D_800ED2E0[slot].tx) ? 2 : -2;
-                        D_800ED2E0[slot].dy = (D_800ED2E0[slot].y < D_800ED2E0[slot].ty) ? 2 : -2;
-                        D_80110F08[slot].h.flags |= 0x40;
+                        obj_move_state[slot].y = obj_table[slot].h.y;
+                        obj_move_state[slot].dx = (obj_table[slot].h.x < obj_move_state[slot].tx) ? 2 : -2;
+                        obj_move_state[slot].dy = (obj_move_state[slot].y < obj_move_state[slot].ty) ? 2 : -2;
+                        obj_table[slot].h.flags |= 0x40;
                     }
                 }
                 if (made == 0)
-                    D_80079F08 = 0;
-                if (D_80110F08[D_80078360].h.id == 0)
+                    mc_input_lock = 0;
+                if (obj_table[obj_selected_slot].h.id == 0)
                     obj_select(6);
                 continue;
             }
-            spr_set_color(&D_80110F08[i].spr[D_80079E64], D_80110F08[i].level, D_80110F08[i].level, D_80110F08[i].level);
-            spr_set_scale(&D_80110F08[i].spr[D_80079E64], D_8007838C, D_8007838C);
+            spr_set_color(&obj_table[i].spr[disp_buffer_index], obj_table[i].level, obj_table[i].level, obj_table[i].level);
+            spr_set_scale(&obj_table[i].spr[disp_buffer_index], obj_explode_scale, obj_explode_scale);
         } else {
-            done = &D_8013E3E8[i];
-            if (D_80110F08[i].h.flags & 0x20) {
-                spr_set_color(&D_80110F08[i].spr[D_80079E64], D_80110F08[i].level / 2, D_80110F08[i].level / 2, D_80110F08[i].level / 2);
-                cur = D_80110F08[i].h.id;
-                if (D_80079F0C == -1 && (D_80079F10 == -1 || D_80079F10 == cur)) {
-                    D_80079F08 = 1;
-                    if (D_80079F10 == -1) {
+            done = &obj_move_done[i];
+            if (obj_table[i].h.flags & 0x20) {
+                spr_set_color(&obj_table[i].spr[disp_buffer_index], obj_table[i].level / 2, obj_table[i].level / 2, obj_table[i].level / 2);
+                cur = obj_table[i].h.id;
+                if (mc_fly_slot == -1 && (mc_copy_group_id == -1 || mc_copy_group_id == cur)) {
+                    mc_input_lock = 1;
+                    if (mc_copy_group_id == -1) {
                         int idx, first, which;
 
                         which = 1;
@@ -343,14 +343,14 @@ void obj_update_and_draw_all(layer)
                             first = 0;
                             idx = cur - 0x3C;
                         }
-                        if (mc_copy_file_step(first, D_800EDBE0[which][idx + 1].name,
-                                          D_800EDBE0[which][idx + 1].blocks) != -1) {
-                            D_80079F10 = cur;
-                            obj_select(D_80066BE8);
+                        if (mc_copy_file_step(first, mc_dir_entries[which][idx + 1].name,
+                                          mc_dir_entries[which][idx + 1].blocks) != -1) {
+                            mc_copy_group_id = cur;
+                            obj_select(mc_last_button);
                             mc_select_entry(1);
-                            D_80089DF0 = i;
+                            obj_copy_src_slot = i;
                         } else {
-                            OBJ *p = D_80110F08;
+                            OBJ *p = obj_table;
 
                             do {
                                 if (p->h.flags & 0x20)
@@ -358,97 +358,97 @@ void obj_update_and_draw_all(layer)
                                 p++;
                             } while (p != OBJ_END);
                             for (j = idx + 1; j < 0x10; j++)
-                                util_clear_bytes(&D_800EDBE0[which][j], 0x5C, D_80138208);
-                            D_80079F08 = 0;
-                            D_80079F0C = -1;
+                                util_clear_bytes(&mc_dir_entries[which][j], 0x5C, shell_sprite_pool);
+                            mc_input_lock = 0;
+                            mc_fly_slot = -1;
                             continue;
                         }
                     }
-                    if (D_80079F14 != -1)
+                    if (mc_copy_slot != -1)
                         continue;
-                    D_80079F0C = i;
-                    D_80079F14 = i;
-                } else if (D_80079F0C != i)
+                    mc_fly_slot = i;
+                    mc_copy_slot = i;
+                } else if (mc_fly_slot != i)
                     continue;
-                D_80110F08[i].spr[D_80079E64].f.depth = 1;
+                obj_table[i].spr[disp_buffer_index].f.depth = 1;
                 if (*done == 0) {
-                    d = D_800ED2E0[i].dx;
-                    D_80110F08[i].h.x += d;
-                    if ((d >= 0 && D_80110F08[i].h.x >= D_800ED2E0[i].tx) || (d < 0 && D_80110F08[i].h.x < D_800ED2E0[i].tx)) {
-                        D_80110F08[i].h.x = D_800ED2E0[i].tx;
+                    d = obj_move_state[i].dx;
+                    obj_table[i].h.x += d;
+                    if ((d >= 0 && obj_table[i].h.x >= obj_move_state[i].tx) || (d < 0 && obj_table[i].h.x < obj_move_state[i].tx)) {
+                        obj_table[i].h.x = obj_move_state[i].tx;
                         *done = 1;
                     }
                 } else {
-                    d = D_800ED2E0[i].dy;
-                    D_80110F08[i].h.y += d;
-                    if ((d >= 0 && D_80110F08[i].h.y >= D_800ED2E0[i].ty) || (d < 0 && D_80110F08[i].h.y < D_800ED2E0[i].ty)) {
-                        D_80110F08[i].h.y = D_800ED2E0[i].ty;
-                        D_80110F08[i].h.flags &= ~0x20;
-                        spr_set_depth(&D_80110F08[i].spr[D_80079E64], 0x203);
+                    d = obj_move_state[i].dy;
+                    obj_table[i].h.y += d;
+                    if ((d >= 0 && obj_table[i].h.y >= obj_move_state[i].ty) || (d < 0 && obj_table[i].h.y < obj_move_state[i].ty)) {
+                        obj_table[i].h.y = obj_move_state[i].ty;
+                        obj_table[i].h.flags &= ~0x20;
+                        spr_set_depth(&obj_table[i].spr[disp_buffer_index], 0x203);
                         *done = 0;
-                        D_80079F0C = -1;
-                        D_80110F08[i].tick = D_80110F08[D_80089DF0].tick;
-                        D_80110F08[i].frame = D_80110F08[D_80089DF0].frame;
-                        if (D_80079F10 == -1) {
-                            D_80079F08 = 0;
+                        mc_fly_slot = -1;
+                        obj_table[i].tick = obj_table[obj_copy_src_slot].tick;
+                        obj_table[i].frame = obj_table[obj_copy_src_slot].frame;
+                        if (mc_copy_group_id == -1) {
+                            mc_input_lock = 0;
                             mc_select_entry(0);
                         }
                     }
                 }
-                spr_set_color(&D_80110F08[i].spr[D_80079E64], D_80110F08[i].level, D_80110F08[i].level, D_80110F08[i].level);
-                spr_set_position(&D_80110F08[i].spr[D_80079E64], D_80110F08[i].h.x, D_80110F08[i].h.y);
-                for (j = 0; j < D_80110F08[i].nframes; j++)
-                    spr_set_position(&D_80110F08[i].anim[D_80079E64][j], D_80110F08[i].h.x, D_80110F08[i].h.y);
-                if (D_80079F0C == -1)
+                spr_set_color(&obj_table[i].spr[disp_buffer_index], obj_table[i].level, obj_table[i].level, obj_table[i].level);
+                spr_set_position(&obj_table[i].spr[disp_buffer_index], obj_table[i].h.x, obj_table[i].h.y);
+                for (j = 0; j < obj_table[i].nframes; j++)
+                    spr_set_position(&obj_table[i].anim[disp_buffer_index][j], obj_table[i].h.x, obj_table[i].h.y);
+                if (mc_fly_slot == -1)
                     break;
-            } else if (D_80110F08[i].h.flags & 0x40) {
-                spr_set_depth(&D_80110F08[i].spr[D_80079E64], 1);
+            } else if (obj_table[i].h.flags & 0x40) {
+                spr_set_depth(&obj_table[i].spr[disp_buffer_index], 1);
                 if (*done == 0) {
-                    d = D_800ED2E0[i].dx;
-                    D_80110F08[i].h.x += d;
-                    if ((d >= 0 && D_80110F08[i].h.x >= D_800ED2E0[i].tx) || (d < 0 && D_80110F08[i].h.x < D_800ED2E0[i].tx)) {
-                        D_80110F08[i].h.x = D_800ED2E0[i].tx;
+                    d = obj_move_state[i].dx;
+                    obj_table[i].h.x += d;
+                    if ((d >= 0 && obj_table[i].h.x >= obj_move_state[i].tx) || (d < 0 && obj_table[i].h.x < obj_move_state[i].tx)) {
+                        obj_table[i].h.x = obj_move_state[i].tx;
                         *done = 1;
                     }
                 } else {
-                    d = D_800ED2E0[i].dy;
-                    D_80110F08[i].h.y += d;
-                    if ((d >= 0 && D_80110F08[i].h.y >= D_800ED2E0[i].ty) || (d < 0 && D_80110F08[i].h.y < D_800ED2E0[i].ty)) {
-                        D_80110F08[i].h.y = D_800ED2E0[i].ty;
-                        D_80110F08[i].h.flags &= ~0x40;
-                        spr_set_depth(&D_80110F08[i].spr[D_80079E64], 0x203);
+                    d = obj_move_state[i].dy;
+                    obj_table[i].h.y += d;
+                    if ((d >= 0 && obj_table[i].h.y >= obj_move_state[i].ty) || (d < 0 && obj_table[i].h.y < obj_move_state[i].ty)) {
+                        obj_table[i].h.y = obj_move_state[i].ty;
+                        obj_table[i].h.flags &= ~0x40;
+                        spr_set_depth(&obj_table[i].spr[disp_buffer_index], 0x203);
                         *done = 0;
-                        D_80079F08 = 0;
+                        mc_input_lock = 0;
                     }
                 }
-                spr_set_color(&D_80110F08[i].spr[D_80079E64], D_80110F08[i].level, D_80110F08[i].level, D_80110F08[i].level);
-                spr_set_position(&D_80110F08[i].spr[D_80079E64], D_80110F08[i].h.x, D_80110F08[i].h.y);
-                for (j = 0; j < D_80110F08[i].nframes; j++)
-                    spr_set_position(&D_80110F08[i].anim[D_80079E64][j], D_80110F08[i].h.x, D_80110F08[i].h.y);
+                spr_set_color(&obj_table[i].spr[disp_buffer_index], obj_table[i].level, obj_table[i].level, obj_table[i].level);
+                spr_set_position(&obj_table[i].spr[disp_buffer_index], obj_table[i].h.x, obj_table[i].h.y);
+                for (j = 0; j < obj_table[i].nframes; j++)
+                    spr_set_position(&obj_table[i].anim[disp_buffer_index][j], obj_table[i].h.x, obj_table[i].h.y);
             } else {
-                spr_set_scale(&D_80110F08[i].spr[D_80079E64], 0x1000, 0x1000);
-                spr_set_color(&D_80110F08[i].spr[D_80079E64], D_80110F08[i].level, D_80110F08[i].level, D_80110F08[i].level);
+                spr_set_scale(&obj_table[i].spr[disp_buffer_index], 0x1000, 0x1000);
+                spr_set_color(&obj_table[i].spr[disp_buffer_index], obj_table[i].level, obj_table[i].level, obj_table[i].level);
             }
         }
         }
-        if (D_80110F08[D_80078360].h.type != D_80110F08[i].h.type && D_80110F08[i].h.type != 0 && D_80110F08[i].h.type != 0x64)
-            spr_set_color(&D_80110F08[i].spr[D_80079E64], D_80110F08[i].level / 2, D_80110F08[i].level / 2, D_80110F08[i].level / 2);
-        for (k = 0; k < D_80078388; k++) {
-            if (D_80089DB0[k] == D_80110F08[i].h.id)
-                spr_set_color(&D_80110F08[i].spr[D_80079E64], D_8007836C, D_8007836C, D_8007836C);
+        if (obj_table[obj_selected_slot].h.type != obj_table[i].h.type && obj_table[i].h.type != 0 && obj_table[i].h.type != 0x64)
+            spr_set_color(&obj_table[i].spr[disp_buffer_index], obj_table[i].level / 2, obj_table[i].level / 2, obj_table[i].level / 2);
+        for (k = 0; k < obj_selection_depth; k++) {
+            if (obj_selection_stack[k] == obj_table[i].h.id)
+                spr_set_color(&obj_table[i].spr[disp_buffer_index], obj_blink_max, obj_blink_max, obj_blink_max);
         }
     }
     for (i = 0; i < NOBJ; i++) {
-        if (D_80110F08[i].h.id != 0 && D_80110F08[i].spr[D_80079E64].f.depth != 0x3FE)
-            spr_add_to_ot_by_depth(layer, &D_80110F08[i].spr[D_80079E64]);
+        if (obj_table[i].h.id != 0 && obj_table[i].spr[disp_buffer_index].f.depth != 0x3FE)
+            spr_add_to_ot_by_depth(layer, &obj_table[i].spr[disp_buffer_index]);
     }
-    if (D_80079E28 != 0)
-        D_80078378 = 0x1000;
+    if (obj_select_scale_off != 0)
+        obj_select_scale = 0x1000;
     else
-        D_80078378 = D_8007837C;
-    D_80078368 += D_80078374;
-    if (D_80078368 >= D_8007836C || D_80078368 <= D_80078370)
-        D_80078374 = -D_80078374;
+        obj_select_scale = obj_select_scale_big;
+    obj_blink_level += obj_blink_step;
+    if (obj_blink_level >= obj_blink_max || obj_blink_level <= obj_blink_min)
+        obj_blink_step = -obj_blink_step;
 }
 
 int obj_select(id)
@@ -461,18 +461,18 @@ int obj_select(id)
     n = obj_find_slot_by_id();
     if (n < 0)
         return -1;
-    D_80078360 = n;
-    D_80078364 = id;
-    D_80078378 = 0x1000;
-    D_80078384 = 0x40;
-    D_80078368 = 0x80;
-    D_80078374 = 6;
+    obj_selected_slot = n;
+    obj_selected_id = id;
+    obj_select_scale = 0x1000;
+    obj_unused_84 = 0x40;
+    obj_blink_level = 0x80;
+    obj_blink_step = 6;
     return n;
 }
 
 int obj_get_selected_id()
 {
-    return D_80110F08[D_80078360].h.id;
+    return obj_table[obj_selected_slot].h.id;
 }
 
 void obj_set_level(id, level)
@@ -481,27 +481,27 @@ void obj_set_level(id, level)
     int i;
 
     for (i = 0; i < NOBJ; i++)
-        if (id == D_80110F08[i].h.id)
-            D_80110F08[i].level = level;
+        if (id == obj_table[i].h.id)
+            obj_table[i].level = level;
 }
 
 void obj_push_selection()
 {
-    D_80089DB0[D_80078388] = D_80078364;
-    D_80078388++;
+    obj_selection_stack[obj_selection_depth] = obj_selected_id;
+    obj_selection_depth++;
 }
 
 int obj_pop_selection()
 {
-    if (D_80078388 <= 0)
+    if (obj_selection_depth <= 0)
         return -1;
-    D_80078388--;
-    return D_80089DB0[D_80078388];
+    obj_selection_depth--;
+    return obj_selection_stack[obj_selection_depth];
 }
 
 void obj_clear_selection_stack()
 {
-    D_80078388 = 0;
+    obj_selection_depth = 0;
 }
 
 int obj_find_slot_by_id(id)
@@ -510,7 +510,7 @@ int obj_find_slot_by_id(id)
     OBJ *o;
     int i;
 
-    o = D_80110F08;
+    o = obj_table;
     i = 0;
     for (;;) {
         if (id == o->h.id)
@@ -524,12 +524,12 @@ int obj_find_slot_by_id(id)
 
 struct PolyFt4 *obj_get_poly()
 {
-    return &D_80110F08[obj_find_slot_by_id()].spr[D_80079E64].f.poly;
+    return &obj_table[obj_find_slot_by_id()].spr[disp_buffer_index].f.poly;
 }
 
 SPRITE *obj_get_sprite()
 {
-    return &D_80110F08[obj_find_slot_by_id()].spr[D_80079E64];
+    return &obj_table[obj_find_slot_by_id()].spr[disp_buffer_index];
 }
 
 void obj_handle_keys(keys)
@@ -537,23 +537,23 @@ void obj_handle_keys(keys)
 {
     int cur;
 
-    cur = D_80078360;
-    if ((keys & D_80110F08[cur].h.keymask) && D_80110F08[cur].h.onkey != NULL) {
-        D_80110F08[cur].h.onkey(keys);
+    cur = obj_selected_slot;
+    if ((keys & obj_table[cur].h.keymask) && obj_table[cur].h.onkey != NULL) {
+        obj_table[cur].h.onkey(keys);
     } else {
-        if ((keys & 0x80008000) && D_80110F08[cur].h.key_a != 0)
-            obj_select(D_80110F08[cur].h.key_a, keys, cur, D_80110F08);
+        if ((keys & 0x80008000) && obj_table[cur].h.key_a != 0)
+            obj_select(obj_table[cur].h.key_a, keys, cur, obj_table);
         if (keys & 0x20002000) {
-            if (D_80110F08[cur].h.key_b != 0)
-                obj_select(D_80110F08[cur].h.key_b, keys, cur, D_80110F08);
+            if (obj_table[cur].h.key_b != 0)
+                obj_select(obj_table[cur].h.key_b, keys, cur, obj_table);
         }
         if (keys & 0x10001000) {
-            if (D_80110F08[cur].h.key_c != 0)
-                obj_select(D_80110F08[cur].h.key_c, keys, cur, D_80110F08);
+            if (obj_table[cur].h.key_c != 0)
+                obj_select(obj_table[cur].h.key_c, keys, cur, obj_table);
         }
         if (keys & 0x40004000) {
-            if (D_80110F08[cur].h.key_d != 0)
-                obj_select(D_80110F08[cur].h.key_d, keys, cur, D_80110F08);
+            if (obj_table[cur].h.key_d != 0)
+                obj_select(obj_table[cur].h.key_d, keys, cur, obj_table);
         }
     }
 }
@@ -563,20 +563,20 @@ void obj_navigate_keys(keys)
 {
     int cur;
 
-    cur = D_80078360;
-    if (keys & 0x80008000 && D_80110F08[cur].h.key_a != 0)
-        obj_select(D_80110F08[cur].h.key_a);
+    cur = obj_selected_slot;
+    if (keys & 0x80008000 && obj_table[cur].h.key_a != 0)
+        obj_select(obj_table[cur].h.key_a);
     if (keys & 0x20002000) {
-        if (D_80110F08[cur].h.key_b != 0)
-            obj_select(D_80110F08[cur].h.key_b);
+        if (obj_table[cur].h.key_b != 0)
+            obj_select(obj_table[cur].h.key_b);
     }
     if (keys & 0x10001000) {
-        if (D_80110F08[cur].h.key_c != 0)
-            obj_select(D_80110F08[cur].h.key_c);
+        if (obj_table[cur].h.key_c != 0)
+            obj_select(obj_table[cur].h.key_c);
     }
     if (keys & 0x40004000) {
-        if (D_80110F08[cur].h.key_d != 0)
-            obj_select(D_80110F08[cur].h.key_d, keys, D_80110F08);
+        if (obj_table[cur].h.key_d != 0)
+            obj_select(obj_table[cur].h.key_d, keys, obj_table);
     }
 }
 
@@ -584,16 +584,16 @@ int obj_add_anim_frame(n, spr)
     int n;
     SPRITE *spr;
 {
-    if (D_80110F08[n].nframes == 0) {
-        D_80110F08[n].anim[D_80079E64][0] = D_80110F08[n].spr[D_80079E64];
-        D_80110F08[n].nframes++;
-        D_80110F08[n].tick = 0;
-        D_80110F08[n].frame = 0;
-        D_80110F08[n].h.flags |= 4;
+    if (obj_table[n].nframes == 0) {
+        obj_table[n].anim[disp_buffer_index][0] = obj_table[n].spr[disp_buffer_index];
+        obj_table[n].nframes++;
+        obj_table[n].tick = 0;
+        obj_table[n].frame = 0;
+        obj_table[n].h.flags |= 4;
     }
-    D_80110F08[n].anim[D_80079E64][D_80110F08[n].nframes] = *spr;
-    spr_set_position(&D_80110F08[n].anim[D_80079E64][D_80110F08[n].nframes], D_80110F08[n].spr[D_80079E64].s.x, D_80110F08[n].spr[D_80079E64].s.y);
-    D_80110F08[n].nframes++;
+    obj_table[n].anim[disp_buffer_index][obj_table[n].nframes] = *spr;
+    spr_set_position(&obj_table[n].anim[disp_buffer_index][obj_table[n].nframes], obj_table[n].spr[disp_buffer_index].s.x, obj_table[n].spr[disp_buffer_index].s.y);
+    obj_table[n].nframes++;
     return 0;
 }
 
@@ -603,14 +603,14 @@ void obj_set_flags(id, flags)
     int i;
 
     for (i = 0; i < NOBJ; i++)
-        if (id == D_80110F08[i].h.id)
-            D_80110F08[i].h.flags |= flags;
+        if (id == obj_table[i].h.id)
+            obj_table[i].h.flags |= flags;
 }
 
 SPRITE *obj_get_sprite_by_slot(n)
     int n;
 {
-    return &D_80110F08[n].spr[D_80079E64];
+    return &obj_table[n].spr[disp_buffer_index];
 }
 
 /* `if (unused) ;` is a compiled-out use: it keeps the dead first parameter in its register (no home store) */
@@ -619,7 +619,7 @@ int obj_set_sprite(unused, spr)
     SPRITE *spr;
 {
     if (unused) ;
-    D_80110F08[obj_find_slot_by_id()].spr[D_80079E64] = *spr;
+    obj_table[obj_find_slot_by_id()].spr[disp_buffer_index] = *spr;
 }
 
 OBJ *obj_find_by_id(id)
@@ -628,8 +628,8 @@ OBJ *obj_find_by_id(id)
     int i;
 
     for (i = 0; i < NOBJ; i++)
-        if (id == D_80110F08[i].h.id)
-            return &D_80110F08[i];
+        if (id == obj_table[i].h.id)
+            return &obj_table[i];
 }
 
 SPRITE *obj_find_sprite_by_id(id)
@@ -638,8 +638,8 @@ SPRITE *obj_find_sprite_by_id(id)
     int i;
 
     for (i = 0; i < NOBJ; i++)
-        if (id == D_80110F08[i].h.id)
-            return &D_80110F08[i].spr[D_80079E64];
+        if (id == obj_table[i].h.id)
+            return &obj_table[i].spr[disp_buffer_index];
 }
 
 int obj_find_nth_slot_by_id(id, nth)
@@ -649,7 +649,7 @@ int obj_find_nth_slot_by_id(id, nth)
 
     count = 0;
     for (i = 0; i < NOBJ; i++) {
-        if (id == D_80110F08[i].h.id) {
+        if (id == obj_table[i].h.id) {
             count++;
             if (nth < count)
                 return i;
@@ -665,7 +665,7 @@ int obj_count_by_id(id)
 
     n = 0;
     for (i = 0; i < NOBJ; i++)
-        if (id == D_80110F08[i].h.id)
+        if (id == obj_table[i].h.id)
             n++;
     return n;
 }
@@ -677,7 +677,7 @@ int obj_count_by_id_alt(id)
 
     n = 0;
     for (i = 0; i < NOBJ; i++)
-        if (id == D_80110F08[i].h.id)
+        if (id == obj_table[i].h.id)
             n++;
     return n;
 }
@@ -695,7 +695,7 @@ int obj_duplicate_group(id, base)
     if (n > 0) {
         do {
             slot = obj_find_slot_by_id(0);
-            obj_copy_bytes(&D_80110F08[obj_find_nth_slot_by_id(id, i)], o = &D_80110F08[slot], 0x688);
+            obj_copy_bytes(&obj_table[obj_find_nth_slot_by_id(id, i)], o = &obj_table[slot], 0x688);
             if (id < 0x3C) {
                 o->h.type = 4;
                 o->h.id = base + 0x3C;
@@ -703,12 +703,12 @@ int obj_duplicate_group(id, base)
                 o->h.type = 3;
                 o->h.id = base + 0x1E;
             }
-            D_800ED2E0[slot].x = o->h.x;
-            D_800ED2E0[slot].y = o->h.y;
+            obj_move_state[slot].x = o->h.x;
+            obj_move_state[slot].y = o->h.y;
             i++;
         } while (i < n);
     }
-    return D_80110F08[slot].h.id;
+    return obj_table[slot].h.id;
 }
 
 extern char D_801112C4[];
@@ -719,9 +719,9 @@ void obj_move_anim_frames(n, x, y)
 {
     int i;
 
-    for (i = 0; i < D_80110F08[n].nframes; i++) {
-        spr_set_position(&D_80110F08[n].anim[0][i], x, y);
-        spr_set_position(&D_80110F08[n].anim[1][i], x, y);
+    for (i = 0; i < obj_table[n].nframes; i++) {
+        spr_set_position(&obj_table[n].anim[0][i], x, y);
+        spr_set_position(&obj_table[n].anim[1][i], x, y);
     }
 }
 

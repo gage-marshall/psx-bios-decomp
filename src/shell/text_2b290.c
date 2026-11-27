@@ -46,7 +46,7 @@ extern short GetTPage();
 extern void tim_parse_header();
 
 /* this file's .data (ROM 0x60240) */
-FONTADJ D_80078240[62] = {            /* adjust for glyph indices 0x93..0xD0 */
+FONTADJ font_width_adjust[62] = {            /* adjust for glyph indices 0x93..0xD0 */
     { 0, 16 }, { 2, 8 }, { 0, 16 }, { 0, 16 }, { 0, 16 }, { 0, 16 },
     { 0, 16 }, { 0, 16 }, { 0, 16 }, { 0, 16 }, { 0, 16 }, { 0, 16 },
     { 0, 16 }, { 0, 16 }, { 0, 16 }, { 0, 16 }, { 0, 16 }, { 0, 16 },
@@ -59,10 +59,10 @@ FONTADJ D_80078240[62] = {            /* adjust for glyph indices 0x93..0xD0 */
     { 2, 12 }, { 2, 12 }, { 2, 12 }, { 0, 16 }, { 0, 16 }, { 2, 12 },
     { 2, 12 }, { 2, 12 }
 };
-FONTADJ D_80078338 = { 5, 4 };     /* shift and width for codes outside the table */
-char D_8007833C[] = "bad sjis code 0x%x\n";
-static int D_80078350 = 640, D_80078354 = 0, D_80078358 = 0, D_8007835C = 480;
-extern int D_80089DAC;
+FONTADJ font_width_adjust_default = { 5, 4 };     /* shift and width for codes outside the table */
+char kanji_bad_sjis_fmt[] = "bad sjis code 0x%x\n";
+static int vram_tim_pixel_x = 640, vram_tim_pixel_y = 0, vram_tim_clut_x = 0, vram_tim_clut_y = 480;
+extern int gfx_hires_flag;
 
 /* one byte of a bold glyph row: two halfwords; each macro use is its own block */
 #define BOLD_BYTE2(k, t, n) \
@@ -121,24 +121,24 @@ int kanji_render_string(str, out, a2, a3, x, y, c1, c0, bold)
                     dst = (unsigned char *)glyph + n * 32;
                     font = (unsigned char *)0xBFC69D68;
                 } else {
-                    func_8005A950(D_8007833C, code);
+                    func_8005A950(kanji_bad_sjis_fmt, code);
                     return -1;
                 }
                 idx = font_sjis_to_glyph_index(code);
                 if (font == (unsigned char *)0xBFC66000 && idx >= 0x93 && idx < 0xD1) {
-                    width[n] = D_80078240[idx - 0x93].width;
+                    width[n] = font_width_adjust[idx - 0x93].width;
                     util_copy_bytes(font + idx * 0x1E, dst, 0x1E);
                     for (k = 0; k < 15; k++) {
                         v = SWAP16(glyph[n * 16 + k]);
-                        v = (v << D_80078240[idx - 0x93].shift) & 0xFFFF;
+                        v = (v << font_width_adjust[idx - 0x93].shift) & 0xFFFF;
                         glyph[n * 16 + k] = SWAP16(v);
                     }
                 } else if (font == (unsigned char *)0xBFC66000 && idx == 0) {
-                    width[n] = D_80078338.width;
+                    width[n] = font_width_adjust_default.width;
                     util_copy_bytes(font + idx * 0x1E, dst, 0x1E);
                     for (k = 0; k < 15; k++) {
                         v = SWAP16(glyph[n * 16 + k]);
-                        v = (v << D_80078338.shift) & 0xFFFF;
+                        v = (v << font_width_adjust_default.shift) & 0xFFFF;
                         glyph[n * 16 + k] = SWAP16(v);
                     }
                 } else {
@@ -216,13 +216,13 @@ int kanji_render_string(str, out, a2, a3, x, y, c1, c0, bold)
 
 int gfx_get_hires_flag()
 {
-    return D_80089DAC;
+    return gfx_hires_flag;
 }
 
 void gfx_set_hires_flag(arg0)
     int arg0;
 {
-    D_80089DAC = arg0;
+    gfx_hires_flag = arg0;
 }
 
 void gfx_reset_vram_pages()
@@ -252,38 +252,38 @@ int tim_upload_to_vram(tim, info, out)
     }
     info->mode &= 3;
     if (vram_alloc_rects((short)info->prect.w, (short)info->prect.h, (short)info->crect.w, (short)info->crect.h, &ra, &rb) != 0) {
-        D_80078350 = ra.x;
-        D_80078354 = ra.y;
+        vram_tim_pixel_x = ra.x;
+        vram_tim_pixel_y = ra.y;
         vram_mark_pixel_rect(&ra);
         if ((unsigned short)info->crect.w != 0 && (unsigned short)info->crect.h != 0) {
-            D_80078358 = rb.x;
-            D_8007835C = rb.y;
+            vram_tim_clut_x = rb.x;
+            vram_tim_clut_y = rb.y;
             vram_mark_clut_rect(&rb);
         }
     } else {
         return -1;
     }
-    out[0] = GetTPage(info->mode & 7, 0, D_80078350, D_80078354);
-    out[1] = D_80078350 % 64;
-    out[2] = D_80078354 % 256;
+    out[0] = GetTPage(info->mode & 7, 0, vram_tim_pixel_x, vram_tim_pixel_y);
+    out[1] = vram_tim_pixel_x % 64;
+    out[2] = vram_tim_pixel_y % 256;
     if (info->mode >= 2) {
         info->crect.x = 0;
         info->crect.y = 0;
         info->crect.h = 0;
         info->crect.w = 0;
     }
-    info->prect.x = D_80078350;
-    info->prect.y = D_80078354;
+    info->prect.x = vram_tim_pixel_x;
+    info->prect.y = vram_tim_pixel_y;
     r.x = info->prect.x;
     r.y = info->prect.y;
     r.w = (unsigned short)info->prect.w;
     r.h = (unsigned short)info->prect.h;
     LoadImage(&r, info->paddr);
     if (info->mode < 2) {
-        info->crect.x = D_80078358;
-        r.x = D_80078358;
-        info->crect.y = D_8007835C;
-        r.y = D_8007835C;
+        info->crect.x = vram_tim_clut_x;
+        r.x = vram_tim_clut_x;
+        info->crect.y = vram_tim_clut_y;
+        r.y = vram_tim_clut_y;
         r.w = (unsigned short)info->crect.w;
         r.h = (unsigned short)info->crect.h;
         LoadImage(&r, info->caddr);
