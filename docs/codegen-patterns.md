@@ -299,6 +299,19 @@ it to a fresh agent with minimal context; record what it finds here.
 - A `found = 0` store placed after the first loop test (skip path reads it uninitialised)
   comes from `found = 0` written inside the loop body. Found: func_80036400.
 
+### Separate-looking globals are fields of one struct (as1 scheduling)
+- **Symptom:** a store's `lui $at` hoisted above a load in our build but not the ROM's, around
+  loads from one global and stores to another.
+- **Cause:** both are fields of the same object (here the per-display-buffer struct: clip rect
+  loads, background polygon stores at +0x1070). as1 tracks memory references by base symbol
+  plus offset and only keeps the ROM's order when they share the object. Write the struct.
+- **Found:** text_2f240 func_80047240 (card nm-47240), via `setXYWH(&buf.bg, buf.clip.x, ...)`.
+
+### Chained assignment stores the rightmost target first
+- `a = b = 3;` stores `b` then `a`. The ROM's store order tells you which way round the source
+  wrote the chain. Invisible to check.py (it masks relocated operands, so the symbol in each
+  store isn't compared); caught by the byte-exact build. Found: text_2f240.
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list

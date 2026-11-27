@@ -78,43 +78,32 @@ extern struct bytes8 D_80089E00;
 extern struct words28 D_80089E08;
 extern int D_80089E24;
 extern int D_80089E28;
-extern short D_800EA8A8;
-extern short D_800EA8AA;
+/* the two per-display-buffer structs (same layout as text_29b10's BUF): the clip rect
+ * loads and the background polygon stores must address the same object for as1 to
+ * schedule them as in the ROM (pattern card nm-47240) */
+typedef struct { short x, y, w, h; } BUFRECT;
+typedef struct { unsigned long tag; unsigned char r0, g0, b0, code;
+                 short x0, y0, x1, y1, x2, y2, x3, y3; } BUFPOLY4;
+typedef struct { BUFRECT clip; char env[0x5C - 8]; char disp[0x14];
+                 unsigned long ot[0x400]; BUFPOLY4 bg; } BUF;
+extern BUF D_800EA8A8, D_800EBCC8;
+#define setXYWH(p, _x0, _y0, _w, _h) \
+    (p)->x0 = (_x0), (p)->y0 = (_y0), (p)->x1 = (_x0) + (_w), (p)->y1 = (_y0), \
+    (p)->x2 = (_x0), (p)->y2 = (_y0) + (_h), (p)->x3 = (_x0) + (_w), (p)->y3 = (_y0) + (_h)
 extern short D_800EA904[];
 extern short D_800EA90C;
 extern short D_800EA90E;
 extern short D_800EA910;
 extern short D_800EA912;
 extern char D_800EA916;
-extern short D_800EB918[];
-extern short D_800EB920;
-extern short D_800EB922;
-extern short D_800EB924;
-extern short D_800EB926;
-extern short D_800EB928;
-extern short D_800EB92A;
-extern short D_800EB92C;
-extern short D_800EB92E;
-extern short D_800EBCC8;
-extern short D_800EBCCA;
 extern short D_800EBD24[];
 extern short D_800EBD2C;
 extern short D_800EBD2E;
 extern short D_800EBD30;
 extern short D_800EBD32;
 extern char D_800EBD36;
-extern short D_800ECD38[];
-extern short D_800ECD40;
-extern short D_800ECD42;
-extern short D_800ECD44;
-extern short D_800ECD46;
-extern short D_800ECD48;
-extern short D_800ECD4A;
-extern short D_800ECD4C;
-extern short D_800ECD4E;
 
 /* set up both buffers for interlaced (arg != 0) or non-interlaced video */
-/* NON_MATCHING: only the order of two lui/lh pairs differs (4 words, around the func_80051A1C(D_800ECD38,...) call) */
 void func_80047240(arg)
     short arg;
 {
@@ -129,12 +118,12 @@ void func_80047240(arg)
             func_8005161C(D_800EA904, 0, 2, D_80089E24, D_80089E28 - 2);
             func_8005161C(D_800EBD24, 0, 2, D_80089E24, D_80089E28 - 2);
             if (D_80079E20 != 0) {
-                D_800EBD2C = D_800EA90C = 3;
-                D_800EBD2E = D_800EA90E = 27;
-                D_800EBD30 = D_800EA910 = 0;
-                D_800EBD36 = D_800EA916 = 1;
+                D_800EA90C = D_800EBD2C = 3;
+                D_800EA90E = D_800EBD2E = 27;
+                D_800EA910 = D_800EBD30 = 0;
+                D_800EA916 = D_800EBD36 = 1;
             }
-            D_800EBD32 = D_800EA912 = (D_80089E28 - 2) / 2;
+            D_800EA912 = D_800EBD32 = (D_80089E28 - 2) / 2;
         } else {
             D_80089E24 = 640;
             D_80089E28 = 240;
@@ -143,31 +132,17 @@ void func_80047240(arg)
             func_8005161C(D_800EA904, 0, 241, D_80089E24, D_80089E28 - 1);
             func_8005161C(D_800EBD24, 0, 1, D_80089E24, D_80089E28 - 1);
             if (D_80079E20 != 0) {
-                D_800EBD2C = D_800EA90C = 3;
-                D_800EBD2E = D_800EA90E = 27;
-                D_800EBD30 = D_800EA910 = 0;
-                D_800EBD36 = D_800EA916 = 1;
+                D_800EA90C = D_800EBD2C = 3;
+                D_800EA90E = D_800EBD2E = 27;
+                D_800EA910 = D_800EBD30 = 0;
+                D_800EA916 = D_800EBD36 = 1;
             }
-            D_800EBD32 = D_800EA912 = D_80089E28 - 1;
+            D_800EA912 = D_800EBD32 = D_80089E28 - 1;
         }
-        func_80051A1C(D_800EB918);
-        D_800EB920 = D_800EA8A8;
-        D_800EB922 = D_800EA8AA;
-        D_800EB924 = D_800EA8A8 + D_80089E24;
-        D_800EB926 = D_800EA8AA;
-        D_800EB928 = D_800EA8A8;
-        D_800EB92A = D_800EA8AA + D_80089E28;
-        D_800EB92C = D_800EA8A8 + D_80089E24;
-        D_800EB92E = D_800EA8AA + D_80089E28;
-        func_80051A1C(D_800ECD38, D_800EA8A8, D_800EA8AA);
-        D_800ECD40 = D_800EBCC8;
-        D_800ECD42 = D_800EBCCA;
-        D_800ECD44 = D_800EBCC8 + D_80089E24;
-        D_800ECD46 = D_800EBCCA;
-        D_800ECD48 = D_800EBCC8;
-        D_800ECD4A = D_800EBCCA + D_80089E28;
-        D_800ECD4C = D_800EBCC8 + D_80089E24;
-        D_800ECD4E = D_800EBCCA + D_80089E28;
+        func_80051A1C(&D_800EA8A8.bg);
+        setXYWH(&D_800EA8A8.bg, D_800EA8A8.clip.x, D_800EA8A8.clip.y, D_80089E24, D_80089E28);
+        func_80051A1C(&D_800EBCC8.bg, D_800EA8A8.clip.x, D_800EA8A8.clip.y);
+        setXYWH(&D_800EBCC8.bg, D_800EBCC8.clip.x, D_800EBCC8.clip.y, D_80089E24, D_80089E28);
         D_800783B4++;
     }
 }

@@ -215,7 +215,7 @@ segments:
       - [0x2B290, asm, shell/text_2b290]
       - [0x2C320, c, shell/text_2c320]
       - [0x2CC40, asm, shell/text_2cc40]
-      - [0x2F240, asm, shell/text_2f240]
+      - [0x2F240, c, shell/text_2f240]
       - [0x2FFA0, c, shell/text_2ffa0]
       - [0x30990, c, shell/text_30990]
       - [0x30E20, asm, shell/text_30e20]
