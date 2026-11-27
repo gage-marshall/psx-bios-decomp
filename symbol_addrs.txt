@@ -637,3 +637,4 @@ delay4_rom = 0xBFC03990; // type:func
 copy_a_table = 0xBFC042D0; // type:func
 clear_user_ram = 0xBFC0D850; // type:func
 A_85 = 0xBFC0DC50; // type:func
+func_8003DC7C = 0x8003DC7C; // type:func  empty stub (second of two)

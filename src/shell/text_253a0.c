@@ -35,10 +35,8 @@ extern volatile int D_80083C94;
 extern int D_80083C98;
 extern char D_800F0F08[2][0x10000];
 
-/* NON_MATCHING: saved s0/s1 slots 4 bytes lower than the ROM (hidden 4-byte frame slot at sp+0x18) */
 void func_8003D3A0() {
     int n;
-    int limit;
 
     if (D_80083C94 != 0) {
         if (D_80079E20 != 0)
@@ -46,8 +44,7 @@ void func_8003D3A0() {
         else
             n = 0x16;
         func_80059FB8(0xF2000002);
-        limit = n * 0x108;
-        while (func_80059F08(0xF2000002) < limit)
+        while (func_80059F08(0xF2000002) < n * 0x108)
             ;
         func_8004F464(&D_80083BB0[D_80083C90]);
         func_8004F51C(&D_80083C68[D_80083C90]);
@@ -141,12 +138,12 @@ void func_8003D784(src, dst)
     p->addr = 0xFFFFFF;
 }
 
-/* NON_MATCHING: 3 instructions: decrement of n scheduled differently in the copy loop */
 void func_8003D8B4(dst, src, n)
     int *dst;
     int *src;
     int n;
 {
-    while (n--)
+    while (n--) {
         *dst++ = *src++;
+    }
 }

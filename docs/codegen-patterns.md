@@ -236,6 +236,28 @@ it to a fresh agent with minimal context; record what it finds here.
   ```
 - **Found:** libetc func_80059E60 (card nm-59e60).
 
+### Loop bound written in the condition, not a local
+- `while (f() < n * 0x108)` lets uopt hoist the multiply into a saved register; a `limit` local
+  costs a frame slot and moves the saved registers. Found: text_253a0 func_8003D3A0.
+
+### Parameter as the loop counter
+- A K&R function that counts with its own (otherwise dead) parameter has no slot for `i`;
+  our extra local made the frame 8 bytes too big. Found: text_19640 func_80033F54.
+- Generally: when the frame is too big, look for a local the original didn't have (unused
+  `j`: text_27940 func_8003FEE4) before adding dead ones.
+
+### Condition split across lines
+- `D_80079EB0 < D_80079E9C` with the operands on two lines keeps the ROM's load order
+  (line layout again). Found: text_19640 func_80038398.
+
+### Assignment in an else, not hoisted
+- `if (w > 0 && h > 0) {...} else { ok = 1; }` and a hoisted `ok = 1` before a nested if get
+  different delay-slot fills. Found: text_31800 func_80049A1C.
+
+### Two stubs recorded as one function
+- Two back-to-back `jr $ra; nop` were split as one 0x10-byte function: declare the second in
+  symbol_addrs.txt (func_8003DC7C). Check this when check.py reports a size mismatch on stubs.
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list

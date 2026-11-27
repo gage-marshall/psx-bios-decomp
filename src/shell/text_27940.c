@@ -171,16 +171,14 @@ void func_8003FEB8(void)
     D_80079F22 = func_8005333C(D_80069000, 0);
 }
 
-/* NON_MATCHING: 4/108 instructions: the saved $s0/$s1 slots sit 4 bytes lower than in the ROM (a 4-byte gap between $ra and the saves) */
 /* select the reverb mode (0..5) or, for 6, clear the reverb work area in SPU RAM */
 void func_8003FEE4(mode)
     int mode;
 {
-    int j;
+    int i;
     int addr = 0xE000;
     int buf[0x400];
     int mask = 0;
-    int i;
 
     switch (mode) {
     case 0:

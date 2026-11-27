@@ -287,7 +287,6 @@ int func_8003DBA4(px, py, pbuttons)
     return ret;
 }
 
-/* NON_MATCHING: the ROM function is 0x10 bytes: two back-to-back empty stubs; the second one is func_8003DC7C below */
 void func_8003DC74()
 {
 }

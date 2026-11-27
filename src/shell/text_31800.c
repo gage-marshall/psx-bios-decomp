@@ -53,7 +53,6 @@ void func_80049998()
     func_8004A070(&D_800DDE40);
 }
 
-/* NON_MATCHING: 3 diffs; ROM fills the blez delay slot with li $3,1 (ok2 = 1 hoisted), mine fills it with the epilogue lw $ra */
 int func_80049A1C(w1, h1, w2, h2, r1, r2)
     short w1, h1, w2, h2;
     RECT *r1, *r2;
@@ -79,27 +78,24 @@ int func_80049A1C(w1, h1, w2, h2, r1, r2)
     r1->y = py;
     r1->w = w1 << 6;
     r1->h = h1;
-    if (w2 > 0) {
-        ok2 = 1;
-        if (h2 > 0) {
-            w2 = PAGES(w2);
+    if (w2 > 0 && h2 > 0) {
+        w2 = PAGES(w2);
+        area.x = 0;
+        area.y = 0;
+        area.w = 0x10;
+        area.h = 0x100;
+        ok2 = func_8004A480(&D_800DDE40, &area, w2, h2, &px, &py, 0);
+        if (ok2 == 0) {
             area.x = 0;
-            area.y = 0;
+            area.y = 0x100;
             area.w = 0x10;
             area.h = 0x100;
             ok2 = func_8004A480(&D_800DDE40, &area, w2, h2, &px, &py, 0);
-            if (ok2 == 0) {
-                area.x = 0;
-                area.y = 0x100;
-                area.w = 0x10;
-                area.h = 0x100;
-                ok2 = func_8004A480(&D_800DDE40, &area, w2, h2, &px, &py, 0);
-            }
-            r2->x = px << 6;
-            r2->y = py;
-            r2->w = w2 << 6;
-            r2->h = h2;
         }
+        r2->x = px << 6;
+        r2->y = py;
+        r2->w = w2 << 6;
+        r2->h = h2;
     } else {
         ok2 = 1;
     }
