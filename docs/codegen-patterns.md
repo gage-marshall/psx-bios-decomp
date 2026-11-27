@@ -191,6 +191,15 @@ it to a fresh agent with minimal context; record what it finds here.
   boundary. Suspect our func_80034DA0 (D_80079FF0 index, /10 and %10) differs from the
   original in a way that changes uopt's treatment of a later function. Unresolved.
 
+### Saved registers 4 bytes too high (hole at sp+32): add a dead local
+- **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
+- **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list
+  fixes it. Found: libetc func_8005A73C (near-miss pass).
+
+### Store written directly, not through a temp
+- `if (c) g = 0x15; else g = 0x16;` lets as1 put the store in the call's delay slot; computing
+  `cmd` first and storing it once doesn't. Found: libcd func_80059230.
+
 ### Dead locals: position among the live ones
 - A dead local's place in the declaration list moves both the locals and a lazily saved
   register's slot; brute-force permutations with 1-3 dead ints (cheap, worked twice: text_19640).

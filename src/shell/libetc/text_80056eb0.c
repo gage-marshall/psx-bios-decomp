@@ -1172,14 +1172,11 @@ void func_8005905C()
 void func_80059230(which)
     int which;
 {
-    int cmd;
-
     if (which == 0) {
-        cmd = 0x15;
+        D_800DEE94 = 0x15;
     } else {
-        cmd = 0x16;
+        D_800DEE94 = 0x16;
     }
-    D_800DEE94 = cmd;
     func_80059C3C();
     *D_80079C68 = 0;
     *D_80079C6C = D_800DEE94;
@@ -1491,7 +1488,7 @@ void func_80059C3C()
 }
 
 /* VSync(mode): <0 = frame count, 1 = hblank count since last call, else wait n frames */
-/* NON_MATCHING: 4/73 words differ: register allocation/scheduling of the ROM not reproduced */
+/* NON_MATCHING: 5/73 words: at the second func_80059DD4 call the ROM loads stat before the D_80079DDC arg, stores the spill before the jal and puts the `+ 1` addiu in the delay slot; ours has them the other way round */
 int func_80059CB0(mode)
     int mode;
 {

@@ -240,9 +240,9 @@ void func_8005A70C()
 }
 
 /* DMA interrupt: dispatch pending channel flags to their callbacks */
-/* NON_MATCHING: identical code, but the ROM packs the callee-saved register save slots 4 bytes lower (12/78 words; no hole at sp+32) */
 void func_8005A73C()
 {
+    int unused;
     int i;
     unsigned bit;
     void (*cb)();
