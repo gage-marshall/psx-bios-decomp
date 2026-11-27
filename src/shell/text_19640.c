@@ -687,9 +687,12 @@ int func_80032430()
     return D_80079FA4;
 }
 
-/* NON_MATCHING: ROM keeps `i < 0xD0` as slti in both loops (saves only s0/s1); here uopt hoists 0xD0 into s2 and tests with bne.
- * Tried: for/while/do forms, <=, !=, ++i, continue, int/char/short/unsigned i, register i, a separate counter per loop,
- * an outer 2-iteration loop; the dead `unused[2]` is needed for the frame (0x40). */
+/* NON_MATCHING: 10 non-offset diffs (was 18); registers and frame now match. Only the loop test differs: the ROM keeps `slti i,208`
+ * in both loops, uopt still strength-reduces it to `bne i,s2` against a hoisted 0xD0 (size +1). A trailing compiled-out
+ * `if (i != 0xD0) ;` after the second loop keeps `i` live and makes the saved registers (s0/s1 only) match; the same check
+ * after the first loop, `i == 0`, or storing i do nothing. Tried: for/while/do forms, <=, !=, ++i, continue, `if (i == arg0) ;
+ * else`, int/char/short/unsigned i, register i, a separate counter per loop, an outer 2-iteration loop, a `break`; the dead
+ * `unused[2]` is needed for the frame (0x40). */
 void func_80032440(arg0)
     int arg0;
 {
@@ -697,29 +700,26 @@ void func_80032440(arg0)
     int unused[2];
 
     if (arg0 != D_80079FC0 || arg0 == 0xCC) {
-        i = 0xC9;
-        do {
+        for (i = 0xC9; i < 0xD0; i++) {
             if (i != arg0) {
                 func_80044A88(func_8004668C(i), 0xA, 0xA, 0xA);
                 func_800449B8(func_8004668C(i + 0x64), 0x30, 0x30);
             }
-            i++;
-        } while (i < 0xD0);
+        }
         func_80044A88(func_8004668C(arg0), 0xC8, 0xC8, 0xC8);
         func_800449B8(func_8004668C(arg0 + 0x64), 0x3C, 0x3C);
         D_80079E64 = D_80079E64 == 0;
-        i = 0xC9;
-        do {
+        for (i = 0xC9; i < 0xD0; i++) {
             if (i != arg0) {
                 func_80044A88(func_8004668C(i), 0xA, 0xA, 0xA);
                 func_800449B8(func_8004668C(i + 0x64), 0x30, 0x30);
             }
-            i++;
-        } while (i < 0xD0);
+        }
         func_80044A88(func_8004668C(arg0), 0xC8, 0xC8, 0xC8);
         func_800449B8(func_8004668C(arg0 + 0x64), 0x3C, 0x3C);
         D_80079E64 = D_80079E64 == 0;
         D_80079FC0 = arg0;
+        if (i != 0xD0) ;
     }
 }
 
