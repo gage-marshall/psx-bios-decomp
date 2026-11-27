@@ -200,6 +200,23 @@ it to a fresh agent with minimal context; record what it finds here.
   matter for slot layout.)
 - **Found:** func_80034DE8 (CD player time display; 683 -> 0 differing instructions).
 
+### Loop keeps a counter where the ROM compares pointers: empty `else ;`
+- **Symptom:** a loop over a global table with a global bound reloaded after a call: the ROM
+  walks a pointer and recomputes the end `&T[N+1]` on both paths (no integer counter); ours
+  keeps both a counter (`addiu; slt`) and a pointer.
+- **Cause:** the body is `if (...) ; else f(...);` with an empty (compiled-out) branch: it makes
+  uopt replace the loop test with a pointer compare. Empty branch first also gives the ROM's
+  block order. A case of "compiled-out checks".
+  ```c
+  for (i = first; i < last + 1; i++) if (T[i] >= 0x15) ; else draw(T[i], 0x28);
+  ```
+- **Found:** func_80032E78 (CD player key handler; 505 -> 0 differing instructions).
+
+### Nested early return instead of one combined condition
+- The ROM's `if (a) { if ((b && c == 99) || v >= 11) return; ... }` is not the draft's single
+  `if (!a || (...))`: the nested form also gives uopt shared loads of the globals involved.
+  Found: func_80032E78 (504 -> 279 from this alone).
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list
