@@ -369,8 +369,9 @@ int func_80039AFC(slot)
     }
 }
 
-/* NON_MATCHING: first draft; the ROM fills the 18 entries with an unrolled stack-pointer loop (400/347) */
-/* build the on-screen name strings (title lines) for card `slot` */
+/* NON_MATCHING: 329/347 instructions; the ROM's save-entry rectangle stores (q[]) and prologue allocation differ slightly (size 0x558 vs 0x56c) */
+/* build the two title-line strings for card `slot` and fill its 16 save-icon entries (ent[0..15]; ent[k] is offset k*16 in y).
+   The ROM loop writes 15 entries unrolled by hand 3x (the compiler's own 4x unroll gives a different shape). */
 void func_8003A1C4(slot)
     int slot;
 {
@@ -416,14 +417,16 @@ void func_8003A1C4(slot)
     }
     {
         SaveEnt *ent = D_800EDBE0[slot];
-        int a, t, k;
+        int a, t, k, id;
         int f00, f04, f08, f0C;
         char *spr;
         char *q;
+        int x0, y0, x1, y1;   /* rectangle corners read from the entry */
 
         a = func_8003B33C(((slot << 9) + slot) * 0x80 + 0x80166000, line1, 6);
         t = (a << 8) | func_8003B33C(((slot << 9) + slot) * 0x80 + 0x8016E040, line2, 7);
-        ent->id = a * 0x8040 + 0x80166000;
+        id = a * 0x8040 + 0x80166000;
+        ent->id = id;
         spr = D_8007A568 + D_80079E64 * 0x1C0;
         ent->f10 = t;
         f00 = *(u8 *)(spr + 0x24);
@@ -434,35 +437,51 @@ void func_8003A1C4(slot)
         ent->f08 = f08;
         f0C = *(u8 *)(spr + 0x95);
         ent->f0C = f0C;
-        for (k = 1; k < 19; k++) {
+        for (k = 1; k < 16; k += 3) {
             ent[k].f10 = t;
-            ent[k].id = ent->id;
+            ent[k].id = id;
             ent[k].f00 = f00;
             ent[k].f04 = f04;
-            ent[k].f08 = f08 + k * 0x10;
-            ent[k].f0C = f0C + k * 0x10;
+            ent[k].f08 = f08 + (k << 4);
+            ent[k].f0C = f0C + (k << 4);
+            ent[k + 1].f10 = t;
+            ent[k + 1].id = id;
+            ent[k + 1].f00 = f00;
+            ent[k + 1].f04 = f04;
+            ent[k + 1].f08 = f08 + ((k + 1) << 4);
+            ent[k + 1].f0C = f0C + ((k + 1) << 4);
+            ent[k + 2].f10 = t;
+            ent[k + 2].id = id;
+            ent[k + 2].f00 = f00;
+            ent[k + 2].f04 = f04;
+            ent[k + 2].f08 = f08 + ((k + 2) << 4);
+            ent[k + 2].f0C = f0C + ((k + 2) << 4);
         }
         if (ent == D_800EDBE0[0]) {
             D_8007FF98 += 2;
             func_8004322C(spr, D_8007A818 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70, 0x70);
             func_8004322C(D_8007A5D8 + D_80079E64 * 0x1C0, D_8007A888 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70, 0x70);
             q = D_8007A8F8 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70;
-            q[-0xBC] = ent->f00;
-            q[-0xA3] = ent->f08 + 0xF;
-            q[-0xA4] = ent->f00 - 1;
-            q[-0xB3] = ent->f08;
-            q[-0xBB] = ent->f08;
-            q[-0xB4] = ent->f00 - 1;
-            q[-0xAC] = ent->f00;
-            q[-0xAB] = ent->f08 + 0xF;
-            q[-0x4C] = ent->f04;
-            q[-0x33] = ent->f0C + 0xF;
-            q[-0x34] = ent->f04 - 1;
-            q[-0x43] = ent->f0C;
-            q[-0x4B] = ent->f0C;
-            q[-0x44] = ent->f04 - 1;
-            q[-0x3C] = ent->f04;
-            q[-0x3B] = ent->f0C + 0xF;
+            x0 = ent->f00;
+            q[-0xBC] = x0;
+            y0 = ent->f08;
+            q[-0xA3] = (y0 + 0xF) & 0xFF;
+            q[-0xA4] = (x0 - 1) & 0xFF;
+            q[-0xB3] = y0 & 0xFF;
+            q[-0xBB] = y0 & 0xFF;
+            q[-0xB4] = (x0 - 1) & 0xFF;
+            q[-0xAC] = x0 & 0xFF;
+            q[-0xAB] = (y0 + 0xF) & 0xFF;
+            x1 = ent->f04;
+            q[-0x4C] = x1;
+            y1 = ent->f0C;
+            q[-0x33] = (y1 + 0xF) & 0xFF;
+            q[-0x34] = (x1 - 1) & 0xFF;
+            q[-0x43] = y1 & 0xFF;
+            q[-0x4B] = y1 & 0xFF;
+            q[-0x44] = (x1 - 1) & 0xFF;
+            q[-0x3C] = x1 & 0xFF;
+            q[-0x3B] = (y1 + 0xF) & 0xFF;
         }
     }
     D_80079F08 = 0;

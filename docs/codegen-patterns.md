@@ -337,11 +337,27 @@ it to a fresh agent with minimal context; record what it finds here.
   for (i = 0; i < 100; i++) { q[i*3] = 0; q[i*3+1] = 0; q[i*3+2] = 0; }
   ```
 - **Found:** libcd func_80057E90, func_80057F70 (0x1A8 -> 0xE0; size-gap agents).
+- **But a 3x unroll without a remainder was written by hand:** the compiler's own unroll is 4x
+  with a peeled remainder. Three offset induction registers stepping 3x the stride mean
+  `for (k = 1; k < 16; k += 3) { e[k]...; e[k+1]...; e[k+2]...; }` (memory card
+  func_8003A1C4). Read the real trip count from the exit compare (0x120/0x30 = 5, not 6).
+- `f08 + (k << 4)` stays as written; `f08 + k * 16` gets strength-reduced into extra induction
+  variables (func_8003A1C4).
 
 ### Function shorter than the ROM: empty case labels
 - Cases that do nothing still shape the compiler's compare tree. Cases branching to the epilogue
   are `return;`, cases branching to the end of the switch are `break;`. Found: libcd interrupt
   handler func_800587E8 (ten empty cases; 45 instructions short -> match).
+
+### Global re-read at every use (function too short): `volatile`
+- A queue index shared with the DMA/interrupt side is reloaded in every expression in the
+  ROM (three separate loads for three array indexes); ours loads it once and comes out ~17
+  instructions short. Declare it `volatile`. Found: libgpu func_80050DDC/func_80050FBC.
+
+### A pointer local defeats strength reduction of table fields
+- `POLY3 *poly = &T[buf][i];` gives one pointer; the ROM walks `&T[buf][i].x0`, `.x1`, `.x2`,
+  `.r0` as separate induction pointers: write `T[buf][i].field` at each use. Found:
+  func_80041B10. (Opposite case: a hoisted base stepped in the for header, func_80039AFC.)
 
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
