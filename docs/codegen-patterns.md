@@ -411,6 +411,12 @@ it to a fresh agent with minimal context; record what it finds here.
 - `addiu i; b top; addiu ptr` duplicated at each exit means the source increments before each
   `continue`; `for (;; i++, b++)` shares one tail (~10 instructions shorter). Found: func_800569B0.
 
+### Walker pointer and index mixed in one function
+- One loop walks `o` (in `$fp`) and also keeps the index `i` (spilled): the source uses
+  `o->field` for field accesses and `T[i].spr[..]` for address arguments. Check the ROM's base
+  register per access before unifying (20 instructions in func_80045110).
+- `o->tick > 0x1E / o->nframes` loads tick before the divide checks; `0x1E / n < tick` doesn't.
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list
@@ -449,6 +455,10 @@ declaration order (it moves stack slots), compound vs expanded assignment (`x -=
 differently from `x = x - e` in func_80034BBC).
 
 ## Unsolved
+- **Read-only global promoted to a saved register, re-read after calls and at joins**
+  (func_80045110: D_80079E64, the display-buffer index, lives in $s5). Direct use gives a plain
+  `lw` per use; only a local re-assigned after every call reproduces it (rejected as a trick).
+  The store-back variant is solved (func_800417A0); the read-only trigger isn't.
 - **Element pointer through a `$v0` temp instead of straight into `$s0`** (text_3e050
   func_80056DE4, `b = D_800DEE84 + i` in a do/while): uopt makes the address an available
   expression in a temp. Only `i++` between the assignment and the test removes it (but moves

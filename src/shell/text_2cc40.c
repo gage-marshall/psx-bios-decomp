@@ -218,24 +218,19 @@ extern char D_800EDBE0[];
 void func_80045110(layer)
     int layer;
 {
-    int i, k, n, cur, buf, v, d;
-    int cnt, made, base, lvl_limit, slot, j, nth, fadecount;
+    int i, k, n, cur, d;
+    int cnt, made, base, slot, j, nth, tot, idx, lim, kind, first, which;
     OBJ *o, *cursel;
     MOVE *m;
     char *done;
-    int first, second, which;
 
-    buf = D_80079E64;
-    for (i = 0; i < NOBJ; i++) {
-        o = &D_80110F08[i];
+    for (i = 0, o = D_80110F08; i < NOBJ; i++, o++) {
         if (o->h.id == 0)
             continue;
         if (o->h.update != NULL) {
-            o->h.update(D_80078364 == o->h.id, &o->spr[buf], D_80138208);
-            buf = D_80079E64;
+            o->h.update(D_80078364 == o->h.id, &D_80110F08[i].spr[D_80079E64], D_80138208);
             continue;
         }
-        k = 0;
         if (D_80078364 == o->h.id && !(o->h.flags & 0xF0)) {
             if (o->h.flags & 4) {
                 o->tick++;
@@ -243,103 +238,96 @@ void func_80045110(layer)
                     o->frame++;
                     if (o->frame >= o->nframes)
                         o->frame = 0;
-                    o->spr[buf] = o->anim[buf][o->frame];
+                    o->spr[D_80079E64] = D_80110F08[i].anim[D_80079E64][o->frame];
                     o->tick = 0;
                 }
             }
             if (o->h.flags & 2)
-                func_80044A88(&o->spr[i * 0 + buf], D_80078368, D_80078368, D_80078368);
+                func_80044A88(&D_80110F08[i].spr[D_80079E64], D_80078368, D_80078368, D_80078368);
             if (o->h.flags & 1) {
-                func_80044A88(&o->spr[buf], o->level, o->level, o->level);
-                func_800448D8(&o->spr[D_80079E64], D_80078378, D_80078378);
+                func_80044A88(&D_80110F08[i].spr[D_80079E64], o->level, o->level, o->level);
+                func_800448D8(&D_80110F08[i].spr[D_80079E64], D_80078378, D_80078378);
             }
-            if (o->h.flags & 8) {
-                int alt = o->h.flags & 0x80;
-                func_80044A88(&o->spr[buf], 0xFF, alt ? 0xFF : 0, alt ? 0 : 0xFF);
-            }
+            if (o->h.flags & 8)
+                func_80044A88(&D_80110F08[i].spr[D_80079E64], 0xFF,
+                              (o->h.flags & 0x80) ? 0xFF : 0, (o->h.flags & 0x80) ? 0 : 0xFF);
         } else {
-            if (o->h.flags & 4) {
-                o->tick++;
-                if (0x1E / o->nframes < o->tick) {
-                    o->frame++;
-                    if (o->frame >= o->nframes)
-                        o->frame = 0;
-                    o->spr[buf] = o->anim[buf][o->frame];
-                    o->tick = 0;
-                }
-                func_80044A88(&o->spr[buf], o->level / 2, o->level / 2, o->level / 2);
+        if (o->h.flags & 4) {
+            o->tick++;
+            if (0x1E / o->nframes < o->tick) {
+                o->frame++;
+                if (o->frame >= o->nframes)
+                    o->frame = 0;
+                o->spr[D_80079E64] = D_80110F08[i].anim[D_80079E64][o->frame];
+                o->tick = 0;
             }
-            if (o->h.flags & 0x10) {
-                /* explode into the child icons of this entry, one frame at a time */
-                made = 0;
-                cnt = func_80046F30(o->h.id);
-                if (cnt > 0)
-                    D_8007838C -= 0x20 / cnt;
-                if (D_8007838C < 0) {
-                    int lim, kind, tot;
+            func_80044A88(&D_80110F08[i].spr[D_80079E64], o->level / 2, o->level / 2, o->level / 2);
+        }
+        if (o->h.flags & 0x10) {
+            /* explode into the child icons of this entry, one frame at a time */
+            made = 0;
+            tot = 0;
+            cnt = func_80046F30(o->h.id);
+            if (cnt > 0)
+                D_8007838C -= 0x20 / cnt;
+            if (D_8007838C < 0) {
+                D_8007838C = 0x1000;
+                cursel = &D_80110F08[D_80078360];
+                cur = o->h.id;
+                if (cur < 0x3C) {
+                    lim = 0x2D;
+                    base = 0x1E;
+                    kind = 0;
+                } else {
+                    lim = 0x4B;
+                    base = 0x3C;
+                    kind = 1;
+                }
+                for (j = base; j < cur; j++)
+                    tot += func_80046F30(j);
+                func_800450D4(o->h.id);
+                for (j = cur + 1; j < lim; j++) {
+                    int want = func_80046F30(j);
 
-                    D_8007838C = 0x1000;
-                    cursel = &D_80110F08[D_80078360];
-                    if (o->h.id < 0x3C) {
-                        lim = 0x2D;
-                        base = 0x1E;
-                        kind = 0;
-                    } else {
-                        lim = 0x4B;
-                        base = 0x3C;
-                        kind = 1;
-                    }
-                    tot = 0;
-                    for (j = base; j < o->h.id; j++)
-                        tot += func_80046F30(j);
-                    func_800450D4(o->h.id);
-                    for (j = o->h.id + 1; j < lim; j++) {
-                        int want = func_80046F30(j);
+                    for (nth = 0; nth < want; nth++) {
+                        slot = func_800465F0(j);
+                        if (slot == -1)
+                            break;
+                        {
+                            OBJ *c = &D_80110F08[slot];
+                            short *pos = (short *)((char *)D_80066BF4 + kind * 0x3C + tot * 4);
+                            MOVE *mv = &D_800ED2E0[slot];
 
-                        for (nth = 0; nth < want; nth++) {
-                            slot = func_800465F0(j);
-                            if (slot == -1)
-                                break;
-                            {
-                                OBJ *c = &D_80110F08[slot];
-                                short *pos = (short *)((char *)D_80066BF4 + kind * 0x3C + tot * 4);
-                                MOVE *mv = &D_800ED2E0[slot];
-
-                                c->h.id = j - 1;
-                                mv->tx = pos[0] + 0x19;
-                                mv->ty = pos[1] + 0x19;
-                                mv->x = c->h.x;
-                                tot++;
-                                made = 1;
-                                mv->y = c->h.y;
-                                mv->dx = (c->h.x < mv->tx) ? 2 : -2;
-                                mv->dy = (mv->y < mv->ty) ? 2 : -2;
-                                c->h.flags |= 0x40;
-                            }
+                            c->h.id = j - 1;
+                            mv->tx = pos[0] + 0x19;
+                            mv->ty = pos[1] + 0x19;
+                            mv->x = c->h.x;
+                            tot++;
+                            made = 1;
+                            mv->y = c->h.y;
+                            mv->dx = (c->h.x < mv->tx) ? 2 : -2;
+                            mv->dy = (mv->y < mv->ty) ? 2 : -2;
+                            c->h.flags |= 0x40;
                         }
                     }
-                    if (made == 0)
-                        D_80079F08 = 0;
-                    if (cursel->h.id == 0)
-                        func_8004647C(6);
-                    buf = D_80079E64;
-                } else {
-                    func_80044A88(&o->spr[D_80079E64], o->level, o->level, o->level);
-                    func_800448D8(&o->spr[D_80079E64], D_8007838C, D_8007838C);
-                    goto tail;
                 }
+                if (made == 0)
+                    D_80079F08 = 0;
+                if (cursel->h.id == 0)
+                    func_8004647C(6);
                 continue;
             }
+            func_80044A88(&D_80110F08[i].spr[D_80079E64], o->level, o->level, o->level);
+            func_800448D8(&D_80110F08[i].spr[D_80079E64], D_8007838C, D_8007838C);
+        } else {
             m = &D_800ED2E0[i];
             done = &D_8013E3E8[i];
             if (o->h.flags & 0x20) {
-                func_80044A88(&o->spr[buf], o->level / 2, o->level / 2, o->level / 2);
+                func_80044A88(&D_80110F08[i].spr[D_80079E64], o->level / 2, o->level / 2, o->level / 2);
                 cur = o->h.id;
                 if (D_80079F0C == -1 && (D_80079F10 == -1 || D_80079F10 == cur)) {
                     D_80079F08 = 1;
                     if (D_80079F10 == -1) {
-                        int tbl, idx;
-
                         which = 1;
                         if (cur < 0x3C) {
                             which = 0;
@@ -349,9 +337,8 @@ void func_80045110(layer)
                             first = 0;
                             idx = cur - 0x3C;
                         }
-                        tbl = which * 0x5C0;
-                        if (func_8003BD9C(first, &D_800EDBE0[tbl + idx * 0x5C + 0x78],
-                                          *(int *)&D_800EDBE0[tbl + idx * 0x5C + 0x70]) != -1) {
+                        if (func_8003BD9C(first, &D_800EDBE0[which * 0x5C0 + idx * 0x5C + 0x78],
+                                          *(int *)&D_800EDBE0[which * 0x5C0 + idx * 0x5C + 0x70]) != -1) {
                             D_80079F10 = cur;
                             func_8004647C(D_80066BE8);
                             func_8003B584(1);
@@ -365,25 +352,19 @@ void func_80045110(layer)
                                 p++;
                             } while (p != OBJ_END);
                             for (j = idx + 1; j < 0x10; j++)
-                                func_8004325C(&D_800EDBE0[tbl + j * 0x5C], 0x5C, D_80138208);
+                                func_8004325C(&D_800EDBE0[which * 0x5C0 + j * 0x5C], 0x5C, D_80138208);
                             D_80079F08 = 0;
                             D_80079F0C = -1;
-                            buf = D_80079E64;
                             continue;
                         }
                     }
-                    if (D_80079F14 != -1) {
-                        buf = D_80079E64;
+                    if (D_80079F14 != -1)
                         continue;
-                    }
                     D_80079F0C = i;
                     D_80079F14 = i;
-                } else if (D_80079F0C != i) {
-                    buf = D_80079E64;
+                } else if (D_80079F0C != i)
                     continue;
-                }
-                buf = D_80079E64;
-                o->spr[buf].b[0x6C] = 1;
+                D_80110F08[i].spr[D_80079E64].f.depth = 1;
                 if (*done == 0) {
                     d = m->dx;
                     o->h.x += d;
@@ -397,7 +378,7 @@ void func_80045110(layer)
                     if ((d >= 0 && o->h.y >= m->ty) || (d < 0 && o->h.y < m->ty)) {
                         o->h.y = m->ty;
                         o->h.flags &= ~0x20;
-                        func_80044A80(&o->spr[buf], 0x203);
+                        func_80044A80(&D_80110F08[i].spr[D_80079E64], 0x203);
                         *done = 0;
                         D_80079F0C = -1;
                         o->tick = D_80110F08[D_80089DF0].tick;
@@ -408,16 +389,14 @@ void func_80045110(layer)
                         }
                     }
                 }
-                func_80044A88(&o->spr[buf], o->level, o->level, o->level);
-                func_80044824(&o->spr[D_80079E64], o->h.x, o->h.y);
+                func_80044A88(&D_80110F08[i].spr[D_80079E64], o->level, o->level, o->level);
+                func_80044824(&D_80110F08[i].spr[D_80079E64], o->h.x, o->h.y);
                 for (j = 0; j < o->nframes; j++)
-                    func_80044824(&o->anim[D_80079E64][j], o->h.x, o->h.y);
-                if (D_80079F0C == -1) {
-                    buf = D_80079E64;
-                    continue;
-                }
+                    func_80044824(&D_80110F08[i].anim[D_80079E64][j], o->h.x, o->h.y);
+                if (D_80079F0C == -1)
+                    break;
             } else if (o->h.flags & 0x40) {
-                func_80044A80(&o->spr[buf], 1);
+                func_80044A80(&D_80110F08[i].spr[D_80079E64], 1);
                 if (*done == 0) {
                     d = m->dx;
                     o->h.x += d;
@@ -431,34 +410,31 @@ void func_80045110(layer)
                     if ((d >= 0 && o->h.y >= m->ty) || (d < 0 && o->h.y < m->ty)) {
                         o->h.y = m->ty;
                         o->h.flags &= ~0x40;
-                        func_80044A80(&o->spr[D_80079E64], 0x203);
+                        func_80044A80(&D_80110F08[i].spr[D_80079E64], 0x203);
                         *done = 0;
                         D_80079F08 = 0;
                     }
                 }
-                func_80044A88(&o->spr[D_80079E64], o->level, o->level, o->level);
-                func_80044824(&o->spr[D_80079E64], o->h.x, o->h.y);
+                func_80044A88(&D_80110F08[i].spr[D_80079E64], o->level, o->level, o->level);
+                func_80044824(&D_80110F08[i].spr[D_80079E64], o->h.x, o->h.y);
                 for (j = 0; j < o->nframes; j++)
-                    func_80044824(&o->anim[D_80079E64][j], o->h.x, o->h.y);
+                    func_80044824(&D_80110F08[i].anim[D_80079E64][j], o->h.x, o->h.y);
             } else {
-                func_800448D8(&o->spr[buf], 0x1000, 0x1000);
-                func_80044A88(&o->spr[D_80079E64], o->level, o->level, o->level);
+                func_800448D8(&D_80110F08[i].spr[D_80079E64], 0x1000, 0x1000);
+                func_80044A88(&D_80110F08[i].spr[D_80079E64], o->level, o->level, o->level);
             }
         }
-tail:
-        k = 0;
-        buf = D_80079E64;
+        }
         if (D_80110F08[D_80078360].h.type != o->h.type && o->h.type != 0 && o->h.type != 0x64)
-            func_80044A88(&o->spr[buf], o->level / 2, o->level / 2, o->level / 2);
-        for (j = 0; j < D_80078388; j++) {
-            if (D_80089DB0[j] == o->h.id)
-                func_80044A88(&o->spr[buf], D_8007836C, D_8007836C, D_8007836C);
+            func_80044A88(&D_80110F08[i].spr[D_80079E64], o->level / 2, o->level / 2, o->level / 2);
+        for (k = 0; k < D_80078388; k++) {
+            if (D_80089DB0[k] == o->h.id)
+                func_80044A88(&D_80110F08[i].spr[D_80079E64], D_8007836C, D_8007836C, D_8007836C);
         }
     }
-    for (i = 0; i < NOBJ; i++) {
-        o = &D_80110F08[i];
-        if (o->h.id != 0 && *(int *)&o->spr[D_80079E64].b[0x6C] != 0x3FE)
-            func_80044BB0(layer, &o->spr[D_80079E64]);
+    for (i = 0, o = D_80110F08; i < NOBJ; i++, o++) {
+        if (o->h.id != 0 && o->spr[D_80079E64].f.depth != 0x3FE)
+            func_80044BB0(layer, &D_80110F08[i].spr[D_80079E64]);
     }
     if (D_80079E28 != 0)
         D_80078378 = 0x1000;
@@ -744,21 +720,14 @@ int func_80046F70(id, base)
 extern char D_801112C4[];
 extern char D_80111024[];
 
-/* NON_MATCHING: 30/67 */
 void func_800470F8(n, x, y)
     int n, x, y;
 {
-    OBJ *o;
     int i;
 
-    o = &D_80110F08[n];
-    i = 0;
-    if (o->nframes > 0) {
-        do {
-            func_80044824(&o->anim[0][i], x, y);
-            func_80044824(&o->anim[1][i], x, y);
-            i++;
-        } while (i < o->nframes);
+    for (i = 0; i < D_80110F08[n].nframes; i++) {
+        func_80044824(&D_80110F08[n].anim[0][i], x, y);
+        func_80044824(&D_80110F08[n].anim[1][i], x, y);
     }
 }
 
