@@ -68,7 +68,7 @@ segments:
       - [0x8720, c, rom/card]
       - [0xC580, c, rom/padtest]
       - [0xC830, c, rom/text_c830]
-      - [0xC890, asm, rom/text_c890]
+      - [0xC890, c, rom/duart]
       - [0xD570, c, rom/cdexec]
       - [0xD850, asm, rom/text_d850]
       - [0xD880, asm, rom/text_d880]
@@ -128,7 +128,8 @@ segments:
       - [0xDC60, .rodata, rom/stdlib]
       - [0xDC70, .rodata, rom/cdrom]
       - [0xDC90, .rodata, rom/card]
-      - [0xDCB0, rodata, rom/text_c890]
+      - [0xDCB0, .rodata, rom/duart]
+      - [0xDCF0, rodata, rom/data_dcf0]   # not duart's: data of an earlier (asm) object, last in .rdata order
       # .data of each object, in link order (string literals and initialised data)
       - [0xDD10, .data, rom/startup]
       - [0xDD60, .data, rom/doprnt]
@@ -143,7 +144,7 @@ segments:
       - [0xE3B0, .data, rom/text_86e0]
       - [0xE3D0, .data, rom/card]
       - [0xE4B0, .data, rom/padtest]
-      - [0xE530, data, rom/text_c890]
+      - [0xE530, .data, rom/duart]
       - [0xE620, .data, rom/cdexec]
 
   # Copied to 0x00000500 by the boot code (0x8BF0 bytes from 0xBFC10000).

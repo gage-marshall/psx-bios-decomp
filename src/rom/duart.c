@@ -417,6 +417,7 @@ void AddDuartTtyDevice(void)
     B_AddDrv(&D_BFC0E59C);
 }
 
+static int duart_unused[2] = { 0, 0 };     /* unreferenced */
 static short duart_csr_table[16] = { 0, 0, 0, 0, 0, 0, 0, 0x400, 0, 0x200, 0, 0, 1, 1, 1, 0 };
 
 long GetSystemInfo(unsigned int index)
