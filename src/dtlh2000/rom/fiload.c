@@ -339,15 +339,17 @@ int ccs_srec_load(unsigned char *pkt)
             printf("LineType error\n");
             break;
         }
+        if (DEBUG)
+            printf("%s\n", line);
     }
     return n == 0 ? 0 : -1;
 }
 
 /* read a line from the host, up to and including the '\n' */
-/* NON_MATCHING: register allocation (the ROM masks the received byte into a second register for the tests) */
 int ccs_getline(char *buf)
 {
-    unsigned char stat, c;
+    unsigned char stat;
+    int c;
     int n;
 
     n = 0;
@@ -359,9 +361,7 @@ int ccs_getline(char *buf)
         c = ccs_port->data & 0xFF;
         *buf++ = c;
         n++;
-    } while (c != '\n' && c != 0);
-    if (DEBUG)
-        printf("%s\n", buf);
+    } while ((unsigned char)c != '\n' && (unsigned char)c != 0);
     return n;
 }
 
