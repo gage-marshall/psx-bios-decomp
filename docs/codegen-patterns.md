@@ -634,6 +634,13 @@ declaration order (it moves stack slots), compound vs expanded assignment (`x -=
 differently from `x = x - e` in func_80034BBC).
 
 ## Unsolved
+- **heap_resize: the same header word loaded twice, and two `-4` masks not shared** (card
+  two-loads, best 64 -> 25, not applied). uopt value-numbers loads by address *and type*, and
+  shares a constant between ANDs of the same type: reading the entry header as
+  `((int *)ptr)[-1]` keeps the two loads apart, and masking `(long)total & ~3` keeps the second
+  `-4` from sharing the hoisted constant. The first might be a header-access macro in the
+  original; the second is a bare cast with no purpose but the codegen, so it isn't applied.
+  The remaining 25 are an `$a3`/`$t0` swap. Files: build/cards/work-two-loads/m2.c.
 - **Element pointer through a `$v0` temp instead of straight into `$s0`** (text_3e050
   func_80056DE4, `b = D_800DEE84 + i` in a do/while): uopt makes the address an available
   expression in a temp. Only `i++` between the assignment and the test removes it (but moves
