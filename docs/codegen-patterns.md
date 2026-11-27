@@ -642,10 +642,18 @@ it to a fresh agent with minimal context; record what it finds here.
   `VagAtr *` for the libsnd tone table took func_80052BA0 43 -> 21. But a *negative* index
   (`*(short *)((char *)T + -2*a)`) must stay byte arithmetic: `T[-a]` compiles differently and
   broke two matching functions (func_8004C92C/C9E8).
+- A NON_MATCHING note blaming "register choice" can be a wrong arity too: func_8004F410's
+  `func_80052014(ot, ot)` should take one argument.
 - An extra `sw $a0, G` in a `jal` delay slot means we pass a promoted global to a callee that
   takes no arguments: check the callee's real arity.
 - Unsolved: `G = 0` on a promoted global goes through a register (`addu $v1,$zero,$zero; sw $v1`)
   in the ROM, `sw $zero` in ours (func_8003BD9C).
+
+### One formula from per-field statements
+- A ROM formula with its loads grouped first and the ALU ops interleaved came from four field
+  locals loaded up front, one statement per field, then one combined return (libgpu
+  func_800500C0, getTexWindow-style). A one-expression return is forward-substituted and as1
+  interleaves the loads. Both the load order and the statement order matter: brute-force both.
 
 ### Arguments already in place; dead K&R parameters
 - When the ROM sets only `$a0` before a call, the other arguments may already sit in

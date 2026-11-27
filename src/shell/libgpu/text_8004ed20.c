@@ -229,12 +229,11 @@ void func_8004F398(p)
     D_8007928C->f5(p + 1, (*p >> 24) & 0xFF);
 }
 
-/* NON_MATCHING: register choice only: ROM loads the function-table pointer D_8007928C into v0, mine into a temp (17 diffs) (ROM also hoists ot into a1 before the branch) */
 void func_8004F410(ot)
     unsigned long *ot;
 {
     if (D_80079290 != 0) {
-        func_80052014(ot, ot);
+        func_80052014(ot);
     } else {
         D_8007928C->f1(D_8007928C->f6, ot, 0);
     }
@@ -258,7 +257,7 @@ DRAWENV *func_8004F4EC(env)
     return env;
 }
 
-/* NON_MATCHING: 22 instructions differ, all register choice ($v1 vs $v0 for the clamp/lim temps, y2 spill slot 0x1c vs 0x18) */
+/* NON_MATCHING: 22 instructions differ, all register choice ($v1 vs $v0 for the clamp/lim temps, y2 spill slot 0x1c vs 0x18); same family as func_8004FE90 clamp-swap. Tried: dead locals at every position (0-2 ints/arrays), 81 clamp spellings (nested ternary/if-else/reversed per clamp), lim/w/h statement order */
 /* GP1(08h) display mode bits */
 #define GP1_HRES_256 0
 #define GP1_VRES_240 0
@@ -482,13 +481,17 @@ int func_80050068(x, y)
     return ((y & 0x7FF) << 11) | 0xE5000000 | (x & 0x7FF);
 }
 
-/* NON_MATCHING: 24 diffs; ROM loads the four RECT fields in order y,h,x,w and schedules the masks differently */
 int func_800500C0(tw)
     RECT *tw;
 {
+    int x, y, w, h;
     if (tw != NULL) {
-        return (((tw->y & 0xFF) >> 3) << 15) | 0xE2000000 | (((tw->x & 0xFF) >> 3) << 10)
-            | (((~(tw->h - 1) & 0xFF) >> 3) << 5) | ((~(tw->w - 1) & 0xFF) >> 3);
+        x = tw->x; w = tw->w; y = tw->y; h = tw->h;
+        y = (y & 0xFF) >> 3;
+        x = (x & 0xFF) >> 3;
+        w = (~(w - 1) & 0xFF) >> 3;
+        h = (~(h - 1) & 0xFF) >> 3;
+        return (y << 15) | 0xE2000000 | (x << 10) | (h << 5) | w;
     }
     return 0;
 }
