@@ -2160,3 +2160,5 @@ duart_tty_dcb = 0xBFC0E59C; // DUART tty device control block
 entry_int_hook = 0x000075D0; // the jmp_buf HookEntryInt installs (ResetEntryInt restores the default); used by the exception handler
 heap_first = 0xA000B060; // heap: first block
 heap_rover = 0xA000B064; // heap: allocation rover
+a_table_rom = 0xBFC04300; // ROM copy of the A(00h-B4h) function table
+a_table_rom_end = 0xBFC04604; // end of the ROM A table

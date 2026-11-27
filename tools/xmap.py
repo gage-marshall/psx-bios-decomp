@@ -81,6 +81,8 @@ def main():
     ap.add_argument("bios")
     ap.add_argument("--symbols", action="store_true", help="print symbol_addrs lines for the target")
     ap.add_argument("--segments", default="rom,kernel")
+    ap.add_argument("--data", action="store_true",
+                    help="find each SCPH-5501 data piece in the target (pointers masked)")
     ap.add_argument("--bss", action="store_true",
                     help="propose the target's bss.yaml owners: SCPH-5501's, moved by the address pairs")
     ap.add_argument("--ranges", action="store_true",
@@ -108,8 +110,11 @@ def main():
                     allsyms.setdefault(k, v)
         funcs = sorted((addr, n) for addr, (n, k) in syms.items() if k in "Tt" and sv <= addr < sv + s1 - s0)
         # function extents: to the next function or the segment's first data piece
+        # the data area: the first data piece after the last function (tables placed among the code,
+        # like SCPH-5501's A table at 0x4300, don't end the code)
+        last_fn = max((addr for addr, (n, k) in syms.items() if k in "Tt" and sv <= addr < sv + s1 - s0), default=sv)
         data0 = min((st for st, kind, _ in subs if kind.lstrip(".") in ("data", "rodata", "rdata", "bss")
-                     and st > s0 and kind != "textbin"), default=s1)
+                     and sv + st - s0 > last_fn and kind != "textbin"), default=s1)
         bounds = [f[0] for f in funcs] + [sv + data0 - s0]
         tws = words(trom[t0:t1])
         tn = norm(tws)
@@ -126,6 +131,10 @@ def main():
                 continue
             nw = norm(ws)
             hits = [i for i in index.get(nw[:3], ()) if tn[i:i + len(nw)] == nw]
+            if not any(w >> 26 in (2, 3, 0x0F) for w in ws):
+                # nothing address-bearing (no lui/jal/j), so nothing to mask: call stubs (li t2, 0xB0;
+                # jr t2; li t1, N) and syscall wrappers differ only in their numbers - match exactly
+                hits = [i for i in hits if tws[i:i + len(ws)] == ws]
             if not hits:
                 continue
             if len(hits) > 1 and prev_end is not None:
@@ -143,7 +152,7 @@ def main():
                 if x >> 26 == 3 and y >> 26 == 3:
                     xs = ((addr + 4 * k) & 0xF0000000) | ((x & 0x3FFFFFF) << 2)
                     ys = ((ta + 4 * k) & 0xF0000000) | ((y & 0x3FFFFFF) << 2)
-                    if xs in allsyms and allsyms[xs][1] in "Tt":
+                    if xs in allsyms:  # any kind: a jal target is a function (stubs are equates)
                         derived[allsyms[xs][0]].add((ys, "func"))
                 if x >> 26 == 0x0F and y >> 26 == 0x0F:
                     r = (x >> 16) & 31
@@ -161,6 +170,26 @@ def main():
                             break
                         if (x2 >> 16) & 31 == r and x2 >> 26 == 0x0F:
                             break
+        # pointers in data: a data piece found in the target (pointers masked, anchored by at least two
+        # other non-zero words) maps the symbols its pointers name - e.g. device tables' functions
+        isptr = lambda w: (w >> 24) in (0xBF, 0xA0, 0x80) or (0x400 < w < 0x10000 and seg == "kernel")
+        tmask = tuple(0 if isptr(w) else w for w in tws)
+        pieces_d = [(st, kind) for st, kind, _ in subs]
+        ends_d = [st for st, _ in pieces_d[1:]] + [s1]
+        for (st, kind), en in zip(pieces_d, ends_d):
+            if kind.lstrip(".") not in ("data", "rodata", "rdata") or kind == "textbin":
+                continue
+            ws = words(rom[st:en])
+            m = tuple(0 if isptr(w) else w for w in ws)
+            if sum(1 for w in m if w) < 2 or not any(isptr(w) for w in ws):
+                continue
+            hits = [i for i in range(len(tmask) - len(m) + 1) if tmask[i:i + len(m)] == m]
+            if len(hits) != 1:
+                continue
+            for x, y in zip(ws, tws[hits[0]:hits[0] + len(ws)]):
+                if isptr(x) and isptr(y) and x in allsyms:
+                    n2, kind2 = allsyms[x]
+                    derived[n2].add((y, "func" if kind2 in "Tt" else "data"))
         # per file report
         # every code piece bounds a file (hand-written asm pieces too); report C and hand-written asm
         pieces = [(st, n, kind) for st, kind, n in subs if kind in ("c", "asm") and st < data0]
@@ -177,7 +206,11 @@ def main():
                                     got[j + 1][0] - (got[j][0] + 4 * got[j][1]) <= 12 for j in range(len(got) - 1))
             data = sorted({kind for s2, kind, n2 in subs if n2 == n and kind != "c"})
             if contiguous:
+                # the target slot: SCPH-5501's (alignment padding included) if the target has zeros there too
                 lo, hi = got[0][0], got[-1][0] + 4 * got[-1][1]
+                full = lo + (nx - st)
+                if full >= hi and not any(trom[hi - tv + t0:full - tv + t0]):
+                    hi = full
                 ranges.append((seg, n, lo - tv + t0, hi - tv + t0, data))
             files_report.append((seg, n, len(fs), sum(1 for g in got if g), contiguous,
                                  got[0][0] if got[0] else None, data,
@@ -190,6 +223,31 @@ def main():
     full = [r for r in files_report if r[4]]
     print(f"\n{len(full)}/{len(files_report)} files reappear whole and in order; "
           f"{sum(r[3] for r in files_report)}/{sum(r[2] for r in files_report)} functions found")
+    if a.data:
+        # each data piece of SCPH-5501's segments, found in the target's segment with pointers masked
+        print()
+        for seg in a.segments.split(","):
+            s0, s1, sv, subs = src[seg]
+            t0, t1, tv, _ = dst[seg]
+            region = [(st, kind, n) for st, kind, n in subs]
+            ends = [st for st, _, _ in region[1:]] + [s1]
+            tws = words(trom[t0:t1])
+            lo_ptr = lambda w: (w >> 24) in (0xBF, 0xA0, 0x80, 0x00) and w > 0x400
+            mask = lambda ws: tuple(0 if lo_ptr(w) else w for w in ws)
+            tm = mask(tws)
+            for (st, kind, n), en in zip(region, ends):
+                if kind.lstrip(".") not in ("data", "rodata", "rdata") or kind == "textbin":
+                    continue
+                ws = words(rom[st:en])
+                while ws and ws[-1] == 0:
+                    ws = ws[:-1]
+                if not ws:
+                    print(f"{seg:7s} {kind:8s} {n:28s} (all zero)")
+                    continue
+                m = mask(ws)
+                hits = [i for i in range(len(tm) - len(m) + 1) if tm[i:i + len(m)] == m] if len(m) >= 2 else []
+                where = ", ".join(f"{t0 + 4 * h:#07x}" for h in hits[:3]) or "-"
+                print(f"{seg:7s} {kind:8s} {n:28s} 5501 {st:#07x} +{4 * len(ws):#5x}  target {where}")
     if a.bss:
         bss = yaml.safe_load(open(os.path.join(ROOT, "bss.yaml"))) or {}
         print()

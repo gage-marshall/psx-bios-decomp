@@ -54,8 +54,8 @@ LBFC042B4:
 	.set	at
 	.globl	copy_a_table
 copy_a_table:
-	la	a0, D_BFC04300
-	la	a1, D_BFC04604
+	la	a0, a_table_rom
+	la	a1, a_table_rom_end
 	li	a2, 0x200		/* destination: A function table in RAM */
 LBFC042E4:
 	lw	a3, 0x0(a0)
