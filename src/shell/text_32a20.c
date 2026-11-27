@@ -69,16 +69,15 @@ void func_8004AA20(r)
     }
 }
 
-/* NON_MATCHING: 6 instructions, locals w/h sit 4 bytes higher in the frame than in the ROM (ROM has 12 dead bytes above them, 8 here; 12 rounds the frame up) */
 void func_8004ACFC(a, b, n1, n2)
     struct Grid *a;
     struct Grid *b;
     int n1;
     int n2;
 {
-    int w, h;
-    int unused[2];
     int i;
+    int unused[2];
+    int w, h;
 
     w = a->w;
     h = a->h;

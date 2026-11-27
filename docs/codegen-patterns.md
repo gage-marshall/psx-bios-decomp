@@ -254,9 +254,24 @@ it to a fresh agent with minimal context; record what it finds here.
 - `if (w > 0 && h > 0) {...} else { ok = 1; }` and a hoisted `ok = 1` before a nested if get
   different delay-slot fills. Found: text_31800 func_80049A1C.
 
-### Two stubs recorded as one function
-- Two back-to-back `jr $ra; nop` were split as one 0x10-byte function: declare the second in
-  symbol_addrs.txt (func_8003DC7C). Check this when check.py reports a size mismatch on stubs.
+### Dead-local slots: arrays always, scalars sometimes
+- A dead `int unused[k]` always gets a slot; a dead scalar `int unused;` is sometimes dropped
+  (text_32a20) and sometimes kept (func_8005A73C). First declared = highest in the frame, so to
+  move a live local down, declare the dead array before it. A brute-force search over
+  permutations with 1-3 dead arrays solved four functions in minutes (near-miss group B:
+  func_8004A480, func_8004ACFC, func_800520C4, func_8004CEF0).
+
+### Store order of narrowed K&R short parameters
+- The order of `b->w = w; b->h = h; b->bpp = bpp;` decides where as1 puts the spill and the
+  delay-slot fill: permute the statements rather than joining lines. Found: func_8004A314.
+
+### `while` instead of `for` for a narrow counter
+- `i = 0; while (i < N) { ...; i++; }` schedules an `unsigned char` counter's `andi` where the
+  ROM does; `for` puts it one slot early. Found: libgpu func_80053190.
+
+### Trailing `jr $ra; nop` after a function = an empty function
+- A function that seems to have an extra unreachable return is followed by an empty stub:
+  declare it in symbol_addrs.txt. Found: func_8003DC7C, func_8005142C.
 
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.

@@ -898,7 +898,6 @@ int func_80051330()
     return 0;
 }
 
-/* NON_MATCHING: 2 diffs; ROM runs the loop test (n--) before the pointer increments, plus a second return (size 0x30 vs 0x38) */
 void func_800513FC(dst, src, n)
     unsigned char *dst, *src;
     int n;
@@ -906,4 +905,8 @@ void func_800513FC(dst, src, n)
     while (n-- != 0)
         *dst++ = *src++;
     return;
+}
+
+void func_8005142C()
+{
 }

@@ -146,7 +146,6 @@ void func_8004A220(b, x, y, v)
     }
 }
 
-/* NON_MATCHING: store/spill order of the short args differs (9/33 words), ROM spills w across the func_8004A398 call before storing bpp */
 int func_8004A314(b, w, h, data, bpp)
     struct bitmap *b;
     short w;
@@ -155,8 +154,8 @@ int func_8004A314(b, w, h, data, bpp)
     int bpp;
 {
     b->w = w;
-    b->bpp = bpp;
     b->h = h;
+    b->bpp = bpp;
     b->stride = func_8004A398(w, bpp);
     b->data = data;
     b->nwords = func_8004A440(w, h, bpp);
@@ -184,7 +183,6 @@ int func_8004A440(w, h, bpp)
 }
 
 /* find the first position where a rectangle fits */
-/* NON_MATCHING: only the callee-saved register save slots are 4 bytes off (compiler stack layout residue); rest identical */
 int func_8004A480(img, mask, rw, rh, out_x, out_y, val)
     struct bitmap *img;
     struct bitmap *mask;
@@ -194,10 +192,10 @@ int func_8004A480(img, mask, rw, rh, out_x, out_y, val)
     short *out_y;
     int val;
 {
-    short y;
     short x;
+    short y;
     struct rect r;
-    int unused[2];
+    int unused[3];
 
     r.w = rw;
     r.h = rh;

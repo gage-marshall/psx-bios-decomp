@@ -219,15 +219,16 @@ MATRIX *func_8004C778(r, m)
 }
 
 /* rsin: sine of a 4096-unit angle, result scaled by 4096 */
-/* NON_MATCHING: the ROM does -x and x % 4096 in place in $v1 (negu $v1,$v1; andi $v1,$v1); here the result goes to $a0/$v0. tried x = -x, x %= 4096 forms and -1 * x */
-int func_8004C8C8(int a)
+int func_8004C8C8(a)
+    int a;
 {
-    int x;
-
-    x = a;
-    if (x < 0)
-        return -func_8004C92C(-x % 4096);
-    return func_8004C92C(x % 4096);
+    if (a < 0) {
+        a = -a;
+        a %= 4096;
+        return -func_8004C92C(a);
+    }
+    a %= 4096;
+    return func_8004C92C(a);
 }
 
 /* sine table lookup for an angle already reduced to one turn */
@@ -361,13 +362,12 @@ void func_8004CB88(m, out)
     out->m[2][2] = r2[2];
 }
 
-/* NON_MATCHING: 12 instructions; d[] sits 8 bytes lower in the ROM's frame */
 /* true if m is within a small distance of the identity matrix (0x1000 = 1.0) */
 int func_8004CEF0(m)
     MATRIX *m;
 {
-    int d[3][3];
     int i, j;
+    int d[3][3];
     int sum;
 
     d[0][0] = m->m[0][0] - 0x1000;

@@ -53,14 +53,13 @@ void func_80052014(ot)
         func_8004F398(ot);
 }
 
-/* NON_MATCHING: 10 instructions: ROM keeps the print counter n in $s1 and the 0x80000000 mask in $s2 (we have them swapped; unsigned/short n made it worse) */
 void func_800520C4(ot)
     u32 *ot;
 {
     int n;
+    int unused[1];
 
-    n = 1;
-    D_80079338(D_800795CC, 0);
+    n = 1; D_80079338(D_800795CC, 0);
     while (getaddr(ot) != 0xFFFFFF) {
         if ((getlen(ot) & 0xFF) == 0) {
             if (getlen(nextprim(ot)) & 0xFF)
@@ -152,7 +151,8 @@ extern unsigned short D_800DEDF8;
 /* defined here (initialised): the stores to both words share one lui in the ROM */
 int D_800DEE00[2] = { 0, 0 };
 extern int D_800DEE04;
-extern short D_800DEE08, D_800DEE0A;
+/* defined here (initialised): the stores to both halves share one lui in the ROM */
+short D_800DEE08[2] = { 0, 0 };
 /* defined here (initialised): the stores to its fields share one lui in the ROM */
 SVMCUR D_800DEE18 = { 0 };
 extern int D_800DEE38[], D_800DEE3C[], D_800DEE40[], D_800DEE44[], D_800DEE48[];
@@ -189,7 +189,7 @@ extern unsigned short func_80052A1C();
 extern unsigned short func_80053994();
 extern void func_80053190();
 
-/* NON_MATCHING: 11 instructions: the ROM loads both 0x3FFF constants first and shares one lui for D_800DEE08/0A (needs an in-file initialised definition, not available here) */
+/* NON_MATCHING: 1 instruction order: the ROM emits `move $7,$3` (nv copy) before the lui of D_800DEAA0's store, we emit lui first; tried nv types, ternary, chained assignment, store/loop-init order */
 void func_800522F0(n)
     char n;
 {
@@ -241,8 +241,8 @@ void func_800522F0(n)
     D_80079F54 = 0;
     D_80079F56 = 0;
     D_800DEE00[0] = 0;
-    D_800DEE08 = 0x3FFF;
-    D_800DEE0A = 0x3FFF;
+    D_800DEE08[0] = 0x3FFF;
+    D_800DEE08[1] = 0x3FFF;
     D_800DEE04 = 0;
 }
 
@@ -561,13 +561,15 @@ int func_80053084(ch, vab, prog, note)
 }
 
 /* latch the SPU key-on/key-off state accumulated by the functions above */
-/* NON_MATCHING: 2 instructions: andi of the unsigned char counter is scheduled one slot later in the ROM */
 void func_80053190()
 {
     unsigned char i;
 
-    for (i = 0; i < D_800DEAA0; i++)
+    i = 0;
+    while (i < D_800DEAA0) {
         D_800DEAA8[i].spu6 = D_80079634[i * 8 + 6];
+        i++;
+    }
     D_80079F50 &= ~D_80079F4C;
     D_80079F52 &= ~D_80079F4E;
     D_80079634[0xC6] = D_80079F50;
