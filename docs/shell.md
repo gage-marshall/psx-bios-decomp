@@ -35,6 +35,12 @@ them. A faithful rebuild generates those headers from the extracted `.tim` files
 next image starts where the stored rows end; the same happens in every BIOS version), and one
 image is a sprite sheet with each label twice (normal and highlighted, by palette).
 
+## Built from C
+
+Fully matching shell files linked into the byte-exact build (cflags `-signed`): text_30990,
+text_2ffa0 (owns its `.rdata` jump table), text_193d0, text_3dfc0, text_3d8a0, text_3df50,
+text_3bec0, text_3df00. First pass overall: 359/604 C functions match (agents, 2026-11-26).
+
 ## Data split per object (2026-11-26)
 
 The data region is cut into per-object pieces named after the code object that owns them, as in

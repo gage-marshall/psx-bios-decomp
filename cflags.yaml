@@ -22,3 +22,11 @@ rom/duart: -signed
 rom/card: -signed
 rom/gpu: -signed
 rom/stdlib: -signed
+shell/text_30990: -signed
+shell/text_2ffa0: -signed
+shell/text_193d0: -signed
+shell/text_3dfc0: -signed
+shell/text_3d8a0: -signed
+shell/text_3df50: -signed
+shell/text_3bec0: -signed
+shell/text_3df00: -signed
