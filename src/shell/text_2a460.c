@@ -69,12 +69,13 @@ int func_80042460(u8 *str)
  * position, c1/c0 the two CLUT colours. With bold set every pixel is ORed with its
  * neighbour. Returns 0, or -1 on an invalid character.
  */
-/* NON_MATCHING: 497/468 instructions; frame size now matches (0x120B8). Our loop 2 bit-extraction temps spill into the s-registers, so uopt hoists 5 loop-1 constants (ROM: 3) and spills n, out, blk, bold */
+/* NON_MATCHING: 360/468 differ positionally. ROM keeps idx in $ra and a copy in $s3 (slt s3,n at the loop exit), spills x and y (ours keeps y in $fp), hoists 0x8140/0x84BF/10 only; frame is 0x120B8 as in the ROM but its saves sit 8 higher (two more temp homes). See build/exp/nearmiss_brief.md notes */
 int func_80042510(str, out, x, y, cx, cy, c1, c0, bold)
     u8 *str;
     u32 *out;
     int x, y, cx, cy, c1, c0, bold;
 {
+    int unused[3];
     u16 raw[0x1000];
     u16 buf[0x8000];
     u8 *rom;
@@ -123,9 +124,9 @@ int func_80042510(str, out, x, y, cx, cy, c1, c0, bold)
     blk = 0;
     do {
         for (row = 0; row < 16; row++) {
-            for (col = 0, idx = blk; col < 16; col++, idx++, j += 4) {
-                if (idx < n) {
-                    v = raw[idx * 16 + row];
+            for (col = 0; col < 16; col++, j += 4) {
+                if (blk + col < n) {
+                    v = raw[(blk + col) * 16 + row];
                     if (bold) {
                         BOLD_BYTE(0, 7, 8);
                         BOLD_BYTE(2, 15, 0);
@@ -139,7 +140,7 @@ int func_80042510(str, out, x, y, cx, cy, c1, c0, bold)
                 }
             }
         }
-    } while (idx - 1 < n && (blk += 16) < 0x100);
+    } while (blk + 15 < n && (blk += 16) < 0x100);
 
     row = n - 1;
     if (n < 16) {
