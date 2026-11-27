@@ -15,6 +15,7 @@ typedef struct {
 typedef struct {
     short vx, vy, vz, pad;
 } SVECTOR;
+typedef struct { long vx, vy, vz, pad; } VECTOR;
 
 extern short D_80078710[];      /* quarter-wave sine table */
 extern short D_8007970E[];      /* the same table, read backwards */
@@ -279,37 +280,43 @@ void func_8004CB20(a, b)
 }
 
 /*
- * NON_MATCHING (draft): orthonormalise a rotation matrix. Builds the cofactors of (m - I),
- * picks the largest, builds two rows from the matching rows of (m - I), and re-derives the
- * three columns with cross products + normalisation (func_8004E300, func_8004BA20).
+ * Orthonormalise a rotation matrix. d = m - I (the stack MATRIX is used only for its
+ * short fields); cof holds the absolute 2x2 cofactors of d. The largest one selects which
+ * two rows of d are kept (u, v); w = u x v, and the three columns of out are re-derived
+ * with cross products + normalisation (func_8004E300, func_8004BA20).
+ *
+ * NON_MATCHING: 205/218 instructions differ, size 0x358 vs 0x368. Frame (0x100) and stack
+ * layout match. ROM reloads d.m[1][2] from its stack slot (lh after the sh) for the two
+ * multiplies using it, and ours keeps it in a register; cause not found.
  */
 void func_8004CB88(m, out)
     MATRIX *m;
     MATRIX *out;
 {
-    short d00, d01, d02, d10, d11, d12, d20, d21, d22;
+    MATRIX d;
     int cof[9];
-    int u[3], v[3], w[3], r0[3], r1[3], r2[3];
+    int unused[2];
+    VECTOR v, u, w, r0, r2, r1;
     int i, j, max, idx;
 
-    d00 = m->m[0][0] - 0x1000;
-    d01 = m->m[0][1];
-    d02 = m->m[0][2];
-    d10 = m->m[1][0];
-    d11 = m->m[1][1] - 0x1000;
-    d12 = m->m[1][2];
-    d20 = m->m[2][0];
-    d21 = m->m[2][1];
-    d22 = m->m[2][2] - 0x1000;
-    cof[0] = d11 * d22 - d12 * d21;
-    cof[1] = d10 * d22 - d02 * d20;
-    cof[2] = d10 * d21 - d11 * d20;
-    cof[3] = d01 * d22 - d02 * d21;
-    cof[4] = d00 * d22 - d02 * d20;
-    cof[5] = d00 * d21 - d01 * d20;
+    d.m[0][0] = m->m[0][0] - 0x1000;
+    d.m[0][1] = m->m[0][1];
+    d.m[0][2] = m->m[0][2];
+    d.m[1][0] = m->m[1][0];
+    d.m[1][1] = m->m[1][1] - 0x1000;
+    d.m[1][2] = m->m[1][2];
+    d.m[2][0] = m->m[2][0];
+    d.m[2][1] = m->m[2][1];
+    d.m[2][2] = m->m[2][2] - 0x1000;
+    cof[0] = d.m[1][1] * d.m[2][2] - d.m[1][2] * d.m[2][1];
+    cof[1] = d.m[1][0] * d.m[2][2] - d.m[0][2] * d.m[2][0];
+    cof[2] = d.m[1][0] * d.m[2][1] - d.m[1][1] * d.m[2][0];
+    cof[3] = d.m[0][1] * d.m[2][2] - d.m[0][2] * d.m[2][1];
+    cof[4] = d.m[0][0] * d.m[2][2] - d.m[0][2] * d.m[2][0];
+    cof[5] = d.m[0][0] * d.m[2][1] - d.m[0][1] * d.m[2][0];
     cof[6] = cof[3];
-    cof[7] = d00 * d12 - d02 * d10;
-    cof[8] = d00 * d11 - d01 * d10;
+    cof[7] = d.m[0][0] * d.m[1][2] - d.m[0][2] * d.m[1][0];
+    cof[8] = d.m[0][0] * d.m[1][1] - d.m[0][1] * d.m[1][0];
     for (i = 0; i < 3; i++) {
         for (j = 0; j < 3; j++) {
             if (cof[i * 3 + j] < 0)
@@ -330,36 +337,36 @@ void func_8004CB88(m, out)
     case 0:
     case 1:
     case 2:
-        u[0] = d10; u[1] = d11; u[2] = d12;
-        v[0] = d20; v[1] = d21; v[2] = d22;
+        u.vx = d.m[1][0]; u.vy = d.m[1][1]; u.vz = d.m[1][2];
+        v.vx = d.m[2][0]; v.vy = d.m[2][1]; v.vz = d.m[2][2];
         break;
     case 3:
     case 4:
     case 5:
-        u[0] = d00; u[1] = d01; u[2] = d02;
-        v[0] = d20; v[1] = d21; v[2] = d22;
+        u.vx = d.m[0][0]; u.vy = d.m[0][1]; u.vz = d.m[0][2];
+        v.vx = d.m[2][0]; v.vy = d.m[2][1]; v.vz = d.m[2][2];
         break;
     case 6:
     case 7:
     case 8:
-        u[0] = d00; u[1] = d01; u[2] = d02;
-        v[0] = d10; v[1] = d11; v[2] = d12;
+        u.vx = d.m[0][0]; u.vy = d.m[0][1]; u.vz = d.m[0][2];
+        v.vx = d.m[1][0]; v.vy = d.m[1][1]; v.vz = d.m[1][2];
         break;
     }
-    func_8004E300(u, v, w);
-    func_8004BA20(w, r0);
-    out->m[0][0] = r0[0];
-    out->m[1][0] = r0[1];
-    out->m[2][0] = r0[2];
-    func_8004BA20(u, r1);
-    out->m[0][1] = r1[0];
-    out->m[1][1] = r1[1];
-    out->m[2][1] = r1[2];
-    func_8004E300(r0, r1, w);
-    func_8004BA20(w, r2);
-    out->m[0][2] = r2[0];
-    out->m[1][2] = r2[1];
-    out->m[2][2] = r2[2];
+    func_8004E300(&u, &v, &w);
+    func_8004BA20(&w, &r0);
+    out->m[0][0] = r0.vx;
+    out->m[1][0] = r0.vy;
+    out->m[2][0] = r0.vz;
+    func_8004BA20(&u, &r1);
+    out->m[0][1] = r1.vx;
+    out->m[1][1] = r1.vy;
+    out->m[2][1] = r1.vz;
+    func_8004E300(&r0, &r1, &w);
+    func_8004BA20(&w, &r2);
+    out->m[0][2] = r2.vx;
+    out->m[1][2] = r2.vy;
+    out->m[2][2] = r2.vz;
 }
 
 /* true if m is within a small distance of the identity matrix (0x1000 = 1.0) */
