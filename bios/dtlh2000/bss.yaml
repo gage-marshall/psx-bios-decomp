@@ -1,0 +1,9 @@
+# DTL-H2000's .bss (format: see the top-level bss.yaml). The boot code clears 0xA0009000-0xA000C100;
+# SCPH-5501's owners sit 0x280 further in (tools/xmap.py dtlh2000 --bss). Only owners built from C.
+rom:
+  vram: 0xA0009000
+  end: 0xA000C100
+  owners:
+    - [0xA0009280, 0x10, rom/heap]
+    - [0xA0009290, 0x4, rom/rand]
+    - [0xA00092B0, 0x104, rom/string]

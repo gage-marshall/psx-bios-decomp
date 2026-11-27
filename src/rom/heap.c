@@ -1,6 +1,6 @@
 /*
  * heap: InitHeap/malloc/free/realloc/calloc.
- * 6/7 match (all but heap_resize); malloc has no local for *D_A000B064 (fresh load at each use, constant-first compare). Heap globals at 0xA0009000-0xA000900C are
+ * 6/7 match (all but heap_resize); malloc has no local for *heap_rover (fresh load at each use, constant-first compare). Heap globals at 0xA0009000-0xA000900C are
  * file-statics (uopt keeps them in registers); 0xA000B060/64 are separate globals.
  * heap_grow (grow): 18 instructions off, tail scheduling. 01C8C: size now matches (61/102 off, register numbering + -4 constant hoisting; the three exits each reload *hdr, hence the gotos). 01E5C: rough draft. Both round sizes with WORDALIGN (three increments).
  */
@@ -15,8 +15,8 @@ static unsigned long *heap_top; /* heap_top: current end-of-arena sentinel */
 static unsigned long heap_size;  /* heap_size */
 static unsigned long *heap_end; /* heap_end */
 static int heap_initialized;            /* heap_initialized */
-unsigned long *D_A000B060; /* heap_first */
-unsigned long *D_A000B064; /* heap_rover */
+unsigned long *heap_first; /* heap_first */
+unsigned long *heap_rover; /* heap_rover */
 
 extern char *bcopy(char *src, char *dst, int n);
 extern char *bzero(char *p, int n);
@@ -123,48 +123,48 @@ void *malloc(unsigned long size)
         if (heap_top >= heap_end)
             return 0;
         *heap_top = -2;
-        D_A000B064 = heap_top;
+        heap_rover = heap_top;
         heap_top++;
         if (heap_grow(size) != 0)
             return 0;
-        D_A000B060 = D_A000B064;
+        heap_first = heap_rover;
         heap_initialized = 1;
     }
     for (;;) {
-        if (*D_A000B064 & 1) {                    /* free block */
-            if (*D_A000B064 == (size | 1)) {
-                *D_A000B064 = *D_A000B064 & ~1;
+        if (*heap_rover & 1) {                    /* free block */
+            if (*heap_rover == (size | 1)) {
+                *heap_rover = *heap_rover & ~1;
                 break;
             }
-            if ((size | 1) < *D_A000B064) {       /* split */
-                D_A000B064[(int)size / 4 + 1] = *D_A000B064 - size - 4;
-                *D_A000B064 = size;
+            if ((size | 1) < *heap_rover) {       /* split */
+                heap_rover[(int)size / 4 + 1] = *heap_rover - size - 4;
+                *heap_rover = size;
                 break;
             }
-            if (*D_A000B064 < size) {             /* too small: merge with the next block or move on */
-                p = D_A000B064 + (*D_A000B064 >> 2) + 1;
+            if (*heap_rover < size) {             /* too small: merge with the next block or move on */
+                p = heap_rover + (*heap_rover >> 2) + 1;
                 if (*p == (unsigned long)-2) {
                     if (--tries <= 0) {
                         if (heap_grow(size) != 0)
                             return 0;
                     } else
-                        D_A000B064 = D_A000B060;
+                        heap_rover = heap_first;
                 } else if (*p & 1)
-                    *D_A000B064 = *D_A000B064 + (*p & ~1) + 4;
+                    *heap_rover = *heap_rover + (*p & ~1) + 4;
                 else
-                    D_A000B064 = p;
+                    heap_rover = p;
             }
-        } else if (*D_A000B064 != (unsigned long)-2)
-            D_A000B064 += (*D_A000B064 >> 2) + 1;
+        } else if (*heap_rover != (unsigned long)-2)
+            heap_rover += (*heap_rover >> 2) + 1;
         else {                          /* end of the arena */
             if (--tries <= 0) {
                 if ((p = (unsigned long *)heap_grow(size)) != 0)
                     return p;
             } else
-                D_A000B064 = D_A000B060;
+                heap_rover = heap_first;
         }
     }
-    return D_A000B064 + 1;
+    return heap_rover + 1;
 }
 
 void free(void *ptr)

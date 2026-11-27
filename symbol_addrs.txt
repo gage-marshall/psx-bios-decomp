@@ -2158,3 +2158,5 @@ card_dcb = 0xBFC0E3E4; // memory card ("bu") device control block
 duart_dev = 0xBFC0E530; // DUART register block pointer (0x1F802020)
 duart_tty_dcb = 0xBFC0E59C; // DUART tty device control block
 entry_int_hook = 0x000075D0; // the jmp_buf HookEntryInt installs (ResetEntryInt restores the default); used by the exception handler
+heap_first = 0xA000B060; // heap: first block
+heap_rover = 0xA000B064; // heap: allocation rover

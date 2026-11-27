@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+"""Map SCPH-5501's decompiled files onto another BIOS.
+
+    tools/xmap.py dtlh2000                  # report: which src/ files reappear, and how
+    tools/xmap.py dtlh2000 --symbols        # also print symbol_addrs.txt lines for the target
+
+For every function of SCPH-5501's ROM and kernel (names and sizes from the built build/*.out, file
+boundaries from scph5501.yaml), look for the same code in the target's matching segment, with
+addresses masked (jal/j targets, lui/addiu/load/store immediates). A file whose functions all
+reappear, in the same order and back to back, can be reused as is (if its data lines up too);
+otherwise the report says which functions differ.
+
+Matched functions also give the target's addresses: a jal in both copies maps the callee, and a
+lui + addiu/load/store pair maps the data symbol it builds. Names come from SCPH-5501's symbols.
+Needs a built SCPH-5501 (ninja) and the target split (./configure.py --bios <id>).
+"""
+import argparse
+import collections
+import os
+import struct
+import subprocess
+import sys
+
+import yaml
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+NM = os.path.join(ROOT, "build/newscc/usr/bin/nm2.11")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+
+def words(b):
+    return struct.unpack(f"<{len(b) // 4}I", b[:len(b) // 4 * 4])
+
+
+def norm(ws):
+    out = []
+    for w in ws:
+        op = w >> 26
+        if op in (2, 3):                                   # j, jal
+            out.append(op << 26)
+        elif op == 0x0F or 8 <= op <= 0x0E or 0x20 <= op <= 0x2E:  # lui, immediates, loads/stores
+            out.append(w & 0xFFFF0000)
+        else:
+            out.append(w)
+    return tuple(out)
+
+
+def segments(cfg_path):
+    """name -> (rom start, rom end, vram, [(start, kind, piece name)]) for the code segments."""
+    cfg = yaml.safe_load(open(os.path.join(ROOT, cfg_path)))
+    raw = cfg["segments"]
+    starts = [s["start"] if isinstance(s, dict) else s[0] for s in raw]
+    out = {}
+    for i, s in enumerate(raw):
+        if isinstance(s, dict) and s.get("type") == "code":
+            subs = []
+            for sub in s.get("subsegments", []):
+                if isinstance(sub, dict):
+                    subs.append((sub["start"], sub["type"], sub["name"]))
+                else:
+                    subs.append((sub[0], sub[1], sub[2] if len(sub) > 2 else None))
+            out[s["name"]] = (s["start"], starts[i + 1], s["vram"], subs)
+    return cfg, out
+
+
+def symbols(out_file):
+    """address -> (name, kind letter) of every symbol in a linked ECOFF image."""
+    nm = subprocess.run([NM, "-B", out_file], capture_output=True, text=True,
+                        env=dict(os.environ, NEWSCC_TIME="0")).stdout
+    out = {}
+    for line in nm.splitlines():
+        p = line.split()
+        if len(p) == 3 and not p[2].startswith(("__bss_", "$$")):  # build placeholders, temporaries
+            out.setdefault(int(p[0], 16), (p[2], p[1]))
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("bios")
+    ap.add_argument("--symbols", action="store_true", help="print symbol_addrs lines for the target")
+    ap.add_argument("--segments", default="rom,kernel")
+    ap.add_argument("--bss", action="store_true",
+                    help="propose the target's bss.yaml owners: SCPH-5501's, moved by the address pairs")
+    ap.add_argument("--ranges", action="store_true",
+                    help="print the target ROM range of each file that reappears whole and in order")
+    a = ap.parse_args()
+    import configure
+    tcfg_path, tsyms_path = configure.TARGETS[a.bios][:2]
+    _, src = segments("scph5501.yaml")
+    tcfg, dst = segments(tcfg_path)
+    rom = open(os.path.join(ROOT, "build/scph5501.bin"), "rb").read()
+    trom = open(os.path.join(ROOT, tcfg["options"]["target_path"]), "rb").read()
+    direct = {}           # target address -> name of the SCPH-5501 function found there
+    derived = collections.defaultdict(set)  # name -> {(target address, kind)} seen in calls/lui pairs
+    files_report = []
+    ranges = []           # (segment, file, target rom start, rom end of its last function, data kinds)
+    pairs = collections.defaultdict(lambda: collections.defaultdict(set))  # seg -> 5501 address -> target's
+    for seg in a.segments.split(","):
+        s0, s1, sv, subs = src[seg]
+        t0, t1, tv, _ = dst[seg]
+        syms = symbols(os.path.join(ROOT, f"build/{seg}.out"))
+        allsyms = {}
+        for o in ("rom", "kernel", "shell"):
+            if os.path.exists(os.path.join(ROOT, f"build/{o}.out")):
+                for k, v in symbols(os.path.join(ROOT, f"build/{o}.out")).items():
+                    allsyms.setdefault(k, v)
+        funcs = sorted((addr, n) for addr, (n, k) in syms.items() if k in "Tt" and sv <= addr < sv + s1 - s0)
+        # function extents: to the next function or the segment's first data piece
+        data0 = min((st for st, kind, _ in subs if kind.lstrip(".") in ("data", "rodata", "rdata", "bss")
+                     and st > s0 and kind != "textbin"), default=s1)
+        bounds = [f[0] for f in funcs] + [sv + data0 - s0]
+        tws = words(trom[t0:t1])
+        tn = norm(tws)
+        index = collections.defaultdict(list)
+        for i in range(len(tn) - 2):
+            index[tn[i:i + 3]].append(i)
+        found = {}        # 5501 function address -> target address
+        prev_end = None   # where the previous function's match ended (identical functions: take the next one)
+        for (addr, n), end in zip(funcs, bounds[1:]):
+            ws = words(rom[addr - sv + s0:end - sv + s0])
+            while ws and ws[-1] == 0:     # alignment padding
+                ws = ws[:-1]
+            if len(ws) < 3:
+                continue
+            nw = norm(ws)
+            hits = [i for i in index.get(nw[:3], ()) if tn[i:i + len(nw)] == nw]
+            if not hits:
+                continue
+            if len(hits) > 1 and prev_end is not None:
+                near = [h for h in hits if 0 <= tv + 4 * h - prev_end <= 12]
+                later = [h for h in hits if tv + 4 * h >= prev_end]
+                hits = near or later or hits
+            i = hits[0]
+            ta = tv + i * 4
+            prev_end = ta + 4 * len(ws)
+            found[addr] = (ta, len(ws))
+            direct[ta] = n
+            # address correspondences from calls and lui pairs
+            tw = tws[i:i + len(ws)]
+            for k, (x, y) in enumerate(zip(ws, tw)):
+                if x >> 26 == 3 and y >> 26 == 3:
+                    xs = ((addr + 4 * k) & 0xF0000000) | ((x & 0x3FFFFFF) << 2)
+                    ys = ((ta + 4 * k) & 0xF0000000) | ((y & 0x3FFFFFF) << 2)
+                    if xs in allsyms and allsyms[xs][1] in "Tt":
+                        derived[allsyms[xs][0]].add((ys, "func"))
+                if x >> 26 == 0x0F and y >> 26 == 0x0F:
+                    r = (x >> 16) & 31
+                    for m in range(k + 1, min(k + 8, len(ws))):
+                        x2, y2 = ws[m], tw[m]
+                        if (x2 >> 21) & 31 == r and (8 <= x2 >> 26 <= 0x0E or 0x20 <= x2 >> 26 <= 0x2E) \
+                                and x2 >> 26 not in (0x0C, 0x0D, 0x0E):
+                            sx = lambda w: (w & 0xFFFF) - ((w & 0x8000) << 1)
+                            xa = ((x & 0xFFFF) << 16) + sx(x2)
+                            ya = ((y & 0xFFFF) << 16) + sx(y2)
+                            pairs[seg][xa & 0xFFFFFFFF].add(ya & 0xFFFFFFFF)
+                            if xa & 0xFFFFFFFF in allsyms:
+                                n2, kind = allsyms[xa & 0xFFFFFFFF]
+                                derived[n2].add((ya & 0xFFFFFFFF, "func" if kind in "Tt" else "data"))
+                            break
+                        if (x2 >> 16) & 31 == r and x2 >> 26 == 0x0F:
+                            break
+        # per file report
+        # every code piece bounds a file (hand-written asm pieces too); report C and hand-written asm
+        pieces = [(st, n, kind) for st, kind, n in subs if kind in ("c", "asm") and st < data0]
+        pieces.append((data0, None, None))
+        for (st, n, kind), (nx, _, _) in zip(pieces, pieces[1:]):
+            if kind == "asm" and not os.path.exists(os.path.join(ROOT, f"src/{n}.s")):
+                continue
+            fs = [(addr, fn) for addr, fn in funcs if st <= addr - sv + s0 < nx]
+            if not fs:
+                continue
+            got = [found.get(addr) for addr, _ in fs]
+            ok = all(got)
+            contiguous = ok and all(got[j + 1][0] >= got[j][0] + 4 * got[j][1] and
+                                    got[j + 1][0] - (got[j][0] + 4 * got[j][1]) <= 12 for j in range(len(got) - 1))
+            data = sorted({kind for s2, kind, n2 in subs if n2 == n and kind != "c"})
+            if contiguous:
+                lo, hi = got[0][0], got[-1][0] + 4 * got[-1][1]
+                ranges.append((seg, n, lo - tv + t0, hi - tv + t0, data))
+            files_report.append((seg, n, len(fs), sum(1 for g in got if g), contiguous,
+                                 got[0][0] if got[0] else None, data,
+                                 [fn for (addr, fn), g in zip(fs, got) if not g]))
+    print(f"{'file':28s} {'funcs':>9s}  {'in order':8s} {'at':10s} data")
+    for seg, n, total, hit, cont, at, data, missing in files_report:
+        state = "yes" if cont else ("all, moved" if hit == total else "")
+        print(f"{n:28s} {hit:3d}/{total:<5d}  {state:10s} {('%#x' % at) if at else '':10s} {','.join(data)}"
+              + (f"   differ: {', '.join(missing[:6])}{' ...' if len(missing) > 6 else ''}" if missing else ""))
+    full = [r for r in files_report if r[4]]
+    print(f"\n{len(full)}/{len(files_report)} files reappear whole and in order; "
+          f"{sum(r[3] for r in files_report)}/{sum(r[2] for r in files_report)} functions found")
+    if a.bss:
+        bss = yaml.safe_load(open(os.path.join(ROOT, "bss.yaml"))) or {}
+        print()
+        for seg, cfg in bss.items():
+            print(f"{seg}:")
+            for v, size, owner in cfg.get("owners", []):
+                deltas = sorted({y - x for x, ys in pairs[seg].items() if v <= x < v + max(size, 1) for y in ys})
+                if len(deltas) == 1:
+                    print(f"    - [{v + deltas[0]:#010x}, {size:#x}, {owner}]")
+                else:
+                    print(f"    # {owner}: {'no address seen' if not deltas else 'moved apart: ' + ', '.join(hex(d) for d in deltas)}")
+    if a.ranges:
+        print()
+        for seg, n, lo, hi, data in sorted(ranges, key=lambda r: r[2]):
+            print(f"{seg:7s} {n:24s} rom {lo:#07x}-{hi:#07x}  {','.join(data)}")
+    if a.symbols:
+        # names: the functions found, then the symbols they use - unless ambiguous (one name, several
+        # target addresses: data that moved apart) or named after a SCPH-5501 address (D_, func_, $$)
+        names = {ta: (n, "func") for ta, n in direct.items()}
+        dropped = []
+        for n, hits in sorted(derived.items()):
+            if n.startswith(("D_", "func_", "jtbl_", "$$", "L")) or n in direct.values():
+                continue
+            if len({h[0] for h in hits}) > 1:
+                dropped.append(n)
+                continue
+            (ta, kind), = hits
+            names.setdefault(ta, (n, kind))
+        print(f"// ambiguous, left out: {', '.join(dropped)}" if dropped else "")
+        for ta, (n, kind) in sorted(names.items()):
+            print(f"{n} = {ta:#010x}; // type:{kind}" if kind == "func" else f"{n} = {ta:#010x};")
+
+
+if __name__ == "__main__":
+    main()

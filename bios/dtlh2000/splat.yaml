@@ -39,6 +39,22 @@ segments:
     subsegments:
       # the header (0x100-0x13C) is followed directly by code, so it's part of the first object
       - [0x0, asm, dtlh2000/rom/text]
+      # SCPH-5501's files, unchanged (tools/xmap.py dtlh2000)
+      - [0x64C0, c, rom/printf]
+      - [0x6500, asm, dtlh2000/rom/text_6500]
+      - [0x6B50, asm, rom/flushcache]
+      - [0x6C90, c, rom/post]
+      - [0x6CC0, c, rom/bstring]
+      - [0x6DB0, c, rom/heap]
+      - [0x7430, c, rom/rand]
+      - [0x7470, asm, rom/setjmp]
+      - [0x74F0, asm, dtlh2000/rom/text_74f0]
+      - [0x7D80, c, rom/mem]
+      - [0x7F50, c, rom/search]
+      - [0x80D0, asm, dtlh2000/rom/text_80d0]
+      - [0x8150, c, rom/qsort]
+      - [0x83C0, c, rom/string]
+      - [0x8B40, asm, dtlh2000/rom/text_8b40]
       - [0x11FD0, rodata, dtlh2000/rom/rodata]
   - [0x15D50, bin, dtlh2000/fill_15d50]
   - name: sn

@@ -234,7 +234,7 @@ def main():
     cflags = "-O2 -G 0" if a.toolchain == "news" else CFLAGS
     w(f"rule mcc\n  command = {CC_CMD} -c -EL {cflags} {defs} $extra -Iinclude -o $out $in\n  description = CC $in\n\n")
     rom_file = opts["target_path"]
-    listings = "" if a.bios == DEFAULT else f" --listings asm/{a.bios}/**/*.s"
+    listings = "" if a.bios == DEFAULT else f" --listings 'asm/{a.bios}/**/*.s'"
     w(f"rule scc\n  command = python3 tools/splicecc.py --cc '{CC_CMD}' --rom {rom_file} --symbols {SYMS}{listings} "
       f"--base $base --end $end $rodata "
       f"-o $out -EL {cflags} {defs} $extra -Iinclude $in\n  description = CC $in (NON_MATCHING functions from the ROM)\n\n")
