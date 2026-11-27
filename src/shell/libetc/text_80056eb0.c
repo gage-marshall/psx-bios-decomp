@@ -1147,41 +1147,32 @@ void func_80058F64()
 }
 
 /* CD "data end" (INT4) handler */
-/* NON_MATCHING: 107/117 words differ: ROM stores D_800DEE94 = state in each arm of the E6/EB and 3/4/5 chains (delay-slot fills); not reproduced */
 void func_8005905C()
 {
-    int state;
-
-    state = D_800DEE94;
-    if (state == 0xF6 || state == 0xFB || D_800DEE98 == 0xF6 || D_800DEE98 == 0xFB) {
+    if (D_800DEE94 == 0xF6 || D_800DEE94 == 0xFB || D_800DEE98 == 0xF6 || D_800DEE98 == 0xFB) {
         if (D_800DEEB8 >= 0) {
             func_8005ABD0(0xF0000003, 0x80);
-            state = D_800DEE94;
         }
-        if (state == 0xF6 || state == 0xFB) {
-            state = 0xFFFF;
+        if (D_800DEE94 == 0xF6 || D_800DEE94 == 0xFB) {
+            D_800DEE94 = 0xFFFF;
         } else {
             D_800DEE98 = 0xFFFF;
         }
     }
-    if (state == 0xE6 || state == 0xEB || D_800DEE98 == 0xE6 || D_800DEE98 == 0xEB) {
-        D_800DEE94 = state;
+    if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB || D_800DEE98 == 0xE6 || D_800DEE98 == 0xEB) {
         func_8005ABD0(0xF0000003, 0x80);
-        state = D_800DEE94;
-        if (state == 0xE6 || state == 0xEB) {
-            state = 0xFFFF;
+        if (D_800DEE94 == 0xE6 || D_800DEE94 == 0xEB) {
+            D_800DEE94 = 0xFFFF;
         } else {
             D_800DEE98 = 0xFFFF;
         }
     }
-    if (state == 3 || state == 4 || state == 5) {
-        D_800DEE94 = state;
+    if (D_800DEE94 == 3 || D_800DEE94 == 4 || D_800DEE94 == 5) {
         func_8005ABD0(0xF0000003, 0x80);
         D_800DEE94 = 0xFFFF;
         return;
     }
-    D_800DEE94 = state;
-    if (state == 0xFFFF) {
+    if (D_800DEE94 == 0xFFFF) {
         func_8005ABD0(0xF0000003, 0x200);
         return;
     }

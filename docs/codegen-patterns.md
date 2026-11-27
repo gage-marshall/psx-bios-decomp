@@ -551,6 +551,15 @@ it to a fresh agent with minimal context; record what it finds here.
   (card promote: D_80079E64 in a saved register as in the ROM; size gap +11 -> +1). This
   supersedes the earlier "walker pointer and index mixed" note for that function.
 
+### A promoted static stored in each arm: use the static directly, no state copy
+- When the ROM keeps a file-static global in one register across a condition chain and stores
+  it in each arm (or across calls), the source used the static directly in every test and
+  assignment; a `state = G` copy defeats the promotion and merges the stores (the reverse of
+  copy-parameter-first). Found: libcd func_8005905C (107 -> 0).
+- Frame side of "no pointer walker": unused/CSE-temp pointer locals each cost a word; spelling
+  accesses as `T[i].field` cut func_80045110's frame 208 -> 176 (but one temp, `done`, had to
+  stay: which to drop is function-specific). func_80046AC4 matched the same way.
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list

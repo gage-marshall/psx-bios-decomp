@@ -209,8 +209,9 @@ static int D_80089DF0;
 extern char D_800EDBE0[];
 
 /*
- * NON_MATCHING: whole-function draft transcribed from the m2c output (ROM 0x136c bytes, this
- * version has not been brought close; expect hundreds of differing instructions).
+ * NON_MATCHING: size 0x1368 vs ROM 0x136c (one instruction), frame 176 = ROM. Remaining: uopt promotes
+ * D_80079E64 into $s4, the ROM into $s5 (other saved registers permuted to follow); m/done pointer
+ * locals dropped (indexed D_800ED2E0[i]/D_8013E3E8[i]) because they cost frame words.
  * Flag bits in OBJ.h.flags: 1 pulse+scale, 2 blink, 4 animate, 8 colour select (0x80 = alt),
  * 0x10 fade-out/explode into child icons, 0x20 fly-in A (drives D_80079F0C/F10/F14, loads a
  * sub-menu), 0x40 fly-in B, 0x80 colour alt.
@@ -218,10 +219,8 @@ extern char D_800EDBE0[];
 void func_80045110(layer)
     int layer;
 {
-    int i, k, n, cur, d;
-    int cnt, made, base, slot, j, nth, tot, idx, lim, kind, first, which;
-    OBJ *o, *cursel;
-    MOVE *m;
+    int i, k, cur, d;
+    int j;
     char *done;
 
     for (i = 0; i < NOBJ; i++) {
@@ -265,6 +264,8 @@ void func_80045110(layer)
         }
         if (D_80110F08[i].h.flags & 0x10) {
             /* explode into the child icons of this entry, one frame at a time */
+            int cnt, made, base, slot, nth, tot, lim, kind;
+
             made = 0;
             tot = 0;
             cnt = func_80046F30(D_80110F08[i].h.id);
@@ -272,7 +273,6 @@ void func_80045110(layer)
                 D_8007838C -= 0x20 / cnt;
             if (D_8007838C < 0) {
                 D_8007838C = 0x1000;
-                cursel = &D_80110F08[D_80078360];
                 cur = D_80110F08[i].h.id;
                 if (cur < 0x3C) {
                     lim = 0x2D;
@@ -293,34 +293,27 @@ void func_80045110(layer)
                         slot = func_800465F0(j);
                         if (slot == -1)
                             break;
-                        {
-                            OBJ *c = &D_80110F08[slot];
-                            short *pos = (short *)((char *)D_80066BF4 + kind * 0x3C + tot * 4);
-                            MOVE *mv = &D_800ED2E0[slot];
-
-                            c->h.id = j - 1;
-                            mv->tx = pos[0] + 0x19;
-                            mv->ty = pos[1] + 0x19;
-                            mv->x = c->h.x;
-                            tot++;
-                            made = 1;
-                            mv->y = c->h.y;
-                            mv->dx = (c->h.x < mv->tx) ? 2 : -2;
-                            mv->dy = (mv->y < mv->ty) ? 2 : -2;
-                            c->h.flags |= 0x40;
-                        }
+                        D_80110F08[slot].h.id = j - 1;
+                        D_800ED2E0[slot].tx = ((short *)((char *)D_80066BF4 + kind * 0x3C + tot * 4))[0] + 0x19;
+                        D_800ED2E0[slot].ty = ((short *)((char *)D_80066BF4 + kind * 0x3C + tot * 4))[1] + 0x19;
+                        D_800ED2E0[slot].x = D_80110F08[slot].h.x;
+                        tot++;
+                        made = 1;
+                        D_800ED2E0[slot].y = D_80110F08[slot].h.y;
+                        D_800ED2E0[slot].dx = (D_80110F08[slot].h.x < D_800ED2E0[slot].tx) ? 2 : -2;
+                        D_800ED2E0[slot].dy = (D_800ED2E0[slot].y < D_800ED2E0[slot].ty) ? 2 : -2;
+                        D_80110F08[slot].h.flags |= 0x40;
                     }
                 }
                 if (made == 0)
                     D_80079F08 = 0;
-                if (cursel->h.id == 0)
+                if (D_80110F08[D_80078360].h.id == 0)
                     func_8004647C(6);
                 continue;
             }
             func_80044A88(&D_80110F08[i].spr[D_80079E64], D_80110F08[i].level, D_80110F08[i].level, D_80110F08[i].level);
             func_800448D8(&D_80110F08[i].spr[D_80079E64], D_8007838C, D_8007838C);
         } else {
-            m = &D_800ED2E0[i];
             done = &D_8013E3E8[i];
             if (D_80110F08[i].h.flags & 0x20) {
                 func_80044A88(&D_80110F08[i].spr[D_80079E64], D_80110F08[i].level / 2, D_80110F08[i].level / 2, D_80110F08[i].level / 2);
@@ -328,6 +321,8 @@ void func_80045110(layer)
                 if (D_80079F0C == -1 && (D_80079F10 == -1 || D_80079F10 == cur)) {
                     D_80079F08 = 1;
                     if (D_80079F10 == -1) {
+                        int idx, first, which;
+
                         which = 1;
                         if (cur < 0x3C) {
                             which = 0;
@@ -366,17 +361,17 @@ void func_80045110(layer)
                     continue;
                 D_80110F08[i].spr[D_80079E64].f.depth = 1;
                 if (*done == 0) {
-                    d = m->dx;
+                    d = D_800ED2E0[i].dx;
                     D_80110F08[i].h.x += d;
-                    if ((d >= 0 && D_80110F08[i].h.x >= m->tx) || (d < 0 && D_80110F08[i].h.x < m->tx)) {
-                        D_80110F08[i].h.x = m->tx;
+                    if ((d >= 0 && D_80110F08[i].h.x >= D_800ED2E0[i].tx) || (d < 0 && D_80110F08[i].h.x < D_800ED2E0[i].tx)) {
+                        D_80110F08[i].h.x = D_800ED2E0[i].tx;
                         *done = 1;
                     }
                 } else {
-                    d = m->dy;
+                    d = D_800ED2E0[i].dy;
                     D_80110F08[i].h.y += d;
-                    if ((d >= 0 && D_80110F08[i].h.y >= m->ty) || (d < 0 && D_80110F08[i].h.y < m->ty)) {
-                        D_80110F08[i].h.y = m->ty;
+                    if ((d >= 0 && D_80110F08[i].h.y >= D_800ED2E0[i].ty) || (d < 0 && D_80110F08[i].h.y < D_800ED2E0[i].ty)) {
+                        D_80110F08[i].h.y = D_800ED2E0[i].ty;
                         D_80110F08[i].h.flags &= ~0x20;
                         func_80044A80(&D_80110F08[i].spr[D_80079E64], 0x203);
                         *done = 0;
@@ -398,17 +393,17 @@ void func_80045110(layer)
             } else if (D_80110F08[i].h.flags & 0x40) {
                 func_80044A80(&D_80110F08[i].spr[D_80079E64], 1);
                 if (*done == 0) {
-                    d = m->dx;
+                    d = D_800ED2E0[i].dx;
                     D_80110F08[i].h.x += d;
-                    if ((d >= 0 && D_80110F08[i].h.x >= m->tx) || (d < 0 && D_80110F08[i].h.x < m->tx)) {
-                        D_80110F08[i].h.x = m->tx;
+                    if ((d >= 0 && D_80110F08[i].h.x >= D_800ED2E0[i].tx) || (d < 0 && D_80110F08[i].h.x < D_800ED2E0[i].tx)) {
+                        D_80110F08[i].h.x = D_800ED2E0[i].tx;
                         *done = 1;
                     }
                 } else {
-                    d = m->dy;
+                    d = D_800ED2E0[i].dy;
                     D_80110F08[i].h.y += d;
-                    if ((d >= 0 && D_80110F08[i].h.y >= m->ty) || (d < 0 && D_80110F08[i].h.y < m->ty)) {
-                        D_80110F08[i].h.y = m->ty;
+                    if ((d >= 0 && D_80110F08[i].h.y >= D_800ED2E0[i].ty) || (d < 0 && D_80110F08[i].h.y < D_800ED2E0[i].ty)) {
+                        D_80110F08[i].h.y = D_800ED2E0[i].ty;
                         D_80110F08[i].h.flags &= ~0x40;
                         func_80044A80(&D_80110F08[i].spr[D_80079E64], 0x203);
                         *done = 0;
@@ -580,24 +575,20 @@ void func_800468FC(keys)
     }
 }
 
-/* NON_MATCHING: same size as the ROM (127 instrs), 89 differ: only register numbering/scheduling of the address chains (the ROM computes D_80079E64 first into $v0, we start with the n chain) */
 int func_80046AC4(n, spr)
     int n;
     SPRITE *spr;
 {
-    OBJ *o;
-
-    o = &D_80110F08[n];
-    if (o->nframes == 0) {
-        o->anim[D_80079E64][0] = D_80110F08[n].spr[D_80079E64];
-        o->nframes++;
-        o->tick = 0;
-        o->frame = 0;
-        o->h.flags |= 4;
+    if (D_80110F08[n].nframes == 0) {
+        D_80110F08[n].anim[D_80079E64][0] = D_80110F08[n].spr[D_80079E64];
+        D_80110F08[n].nframes++;
+        D_80110F08[n].tick = 0;
+        D_80110F08[n].frame = 0;
+        D_80110F08[n].h.flags |= 4;
     }
-    o->anim[D_80079E64][o->nframes] = *spr;
-    func_80044824(&D_80110F08[n].anim[D_80079E64][o->nframes], o->spr[D_80079E64].s.x, o->spr[D_80079E64].s.y);
-    o->nframes++;
+    D_80110F08[n].anim[D_80079E64][D_80110F08[n].nframes] = *spr;
+    func_80044824(&D_80110F08[n].anim[D_80079E64][D_80110F08[n].nframes], D_80110F08[n].spr[D_80079E64].s.x, D_80110F08[n].spr[D_80079E64].s.y);
+    D_80110F08[n].nframes++;
     return 0;
 }
 
