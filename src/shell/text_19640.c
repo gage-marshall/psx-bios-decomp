@@ -224,25 +224,25 @@ extern int obj_find_slot_by_id();
 extern Sprite *obj_get_sprite();
 extern char *obj_get_sprite_by_slot();
 extern int vram_init();
-extern int func_800570C0();
-extern int func_800572E4();
-extern int func_800574B4();
-extern int func_80057520();
-extern int func_800575A0();
-extern int func_80057914();
-extern int func_800579DC();
-extern int func_80057A40();
-extern int func_80057B1C();
-extern int func_80057BA4();
-extern int func_80057D3C();
-extern int func_80057E90();
-extern int func_80058064();
-extern int func_8005810C();
-extern int func_800581B4();
-extern int func_80058290();
-extern int func_8005830C();
-extern int func_800583F4();
-extern int func_80058434();
+extern int CD_init();
+extern int cd_cmd_seekp();
+extern int cd_cmd_getlocp();
+extern int cd_cmd_getstat();
+extern int cd_cmd_getparam();
+extern int cd_cmd_setmode();
+extern int cd_cmd_standby();
+extern int cd_cmd_pause();
+extern int cd_cmd_resume_read();
+extern int cd_cmd_stop();
+extern int cd_cmd_demute();
+extern int CdGetToc();
+extern int cd_cmd_forward();
+extern int cd_cmd_backward();
+extern int cd_cmd_play();
+extern int cd_cmd_getid();
+extern int cd_cmd_test();
+extern int cd_get_track_range();
+extern int cd_get_play_report();
 extern int VSync();
 extern int func_8005A930();
 extern int func_8005A950();
@@ -258,7 +258,7 @@ extern int func_8005AA00();
 extern int func_8005AA10();
 extern int func_8005AA20();
 extern int func_8005AA30();
-extern int func_8005AA50();
+extern int SYS_ExitCriticalSection();
 extern void cdp_reset_display_state();
 extern void cdp_set_report_mode();
 extern void cdp_cycle_time_display();
@@ -282,7 +282,7 @@ extern int cdp_check_controller_firmware();
 extern void cdp_remove_event_handlers();
 extern void cdp_set_no_disc_state();
 extern int func_8005AA40();
-extern int func_800571CC();
+extern int cd_get_error();
 extern void cdp_poll_events();
 extern void cdc_read_toc();
 extern void cdc_set_loc_track();
@@ -322,10 +322,10 @@ extern void cdp_add_track_to_program_time();
 extern void cdp_stop();
 extern void cdp_play_track();
 extern void cdp_queue_play_current();
-extern int func_800584B4();
-extern int func_80058658();
-extern int func_80058710();
-extern int func_80058730();
+extern int cd_irq_handler();
+extern int cd_dma_irq_handler();
+extern int cd_irq_return();
+extern int cd_irq_return2();
 
 void menu_draw_pointer_sprite(arg0, arg1)
     int arg0;
@@ -1942,13 +1942,13 @@ void cdp_install_event_handlers()
     D_80079F04 = (Hook *)func_8005A970(0x20);
     if (D_80079F04 != NULL) {
         D_80079F04->a = 0;
-        D_80079F04->f1 = func_80058710;
-        D_80079F04->f2 = func_800584B4;
+        D_80079F04->f1 = cd_irq_return;
+        D_80079F04->f2 = cd_irq_handler;
         func_8005AA00(0, D_80079F04);
         D_80079F04++;
         D_80079F04->a = 0;
-        D_80079F04->f1 = func_80058730;
-        D_80079F04->f2 = func_80058658;
+        D_80079F04->f1 = cd_irq_return2;
+        D_80079F04->f2 = cd_dma_irq_handler;
         func_8005AA00(0, D_80079F04);
         D_80079F04++;
         D_80079EBC = func_8005AA10(0xF0000003, 0x10, 0x2000, 0);
@@ -1963,7 +1963,7 @@ void cdp_install_event_handlers()
         func_8005AA20(D_80079EC8);
         func_8005AA20(D_80079ECC);
         func_8005AA20(D_80079ED0);
-        func_800570C0();
+        CD_init();
     }
 }
 
@@ -2246,7 +2246,7 @@ void cdp_poll_events()
         }
     }
     if (func_8005AA40(D_80079EC4) == 1) {
-        func_8005AA50();
+        SYS_ExitCriticalSection();
         if (D_80066978 != 0x34) {
             if (D_80079EB4 != 0) {
                 D_80079EB4 -= 1;
@@ -2426,7 +2426,7 @@ void cdp_poll_events()
         unsigned char st;
         unsigned char fl;
 
-        func_800571CC(&st, &fl);
+        cd_get_error(&st, &fl);
         D_80079EF0 = 1;
         if (st & 0x10) {
             cdp_set_no_disc_state();
@@ -2983,8 +2983,8 @@ void cdc_read_toc()
     int i;
 
     i = 0x19;
-    func_8005AA50();
-    while (--i > 0 && func_80057E90(D_80079FF0) == 0) {
+    SYS_ExitCriticalSection();
+    while (--i > 0 && CdGetToc(D_80079FF0) == 0) {
     }
     if (i == 0) {
         func_8005A950(D_800669EC);
@@ -2997,8 +2997,8 @@ void cdc_set_loc_track(arg0)
     int i;
 
     i = 0xa;
-    func_8005AA50();
-    while (--i > 0 && func_800572E4(D_80079FF0[arg0]) == 0) {
+    SYS_ExitCriticalSection();
+    while (--i > 0 && cd_cmd_seekp(D_80079FF0[arg0]) == 0) {
     }
 }
 
@@ -3008,8 +3008,8 @@ void cdc_set_loc_msf(arg0)
     int i;
 
     i = 0xa;
-    func_8005AA50();
-    while (--i > 0 && func_800572E4(arg0) == 0) {
+    SYS_ExitCriticalSection();
+    while (--i > 0 && cd_cmd_seekp(arg0) == 0) {
     }
 }
 
@@ -3019,8 +3019,8 @@ void cdc_send_cmd_with_ptr(arg0)
     int i;
 
     i = 0xa;
-    func_8005AA50();
-    while (--i > 0 && func_800574B4(arg0) == 0) {
+    SYS_ExitCriticalSection();
+    while (--i > 0 && cd_cmd_getlocp(arg0) == 0) {
     }
 }
 
@@ -3029,8 +3029,8 @@ void cdc_pause_after_seek()
     int i;
 
     i = 0xa;
-    func_8005AA50();
-    while (--i > 0 && func_800579DC() == 0) {
+    SYS_ExitCriticalSection();
+    while (--i > 0 && cd_cmd_standby() == 0) {
     }
 }
 
@@ -3039,8 +3039,8 @@ void cdc_pause()
     int i;
 
     i = 0xa;
-    func_8005AA50();
-    while (--i > 0 && func_80057A40() == 0) {
+    SYS_ExitCriticalSection();
+    while (--i > 0 && cd_cmd_pause() == 0) {
     }
 }
 
@@ -3049,8 +3049,8 @@ void cdc_unused_cmd()
     int i;
 
     i = 0xa;
-    func_8005AA50();
-    while (--i > 0 && func_80057B1C() == 0) {
+    SYS_ExitCriticalSection();
+    while (--i > 0 && cd_cmd_resume_read() == 0) {
     }
 }
 
@@ -3059,8 +3059,8 @@ void cdc_stop_cmd()
     int i;
 
     i = 0xa;
-    func_8005AA50();
-    while (--i > 0 && func_80057BA4() == 0) {
+    SYS_ExitCriticalSection();
+    while (--i > 0 && cd_cmd_stop() == 0) {
     }
 }
 
@@ -3070,8 +3070,8 @@ void cdc_play_bcd_track(arg0)
     int i;
 
     i = 0xa;
-    func_8005AA50();
-    while (--i > 0 && func_800581B4(arg0) == 0) {
+    SYS_ExitCriticalSection();
+    while (--i > 0 && cd_cmd_play(arg0) == 0) {
     }
 }
 
@@ -3080,8 +3080,8 @@ void cdc_fast_forward()
     int i;
 
     i = 0xa;
-    func_8005AA50();
-    while (--i > 0 && func_80058064() == 0) {
+    SYS_ExitCriticalSection();
+    while (--i > 0 && cd_cmd_forward() == 0) {
     }
 }
 
@@ -3090,8 +3090,8 @@ void cdc_rewind()
     int i;
 
     i = 0xa;
-    func_8005AA50();
-    while (--i > 0 && func_8005810C() == 0) {
+    SYS_ExitCriticalSection();
+    while (--i > 0 && cd_cmd_backward() == 0) {
     }
 }
 
@@ -3101,8 +3101,8 @@ void cdc_set_mode(arg0)
     int i;
 
     i = 0xa;
-    func_8005AA50();
-    while (--i > 0 && func_80057914(arg0) == 0) {
+    SYS_ExitCriticalSection();
+    while (--i > 0 && cd_cmd_setmode(arg0) == 0) {
     }
     if (i == 0) {
         func_8005A950(D_80066A08);
@@ -3115,8 +3115,8 @@ void cdc_get_status(arg0)
     int i;
 
     i = 0xa;
-    func_8005AA50();
-    while (--i > 0 && func_80057520(arg0) == 0) {
+    SYS_ExitCriticalSection();
+    while (--i > 0 && cd_cmd_getstat(arg0) == 0) {
     }
 }
 
@@ -3125,8 +3125,8 @@ void cdc_send_cmd_13()
     int i;
 
     i = 0xa;
-    func_8005AA50();
-    while (--i > 0 && func_80057D3C() == 0) {
+    SYS_ExitCriticalSection();
+    while (--i > 0 && cd_cmd_demute() == 0) {
     }
 }
 
@@ -3137,8 +3137,8 @@ void cdc_get_track_range(arg0, arg1)
     int i;
 
     i = 0xa;
-    func_8005AA50();
-    while (--i > 0 && func_800583F4(arg0, arg1) == 0) {
+    SYS_ExitCriticalSection();
+    while (--i > 0 && cd_get_track_range(arg0, arg1) == 0) {
     }
 }
 
@@ -3149,10 +3149,10 @@ void cdc_get_media_status(arg0, arg1)
     int i;
 
     i = 0x14;
-    func_8005AA50();
+    SYS_ExitCriticalSection();
     do {
         i--;
-    } while (i > 0 && func_80058290(arg0, arg1) == 0);
+    } while (i > 0 && cd_cmd_getid(arg0, arg1) == 0);
 }
 
 void cdc_get_position(arg0)
@@ -3161,8 +3161,8 @@ void cdc_get_position(arg0)
     int i;
 
     i = 0xa;
-    func_8005AA50();
-    while (--i > 0 && func_80058434(arg0) == 0) {
+    SYS_ExitCriticalSection();
+    while (--i > 0 && cd_get_play_report(arg0) == 0) {
     }
 }
 
@@ -3171,8 +3171,8 @@ void cdc_send_cmd_23()
     int i;
 
     i = 0xa;
-    func_8005AA50();
-    while (--i > 0 && func_800575A0() == 0) {
+    SYS_ExitCriticalSection();
+    while (--i > 0 && cd_cmd_getparam() == 0) {
     }
 }
 
@@ -3181,8 +3181,8 @@ void cdc_test_command()
     int i;
 
     i = 0xa;
-    func_8005AA50();
-    while (--i > 0 && func_8005830C(D_800ED2C0, D_800ED2D0) == 0) {
+    SYS_ExitCriticalSection();
+    while (--i > 0 && cd_cmd_test(D_800ED2C0, D_800ED2D0) == 0) {
     }
 }
 

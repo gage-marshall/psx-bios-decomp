@@ -26,52 +26,52 @@ extern short D_80077F10[];
 extern short D_80079F0E[];
 extern short D_80076F10[];
 
-extern void func_8004C008();
-extern void func_8004C014();
-extern int func_8004C8C8(int a);
-extern int func_8004C92C(int a);
-extern int func_8004C9E8(int a);
+extern void gte_lddqa();
+extern void gte_lddqb();
+extern int rsin(int a);
+extern int rsin_lookup(int a);
+extern int rcos(int a);
 extern void fx_vec32_normalize();
-extern void func_8004E300();
+extern void OuterProduct12();
 
-/* hand-written asm: func_8004BEA0 (lwc2: load vector V0 (SVECTOR) into GTE data regs 0,1) */
-/* hand-written asm: func_8004BEB0 (lwc2: load vector V1 into GTE data regs 2,3) */
-/* hand-written asm: func_8004BEC0 (lwc2: load vector V2 into GTE data regs 4,5) */
-/* hand-written asm: func_8004BED0 (lwc2: load vectors V0,V1,V2 into GTE data regs 0-5) */
-/* hand-written asm: func_8004BEF0 (lwc2: load GTE data reg 6 (RGBC)) */
-/* hand-written asm: func_8004BEFC (lwc2: load GTE screen Z FIFO regs 20-22) */
-/* hand-written asm: func_8004BF10 (mtc2: write GTE IR1-IR3) */
-/* hand-written asm: func_8004BF24 (mtc2: write GTE IR0) */
-/* hand-written asm: func_8004BF30 (ctc2: write GTE rotation-translation TR regs 13-15 (shifted)) */
-/* hand-written asm: func_8004BF50 (ctc2: write GTE control regs 21-23 (shifted)) */
-/* hand-written asm: func_8004BF70 (mtc2: write GTE MAC1-MAC3) */
-/* hand-written asm: func_8004BF84 (mtc2: write GTE data regs 16-19 (SZ FIFO)) */
-/* hand-written asm: func_8004BF9C (mtc2: write GTE RGB FIFO regs 12-14) */
-/* hand-written asm: func_8004BFB0 (ctc2: write GTE control regs 0,2,4) */
-/* hand-written asm: func_8004BFC4 (mtc2: write GTE IR/MAC regs 25-27) */
-/* hand-written asm: func_8004BFD8 (mtc2: write GTE LZCS (reg 30)) */
-/* hand-written asm: func_8004BFE4 (ctc2: write GTE OFX/OFY (control 24,25)) */
-/* hand-written asm: func_8004BFFC (ctc2: write GTE H (control 26)) */
-/* hand-written asm: func_8004C008 (ctc2: write GTE DQA (control 27)) */
-/* hand-written asm: func_8004C014 (ctc2: write GTE DQB (control 28)) */
-/* hand-written asm: func_8004C020 (mfc2: read GTE SZ (data reg 7)) */
-/* hand-written asm: func_8004C02C (mfc2: read GTE IR0 (data reg 8)) */
-/* hand-written asm: func_8004C038 (swc2: store GTE IR1-IR3) */
-/* hand-written asm: func_8004C04C (swc2: store GTE data reg 19) */
-/* hand-written asm: func_8004C058 (swc2: store GTE MAC regs 17-19) */
-/* hand-written asm: func_8004C06C (swc2: store GTE data regs 16-19) */
-/* hand-written asm: func_8004C084 (swc2: store GTE RGB FIFO regs 12-14) */
-/* hand-written asm: func_8004C098 (swc2: store GTE regs 20-22) */
-/* hand-written asm: func_8004C0AC (mfc2: read GTE control/data reg 24) */
-/* hand-written asm: func_8004C0B8 (swc2: store GTE regs 25-27) */
-/* hand-written asm: func_8004C0CC (mfc2: read GTE color reg, split 5:5:5 into three words) */
-/* hand-written asm: func_8004C0FC (mfc2: read GTE data reg 31 (LZCR)) */
-/* hand-written asm: func_8004C108 (cfc2: read GTE FLAG (control 31)) */
-/* hand-written asm: func_8004C114 (cfc2: read GTE OFX/OFY (control 24,25)) */
-/* hand-written asm: func_8004C134 (cfc2: read GTE control reg) */
+/* hand-written asm: gte_ldv0 (lwc2: load vector V0 (SVECTOR) into GTE data regs 0,1) */
+/* hand-written asm: gte_ldv1 (lwc2: load vector V1 into GTE data regs 2,3) */
+/* hand-written asm: gte_ldv2 (lwc2: load vector V2 into GTE data regs 4,5) */
+/* hand-written asm: gte_ldv3 (lwc2: load vectors V0,V1,V2 into GTE data regs 0-5) */
+/* hand-written asm: gte_ldrgbc (lwc2: load GTE data reg 6 (RGBC)) */
+/* hand-written asm: gte_ldrgb3 (lwc2: load GTE screen Z FIFO regs 20-22) */
+/* hand-written asm: gte_ldir3 (mtc2: write GTE IR1-IR3) */
+/* hand-written asm: gte_ldir0 (mtc2: write GTE IR0) */
+/* hand-written asm: SetBackColor (ctc2: write GTE rotation-translation TR regs 13-15 (shifted)) */
+/* hand-written asm: SetFarColor (ctc2: write GTE control regs 21-23 (shifted)) */
+/* hand-written asm: gte_ldsz3 (mtc2: write GTE MAC1-MAC3) */
+/* hand-written asm: gte_ldsz4 (mtc2: write GTE data regs 16-19 (SZ FIFO)) */
+/* hand-written asm: gte_ldsxy3 (mtc2: write GTE RGB FIFO regs 12-14) */
+/* hand-written asm: gte_ldrtdiag (ctc2: write GTE control regs 0,2,4) */
+/* hand-written asm: gte_ldmac3 (mtc2: write GTE IR/MAC regs 25-27) */
+/* hand-written asm: gte_ldlzcs (mtc2: write GTE LZCS (reg 30)) */
+/* hand-written asm: SetGeomOffset (ctc2: write GTE OFX/OFY (control 24,25)) */
+/* hand-written asm: SetGeomScreen (ctc2: write GTE H (control 26)) */
+/* hand-written asm: gte_lddqa (ctc2: write GTE DQA (control 27)) */
+/* hand-written asm: gte_lddqb (ctc2: write GTE DQB (control 28)) */
+/* hand-written asm: gte_rdotz (mfc2: read GTE SZ (data reg 7)) */
+/* hand-written asm: gte_rdir0 (mfc2: read GTE IR0 (data reg 8)) */
+/* hand-written asm: gte_stir3 (swc2: store GTE IR1-IR3) */
+/* hand-written asm: gte_stsz (swc2: store GTE data reg 19) */
+/* hand-written asm: gte_stsz3 (swc2: store GTE MAC regs 17-19) */
+/* hand-written asm: gte_stsz4 (swc2: store GTE data regs 16-19) */
+/* hand-written asm: gte_stsxy3 (swc2: store GTE RGB FIFO regs 12-14) */
+/* hand-written asm: gte_strgb3 (swc2: store GTE regs 20-22) */
+/* hand-written asm: gte_rdmac0 (mfc2: read GTE control/data reg 24) */
+/* hand-written asm: gte_stmac3 (swc2: store GTE regs 25-27) */
+/* hand-written asm: gte_storgb (mfc2: read GTE color reg, split 5:5:5 into three words) */
+/* hand-written asm: gte_rdlzcr (mfc2: read GTE data reg 31 (LZCR)) */
+/* hand-written asm: gte_rdflag (cfc2: read GTE FLAG (control 31)) */
+/* hand-written asm: ReadGeomOffset (cfc2: read GTE OFX/OFY (control 24,25)) */
+/* hand-written asm: ReadGeomScreen (cfc2: read GTE control reg) */
 
 /* TransposeMatrix */
-MATRIX *func_8004C140(m0, m1)
+MATRIX *TransposeMatrix(m0, m1)
     MATRIX *m0;
     MATRIX *m1;
 {
@@ -84,19 +84,19 @@ MATRIX *func_8004C140(m0, m1)
 }
 
 /* RotMatrix: rotation matrix from angles r (Z * Y * X) */
-MATRIX *func_8004C190(r, m)
+MATRIX *RotMatrix(r, m)
     SVECTOR *r;
     MATRIX *m;
 {
     int cx, cy, cz, sx, sy, sz;
     int t, u;
 
-    cx = func_8004C9E8(r->vx);
-    cy = func_8004C9E8(r->vy);
-    cz = func_8004C9E8(r->vz);
-    sx = func_8004C8C8(r->vx);
-    sy = -func_8004C8C8(r->vy);
-    sz = func_8004C8C8(r->vz);
+    cx = rcos(r->vx);
+    cy = rcos(r->vy);
+    cz = rcos(r->vz);
+    sx = rsin(r->vx);
+    sy = -rsin(r->vy);
+    sz = rsin(r->vz);
     m->m[0][0] = cz * cy >> 12;
     t = cz * sy >> 12;
     m->m[1][0] = (sz * cx >> 12) - (t * sx >> 12);
@@ -112,19 +112,19 @@ MATRIX *func_8004C190(r, m)
 }
 
 /* RotMatrixYXZ: rotation matrix from angles r (Y * X * Z) */
-MATRIX *func_8004C334(r, m)
+MATRIX *RotMatrixYXZ(r, m)
     SVECTOR *r;
     MATRIX *m;
 {
     int cx, cy, cz, sx, sy, sz;
     int t, u;
 
-    cx = func_8004C9E8(r->vx);
-    cy = func_8004C9E8(r->vy);
-    cz = func_8004C9E8(r->vz);
-    sx = func_8004C8C8(r->vx);
-    sy = func_8004C8C8(r->vy);
-    sz = func_8004C8C8(r->vz);
+    cx = rcos(r->vx);
+    cy = rcos(r->vy);
+    cz = rcos(r->vz);
+    sx = rsin(r->vx);
+    sy = rsin(r->vy);
+    sz = rsin(r->vz);
     t = sy * sx >> 12;
     m->m[0][0] = (cy * cz >> 12) + (t * sz >> 12);
     m->m[1][0] = sz * cx >> 12;
@@ -141,15 +141,15 @@ MATRIX *func_8004C334(r, m)
 
 /* RotMatrixX: rotate m about the X axis by angle r */
 /* NON_MATCHING: the ROM keeps the three subtraction results in their own registers, sign-normalised (sll/sra) before the store (not the sums); uopt drops every short/register/struct temp, comma chain, chained assignment tried (the m loads after both calls, in this order, is right) */
-MATRIX *func_8004C4D4(r, m)
+MATRIX *RotMatrixX(r, m)
     short r;
     MATRIX *m;
 {
     int c, s;
     short a, b, d, e, f, g;
 
-    c = func_8004C9E8(r);
-    s = func_8004C8C8(r);
+    c = rcos(r);
+    s = rsin(r);
     a = m->m[1][0];
     b = m->m[2][0];
     d = m->m[1][1];
@@ -167,15 +167,15 @@ MATRIX *func_8004C4D4(r, m)
 
 /* RotMatrixY: rotate m about the Y axis by angle r */
 /* NON_MATCHING: the ROM keeps the three subtraction results in their own registers, sign-normalised (sll/sra) before the store (not the sums); uopt drops every short/register/struct temp, comma chain, chained assignment tried (the m loads after both calls, in this order, is right) */
-MATRIX *func_8004C624(r, m)
+MATRIX *RotMatrixY(r, m)
     short r;
     MATRIX *m;
 {
     int c, s;
     short a, b, d, e, f, g;
 
-    c = func_8004C9E8(r);
-    s = -func_8004C8C8(r);
+    c = rcos(r);
+    s = -rsin(r);
     a = m->m[0][0];
     b = m->m[2][0];
     d = m->m[0][1];
@@ -193,15 +193,15 @@ MATRIX *func_8004C624(r, m)
 
 /* RotMatrixZ: rotate m about the Z axis by angle r */
 /* NON_MATCHING: the ROM keeps the three subtraction results in their own registers, sign-normalised (sll/sra) before the store (not the sums); uopt drops every short/register/struct temp, comma chain, chained assignment tried (the m loads after both calls, in this order, is right) */
-MATRIX *func_8004C778(r, m)
+MATRIX *RotMatrixZ(r, m)
     short r;
     MATRIX *m;
 {
     int c, s;
     short a, b, d, e, f, g;
 
-    c = func_8004C9E8(r);
-    s = func_8004C8C8(r);
+    c = rcos(r);
+    s = rsin(r);
     a = m->m[0][0];
     b = m->m[1][0];
     d = m->m[0][1];
@@ -218,20 +218,20 @@ MATRIX *func_8004C778(r, m)
 }
 
 /* rsin: sine of a 4096-unit angle, result scaled by 4096 */
-int func_8004C8C8(a)
+int rsin(a)
     int a;
 {
     if (a < 0) {
         a = -a;
         a %= 4096;
-        return -func_8004C92C(a);
+        return -rsin_lookup(a);
     }
     a %= 4096;
-    return func_8004C92C(a);
+    return rsin_lookup(a);
 }
 
 /* sine table lookup for an angle already reduced to one turn */
-int func_8004C92C(int a)
+int rsin_lookup(int a)
 {
     if (a >= 0 && a < 0x400)
         return D_80078710[a];
@@ -244,7 +244,7 @@ int func_8004C92C(int a)
 }
 
 /* rcos: cosine of a 4096-unit angle, result scaled by 4096 */
-int func_8004C9E8(int a)
+int rcos(int a)
 {
     if (a < 0)
         a = -a;
@@ -260,28 +260,28 @@ int func_8004C9E8(int a)
 }
 
 /* SetFogNear-style depth cue setup (DQA = -a * 64 / b, DQB = 0x01400000) */
-void func_8004CAC0(a, b)
+void SetFogNear(a, b)
     int a;
     int b;
 {
-    func_8004C008(-a * 64 / b);
-    func_8004C014(0x01400000);
+    gte_lddqa(-a * 64 / b);
+    gte_lddqb(0x01400000);
 }
 
 /* SetFogNear: DQA = -a * 320 / b, DQB = 0x01400000 */
-void func_8004CB20(a, b)
+void SetFogFar(a, b)
     int a;
     int b;
 {
-    func_8004C008(-320 * a / b);
-    func_8004C014(0x01400000);
+    gte_lddqa(-320 * a / b);
+    gte_lddqb(0x01400000);
 }
 
 /*
  * Orthonormalise a rotation matrix. d = m - I (the stack MATRIX is used only for its
  * short fields); cof holds the absolute 2x2 cofactors of d. The largest one selects which
  * two rows of d are kept (u, v); w = u x v, and the three columns of out are re-derived
- * with cross products + normalisation (func_8004E300, fx_vec32_normalize).
+ * with cross products + normalisation (OuterProduct12, fx_vec32_normalize).
  *
  * NON_MATCHING: size and frame now match (0x368, 0x100); 71/218 instructions differ, all
  * register naming. The ROM narrows d22 (lh/addiu/sll/sra) in one register ($31); ours uses a
@@ -290,7 +290,7 @@ void func_8004CB20(a, b)
  * are in ROM order (6-8, 3-5, 0-2).
  */
 /* NON_MATCHING: 71/218, register naming only (see above) */
-void func_8004CB88(m, out)
+void gte_matrix_orthonormalize(m, out)
     MATRIX *m;
     MATRIX *out;
 {
@@ -354,7 +354,7 @@ void func_8004CB88(m, out)
         v.vx = d.m[2][0]; v.vy = d.m[2][1]; v.vz = d.m[2][2];
         break;
     }
-    func_8004E300(&u, &v, &w);
+    OuterProduct12(&u, &v, &w);
     fx_vec32_normalize(&w, &r0);
     out->m[0][0] = r0.vx;
     out->m[1][0] = r0.vy;
@@ -363,7 +363,7 @@ void func_8004CB88(m, out)
     out->m[0][1] = r1.vx;
     out->m[1][1] = r1.vy;
     out->m[2][1] = r1.vz;
-    func_8004E300(&r0, &r1, &w);
+    OuterProduct12(&r0, &r1, &w);
     fx_vec32_normalize(&w, &r2);
     out->m[0][2] = r2.vx;
     out->m[1][2] = r2.vy;
@@ -371,7 +371,7 @@ void func_8004CB88(m, out)
 }
 
 /* true if m is within a small distance of the identity matrix (0x1000 = 1.0) */
-int func_8004CEF0(m)
+int gte_matrix_near_identity(m)
     MATRIX *m;
 {
     int i, j;

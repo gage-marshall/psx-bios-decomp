@@ -32,8 +32,8 @@ extern void spr_set_color(), spr_add_to_ot(), disp_set_video_mode(), disp_swap_b
 extern void disp_end_frame(), disp_apply_fade_color(), disp_flush_frames(), disp_fade_in();
 extern void disp_set_fade_color(), shape_init_quad(), shape_init_tri(), shape_set_vertex_color();
 extern void shape_set_vertex_pos(), shape_set_scale(), shape_set_position();
-extern void func_8004F058(), func_8004F0A0(), func_8004F124(), func_8004F160();
-extern void func_80051834();
+extern void SetDispMask(), DrawSync(), LoadImage(), StoreImage();
+extern void AddPrim();
 extern int logo_run_sequence();
 extern void logo_build_sprites(), logo_build_mesh_objects();
 extern int logo_step_mesh_slide(), logo_fade_palettes();
@@ -72,7 +72,7 @@ int logo_run_sequence()
     D_80078060 = 0x100;
     logo_build_sprites(D_80078068);
     logo_build_mesh_objects(D_80078068);
-    func_8004F058(1);
+    SetDispMask(1);
     if (D_8007806C != 0) {
         disp_set_fade_color(0xB4, 0xB4, 0xB4);
         disp_fade_in(SCREEN_H / 4);
@@ -86,9 +86,9 @@ int logo_run_sequence()
         if (n >= 0x2329) {
             n = 1;
         }
-        func_80051834(D_8005AE5C + 0x80, &D_80138CE8[D_80079E64]);
-        func_80051834(D_8005AE5C + 0x80, &D_80138D3C[D_80079E64]);
-        func_80051834(D_8005AE5C + 0x84, &D_80138C94[D_80079E64]);
+        AddPrim(D_8005AE5C + 0x80, &D_80138CE8[D_80079E64]);
+        AddPrim(D_8005AE5C + 0x80, &D_80138D3C[D_80079E64]);
+        AddPrim(D_8005AE5C + 0x84, &D_80138C94[D_80079E64]);
         if (n != 0) {
             D_80079E64 = 1;
             logo_fade_palettes(0);
@@ -209,7 +209,7 @@ int logo_step_mesh_slide(arg0, arg1, arg2)
 /*
  * Fades the three logo CLUTs towards their source palettes, one step per call. The step
  * counter and the total (D_80083FC4, D_80083FC8) are globals the compiler keeps in
- * registers around func_8004F124; arg0 != 0 starts a fade of arg0 steps (and re-uploads
+ * registers around LoadImage; arg0 != 0 starts a fade of arg0 steps (and re-uploads
  * the source palettes), arg0 == 0 continues it. Returns -1 once the fade is finished.
  * Each colour channel becomes c * step / total + (total - step) * 22 / total.
  */
@@ -225,8 +225,8 @@ int logo_fade_palettes(arg0)
             D_80083ED0[i].y = ((SPR *)&D_80138208[D_80079E64])[i].y;
             D_80083ED0[i].w = 0x10;
             D_80083ED0[i].h = 1;
-            func_8004F160(&D_80083ED0[i], D_80083EE8[i]);
-            func_8004F0A0(0);
+            StoreImage(&D_80083ED0[i], D_80083EE8[i]);
+            DrawSync(0);
         }
         D_80083FC8 = arg0;
         D_80083FC4 = 0;
@@ -250,7 +250,7 @@ int logo_fade_palettes(arg0)
             }
             D_80083F48[i][j] = *(short *)&px;
         }
-        func_8004F124(&D_80083ED0[i], D_80083F48[i]);
+        LoadImage(&D_80083ED0[i], D_80083F48[i]);
     }
     return 0;
 }

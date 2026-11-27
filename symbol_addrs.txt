@@ -638,7 +638,7 @@ copy_a_table = 0xBFC042D0; // type:func
 clear_user_ram = 0xBFC0D850; // type:func
 A_85 = 0xBFC0DC50; // type:func
 ptr_debug_stub_2 = 0x8003DC7C; // type:func  empty stub (second of two)
-func_8005142C = 0x8005142C; // type:func  empty stub
+gpu_nop2 = 0x8005142C; // type:func  empty stub
 
 // shell .bss from 0x80079E20 (the ROM image's zero fill): symbols the C code refers to by address
 D_80079E20 = 0x80079E20;
@@ -1292,3 +1292,373 @@ fx_rsqrt_setup = 0x8004BCC8; // type:func  reciprocal sqrt mantissa and shift fo
 fx_vec16_add_scaled_array = 0x8004BD54; // type:func  dst[i] += src[i]*scale >> 12 over an array of 16-bit vectors
 fx_vec16_lerp = 0x8004BDD4; // type:func  interpolates two 16-bit vectors by factor (INTPL)
 fx_vec2_u8_lerp = 0x8004BE50; // type:func  interpolates two byte pairs by factor (INTPL)
+gte_ldv0 = 0x8004BEA0; // type:func  load V0 SVECTOR into GTE data regs 0,1 (lwc2); libgte register helper
+gte_ldv1 = 0x8004BEB0; // type:func  load V1 into GTE data regs 2,3 (lwc2)
+gte_ldv2 = 0x8004BEC0; // type:func  load V2 into GTE data regs 4,5 (lwc2)
+gte_ldv3 = 0x8004BED0; // type:func  load V0,V1,V2 from three SVECTOR pointers into regs 0-5
+gte_ldrgbc = 0x8004BEF0; // type:func  lwc2 data reg 6 (RGBC)
+gte_ldrgb3 = 0x8004BEFC; // type:func  lwc2 data regs 20-22 (RGB0-2 FIFO) from three pointers
+gte_ldir3 = 0x8004BF10; // type:func  mtc2 IR1-IR3 (regs 9-11) from three args
+gte_ldir0 = 0x8004BF24; // type:func  mtc2 IR0 (reg 8)
+SetBackColor = 0x8004BF30; // type:func  ctc2 control 13-15 (RBK,GBK,BBK) = args << 4; official libgte SetBackColor
+SetFarColor = 0x8004BF50; // type:func  ctc2 control 21-23 (RFC,GFC,BFC) = args << 4; official libgte SetFarColor
+gte_ldsz3 = 0x8004BF70; // type:func  mtc2 data regs 17-19 (SZ1-SZ3)
+gte_ldsz4 = 0x8004BF84; // type:func  mtc2 data regs 16-19 (SZ0-SZ3)
+gte_ldsxy3 = 0x8004BF9C; // type:func  mtc2 data regs 12-14 (SXY0-SXY2)
+gte_ldrtdiag = 0x8004BFB0; // type:func  ctc2 control 0,2,4 (rotation matrix R11R12,R22R23,R33 words) from three args
+gte_ldmac3 = 0x8004BFC4; // type:func  mtc2 data regs 25-27 (MAC1-MAC3)
+gte_ldlzcs = 0x8004BFD8; // type:func  mtc2 data reg 30 (LZCS)
+SetGeomOffset = 0x8004BFE4; // type:func  ctc2 control 24,25 (OFX,OFY) = args << 16; official libgte
+SetGeomScreen = 0x8004BFFC; // type:func  ctc2 control 26 (H); official libgte
+gte_lddqa = 0x8004C008; // type:func  ctc2 control 27 (DQA); used by SetFogNear/SetFogFar
+gte_lddqb = 0x8004C014; // type:func  ctc2 control 28 (DQB)
+gte_rdotz = 0x8004C020; // type:func  mfc2 data reg 7 (OTZ)
+gte_rdir0 = 0x8004C02C; // type:func  mfc2 data reg 8 (IR0)
+gte_stir3 = 0x8004C038; // type:func  swc2 IR1-IR3 to three pointers
+gte_stsz = 0x8004C04C; // type:func  swc2 data reg 19 (SZ3)
+gte_stsz3 = 0x8004C058; // type:func  swc2 data regs 17-19 (SZ1-SZ3)
+gte_stsz4 = 0x8004C06C; // type:func  swc2 data regs 16-19 (SZ0-SZ3)
+gte_stsxy3 = 0x8004C084; // type:func  swc2 data regs 12-14 (SXY0-SXY2)
+gte_strgb3 = 0x8004C098; // type:func  swc2 data regs 20-22 (RGB0-RGB2)
+gte_rdmac0 = 0x8004C0AC; // type:func  mfc2 data reg 24 (MAC0)
+gte_stmac3 = 0x8004C0B8; // type:func  swc2 data regs 25-27 (MAC1-MAC3)
+gte_storgb = 0x8004C0CC; // type:func  mfc2 reg 29 (ORGB), split into 3 words of 5 bits each
+gte_rdlzcr = 0x8004C0FC; // type:func  mfc2 data reg 31 (LZCR)
+gte_rdflag = 0x8004C108; // type:func  cfc2 control 31 (FLAG)
+ReadGeomOffset = 0x8004C114; // type:func  cfc2 control 24,25 >> 16 (OFX,OFY); official libgte
+ReadGeomScreen = 0x8004C134; // type:func  cfc2 control 26 (H); official libgte
+TransposeMatrix = 0x8004C140; // type:func  m1 = transpose(m0); official libgte
+RotMatrix = 0x8004C190; // type:func  rotation matrix from SVECTOR angles (4096 = 360deg, Z*Y*X); official libgte
+RotMatrixYXZ = 0x8004C334; // type:func  rotation matrix from angles, Y*X*Z order (RotMatrixYXZ in libgte); moderate confidence
+RotMatrixX = 0x8004C4D4; // type:func  rotate matrix about X by angle; official libgte
+RotMatrixY = 0x8004C624; // type:func  rotate matrix about Y; official libgte
+RotMatrixZ = 0x8004C778; // type:func  rotate matrix about Z; official libgte
+rsin = 0x8004C8C8; // type:func  sine of 4096-unit angle scaled by 4096; official libgte
+rsin_lookup = 0x8004C92C; // type:func  sine table lookup for angle already reduced to 0..4095 (helper of rsin)
+rcos = 0x8004C9E8; // type:func  cosine of 4096-unit angle; official libgte
+SetFogNear = 0x8004CAC0; // type:func  DQA = -a*64/b (h in b), DQB = 0x01400000; official libgte SetFogNear
+SetFogFar = 0x8004CB20; // type:func  DQA = -320*a/b, DQB = 0x01400000; probably libgte SetFogFar (unsure)
+gte_matrix_orthonormalize = 0x8004CB88; // type:func  orthonormalise rotation matrix via cross products + VectorNormal (descriptive)
+gte_matrix_near_identity = 0x8004CEF0; // type:func  returns 1 if sum |m - I| < 20 (descriptive)
+CompMatrix = 0x8004CFD0; // type:func  out = m0*m1, translation = m0*t1 + t0 (mvmva x3 + translation add); official libgte
+MulMatrix0 = 0x8004D158; // type:func  out = m0*m1 (no translation); official libgte
+MulRotMatrix0 = 0x8004D27C; // type:func  m1 = RotMatrix(GTE) * m0, two-arg store to a1; official libgte
+MulMatrix = 0x8004D378; // type:func  m0 = m0*m1 (loads a0 into GTE, result stored back to a0); official libgte
+MulMatrix2 = 0x8004D4A0; // type:func  m1 = m0*m1 (result stored to a1); official libgte
+MulRotMatrix = 0x8004D5C8; // type:func  m0 = RotMatrix(GTE) * m0 in place; official libgte
+gte_MulMatrixToRot = 0x8004D6C8; // type:func  loads m0, multiplies by m1, writes result into GTE rotation regs and returns m0 (descriptive)
+ApplyMatrix = 0x8004D7F4; // type:func  v1(VECTOR) = m * v0(SVECTOR): ctc2 matrix, mvmva, swc2 words; official libgte
+ApplyRotMatrix = 0x8004D85C; // type:func  same using the current GTE matrix; official libgte
+TransMatrix = 0x8004D89C; // type:func  copy 3 words of VECTOR into m->t; official libgte
+ScaleMatrixL = 0x8004D8C0; // type:func  scale matrix columns (m[i][j] *= s[j]) via multu/>>12; libgte ScaleMatrixL (unsure which of the two)
+ScaleMatrix = 0x8004D9E4; // type:func  scale matrix rows (m[i][j] *= s[i]) via multu/>>12; libgte ScaleMatrix (unsure which of the two)
+SetRotMatrix = 0x8004DB08; // type:func  ctc2 control 0-4 from m; official libgte
+SetLightMatrix = 0x8004DB38; // type:func  ctc2 control 8-12 (LLM); official libgte
+SetColorMatrix = 0x8004DB68; // type:func  ctc2 control 16-20 (LCM); official libgte
+SetTransMatrix = 0x8004DB98; // type:func  ctc2 control 5-7 from m->t; official libgte
+PushMatrix = 0x8004DBB8; // type:func  push GTE rot+trans on a 20-deep stack; error string "Error: Can't push matrix,stack(max 20) is full!"; official libgte
+PopMatrix = 0x8004DC58; // type:func  pop GTE rot+trans from stack; error "Can't pop matrix"; official libgte
+ReadRotMatrix = 0x8004DCF8; // type:func  cfc2 control 0-7 into MATRIX; official libgte
+ReadLightMatrix = 0x8004DD40; // type:func  cfc2 control 8-15 into MATRIX; official libgte
+ReadColorMatrix = 0x8004DD88; // type:func  cfc2 control 16-23 into MATRIX; official libgte
+RotTransPers = 0x8004DDD0; // type:func  rtps on SVECTOR, store SXY, p, flag; returns SZ>>2; official libgte
+RotTransPers3 = 0x8004DE04; // type:func  rtpt, 3 vertices; official libgte
+RotTrans = 0x8004DE60; // type:func  mvmva RT*V0+TR (sf=1), store words + flag; official libgte
+gte_RotTransRaw = 0x8004DE94; // type:func  mvmva RT*V0+TR with sf=0 (unshifted 32-bit result), store words + flag (descriptive)
+LocalLight = 0x8004DEC8; // type:func  mvmva LLM*V0, store IR1-3 words; official libgte
+LightColor = 0x8004DEF0; // type:func  load IR from VECTOR, mvmva LCM*IR + BK; official libgte
+DpqColorLight = 0x8004DF1C; // type:func  dpcl; official libgte
+DpqColor = 0x8004DF48; // type:func  dpcs; official libgte
+DpqColor3 = 0x8004DF68; // type:func  dpct; official libgte
+Intpl = 0x8004DFA8; // type:func  intpl; official libgte
+Square12 = 0x8004DFD0; // type:func  sqr sf=1; official libgte
+Square0 = 0x8004E000; // type:func  sqr sf=0; official libgte
+NormalColor = 0x8004E030; // type:func  ncs; official libgte
+NormalColor3 = 0x8004E054; // type:func  nct; official libgte
+NormalColorDpq = 0x8004E098; // type:func  ncds; official libgte
+NormalColorDpq3 = 0x8004E0C4; // type:func  ncdt; official libgte
+NormalColorCol = 0x8004E110; // type:func  ncs+cc (ncc); official libgte
+NormalColorCol3 = 0x8004E134; // type:func  ncct; official libgte
+ColorDpq = 0x8004E17C; // type:func  cdp; official libgte
+ColorCol = 0x8004E1A8; // type:func  cc; official libgte
+NormalClip = 0x8004E1D0; // type:func  mtc2 SXY0,SXY1,SXY2 from args, nclip, return MAC0; official libgte
+gte_nclip_packed4 = 0x8004E1FC; // type:func  lwc2 SXY0/SXY1/SXY2 at byte offsets 0,4,8 of a0, nclip, return MAC0 (descriptive)
+gte_nclip_packed8 = 0x8004E224; // type:func  same with SXY at offsets 0,8,0x10 (descriptive)
+gte_nclip_packed12 = 0x8004E24C; // type:func  same with SXY at offsets 0,0xC,0x18 (descriptive)
+gte_nclip = 0x8004E274; // type:func  nclip on already-loaded SXY regs, return MAC0 (descriptive)
+AverageSZ3 = 0x8004E28C; // type:func  mtc2 SZ1-3, avsz3, return OTZ; official libgte
+gte_avsz3 = 0x8004E2B0; // type:func  avsz3 on loaded regs, return OTZ (descriptive)
+AverageSZ4 = 0x8004E2C4; // type:func  mtc2 SZ0-3, avsz4, return OTZ; official libgte
+gte_avsz4 = 0x8004E2EC; // type:func  avsz4 on loaded regs, return OTZ (descriptive)
+OuterProduct12 = 0x8004E300; // type:func  op sf=1 of two vectors using diagonal of rot matrix, store words; official libgte
+OuterProduct0 = 0x8004E35C; // type:func  op sf=0; official libgte
+gte_lzc = 0x8004E3B8; // type:func  mtc2 LZCS, mfc2 LZCR: count leading bits (descriptive)
+RotTransPersN = 0x8004E3D0; // type:func  rtps loop over n vertices; official libgte
+RotTransPers3N = 0x8004E420; // type:func  rtpt loop over n triples; official libgte
+RotTransPers4 = 0x8004E488; // type:func  rtpt + rtps for 4 vertices; official libgte
+RotAverage3 = 0x8004E50C; // type:func  rtpt + avsz3, returns OTZ; official libgte
+RotAverage4 = 0x8004E56C; // type:func  rtpt + rtps + avsz4, returns OTZ; official libgte
+gte_RotTransPersNclip = 0x8004E5F4; // type:func  rtps then nclip on a single vertex (descriptive)
+gte_RotNclip3 = 0x8004E628; // type:func  rtpt, nclip, store only if front-facing, returns SZ3>>2 (descriptive; libgte-like RotNclip3)
+gte_RotNclip4 = 0x8004E6B4; // type:func  same with 4th vertex via rtps (descriptive)
+RotAverageNclip3 = 0x8004E770; // type:func  rtpt, nclip, if >0 store sxy/p and avsz3 otz; returns nclip; official libgte
+gte_RotAverageNclip3Cull = 0x8004E804; // type:func  as RotAverageNclip3 but stores nclip, returns -1/0 culled flag (descriptive)
+RotAverageNclip4 = 0x8004E8B0; // type:func  rtpt+rtps, nclip, avsz4; official libgte
+RotColorDpq = 0x8004E970; // type:func  rtps + ncds, returns OTZ; official libgte
+RotColorDpq3 = 0x8004E9C8; // type:func  rtpt + ncdt; official libgte
+RotAverageNclipColorDpq3 = 0x8004EA6C; // type:func  rtpt, nclip, ncdt, avsz3; official libgte
+RotAverageNclipColorCol3 = 0x8004EB44; // type:func  rtpt, nclip, ncct, avsz3; official libgte
+RotColorMatDpq = 0x8004EC1C; // type:func  rtps + LLM*V + n x sqr + cdp; official libgte (moderate)
+ColorMatDpq = 0x8004EC90; // type:func  LLM*V + n x sqr + cdp; official libgte (moderate)
+ColorMatCol = 0x8004ECD4; // type:func  LLM*V + n x sqr + cc; official libgte (moderate)
+gpu_cw_masked = 0x8004ED20; // type:func  calls BIOS GPU_cw stub with arg & 0xFFFFFF (ResetGraph hands it the GPU function table); descriptive
+ResetGraph = 0x8004ED4C; // type:func  sys.c: GPU reset by mode, GP1(08h) display mode; official libgpu
+SetGraphReverse = 0x8004EEF0; // type:func  sets reverse flag D_80079298, rewrites GP1(08h); official libgpu
+SetGraphDebug = 0x8004EFC0; // type:func  prints "SetGraphDebug:level:%d,type:%d reverse:%d"; official libgpu
+GetGraphType = 0x8004F020; // type:func  returns GPU type D_80079294; official libgpu
+GetGraphDebug = 0x8004F030; // type:func  returns debug level; official libgpu
+DrawSyncCallback = 0x8004F040; // type:func  sets D_8007929C callback (called from _exeque when queue empties), returns old; official libgpu
+SetDispMask = 0x8004F058; // type:func  GP1(03h) display enable; official libgpu
+DrawSync = 0x8004F0A0; // type:func  calls GPU table _sync; official libgpu
+ClearImage = 0x8004F0D0; // type:func  RECT + r,g,b -> table _clr (queued fill); official libgpu
+LoadImage = 0x8004F124; // type:func  RECT + data -> table _dws (write VRAM); official libgpu
+StoreImage = 0x8004F160; // type:func  RECT + buf -> table _drs (read VRAM); official libgpu
+MoveImage = 0x8004F19C; // type:func  builds GP0 80h VRAM-to-VRAM copy packet, queued through _cwc; official libgpu
+ClearOTag = 0x8004F214; // type:func  links n entries forward, terminator 0xFFFFFF; official libgpu
+ClearOTagR = 0x8004F364; // type:func  reverse clear through table _otc (DMA6); official libgpu
+DrawPrim = 0x8004F398; // type:func  debug check (CheckPrim "DrawPrim") then _cwb of the packet words; official libgpu
+DrawOTag = 0x8004F410; // type:func  debug: walk list with checks, else _addque(_cwc, ot); official libgpu
+PutDrawEnv = 0x8004F464; // type:func  SetDrawEnv into dr_env, queue it, copy env to cache; official libgpu
+GetDrawEnv = 0x8004F4EC; // type:func  copy cached DRAWENV out; official libgpu
+PutDispEnv = 0x8004F51C; // type:func  GP1 display start/range/mode from DISPENV; official libgpu
+GetDispEnv = 0x8004F868; // type:func  copy cached DISPENV out; official libgpu
+GetODE = 0x8004F898; // type:func  GPUSTAT bit 31 (odd/even line); official libgpu
+SetTexWindow = 0x8004F8E4; // type:func  DR_TWIN packet (GP0 E2h); official libgpu
+SetDrawArea = 0x8004F938; // type:func  DR_AREA packet (GP0 E3h/E4h); official libgpu
+SetDrawOffset = 0x8004F9C8; // type:func  DR_OFFSET packet (GP0 E5h); official libgpu
+SetDrawMask = 0x8004FA24; // type:func  DR_MASK packet (GP0 E6h); official libgpu
+SetDrawMode = 0x8004FA7C; // type:func  DR_MODE packet (GP0 E1h + optional E2h); official libgpu
+SetDrawEnv = 0x8004FAF4; // type:func  fills DR_ENV packet from DRAWENV (E3,E4,E5,E1,E2,E6 + fill); official libgpu
+gpu_cmd_drawmode = 0x8004FDF8; // type:func  builds GP0 E1h word (dfe/dtd/tpage, type dependent); descriptive
+gpu_cmd_drawarea_tl = 0x8004FE90; // type:func  builds GP0 E3h drawing-area top-left word with clamping; descriptive
+gpu_cmd_drawarea_br = 0x8004FF7C; // type:func  builds GP0 E4h bottom-right word with clamping; descriptive
+gpu_cmd_drawoffset = 0x80050068; // type:func  builds GP0 E5h offset word; descriptive
+gpu_cmd_texwindow = 0x800500C0; // type:func  builds GP0 E2h texture window word from RECT; descriptive
+gpu_disp_start_x = 0x80050138; // type:func  display start X adjusted for GPU type and reverse; descriptive
+_status = 0x8005021C; // type:func  returns GPUSTAT (GP1 read); GPU function table entry 14
+_otc = 0x80050234; // type:func  DMA6 ordering table clear (reverse); table entry 11, alphabetic table order addque..sync
+_clr = 0x80050310; // type:func  GP0 fill/clear rect (02h / 60h with edge handling); table entry 3
+_dws = 0x80050554; // type:func  write rect to VRAM (A0h/B0h, PIO then DMA2); table entry 8
+_drs = 0x80050804; // type:func  read rect from VRAM (C0h, PIO then DMA2); table entry 7
+gpu_clear_ctl_shadow = 0x80050AAC; // type:func  bzero of the 0x84-byte GP1 shadow table; descriptive
+_ctl = 0x80050AD4; // type:func  write GP1 command and shadow it; table entry 4
+_getctl = 0x80050B04; // type:func  read shadowed GP1 value; table entry 10
+_cwb = 0x80050B20; // type:func  write n words to GP0 by CPU; table entry 5
+_cwc = 0x80050B58; // type:func  start DMA2 linked-list transfer to GP0; table entry 6
+_param = 0x80050BB0; // type:func  GP1(10h) get GPU info, read GP0; table entry 12
+_param_dup = 0x80050BE0; // type:func  identical copy of _param, unreferenced; descriptive
+gpu_nop = 0x80050C10; // type:func  empty function; descriptive
+_addque2 = 0x80050C18; // type:func  copy data into the queue slot then _addque; table entry 2
+_addque = 0x80050C98; // type:func  add (fn,a1,a2) to the 64-entry draw queue, run _exeque if DMA idle; table entry 1
+_exeque = 0x80050DDC; // type:func  execute queued draw commands when GPU idle, call DrawSync callback; table entry 9 (DMA2 callback)
+_reset = 0x80050FBC; // type:func  GPU reset (mode 0/1), clear queue; table entry 13
+_sync = 0x800510B0; // type:func  wait for queue and GPU idle (mode 0) or poll (mode!=0); table entry 15
+gpu_timeout_arm = 0x80051318; // type:func  sets deadline = VSync counter + 0xF0 (D_800DEA9C); descriptive
+gpu_timeout_check = 0x80051330; // type:func  on deadline passed prints "GPU timeout:QUE=..." and resets GPU, returns -1; descriptive
+gpu_copy_bytes = 0x800513FC; // type:func  byte copy dst,src,n; descriptive
+LoadTPage = 0x80051440; // type:func  LoadImage of texture by bit depth (4/8/16) then GetTPage; official libgpu
+LoadClut = 0x8005151C; // type:func  LoadImage of 256x1 CLUT then GetClut; official libgpu
+SetDefDispEnv = 0x8005157C; // type:func  initialise DISPENV defaults; official libgpu
+SetDefDrawEnv = 0x8005161C; // type:func  initialise DRAWENV defaults; official libgpu
+GetTPage = 0x80051660; // type:func  builds texture page id from tp/abr/x/y; official libgpu
+GetClut = 0x80051700; // type:func  builds CLUT id from x,y; official libgpu
+DumpTPage = 0x80051718; // type:func  prints tpage fields via printf hook; official libgpu
+DumpClut = 0x800517C0; // type:func  prints clut x,y; official libgpu
+nextPrim = 0x800517FC; // type:func  next packet address of ordering table link; official libgpu
+isendprim = 0x80051814; // type:func  true if link == 0xFFFFFF; official libgpu
+AddPrim = 0x80051834; // type:func  insert packet after ot head; official libgpu
+AddPrims = 0x80051878; // type:func  insert chain; official libgpu
+CatPrim = 0x800518BC; // type:func  concatenate packets; official libgpu
+TermPrim = 0x800518E4; // type:func  set link to 0xFFFFFF; official libgpu
+SetSemiTrans = 0x80051904; // type:func  code bit 1; official libgpu
+SetShadeTex = 0x80051940; // type:func  code bit 0; official libgpu
+SetPolyF3 = 0x8005197C; // type:func  len 4 code 0x20; official libgpu
+SetPolyFT3 = 0x800519A4; // type:func  len 7 code 0x24; official libgpu
+SetPolyG3 = 0x800519CC; // type:func  len 6 code 0x30; official libgpu
+SetPolyGT3 = 0x800519F4; // type:func  len 9 code 0x34; official libgpu
+SetPolyF4 = 0x80051A1C; // type:func  len 5 code 0x28; official libgpu
+SetPolyFT4 = 0x80051A44; // type:func  len 9 code 0x2C; official libgpu
+SetPolyG4 = 0x80051A6C; // type:func  len 8 code 0x38; official libgpu
+SetPolyGT4 = 0x80051A94; // type:func  len 12 code 0x3C; official libgpu
+SetSprt8 = 0x80051ABC; // type:func  len 3 code 0x74; official libgpu
+SetSprt16 = 0x80051AE4; // type:func  len 3 code 0x7C; official libgpu
+SetSprt = 0x80051B0C; // type:func  len 4 code 0x64; official libgpu
+SetTile1 = 0x80051B34; // type:func  len 2 code 0x68; official libgpu
+SetTile8 = 0x80051B5C; // type:func  len 2 code 0x70; official libgpu
+SetTile16 = 0x80051B84; // type:func  len 2 code 0x78; official libgpu
+SetTile = 0x80051BAC; // type:func  len 3 code 0x60; official libgpu
+SetBlockFill = 0x80051BD4; // type:func  len 3 code 0x02; official libgpu
+SetLineF2 = 0x80051BFC; // type:func  len 3 code 0x40; official libgpu
+SetLineG2 = 0x80051C24; // type:func  len 4 code 0x50; official libgpu
+SetLineF3 = 0x80051C4C; // type:func  len 5 code 0x48; official libgpu
+SetLineG3 = 0x80051C74; // type:func  len 7 code 0x58 + 0x55555555 terminator; official libgpu
+SetLineF4 = 0x80051CA8; // type:func  len 6 code 0x4C + terminator; official libgpu
+SetLineG4 = 0x80051CDC; // type:func  len 9 code 0x5C + terminator; official libgpu
+MargePrim = 0x80051D10; // type:func  merge two packets if total len <= 0x20 (libgpu spells it MargePrim); official libgpu
+DumpDispEnv = 0x80051D68; // type:func  prints DISPENV; official libgpu
+DumpDrawEnv = 0x80051EB4; // type:func  prints DRAWENV; official libgpu
+gpu_prim_name = 0x80051F60; // type:func  primitive code -> name string table (otag.c); descriptive
+gpu_prim_len = 0x80051FC0; // type:func  primitive code -> expected word length; descriptive
+gpu_draw_otag_checked = 0x80052014; // type:func  walk ordering table calling DrawPrim on each packet (debug DrawOTag path); descriptive
+DumpOTag = 0x800520C4; // type:func  prints ordering table with packet names; official libgpu (strings in otag.c)
+CheckPrim = 0x80052258; // type:func  compares packet length with expected, prints on mismatch; official libgpu
+SpuVmInit = 0x800522F0; // type:func  init voice table (n voices <= 24), channel volumes, VAB slots; libsnd vm; official libsnd internal
+SpuVmAlloc = 0x8005247C; // type:func  pick free or steal best voice, 0x63 none; official libsnd internal
+SpuVmKeyOnNow = 0x80052668; // type:func  compute L/R volume, write voice vol/pitch, queue key-on mask; official libsnd internal
+SpuVmKeyOffNow = 0x8005298C; // type:func  mark voice free, queue key-off mask; official libsnd internal
+snd_vm_note_pitch = 0x80052A1C; // type:func  pitch from current note/center/shift via 12x16 table; descriptive
+snd_vm_collect_tones = 0x80052AF4; // type:func  collect tones covering current note into two buffers; descriptive
+snd_vm_set_voice_regs = 0x80052BA0; // type:func  write voice start address and ADSR regs for current tone; descriptive
+SpuVmVSetUp = 0x80052CCC; // type:func  select VAB/program as current (-1 if unavailable); official libsnd internal
+SpuVmSeKeyOn = 0x80052D98; // type:func  key on all tones of program covering note (ch,vab,prog,note,vol,pan); official libsnd internal
+SpuVmSeKeyOff = 0x80053084; // type:func  key off voices matching ch/vab/prog/note; official libsnd internal
+SpuVmFlush = 0x80053190; // type:func  latch voice start addrs, write key on/off/noise shadow regs to SPU; official libsnd internal
+SsVabClose = 0x800532C0; // type:func  free VAB sound RAM and slot; official libsnd
+SsVabOpen = 0x8005333C; // type:func  open VAB header then transfer body (vab, unused); official libsnd
+SsVabOpenHead = 0x80053398; // type:func  check "VABp"/"VAB " header, claim slot, compute SPU addrs; official libsnd
+SsVabTransBody = 0x8005388C; // type:func  transfer VAB body to SPU RAM (SpuSetTransferStartAddr + SpuWrite); official libsnd
+SsVabTransCompleted = 0x8005396C; // type:func  wraps SpuIsTransferCompleted; official libsnd
+snd_vm_note2pitch = 0x80053994; // type:func  pitch for note n with fine f of current tone; descriptive
+SpuVmKeyOn = 0x80053AA4; // type:func  simple key on (vab,prog,tone,note,fine,voll,volr), returns voice; official libsnd internal (SsUtKeyOn backend)
+SpuVmKeyOff = 0x80053CF0; // type:func  key off a voice if vab/prog/tone/note match; official libsnd internal
+SsUtReverbOn = 0x80053DA8; // type:func  SpuSetReverb(1); official libsnd
+SsUtReverbOff = 0x80053DC8; // type:func  SpuSetReverb(0); official libsnd
+SsUtSetReverbType = 0x80053DE8; // type:func  reverb mode 0..9 via SpuSetReverbModeParam; official libsnd
+SsUtSetReverbDepth = 0x80053E48; // type:func  writes SPU reverb out vol regs (0x1D84/86), scaled 0x7FFF/127; official libsnd
+SsUtFlush = 0x80053E9C; // type:func  calls SpuVmFlush; official libsnd
+SsSetMVol = 0x80053EC0; // type:func  master volume L/R scaled 0x3FFF/127 through common attr mask 3; official libsnd (moderate)
+SpuSetMute = 0x80053F40; // type:func  dispatcher cmd 1 (SPUCNT mute bit); official libspu
+spu_set_input_flag = 0x80053F70; // type:func  common attr mask 0x100/0x200/0x400/0x800 = CD/ext reverb and mix flags; descriptive
+spu_set_input_volume = 0x80054020; // type:func  common attr mask 0x30 (CD vol) or 0xC0 (ext vol) from L/R; descriptive
+SpuInit = 0x80054090; // type:func  _spu_init, open "spu0", reset state, create transfer-complete event; official libspu
+spu_delay = 0x80054170; // type:func  busy-wait delay loop; descriptive
+_spu_init = 0x800541CC; // type:func  reset SPU regs, 24 voices, key-off, with "SPU : Timeout [wait (reset)]" poll; official-style libspu internal
+spu_open = 0x80054448; // type:func  stub returning handle 3 for "spu0"; descriptive
+spu_write_block = 0x80054458; // type:func  clear transfer mode, poll, then PIO write; descriptive
+_spu_write = 0x80054510; // type:func  PIO write loop to SPU RAM 64-byte chunks with timeout messages; descriptive
+spu_ioctl = 0x80054740; // type:func  command dispatcher (cmd, arg), "libspu: not supported ioctl (%d)"; descriptive
+spu_set_reverb_regs = 0x80054EF8; // type:func  SpuReverbAttr/preset block -> reverb registers 0x1F801DC0.. by mask; descriptive
+spu_set_common_attr = 0x80055334; // type:func  SpuCommonAttr -> common registers by mask; descriptive
+spu_get_common_attr = 0x8005568C; // type:func  read common registers into SpuCommonAttr; descriptive
+spu_write_adpcm = 0x80055840; // type:func  scan ADPCM blocks for end flag to get size then write; descriptive
+SpuSetReverb = 0x800558A0; // type:func  reverb on/off flag, dispatcher cmd 0x60; official libspu
+SpuSetReverbModeParam = 0x800558F0; // type:func  mask: mode(preset 0-9), depth l/r, delay/feedback -> reverb registers; official libspu
+spu_set_reverb_depth_attr = 0x80055E68; // type:func  set reverb output depth (mask bits 2,4) only; descriptive
+SpuWrite = 0x80055F00; // type:func  clamp size to 0x7F000, write, clear transfer-done flag; official libspu
+SpuSetTransferMode = 0x80055F50; // type:func  normalises mode, dispatcher cmd 0x21; official libspu
+SpuSetTransferStartAddr = 0x80055FC0; // type:func  validates 0x1000..0x7F000, rounds to 8, cmd 0x2B; official libspu
+SpuIsTransferCompleted = 0x80056050; // type:func  waits/polls event; official libspu
+spu_set_transfer_pending = 0x800560F0; // type:func  mode 1 -> flag 0 (pending) else 1 (done); descriptive
+spu_transfer_pending = 0x80056118; // type:func  returns 1 if transfer flag is 0; descriptive
+spu_mem_compact = 0x80056140; // type:func  merge adjacent free blocks and sort the allocation table; descriptive
+SpuInitMalloc = 0x80056354; // type:func  init allocation table; official libspu
+SpuMalloc = 0x800563C0; // type:func  first-fit allocate (size rounded to ram granule); official libspu
+spu_mem_carve = 0x80056664; // type:func  split block idx so that [start,start+size) is allocated; descriptive
+SpuMallocWithStartAddr = 0x800569B0; // type:func  allocate at given address; official libspu
+spu_mem_range_used = 0x80056CE8; // type:func  nonzero if addr lies in an allocated block; descriptive
+SpuFree = 0x80056D70; // type:func  mark block free and compact; official libspu
+spu_mem_dump = 0x80056DE4; // type:func  prints "[%d] %08x / %08x" table; descriptive
+cd_ack_irq_flags = 0x80056EB0; // type:func  index 1, write 0x1F to 1803 (clear INT flags) plus short delay; libcd low level
+cd_irq_enable_1f = 0x80056EF0; // type:func  index 1, 1802 = 0x1F (enable all INT sources)
+cd_irq_enable_18 = 0x80056F14; // type:func  index 1, 1802 = 0x18
+cd_wait_response = 0x80056F38; // type:func  poll 1803 irq flags until nonzero, ack, read 1801; -1 on INT5
+cd_wait_response2 = 0x80056FAC; // type:func  identical copy of cd_wait_response (second response)
+cd_cmd_readtoc = 0x80057020; // type:func  command 0x1E (ReadTOC) with two responses, checks error bits
+CD_init = 0x800570C0; // type:func  reset CD driver state, DMA3/CD irq setup, enable irqs; libcd internal CD_init
+cd_get_error = 0x800571CC; // type:func  returns last INT5 status/error bytes (D_800DEEE0/1)
+cd_cmd_seekl = 0x800571E8; // type:func  Setloc(3 bytes) then SeekL (state 0xF2 -> cmd 0x15)
+cd_cmd_seekp = 0x800572E4; // type:func  Setloc then SeekP (state 0xE2 -> cmd 0x16); allowed while playing
+cd_cmd_getlocl = 0x80057414; // type:func  command 0x10 GetlocL, result to buffer
+cd_cmd_getlocp = 0x800574B4; // type:func  command 0x11 GetlocP, result to buffer
+cd_cmd_getstat = 0x80057520; // type:func  command 0x01 Getstat
+cd_cmd_getparam = 0x800575A0; // type:func  command 0x0F Getparam
+CdRead = 0x80057608; // type:func  (sectors, buf, mode): Setmode then ReadN/ReadS with DMA per sector; matches libcd CdRead signature
+CdRead2 = 0x80057720; // type:func  (mode): Setmode then stream read without target buffer; matches libcd CdRead2
+CdGetSector = 0x80057818; // type:func  (madr,size): start DMA3 transfer of one sector; matches libcd CdGetSector
+cd_cmd_setmode = 0x80057914; // type:func  command 0x0E Setmode with mode byte
+cd_cmd_standby = 0x800579DC; // type:func  command 0x07 Standby
+cd_cmd_pause = 0x80057A40; // type:func  command 0x09 Pause
+cd_cmd_resume_read = 0x80057B1C; // type:func  re-issue ReadN (6) or ReadS (0x1B) from saved state
+cd_cmd_stop = 0x80057BA4; // type:func  command 0x08 Stop
+cd_cmd_mute = 0x80057C80; // type:func  command 0x0B Mute
+cd_cmd_demute = 0x80057D3C; // type:func  command 0x0C Demute
+CdMix = 0x80057DF8; // type:func  writes the four CD audio volume bytes to index 2/3 regs and applies (0x20); matches libcd CdMix(CdlATV*)
+CdGetToc = 0x80057E90; // type:func  clear 100x3 byte TOC table then GetTN (0x13) chain of GetTD; matches libcd CdGetToc
+CdGetToc2 = 0x80057F70; // type:func  same with SetSession(session) first (cmd 0x12); matches libcd CdGetToc2
+cd_cmd_forward = 0x80058064; // type:func  command 0x04 Forward
+cd_cmd_backward = 0x8005810C; // type:func  command 0x05 Backward
+cd_cmd_play = 0x800581B4; // type:func  command 0x03 Play with optional track parameter
+cd_cmd_getid = 0x80058290; // type:func  command 0x1A GetID, 8 byte response
+cd_cmd_test = 0x8005830C; // type:func  command 0x19 Test with sub-function and params
+cd_get_track_range = 0x800583F4; // type:func  returns first/last track from last GetTN (D_800DEEE2/3)
+cd_get_play_report = 0x80058434; // type:func  copy 8-byte report while playing/fwd/bwd
+cd_irq_handler = 0x800584B4; // type:func  CD interrupt: ack, read INT type 1..5, dispatch to cd_intN_handler
+cd_dma_irq_handler = 0x80058658; // type:func  DMA3 interrupt: ack, deliver DataEnd event when sector count hits 0
+cd_irq_return = 0x80058710; // type:func  calls ReturnFromException stub
+cd_irq_return2 = 0x80058730; // type:func  identical copy of cd_irq_return
+cd_enable_irqs_init = 0x80058750; // type:func  index 1, 1802 = 0x1F (init)
+cd_ack_irq_flags_init = 0x80058774; // type:func  index 1, 1803 = 0x1F plus delay (init)
+cd_int3_handler = 0x800587E8; // type:func  INT3 acknowledge: first response, advance command state machine
+cd_int2_handler = 0x80058B98; // type:func  INT2 command complete: restore state, deliver Complete event
+cd_int5_handler = 0x80058E18; // type:func  INT5 error: save error bytes, restore state, deliver DiskError event
+cd_int1_handler = 0x80058F64; // type:func  INT1 data ready: read / read2 / report paths
+cd_int4_handler = 0x8005905C; // type:func  INT4 data end: deliver DataEnd event, clear state
+cd_start_seek = 0x80059230; // type:func  second stage of Setloc commands: issue SeekL (0x15) or SeekP (0x16)
+cd_getlocl_result = 0x80059288; // type:func  read 8 response bytes of GetlocL
+cd_getlocp_result = 0x8005933C; // type:func  read 8 response bytes of GetlocP
+cd_getstat_result = 0x800593E0; // type:func  store Getstat status byte and deliver Complete
+cd_getparam_result = 0x80059424; // type:func  store Getparam byte, drop 3 more, deliver Complete
+cd_start_read = 0x80059488; // type:func  after Setmode ack: issue ReadN (6) or ReadS (0x1B) by mode bit 0x100
+cd_read_sector_ready = 0x80059550; // type:func  INT1 during CdRead: start DMA of the sector, issue Pause at end
+cd_read2_ready = 0x80059678; // type:func  INT1 during CdRead2: deliver DataReady event
+cd_report_ready = 0x800596A0; // type:func  INT1 report response: save 8 bytes, deliver DataReady event
+cd_test_result = 0x80059738; // type:func  collect Test response bytes
+cd_mute_done = 0x800597B8; // type:func  Mute/Demute complete: restore saved command state, deliver
+cd_setmode_done = 0x800597FC; // type:func  Setmode complete: restore command state
+cd_resume_done = 0x80059834; // type:func  resume-read command complete
+cd_toc_start_gettd = 0x80059878; // type:func  after SetSession INT2: issue GetTD(0) (state 0xF14)
+cd_toc_end_result = 0x800598F4; // type:func  store GetTD(0) (end of disc) min/sec, issue GetTN
+cd_toc_gettn_result = 0x8005995C; // type:func  GetTN response: first/last track in BCD, issue first GetTD
+cd_toc_gettd_result = 0x80059A74; // type:func  GetTD response: store track start into TOC table, next track
+cdlib_dma_start = 0x80059BD8; // type:func  arm DMA3 (CD to RAM) for size words at addr
+cdlib_nop = 0x80059C34; // type:func  empty function
+cd_clear_param_fifo = 0x80059C3C; // type:func  index 1, 1803 = 0x40 (clear parameter FIFO) plus delay
+sio_init_port = 0x80059E60; // type:func  SIO port 0..2 control/baud setup (ctrl 0x48/0x49 etc.); descriptive
+sio_get_status = 0x80059F08; // type:func  read port status; descriptive
+sio_enable_port = 0x80059F40; // type:func  set port enable bit in 0x1F801070 block; descriptive
+sio_disable_port = 0x80059F84; // type:func  clear port enable bit; descriptive
+sio_clear_status = 0x80059FB8; // type:func  zero port status; descriptive
+PadInit = 0x80059FF0; // type:func  pad.c: store mode, ResetCallback, enable pad via event/buffer; official libetc
+PadRead = 0x8005A044; // type:func  StartPAD (A0 stub) then return ~pad state word; official libetc
+PadStop = 0x8005A06C; // type:func  calls StopPAD stub; official libetc
+ResetCallback = 0x8005A090; // type:func  intr.c: wrapper for module vector fC; official libetc
+InterruptCallback = 0x8005A0C0; // type:func  wrapper for vector f8 (irq, cb); official libetc
+DMACallback = 0x8005A0F0; // type:func  wrapper for vector f4 (dma, cb); called as (2, _exeque) from ResetGraph; official libetc
+VSyncCallback = 0x8005A120; // type:func  wrapper for vector f14 (VSync callback); official libetc
+StopCallback = 0x8005A150; // type:func  wrapper for vector f10; official libetc
+CheckCallback = 0x8005A180; // type:func  returns "inside dispatcher" flag D_80079D8C; official libetc
+intr_reset_callback = 0x8005A190; // type:func  install IRQ handler and callback tables once (core of ResetCallback); descriptive
+intr_set_callback = 0x8005A3B0; // type:func  set IRQ callback, update I_MASK, returns old (core of InterruptCallback); descriptive
+intr_stop_callback = 0x8005A454; // type:func  clear I_STAT/I_MASK and callbacks (core of StopCallback); descriptive
+intr_gpu_reset_check = 0x8005A4D8; // type:func  GPU status check, "ResetCallback: _96_remove .." path; descriptive
+vsync_cb_init = 0x8005A570; // type:func  first-time setup of root counter 0 vsync interrupt, returns set-callback fn; descriptive
+vsync_irq_handler = 0x8005A5EC; // type:func  increments VSync counter, calls VSync callback; descriptive
+vsync_set_callback = 0x8005A62C; // type:func  set VSync callback, returns old (core of VSyncCallback); descriptive
+dma_cb_init = 0x8005A670; // type:func  first-time setup of DMA interrupt, clears callbacks; returns dma_set_callback; descriptive
+dma_bus_error_cb = 0x8005A70C; // type:func  prints "DMA Bus Error: code=%08x"; descriptive
+dma_irq_handler = 0x8005A73C; // type:func  dispatch DICR flags to channel callbacks; descriptive
+dma_set_callback = 0x8005A874; // type:func  set DMA channel callback and DICR enable bits, returns old (core of DMACallback); descriptive
+SYS_ExitCriticalSection = 0x8005AA50; // type:func  syscall 0 with a0=2 (ExitCriticalSection); shell stub
+A_strcpy = 0x8005AA60; // type:func  BIOS A0 table jump stub, function 0x19 (strcpy)
+SYS_EnterCriticalSection = 0x8005AAD0; // type:func  syscall 0 with a0=1 (EnterCriticalSection); shell stub
+B_erase = 0x8005AAE0; // type:func  BIOS B0 table jump stub, function 0x45 (erase)

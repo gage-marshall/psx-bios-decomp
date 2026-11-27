@@ -136,23 +136,23 @@ extern int vram_mark_pixel_rect();
 extern int vram_mark_clut_rect();
 extern int vram_free_pixel_rect();
 extern int vram_free_clut_rect();
-extern int func_8004F364();
+extern int ClearOTagR();
 extern int func_8005A940();
 extern int func_8005A960();
 extern int func_8005A9F0();
 extern int func_8005AA10();
 extern int func_8005AA20();
 extern int func_8005AA40();
-extern int func_8005AA50();
-extern int func_8005AA60();
+extern int SYS_ExitCriticalSection();
+extern int A_strcpy();
 extern int func_8005AA70();
 extern int func_8005AA80();
 extern int func_8005AA90();
 extern int func_8005AAA0();
 extern int func_8005AAB0();
 extern int func_8005AAC0();
-extern int func_8005AAD0();
-extern int func_8005AAE0();
+extern int SYS_EnterCriticalSection();
+extern int B_erase();
 extern int func_8005AAF0();
 extern int func_8005AB00();
 extern int func_8005AB10();
@@ -289,12 +289,12 @@ void mc_read_directory(slot)
     n = 0;
     d = dirent;
     if (slot == 0)
-        func_8005AA60(pattern, D_80066A30);
+        A_strcpy(pattern, D_80066A30);
     else
-        func_8005AA60(pattern, D_80066A38);
+        A_strcpy(pattern, D_80066A38);
     if (func_8005AA70(pattern, d) == (int)d) {
         do {
-            func_8005AA60(D_800EDBE0[slot][n + 1].name, d);
+            A_strcpy(D_800EDBE0[slot][n + 1].name, d);
             D_800EDBE0[slot][n + 1].blocks = *(int *)(d + 0x18) / 0x2000;
             n++;
         } while (func_8005AA80(d) == (int)d);
@@ -338,33 +338,33 @@ int mc_load_file_headers_step(slot)
     count = &D_8007FFA0[slot];
     if (*count >= cs->f10) {
         if (slot == 0) {
-            func_8005AA60(path, D_80066A40);
+            A_strcpy(path, D_80066A40);
             period = 0x1E;
         } else {
-            func_8005AA60(path, D_80066A48);
+            A_strcpy(path, D_80066A48);
             period = 0x3C;
         }
         last = cs->f04 - 1;
         func_8005AA90(path, D_800EDBE0[slot][cs->f10].name);
         if (mc_read_file_header(path, HDR(slot, last)) != 0) {
             for (i = cs->f10; i < *count; i++)
-                func_8005AA60(D_800EDBE0[slot][i].name, D_800EDBE0[slot][i + 1].name);
-            func_8005AA60(D_800EDBE0[slot][i].name, D_80066A50);
+                A_strcpy(D_800EDBE0[slot][i].name, D_800EDBE0[slot][i + 1].name);
+            A_strcpy(D_800EDBE0[slot][i].name, D_80066A50);
             *count -= 1;
             return;
         }
         if (HDR(slot, last)->nblk < 0x11 || HDR(slot, last)->nblk >= 0x14) {
             for (i = cs->f10; i < *count; i++)
-                func_8005AA60(D_800EDBE0[slot][i].name, D_800EDBE0[slot][i + 1].name);
-            func_8005AA60(D_800EDBE0[slot][i].name, D_80066A54);
+                A_strcpy(D_800EDBE0[slot][i].name, D_800EDBE0[slot][i + 1].name);
+            A_strcpy(D_800EDBE0[slot][i].name, D_80066A54);
             *count -= 1;
             return;
         }
         HDR(slot, last)->icons = D_800EDBE0[slot][cs->f10].blocks;
         if (HDR(slot, last)->icons <= 0 || HDR(slot, last)->icons >= 0x10) {
             for (i = cs->f10; i < *count; i++)
-                func_8005AA60(D_800EDBE0[slot][i].name, D_800EDBE0[slot][i + 1].name);
-            func_8005AA60(D_800EDBE0[slot][i].name, D_80066A58);
+                A_strcpy(D_800EDBE0[slot][i].name, D_800EDBE0[slot][i + 1].name);
+            A_strcpy(D_800EDBE0[slot][i].name, D_80066A58);
             *count -= 1;
             return;
         }
@@ -403,11 +403,11 @@ void mc_build_card_labels(slot)
     util_clear_bytes(line1, 0x201);
     util_clear_bytes(line2, 0x201);
     if (slot == 0) {
-        func_8005AA60(line1, D_80066A5C);
-        func_8005AA60(line2, D_80066A80);
+        A_strcpy(line1, D_80066A5C);
+        A_strcpy(line2, D_80066A80);
     } else {
-        func_8005AA60(line1, D_80066AA4);
-        func_8005AA60(line2, D_80066AC8);
+        A_strcpy(line1, D_80066AA4);
+        A_strcpy(line2, D_80066AC8);
     }
     cs = &D_800F0EC0[slot];
     i = 0;
@@ -578,7 +578,7 @@ void mc_init_screen(mode)
         }
         }
         cdp_noop();
-        func_8005AAD0();
+        SYS_EnterCriticalSection();
         D_80083BAC = func_8005AA10(0xF4000001, 4, 0x2000, 0);
         D_8007A160 = func_8005AA10(0xF4000001, 0x8000, 0x2000, 0);
         D_8007A164 = func_8005AA10(0xF4000001, 0x100, 0x2000, 0);
@@ -587,7 +587,7 @@ void mc_init_screen(mode)
         func_8005AA20(D_8007A160);
         func_8005AA20(D_8007A164);
         func_8005AA20(D_8007A168);
-        func_8005AA50();
+        SYS_ExitCriticalSection();
     }
     if (mode != 0)
         D_80066BF0 = 7;
@@ -599,10 +599,10 @@ void mc_init_screen(mode)
         vram_mark_clut_rect(&D_800F0EF8[mode]);
     }
     if (D_800F0EF8 != &D_800F0EF8[mode]) {
-        func_8005AAE0(D_80066B10);
+        B_erase(D_80066B10);
         return;
     }
-    func_8005AAE0(D_80066B20);
+    B_erase(D_80066B20);
 }
 
 /* pad handler for the file selection cursor */
@@ -973,19 +973,19 @@ int mc_copy_file_step(slot, name, nblk)
     retry = 0;
     if (name != NULL) {
         if (slot == 0) {
-            func_8005AA60(path, D_80066B38);
-            func_8005AA60(D_8007A558, D_80066B40);
+            A_strcpy(path, D_80066B38);
+            A_strcpy(D_8007A558, D_80066B40);
         } else {
-            func_8005AA60(path, D_80066B48);
-            func_8005AA60(D_8007A558, D_80066B50);
+            A_strcpy(path, D_80066B48);
+            A_strcpy(D_8007A558, D_80066B50);
         }
-        func_8005AA60(dst, path);
-        func_8005AA60(D_8007A518, D_8007A558);
-        func_8005AA60(tmp, D_8007A558);
+        A_strcpy(dst, path);
+        A_strcpy(D_8007A518, D_8007A558);
+        A_strcpy(tmp, D_8007A558);
         func_8005AA90(dst, name);
         func_8005AA90(D_8007A518, name);
         func_8005AA90(tmp, D_80066B58);
-        func_8005AA60(D_8007A1C8, name);
+        A_strcpy(D_8007A1C8, name);
         fd = func_8005AAF0(dst, 1);
         if (fd == -1) {
             D_80066B30 = 0;
@@ -1002,7 +1002,7 @@ int mc_copy_file_step(slot, name, nblk)
         }
         retry = 0;
         D_8007A213 = nblk;
-        func_8005AAE0(tmp);
+        B_erase(tmp);
         fd = func_8005AAF0(tmp, (D_8007A213 << 16) | 0x200);
         if (fd == -1) {
             D_80066B34 = fd;
@@ -1017,7 +1017,7 @@ int mc_copy_file_step(slot, name, nblk)
             D_80066B34 = fd;
             func_8005AB10(D_80066B30);
             D_80066B30 = 0;
-            func_8005AAE0(tmp);
+            B_erase(tmp);
             return -1;
         }
         D_80066B34 = fd;
@@ -1028,7 +1028,7 @@ int mc_copy_file_step(slot, name, nblk)
                 func_8005AB10(D_80066B34);
                 D_80066B30 = 0;
                 D_80066B34 = 0;
-                func_8005AAE0(tmp);
+                B_erase(tmp);
                 return -1;
             }
         }
@@ -1045,9 +1045,9 @@ int mc_copy_file_step(slot, name, nblk)
                     func_8005AB10(D_80066B30);
                     D_80066B30 = 0;
                     D_80066B34 = 0;
-                    func_8005AA60(tmp, D_8007A558);
+                    A_strcpy(tmp, D_8007A558);
                     func_8005AA90(tmp, D_80066B64);
-                    func_8005AAE0(tmp);
+                    B_erase(tmp);
                     return -1;
                 }
             }
@@ -1061,9 +1061,9 @@ int mc_copy_file_step(slot, name, nblk)
                 func_8005AB10(D_80066B30);
                 D_80066B30 = 0;
                 D_80066B34 = 0;
-                func_8005AA60(tmp, D_8007A558);
+                A_strcpy(tmp, D_8007A558);
                 func_8005AA90(tmp, D_80066B70);
-                func_8005AAE0(tmp);
+                B_erase(tmp);
                 return -1;
             }
         }
@@ -1074,7 +1074,7 @@ int mc_copy_file_step(slot, name, nblk)
             func_8005AB10(D_80066B30);
             D_80066B30 = 0;
             D_80066B34 = 0;
-            func_8005AA60(tmp, D_8007A558);
+            A_strcpy(tmp, D_8007A558);
             func_8005AA90(tmp, D_80066B7C);
             func_8005AB30(tmp, D_8007A518);
             return D_8007A213;
@@ -1130,16 +1130,16 @@ void mc_delete_selected_file(void)
     if (D_80066BEC < 0x3C) {
         card = 0;
         idx = D_80066BEC - 0x1E;
-        func_8005AA60(path, D_80066B88);
+        A_strcpy(path, D_80066B88);
         func_8005AA90(path, D_800EDBE0[0][idx + 1].name);
     } else {
         card = 1;
         idx = D_80066BEC - 0x3C;
-        func_8005AA60(path, D_80066B90);
+        A_strcpy(path, D_80066B90);
         func_8005AA90(path, D_800EDBE0[1][idx + 1].name);
     }
-    if (func_8005AAE0(path) != -1) {
-        func_8005AA60(D_8007A178, path);
+    if (B_erase(path) != -1) {
+        A_strcpy(D_8007A178, path);
         D_8007A1B8[card] -= D_800EDBE0[card][idx + 1].blocks;
         for (i = idx; i < 0xE; i++)
             util_copy_bytes(&D_800EDBE0[card][i + 2], &D_800EDBE0[card][i + 1], 0x5C);
@@ -1180,7 +1180,7 @@ void mc_start_copy_file(void)
         idx = D_80066BEC - 0x1E;
         if (mc_check_name_free(D_800EDBE0[0][idx + 1].name, 1) == -1)
             return;
-        func_8005AA60(path, D_800EDBE0[0][idx + 1].name);
+        A_strcpy(path, D_800EDBE0[0][idx + 1].name);
         base = 0x3C;
     } else {
         src = 1;
@@ -1188,7 +1188,7 @@ void mc_start_copy_file(void)
         idx = D_80066BEC - 0x3C;
         if (mc_check_name_free(D_800EDBE0[1][idx + 1].name, 0) == -1)
             return;
-        func_8005AA60(path, D_800EDBE0[1][idx + 1].name);
+        A_strcpy(path, D_800EDBE0[1][idx + 1].name);
         base = 0x1E;
     }
     if (D_8007A1B8[dst] + D_800EDBE0[src][idx + 1].blocks >= 0x10)
@@ -1365,7 +1365,7 @@ int mc_poll_card_event(slot)
     if (r == 1) {
         D_80066BEC = 0;
         mc_close_card_events(r, slot);
-        func_8004F364(D_8005AE5C + 0x70, 0x400);
+        ClearOTagR(D_8005AE5C + 0x70, 0x400);
         menu_setup_screen(1);
         D_8007A8EC = 1;
         return -2;
@@ -1419,10 +1419,10 @@ void mc_stub_b(void)
 
 void mc_close_card_events(void)
 {
-    func_8005AAD0();
+    SYS_EnterCriticalSection();
     func_8005AB70(D_80083BAC);
     func_8005AB70(D_8007A160);
     func_8005AB70(D_8007A164);
     func_8005AB70(D_8007A168);
-    func_8005AA50();
+    SYS_ExitCriticalSection();
 }

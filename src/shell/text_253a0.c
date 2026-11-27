@@ -11,18 +11,18 @@ struct Env2 { char b[0x14]; };  /* 0x14 bytes, byte-aligned */
 
 extern void gfx_copy_packet_chain();
 extern void gfx_copy_words();
-extern void func_8004F410();
-extern void func_8004F464();
-extern void func_8004F51C();
-extern void func_80059E60();
-extern int func_80059F08();
-extern void func_80059F40();
-extern void func_80059F84();
-extern void func_80059FB8();
+extern void DrawOTag();
+extern void PutDrawEnv();
+extern void PutDispEnv();
+extern void sio_init_port();
+extern int sio_get_status();
+extern void sio_enable_port();
+extern void sio_disable_port();
+extern void sio_clear_status();
 extern int func_8005AA10();
 extern void func_8005AA20();
-extern void func_8005AA50();
-extern void func_8005AAD0();
+extern void SYS_ExitCriticalSection();
+extern void SYS_EnterCriticalSection();
 extern void func_8005AB70();
 
 extern int D_80066C80;
@@ -43,25 +43,25 @@ void gfx_send_queued_frame() {
             n = 0x4A;
         else
             n = 0x16;
-        func_80059FB8(0xF2000002);
-        while (func_80059F08(0xF2000002) < n * 0x108)
+        sio_clear_status(0xF2000002);
+        while (sio_get_status(0xF2000002) < n * 0x108)
             ;
-        func_8004F464(&D_80083BB0[D_80083C90]);
-        func_8004F51C(&D_80083C68[D_80083C90]);
-        func_8004F410(D_800F0F08[D_80083C90]);
+        PutDrawEnv(&D_80083BB0[D_80083C90]);
+        PutDispEnv(&D_80083C68[D_80083C90]);
+        DrawOTag(D_800F0F08[D_80083C90]);
         D_80083C94--;
     }
 }
 
 void gfx_start_frame_queue() {
-    func_8005AAD0();
+    SYS_EnterCriticalSection();
     D_80066C80 = func_8005AA10(0xF2000003, 2, 0x1000, gfx_send_queued_frame);
     func_8005AA20(D_80066C80);
-    func_80059E60(0xF2000003, 1, 0x1000);
-    func_80059F40(0xF2000003);
-    func_80059E60(0xF2000002, 0xFFFF, 0x2000);
-    func_80059F40(0xF2000002);
-    func_8005AA50();
+    sio_init_port(0xF2000003, 1, 0x1000);
+    sio_enable_port(0xF2000003);
+    sio_init_port(0xF2000002, 0xFFFF, 0x2000);
+    sio_enable_port(0xF2000002);
+    SYS_ExitCriticalSection();
     D_80083C94 = 0;
     D_80083C98 = 0;
     D_80083C90 = 0;
@@ -71,8 +71,8 @@ void gfx_start_frame_queue() {
 void gfx_stop_frame_queue() {
     if (D_80066C84 != 0) {
         func_8005AB70(D_80066C80);
-        func_80059E60(0xF2000002, 0, 0x2000);
-        func_80059F84(0xF2000002);
+        sio_init_port(0xF2000002, 0, 0x2000);
+        sio_disable_port(0xF2000002);
         D_80066C84 = 0;
     }
 }

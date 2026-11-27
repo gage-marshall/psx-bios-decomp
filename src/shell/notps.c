@@ -25,10 +25,10 @@ extern char D_800ED0E8[];       /* message */
 extern char D_80068FF0[], D_80068FF4[], D_80079F1C[];
 extern char D_80138208[2][12][0x70];    /* sprites, double-buffered */
 
-extern void func_8004ED4C();
+extern void ResetGraph();
 extern void gfx_set_hires_flag();
-extern void func_8005157C();    /* SetDefDrawEnv */
-extern void func_8005161C();    /* SetDefDispEnv */
+extern void SetDefDispEnv();    /* SetDefDrawEnv */
+extern void SetDefDrawEnv();    /* SetDefDispEnv */
 extern int disp_swap_buffer();     /* current buffer index */
 extern void disp_end_frame();    /* end of frame */
 extern void jingle_step_script2();
@@ -44,12 +44,12 @@ void notps_fade_in()
 {
     int fade, frame, i, buf;
 
-    func_8004ED4C(3);
+    ResetGraph(3);
     gfx_set_hires_flag(1);
-    func_8005157C(D_800EA8A8, 0, 2, 0x280, 0x1DE);
-    func_8005157C(D_800EBCC8, 0, 2, 0x280, 0x1DE);
-    func_8005161C(D_800EA904, 0, 2, 0x280, 0x1DE);
-    func_8005161C(D_800EBD24, 0, 2, 0x280, 0x1DE);
+    SetDefDispEnv(D_800EA8A8, 0, 2, 0x280, 0x1DE);
+    SetDefDispEnv(D_800EBCC8, 0, 2, 0x280, 0x1DE);
+    SetDefDrawEnv(D_800EA904, 0, 2, 0x280, 0x1DE);
+    SetDefDrawEnv(D_800EBD24, 0, 2, 0x280, 0x1DE);
     if (D_80079E20) {
         D_800EBD2C = 3;
         D_800EA90C = 3;

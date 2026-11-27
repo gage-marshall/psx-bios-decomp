@@ -6,9 +6,9 @@
 #include "common.h"
 
 extern void shell_set_post_code();
-extern int func_800571E8();     /* CdControl-style: send command, nonzero when accepted */
-extern int func_80057608();     /* CdRead-style: read sector */
-extern int func_80058290();
+extern int cd_cmd_seekl();     /* CdControl-style: send command, nonzero when accepted */
+extern int CdRead();     /* CdRead-style: read sector */
+extern int cd_cmd_getid();
 extern void func_8005A950();    /* puts */
 extern int func_8005AA40();     /* event test */
 extern void func_8005ABA0();
@@ -96,7 +96,7 @@ int disc_poll_status(a, b)
 {
     int r;
 
-    while (func_80058290(a, b) == 0)
+    while (cd_cmd_getid(a, b) == 0)
         ;
     r = 1;
     while (1) {
@@ -125,7 +125,7 @@ int disc_read_sector(mode, lba, buf)
     msf[1] = (t % 10) + (t / 10) * 16;
     t = lba - t * 75;
     msf[2] = (t % 10) + (t / 10) * 16;
-    while (func_800571E8(msf) == 0)
+    while (cd_cmd_seekl(msf) == 0)
         ;
     ret = 1;
     while (func_8005AA40(D_80079EC0) != ret) {
@@ -133,9 +133,9 @@ int disc_read_sector(mode, lba, buf)
             return -1;
     }
     tries = 99999;
-    ret = func_80057608(mode, buf, 0x80);
+    ret = CdRead(mode, buf, 0x80);
     while (ret == 0 && --tries > 0)
-        ret = func_80057608(mode, buf, 0x80);
+        ret = CdRead(mode, buf, 0x80);
     n = 0;
     while (tries > 0) {
         if (func_8005AA40(D_80079EC0) == 1 && ++n > 0)

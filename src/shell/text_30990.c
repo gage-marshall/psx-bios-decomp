@@ -52,13 +52,13 @@ typedef struct {
     char data[1];
 } IMG;
 
-extern void func_8004F160(RECT *rect, void *buf);   /* StoreImage */
-extern void func_8004F398(void *prim);              /* DrawPrim */
-extern void func_8004F464(DISPENV *env);            /* PutDispEnv */
-extern DISPENV *func_8005157C(DISPENV *env, int x, int y, int w, int h);
-extern void func_80051A6C(POLY_G4 *p);
-extern void func_80051BD4(FILL *p);
-extern void func_80051BFC(LINE_F2 *p);
+extern void StoreImage(RECT *rect, void *buf);   /* StoreImage */
+extern void DrawPrim(void *prim);              /* DrawPrim */
+extern void PutDrawEnv(DISPENV *env);            /* PutDispEnv */
+extern DISPENV *SetDefDispEnv(DISPENV *env, int x, int y, int w, int h);
+extern void SetPolyG4(POLY_G4 *p);
+extern void SetBlockFill(FILL *p);
+extern void SetLineF2(LINE_F2 *p);
 
 void gfx_make_solid_image(img, w, h, color)
     IMG *img;
@@ -69,14 +69,14 @@ void gfx_make_solid_image(img, w, h, color)
     FILL fill;
     RECT rect;
 
-    func_8005157C(&env, 0, 0, 0x348, 0x1E0);
+    SetDefDispEnv(&env, 0, 0, 0x348, 0x1E0);
     env.isrgb24 = 1;
-    func_8004F464(&env);
+    PutDrawEnv(&env);
     rect.x = 0x280;
     rect.y = 0;
     rect.w = w;
     rect.h = h;
-    func_80051BD4(&fill);
+    SetBlockFill(&fill);
     fill.x0 = rect.x;
     fill.y0 = rect.y;
     fill.w = rect.w;
@@ -84,8 +84,8 @@ void gfx_make_solid_image(img, w, h, color)
     fill.r0 = color[0];
     fill.g0 = color[1];
     fill.b0 = color[2];
-    func_8004F398(&fill);
-    func_8004F160(&rect, img->data);
+    DrawPrim(&fill);
+    StoreImage(&rect, img->data);
     img->unk0 = 0x10;
     img->unk4 = 2;
     img->unkC = 0;
@@ -106,14 +106,14 @@ void gfx_make_bevel_image(img, w, h, top, bottom, c1, c2)
     LINE_F2 line;
     RECT rect;
 
-    func_8005157C(&env, 0, 0, 0x348, 0x1E0);
+    SetDefDispEnv(&env, 0, 0, 0x348, 0x1E0);
     env.isrgb24 = 1;
-    func_8004F464(&env);
+    PutDrawEnv(&env);
     rect.x = 0x280;
     rect.y = 0;
     rect.w = w;
     rect.h = h;
-    func_80051A6C(&quad);
+    SetPolyG4(&quad);
     quad.x0 = rect.x, quad.y0 = rect.y, quad.x1 = rect.x + rect.w, quad.y1 = rect.y, quad.x2 = rect.x, quad.y2 = rect.y + rect.h, quad.x3 = rect.x + rect.w, quad.y3 = rect.y + rect.h;
     quad.r0 = top[0];
     quad.g0 = top[1];
@@ -127,46 +127,46 @@ void gfx_make_bevel_image(img, w, h, top, bottom, c1, c2)
     quad.r3 = bottom[0];
     quad.g3 = bottom[1];
     quad.b3 = bottom[2];
-    func_8004F398(&quad);
-    func_80051BFC(&line);
+    DrawPrim(&quad);
+    SetLineF2(&line);
 
     /* bevel: top edge */
     line.r0 = c1;
     line.g0 = c1;
     line.b0 = c1;
     line.x0 = rect.x, line.y0 = rect.y, line.x1 = rect.x + w - 1, line.y1 = rect.y;
-    func_8004F398(&line);
+    DrawPrim(&line);
     line.x0 = rect.x, line.y0 = rect.y + 1, line.x1 = rect.x + w - 1, line.y1 = rect.y + 1;
-    func_8004F398(&line);
+    DrawPrim(&line);
 
     /* bottom edge */
     line.r0 = c2;
     line.g0 = c2;
     line.b0 = c2;
     line.x0 = rect.x, line.y0 = rect.y + h - 2, line.x1 = rect.x + w - 1, line.y1 = rect.y + h - 2;
-    func_8004F398(&line);
+    DrawPrim(&line);
     line.x0 = rect.x, line.y0 = rect.y + h - 3, line.x1 = rect.x + w - 1, line.y1 = rect.y + h - 3;
-    func_8004F398(&line);
+    DrawPrim(&line);
 
     /* left edge */
     line.r0 = c1;
     line.g0 = c1;
     line.b0 = c1;
     line.x0 = rect.x, line.y0 = rect.y, line.x1 = rect.x, line.y1 = rect.y + h - 1;
-    func_8004F398(&line);
+    DrawPrim(&line);
     line.x0 = rect.x + 1, line.y0 = rect.y, line.x1 = rect.x + 1, line.y1 = rect.y + h - 1;
-    func_8004F398(&line);
+    DrawPrim(&line);
 
     /* right edge */
     line.r0 = c2;
     line.g0 = c2;
     line.b0 = c2;
     line.x0 = rect.x + w - 2, line.y0 = rect.y, line.x1 = rect.x + w - 2, line.y1 = rect.y + h - 1;
-    func_8004F398(&line);
+    DrawPrim(&line);
     line.x0 = rect.x + w - 3, line.y0 = rect.y, line.x1 = rect.x + w - 3, line.y1 = rect.y + h - 1;
-    func_8004F398(&line);
+    DrawPrim(&line);
 
-    func_8004F160(&rect, img->data);
+    StoreImage(&rect, img->data);
     img->unk0 = 0x10;
     img->unk4 = 2;
     img->unkC = 0;

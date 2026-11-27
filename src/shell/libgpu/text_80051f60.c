@@ -22,12 +22,12 @@ extern char D_800795F4[];
 extern char D_80079600[];
 extern char D_80079608[];
 
-extern void func_8004F398();
-extern char *func_80051F60();
-extern int func_80051FC0();
-extern int func_80052258();
+extern void DrawPrim();
+extern char *gpu_prim_name();
+extern int gpu_prim_len();
+extern int CheckPrim();
 
-char *func_80051F60(code)
+char *gpu_prim_name(code)
     u8 code;
 {
     if (code == 2)
@@ -37,7 +37,7 @@ char *func_80051F60(code)
     return D_800795C8;
 }
 
-int func_80051FC0(code)
+int gpu_prim_len(code)
     u8 code;
 {
     if (code == 2)
@@ -47,19 +47,19 @@ int func_80051FC0(code)
     return 0;
 }
 
-void func_80052014(ot)
+void gpu_draw_otag_checked(ot)
     u32 *ot;
 {
     while (getaddr(ot) != 0xFFFFFF) {
         if (getlen(ot) & 0xFF)
-            func_8004F398(ot);
+            DrawPrim(ot);
         ot = nextprim(ot);
     }
     if (getlen(ot) & 0xFF)
-        func_8004F398(ot);
+        DrawPrim(ot);
 }
 
-void func_800520C4(ot)
+void DumpOTag(ot)
     u32 *ot;
 {
     int n;
@@ -72,24 +72,24 @@ void func_800520C4(ot)
                 D_80079338(D_800795DC, n);
             n++;
         } else {
-            func_80052258(D_800795E4, ot);
-            D_80079338(D_800795F0, func_80051F60(((u8 *)ot)[7]));
+            CheckPrim(D_800795E4, ot);
+            D_80079338(D_800795F0, gpu_prim_name(((u8 *)ot)[7]));
         }
         ot = nextprim(ot);
     }
-    func_80052258(D_800795F4, ot);
-    D_80079338(D_80079600, func_80051F60(((u8 *)ot)[7]));
+    CheckPrim(D_800795F4, ot);
+    D_80079338(D_80079600, gpu_prim_name(((u8 *)ot)[7]));
 }
 
-int func_80052258(where, p)
+int CheckPrim(where, p)
     char *where;
     u32 *p;
 {
     int len;
 
-    len = func_80051FC0(((u8 *)p)[7]);
+    len = gpu_prim_len(((u8 *)p)[7]);
     if (len != 0 && len != (getlen(p) & 0xFF)) {
-        D_80079338(D_80079608, where, p, func_80051F60(((u8 *)p)[7]), getlen(p) & 0xFF);
+        D_80079338(D_80079608, where, p, gpu_prim_name(((u8 *)p)[7]), getlen(p) & 0xFF);
         return -1;
     }
     return 0;

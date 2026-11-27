@@ -1,17 +1,17 @@
-/* shell: small wrappers around func_80054740 (a command dispatcher taking a parameter block). */
+/* shell: small wrappers around spu_ioctl (a command dispatcher taking a parameter block). */
 #include "common.h"
 
-extern void func_80054740();
+extern void spu_ioctl();
 
-void func_80053F40(arg)
+void SpuSetMute(arg)
     char arg;
 {
     int scale = 1;              /* fixed at 1 in this build */
 
-    func_80054740(0, 1, arg * scale);
+    spu_ioctl(0, 1, arg * scale);
 }
 
-void func_80053F70(a, b, v)
+void spu_set_input_flag(a, b, v)
     char a;
     char b;
     char v;
@@ -38,5 +38,5 @@ void func_80053F70(a, b, v)
             cmd[7] = v;
         }
     }
-    func_80054740(0, 0x100, cmd);
+    spu_ioctl(0, 0x100, cmd);
 }

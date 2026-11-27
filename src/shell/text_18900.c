@@ -26,17 +26,17 @@ extern void gfx_make_solid_image();
 extern void gen_noise_image();
 extern void gen_ring_image();
 extern void ring_init();
-extern void func_8004BF30(), func_8004BF50(), func_8004BFE4(), func_8004BFFC();
-extern void func_8004ED4C();
-extern void func_8004F398();
-extern void func_8004F464();
-extern void func_8004F51C();
-extern void func_8005157C();
-extern void func_8005161C();
-extern void func_80051A1C();
-extern void func_80057020();
+extern void SetBackColor(), SetFarColor(), SetGeomOffset(), SetGeomScreen();
+extern void ResetGraph();
+extern void DrawPrim();
+extern void PutDrawEnv();
+extern void PutDispEnv();
+extern void SetDefDispEnv();
+extern void SetDefDrawEnv();
+extern void SetPolyF4();
+extern void cd_cmd_readtoc();
 extern void VSync();
-extern void func_8005A06C();
+extern void PadStop();
 extern void menu_poll_card_status();
 extern void menu_init_bg_polygon();
 
@@ -76,15 +76,15 @@ void menu_poll_card_status()
                 if (D_80079E6C == 0) {
                     if (D_80079E3C != 0) {
                         if (D_80079E30 != 0)
-                            func_80057020();
+                            cd_cmd_readtoc();
                         if (cdp_check_disc_status(1) > 0 && D_80079E3C != 0
-                            && (VSync(0), func_8004ED4C(3), shell_check_disc_and_show_logo(0) > 0)) {
-                            func_8005A06C();
+                            && (VSync(0), ResetGraph(3), shell_check_disc_and_show_logo(0) > 0)) {
+                            PadStop();
                             D_80079E78 = 1;
                             D_80079E38 = 0;
                             D_80079E34 = 0;
                             VSync(0);
-                            func_8004ED4C(3);
+                            ResetGraph(3);
                             cdp_remove_event_handlers();
                             gfx_stop_frame_queue();
                             D_80079E68 = 1;
@@ -129,15 +129,15 @@ void menu_init_display_buffers(buf)
     char col[3];
     char col2[3];
 
-    func_8004BFE4(0x140, 0xF0);
-    func_8004BFFC(0x200);
-    func_8004BF30(0, 0, 0);
-    func_8004BF50(0x80, 0x80, 0xFF);
+    SetGeomOffset(0x140, 0xF0);
+    SetGeomScreen(0x200);
+    SetBackColor(0, 0, 0);
+    SetFarColor(0x80, 0x80, 0xFF);
     gfx_set_hires_flag(1);
-    func_8005157C(buf, 0, 0, 0x280, 0x1E0);
-    func_8005157C(buf + 0x1420, 0, 0, 0x280, 0x1E0);
-    func_8005161C(buf + 0x5C, 0, 2, 0x280, 0x1DE);
-    func_8005161C(buf + 0x147C, 0, 2, 0x280, 0x1DE);
+    SetDefDispEnv(buf, 0, 0, 0x280, 0x1E0);
+    SetDefDispEnv(buf + 0x1420, 0, 0, 0x280, 0x1E0);
+    SetDefDrawEnv(buf + 0x5C, 0, 2, 0x280, 0x1DE);
+    SetDefDrawEnv(buf + 0x147C, 0, 2, 0x280, 0x1DE);
     if (D_80079E20 != 0) {
         *(short *)(buf + 0x1488) = 0;
         *(short *)(buf + 0x68) = 0;
@@ -152,10 +152,10 @@ void menu_init_display_buffers(buf)
     *(short *)(buf + 0x148A) = 0xEF;
     *(short *)(buf + 0x6A) = 0xEF;
     *(char *)(buf + 0x17) = 1;
-    func_8004F464(buf);
-    func_8004F464(buf + 0x1420);
-    func_8004F51C(buf + 0x5C);
-    func_8004F51C(buf + 0x147C);
+    PutDrawEnv(buf);
+    PutDrawEnv(buf + 0x1420);
+    PutDispEnv(buf + 0x5C);
+    PutDispEnv(buf + 0x147C);
     gen_noise_image(0x801A8800, 0x6C, 0x23, 0xEC);
     gen_noise_image(0x801AA800, 0x6C, 0x23, 0xEC);
     gen_noise_image(0x801AC800, 0x6C, 0x23, 0xEC);
@@ -185,14 +185,14 @@ void menu_init_display_buffers(buf)
     gfx_make_solid_image(0x801CCA00, 0x8C, 0x1C, col);
     menu_init_bg_polygon(buf);
     menu_init_bg_polygon(buf + 0x1420);
-    func_8004F464(buf);
-    func_8004F398(buf + 0x1070);
-    func_8004F464(buf + 0x1420);
-    func_8004F398(buf + 0x2490);
+    PutDrawEnv(buf);
+    DrawPrim(buf + 0x1070);
+    PutDrawEnv(buf + 0x1420);
+    DrawPrim(buf + 0x2490);
     *(char *)(buf + 0x1437) = 0;
     *(char *)(buf + 0x17) = 0;
-    func_8004F464(buf);
-    func_8004F464(buf + 0x1420);
+    PutDrawEnv(buf);
+    PutDrawEnv(buf + 0x1420);
 }
 
 typedef struct {
@@ -221,7 +221,7 @@ typedef struct {
 void menu_init_bg_polygon(buf)
     DBUF *buf;
 {
-    func_80051A1C(&buf->bg);
+    SetPolyF4(&buf->bg);
     buf->bg.b0 = 0x20;
     buf->bg.r0 = 0;
     buf->bg.g0 = 0;

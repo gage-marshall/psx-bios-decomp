@@ -49,19 +49,19 @@ extern void disp_set_fade_color(short, short, short);
 extern void util_copy_bytes_c();
 extern int gfx_get_hires_flag();
 extern void gfx_set_hires_flag();
-extern void func_8004ED4C();
-extern void func_8004F0A0();
-extern void func_8004F124();
-extern void func_8004F364();
-extern void func_8004F410();
-extern void func_8004F464();
-extern void func_8004F51C();
-extern void func_8005157C();
-extern void func_8005161C();
-extern void func_80051834();
-extern void func_80051A1C();
+extern void ResetGraph();
+extern void DrawSync();
+extern void LoadImage();
+extern void ClearOTagR();
+extern void DrawOTag();
+extern void PutDrawEnv();
+extern void PutDispEnv();
+extern void SetDefDispEnv();
+extern void SetDefDrawEnv();
+extern void AddPrim();
+extern void SetPolyF4();
 extern int VSync();
-extern int func_8005A044();
+extern int PadRead();
 extern void util_copy_bytes_b();
 
 extern char *D_8005AE5C;
@@ -108,15 +108,15 @@ void disp_set_video_mode(arg)
     short arg;
 {
     if (D_800783B4 == 0 || gfx_get_hires_flag() != arg) {
-        func_8004ED4C(0);
+        ResetGraph(0);
         gfx_set_hires_flag(arg);
         if (arg != 0) {
             D_80089E24 = 640;
             D_80089E28 = 480;
-            func_8005157C(&D_800EA8A8, 0, 0, 640, 480);
-            func_8005157C(&D_800EBCC8, 0, 0, D_80089E24, D_80089E28);
-            func_8005161C(D_800EA904, 0, 2, D_80089E24, D_80089E28 - 2);
-            func_8005161C(D_800EBD24, 0, 2, D_80089E24, D_80089E28 - 2);
+            SetDefDispEnv(&D_800EA8A8, 0, 0, 640, 480);
+            SetDefDispEnv(&D_800EBCC8, 0, 0, D_80089E24, D_80089E28);
+            SetDefDrawEnv(D_800EA904, 0, 2, D_80089E24, D_80089E28 - 2);
+            SetDefDrawEnv(D_800EBD24, 0, 2, D_80089E24, D_80089E28 - 2);
             if (D_80079E20 != 0) {
                 D_800EA90C = D_800EBD2C = 3;
                 D_800EA90E = D_800EBD2E = 27;
@@ -127,10 +127,10 @@ void disp_set_video_mode(arg)
         } else {
             D_80089E24 = 640;
             D_80089E28 = 240;
-            func_8005157C(&D_800EA8A8, 0, 1, 640, 240);
-            func_8005157C(&D_800EBCC8, 0, 241, D_80089E24, D_80089E28);
-            func_8005161C(D_800EA904, 0, 241, D_80089E24, D_80089E28 - 1);
-            func_8005161C(D_800EBD24, 0, 1, D_80089E24, D_80089E28 - 1);
+            SetDefDispEnv(&D_800EA8A8, 0, 1, 640, 240);
+            SetDefDispEnv(&D_800EBCC8, 0, 241, D_80089E24, D_80089E28);
+            SetDefDrawEnv(D_800EA904, 0, 241, D_80089E24, D_80089E28 - 1);
+            SetDefDrawEnv(D_800EBD24, 0, 1, D_80089E24, D_80089E28 - 1);
             if (D_80079E20 != 0) {
                 D_800EA90C = D_800EBD2C = 3;
                 D_800EA90E = D_800EBD2E = 27;
@@ -139,9 +139,9 @@ void disp_set_video_mode(arg)
             }
             D_800EA912 = D_800EBD32 = D_80089E28 - 1;
         }
-        func_80051A1C(&D_800EA8A8.bg);
+        SetPolyF4(&D_800EA8A8.bg);
         setXYWH(&D_800EA8A8.bg, D_800EA8A8.clip.x, D_800EA8A8.clip.y, D_80089E24, D_80089E28);
-        func_80051A1C(&D_800EBCC8.bg, D_800EA8A8.clip.x, D_800EA8A8.clip.y);
+        SetPolyF4(&D_800EBCC8.bg, D_800EA8A8.clip.x, D_800EA8A8.clip.y);
         setXYWH(&D_800EBCC8.bg, D_800EBCC8.clip.x, D_800EBCC8.clip.y, D_80089E24, D_80089E28);
         D_800783B4++;
     }
@@ -153,8 +153,8 @@ void disp_release_video()
         D_800783B4--;
     }
     if (D_800783B4 == 0) {
-        func_8004ED4C(1);
-        func_8004ED4C(0);
+        ResetGraph(1);
+        ResetGraph(0);
     }
 }
 
@@ -165,7 +165,7 @@ void disp_release_video_sync()
     }
     if (D_800783B4 == 0) {
         VSync(0);
-        func_8004ED4C(3);
+        ResetGraph(3);
     }
 }
 
@@ -179,7 +179,7 @@ short disp_swap_buffer()
     } else {
         D_8005AE5C = (char *)&D_800EA8A8;
     }
-    func_8004F364(D_8005AE5C + 0x70, 0x400);
+    ClearOTagR(D_8005AE5C + 0x70, 0x400);
     if (D_8005AE5C == (char *)&D_800EA8A8) {
         v = 0;
     } else {
@@ -190,11 +190,11 @@ short disp_swap_buffer()
 
 void disp_end_frame()
 {
-    func_8004F0A0(0);
+    DrawSync(0);
     VSync(0);
-    func_8004F464(D_8005AE5C);
-    func_8004F51C(D_8005AE5C + 0x5C);
-    func_8004F410(D_8005AE5C + 0x106C);
+    PutDrawEnv(D_8005AE5C);
+    PutDispEnv(D_8005AE5C + 0x5C);
+    DrawOTag(D_8005AE5C + 0x106C);
     if (D_80079E64 == 0) {
         D_80079E64 = 1;
     } else {
@@ -207,13 +207,13 @@ void disp_apply_fade_color()
     D_8005AE5C[0x1074] = D_80078394;
     D_8005AE5C[0x1075] = D_80078398;
     D_8005AE5C[0x1076] = D_8007839C;
-    func_80051834(D_8005AE5C + 0x106C, D_8005AE5C + 0x1070);
+    AddPrim(D_8005AE5C + 0x106C, D_8005AE5C + 0x1070);
 }
 
 int pad_read_filtered(arg)
     short arg;
 {
-    int v = func_8005A044(arg);
+    int v = PadRead(arg);
 
     if (v == D_800783B8) {
         return v & D_800783B0;
@@ -378,7 +378,7 @@ void gfx_load_image_interlaced(r, buf)
         rc[1]++;
     }
     while (rc[1] < r[1] + r[3]) {
-        func_8004F124(rc, buf);
+        LoadImage(rc, buf);
         buf += r[2] * 4;
         rc[1] += 2;
     }

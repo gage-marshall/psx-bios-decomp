@@ -8,7 +8,7 @@
 extern int D_80079F64, D_80079F68, D_80079F6C;
 extern int func_8005AA40();
 
-int func_80056050(wait)
+int SpuIsTransferCompleted(wait)
     int wait;
 {
     int r;
@@ -30,7 +30,7 @@ int func_80056050(wait)
     return r;
 }
 
-void func_800560F0(mode)
+void spu_set_transfer_pending(mode)
     int mode;
 {
     if (mode == 1) {
@@ -40,7 +40,7 @@ void func_800560F0(mode)
     D_80079F68 = 1;
 }
 
-int func_80056118()
+int spu_transfer_pending()
 {
     if (D_80079F68 == 0)
         return 1;
@@ -66,7 +66,7 @@ static int D_800DEE80;
 static BLK *D_800DEE84;
 
 /* NON_MATCHING: 79/133 (was 125). Unrotated skip loop (while(1){b=p->addr; if (b != DEAD) break; p++;}), `break` out of the swap loop with i = i + 1, swap through a temp t = cur->addr, mirrored size compare. Remaining: in the merge loop the ROM indexes p with the copy j ($7) and sets i from the shared i+1 temp ($8); ours does the opposite; constant-first bne on BLK_DEAD; 0x40000000 const in $16 */
-void func_80056140()
+void spu_mem_compact()
 {
     int i, j, n;
     BLK *tbl, *cur, *p;
@@ -148,7 +148,7 @@ void func_80056140()
     }
 }
 
-int func_80056354(n, tbl)
+int SpuInitMalloc(n, tbl)
     int n;
     BLK *tbl;
 {
@@ -170,11 +170,11 @@ int func_80056354(n, tbl)
 extern int D_80079F6C;
 extern int D_8013E44C;
 extern int D_80079950[];
-extern int func_80056664();
+extern int spu_mem_carve();
 extern void func_8005A950();
 
 /* NON_MATCHING: 125/169 (was 134); the rounding is three statements (`size = size + up; size = (long)size >> s; size = size << s;`), in place as in the ROM; the search loop now has the ROM's block layout (no `a` local there: fresh b->addr tests; `if (!(END)) { free test } else { idx = i; break; }` puts the END exit stub last). Remaining: register numbers (ROM: n $t2, reserve $t4, tbl $t5, 0x80000000 in $a0; ours runs out of temps and puts tbl in $31, plus a `move` copying a); 0x29c vs 0x2a4. Declaration order of the locals makes no difference (1500 permutations) */
-int func_800563C0(size)
+int SpuMalloc(size)
     unsigned long size;
 {
     int idx, i, up;
@@ -201,7 +201,7 @@ int func_800563C0(size)
     if (D_800DEE84->addr & BLK_END) {
         idx = 0;
     } else {
-        func_80056140();
+        spu_mem_compact();
         if (D_80079C34 > 0) {
             b = D_800DEE84;
             do {
@@ -254,7 +254,7 @@ int func_800563C0(size)
 }
 
 /* NON_MATCHING: 197/211 by the aligned metric (was 191) but now the ROM's size 0x34c: the `n - 2 < idx` compare is written `D_80079C38 > D_80079C34 - 2` (gives the ROM's addiu -2 / slt order) and the tail is `nb++; nb->addr..; nb->size..` (ROM's trailing addiu nb,8). Remaining: ent in $v0 (ours $v1), a copied into $v1 (ours no copy), nb in $a3 (ours $t1 plus a `move` copy), frame 0x30 vs 0x28, the ROM's dead `addiu nb, 8` in the gap>0 arm. Earlier notes: Rebuilt against the ROM: volatile `left` (the ROM stores it to 0($sp) and reloads at each use), D_80079C38 used directly (promoted into $t1), the common code duplicated per END/not-END arm. Remaining: register numbers (ROM: ent $v0, a copied $v1, nb $a3, reserve $t3), the ROM's dead `addiu nb, 8` after stores (nb++ in the source?), frame 0x28 vs 0x30 */
-int func_80056664(idx, start, size)
+int spu_mem_carve(idx, start, size)
     int idx;
     unsigned long start;
     long size;
@@ -352,8 +352,8 @@ int func_80056664(idx, start, size)
     return start;
 }
 
-/* NON_MATCHING: 141/206 (was 151), size 0x328 vs 0x338. The two roundings are written as three statements each (`a1 = a1 + rb; a1 = a1 >> s; a1 = a1 << s;`), which makes them in-place like the ROM's (the a1 one now matches exactly); `n - 2 < idx` is written `idx > n - 2`. Still different: the ROM rounds a0 into a separate register ($a1; a0's entry copy stays in $a3) with a `move` in a delay slot, tbl in $v1/i in $t0, saves at 40/60/24 of a 0x38 frame. Earlier: Rounding of both sizes is now if/else into ONE temp (as in the ROM), BLK.size is signed (the ROM compares sizes with slt, addresses with sltu). Remaining: register numbers (ROM keeps rounded a0 in $a1-style separate var, table pointer in $v1), the 0x38 frame and the spills across func_80056140 */
-int func_800569B0(a0, a1)
+/* NON_MATCHING: 141/206 (was 151), size 0x328 vs 0x338. The two roundings are written as three statements each (`a1 = a1 + rb; a1 = a1 >> s; a1 = a1 << s;`), which makes them in-place like the ROM's (the a1 one now matches exactly); `n - 2 < idx` is written `idx > n - 2`. Still different: the ROM rounds a0 into a separate register ($a1; a0's entry copy stays in $a3) with a `move` in a delay slot, tbl in $v1/i in $t0, saves at 40/60/24 of a 0x38 frame. Earlier: Rounding of both sizes is now if/else into ONE temp (as in the ROM), BLK.size is signed (the ROM compares sizes with slt, addresses with sltu). Remaining: register numbers (ROM keeps rounded a0 in $a1-style separate var, table pointer in $v1), the 0x38 frame and the spills across spu_mem_compact */
+int SpuMallocWithStartAddr(a0, a1)
     long a0, a1;
 {
     unsigned long addr;
@@ -414,7 +414,7 @@ int func_800569B0(a0, a1)
         D_80079C38 = 1;
         return a0;
     }
-    func_80056140();
+    spu_mem_compact();
     b = D_800DEE84;
     i = 0;
     for (;;) {
@@ -435,7 +435,7 @@ int func_800569B0(a0, a1)
                     b++;
                     continue;
                 }
-                ret = func_80056664(i, a0, a1);
+                ret = spu_mem_carve(i, a0, a1);
                 break;
             }
             if (b->size < a1) {
@@ -443,7 +443,7 @@ int func_800569B0(a0, a1)
                 b++;
                 continue;
             }
-            ret = func_80056664(i, fa, a1);
+            ret = spu_mem_carve(i, fa, a1);
             break;
         }
         if (!(addr & BLK_END)) {
@@ -453,13 +453,13 @@ int func_800569B0(a0, a1)
         }
         if (b->size - reserve < a1)
             return -1;
-        ret = func_80056664(i, addr & BLK_MASK, a1);
+        ret = spu_mem_carve(i, addr & BLK_MASK, a1);
         break;
     }
     return ret;
 }
 
-int func_80056CE8(addr)
+int spu_mem_range_used(addr)
     unsigned long addr;
 {
     int i;
@@ -480,7 +480,7 @@ int func_80056CE8(addr)
     return 0;
 }
 
-void func_80056D70(p)
+void SpuFree(p)
     unsigned long p;
 {
     unsigned long addr;
@@ -505,16 +505,16 @@ void func_80056D70(p)
             b++;
         } while (i != n);
     }
-    func_80056140();
+    spu_mem_compact();
 }
 
 /* NON_MATCHING: 9/51; only register/schedule differences remain */
-void func_80056DE4()
+void spu_mem_dump()
 {
     int i;
     BLK *b;
 
-    func_80056140();
+    spu_mem_compact();
     i = 0;
     if (D_80079C34 >= 0) {
         b = D_800DEE84;

@@ -25,19 +25,19 @@ typedef struct {
     int (*f15)();
 } GPUFUNCS;
 
-unsigned long func_8005021C();
-int func_80050234(), func_80050310(), func_80050554(), func_80050804(), func_80050B20();
-int func_80050BB0(), func_80050C18(), func_80050C98(), func_80050DDC(), func_80050FBC(), func_800510B0();
-void func_80050AD4(), func_80050B58();
-unsigned long func_80050B04();
+unsigned long _status();
+int _otc(), _clr(), _dws(), _drs(), _cwb();
+int _param(), _addque2(), _addque(), _exeque(), _reset(), _sync();
+void _ctl(), _cwc();
+unsigned long _getctl();
 extern void func_8005A950();    /* printf */
 
 /* this file's .data (ROM 0x61220) */
 static char D_80079220[] = "sys.c,v 1.5 1995/06/02 01:51:14 shima Exp";
 static GPUFUNCS D_8007924C = {
-    D_80079220, func_80050C98, func_80050C18, func_80050310, func_80050AD4, func_80050B20,
-    func_80050B58, func_80050804, func_80050554, func_80050DDC, func_80050B04, func_80050234,
-    func_80050BB0, func_80050FBC, func_8005021C, func_800510B0
+    D_80079220, _addque, _addque2, _clr, _ctl, _cwb,
+    _cwc, _drs, _dws, _exeque, _getctl, _otc,
+    _param, _reset, _status, _sync
 };
 /* static: file-local (uopt then allocates its loads from $v0; pattern card 9) */
 static GPUFUNCS *D_8007928C = &D_8007924C;
@@ -61,28 +61,28 @@ char D_80079308[] = "GPU timeout:QUE=(%2d,%2d),CODE=(%d,%d,%08X)\n";
 void (*D_80079338)() = func_8005A950;    /* library printf hook */
 extern char D_800DDE60[], D_800DDEC0[];
 
-extern void func_8005ABB0(), func_8005A090(), func_8005A0F0();
-extern void func_80050AAC(), func_800513FC(), func_80052258(), func_80052014();
-extern int func_80050138();
+extern void func_8005ABB0(), ResetCallback(), DMACallback();
+extern void gpu_clear_ctl_shadow(), gpu_copy_bytes(), CheckPrim(), gpu_draw_otag_checked();
+extern int gpu_disp_start_x();
 
-void func_8004ED20(arg0)
+void gpu_cw_masked(arg0)
     int arg0;
 {
     func_8005ABB0(arg0 & 0xFFFFFF);
 }
 
-int func_8004ED4C(mode)
+int ResetGraph(mode)
     int mode;
 {
     int v;
 
     switch (mode & 3) {
     case 0:
-        func_8005A090();
-        func_8005A0F0(2, D_8007928C->f9);
-        func_8004ED20(D_8007928C);
+        ResetCallback();
+        DMACallback(2, D_8007928C->f9);
+        gpu_cw_masked(D_8007928C);
         D_80079294 = D_8007928C->f13(0);
-        func_80050AAC();
+        gpu_clear_ctl_shadow();
         break;
     case 1:
     case 2:
@@ -100,7 +100,7 @@ int func_8004ED4C(mode)
     }
 }
 
-int func_8004EEF0(arg0)
+int SetGraphReverse(arg0)
     int arg0;
 {
     int old, v;
@@ -116,7 +116,7 @@ int func_8004EEF0(arg0)
     return old;
 }
 
-int func_8004EFC0(arg0)
+int SetGraphDebug(arg0)
     int arg0;
 {
     int old;
@@ -129,17 +129,17 @@ int func_8004EFC0(arg0)
     return old;
 }
 
-int func_8004F020()
+int GetGraphType()
 {
     return D_80079294;
 }
 
-int func_8004F030()
+int GetGraphDebug()
 {
     return D_80079290;
 }
 
-void (*func_8004F040(arg0))()
+void (*DrawSyncCallback(arg0))()
     void (*arg0)();
 {
     void (*old)();
@@ -149,37 +149,37 @@ void (*func_8004F040(arg0))()
     return old;
 }
 
-void func_8004F058(arg0)
+void SetDispMask(arg0)
     int arg0;
 {
     D_8007928C->f4(arg0 ? 0x03000000 : 0x03000001);
 }
 
-void func_8004F0A0()
+void DrawSync()
 {
     D_8007928C->f15();
 }
 
-void func_8004F0D0(arg0, r, g, b)
+void ClearImage(arg0, r, g, b)
     int arg0;
     unsigned char r, g, b;
 {
     D_8007928C->f2(D_8007928C->f3, arg0, 8, (b << 16) | (g << 8) | r);
 }
 
-void func_8004F124(arg0, arg1)
+void LoadImage(arg0, arg1)
     int arg0, arg1;
 {
     D_8007928C->f2(D_8007928C->f8, arg0, 8, arg1);
 }
 
-void func_8004F160(arg0, arg1)
+void StoreImage(arg0, arg1)
     int arg0, arg1;
 {
     D_8007928C->f2(D_8007928C->f7, arg0, 8, arg1);
 }
 
-void func_8004F19C(rect, x, y)
+void MoveImage(rect, x, y)
     int *rect;
     int x, y;
 {
@@ -220,10 +220,10 @@ typedef struct {
     unsigned long dr_env[0x10];
 } DRAWENV;
 
-extern int func_8004FE90(), func_8004FF7C(), func_80050068(), func_800500C0(), func_8004FDF8();
-extern void func_8004FAF4();
+extern int gpu_cmd_drawarea_tl(), gpu_cmd_drawarea_br(), gpu_cmd_drawoffset(), gpu_cmd_texwindow(), gpu_cmd_drawmode();
+extern void SetDrawEnv();
 
-unsigned long *func_8004F214(ot, n)
+unsigned long *ClearOTag(ot, n)
     unsigned long *ot;
     int n;
 {
@@ -238,47 +238,47 @@ unsigned long *func_8004F214(ot, n)
     return ot;
 }
 
-int func_8004F364(arg0)
+int ClearOTagR(arg0)
     int arg0;
 {
     D_8007928C->f11(arg0);
     return arg0;
 }
 
-void func_8004F398(p)
+void DrawPrim(p)
     unsigned long *p;
 {
     if (D_80079290 != 0) {
-        func_80052258(D_800792CC, p);
+        CheckPrim(D_800792CC, p);
     }
     D_8007928C->f15(0);
     D_8007928C->f5(p + 1, (*p >> 24) & 0xFF);
 }
 
-void func_8004F410(ot)
+void DrawOTag(ot)
     unsigned long *ot;
 {
     if (D_80079290 != 0) {
-        func_80052014(ot);
+        gpu_draw_otag_checked(ot);
     } else {
         D_8007928C->f1(D_8007928C->f6, ot, 0);
     }
 }
 
-DRAWENV *func_8004F464(env)
+DRAWENV *PutDrawEnv(env)
     DRAWENV *env;
 {
-    func_8004FAF4(env->dr_env, env);
+    SetDrawEnv(env->dr_env, env);
     *env->dr_env = (*env->dr_env & 0xFF000000) | 0xFFFFFF;
     D_8007928C->f1(D_8007928C->f6, env->dr_env, 0);
-    func_800513FC(D_800DDE60, env, 0x5C);
+    gpu_copy_bytes(D_800DDE60, env, 0x5C);
     return env;
 }
 
-DRAWENV *func_8004F4EC(env)
+DRAWENV *GetDrawEnv(env)
     DRAWENV *env;
 {
-    func_800513FC(env, D_800DDE60, 0x5C);
+    gpu_copy_bytes(env, D_800DDE60, 0x5C);
     return env;
 }
 
@@ -288,8 +288,8 @@ DRAWENV *func_8004F4EC(env)
 #define GP1_VRES_480 0x04
 #define GP1_INTERLACE_V 0x20
 
-/* NON_MATCHING: 22 instructions differ, all register choice ($v1 vs $v0 for the clamp/lim temps, y2 spill slot 0x1c vs 0x18); same family as func_8004FE90 clamp-swap. Tried: dead locals at every position (0-2 ints/arrays), 81 clamp spellings (nested ternary/if-else/reversed per clamp), lim/w/h statement order */
-DISPENV *func_8004F51C(env)
+/* NON_MATCHING: 22 instructions differ, all register choice ($v1 vs $v0 for the clamp/lim temps, y2 spill slot 0x1c vs 0x18); same family as gpu_cmd_drawarea_tl clamp-swap. Tried: dead locals at every position (0-2 ints/arrays), 81 clamp spellings (nested ternary/if-else/reversed per clamp), lim/w/h statement order */
+DISPENV *PutDispEnv(env)
     DISPENV *env;
 {
     int cmd, c;
@@ -297,7 +297,7 @@ DISPENV *func_8004F51C(env)
 
     cmd = 0x08000000;
     if (D_80079294 != 0) {
-        c = ((env->disp.y & 0xFFF) << 12) | (func_80050138(env) & 0xFFF);
+        c = ((env->disp.y & 0xFFF) << 12) | (gpu_disp_start_x(env) & 0xFFF);
     } else {
         c = ((env->disp.y & 0x1FF) << 10) | (env->disp.x & 0x3FF);
     }
@@ -340,50 +340,50 @@ DISPENV *func_8004F51C(env)
     lim = env->pad0 ? 0x120 : 0x100;
     if (lim >= env->disp.h) cmd |= GP1_VRES_240; else cmd |= GP1_VRES_480 | GP1_INTERLACE_V;
     D_8007928C->f4(cmd);
-    func_800513FC(D_800DDEC0, env, 0x14);
+    gpu_copy_bytes(D_800DDEC0, env, 0x14);
     return env;
 }
 
-DISPENV *func_8004F868(env)
+DISPENV *GetDispEnv(env)
     DISPENV *env;
 {
-    func_800513FC(env, D_800DDEC0, 0x14);
+    gpu_copy_bytes(env, D_800DDEC0, 0x14);
     return env;
 }
 
-int func_8004F898()
+int GetODE()
 {
     return (D_8007928C->f14() & 0x80000000) ? 1 : 0;
 }
 
-void func_8004F8E4(p, tw)
+void SetTexWindow(p, tw)
     unsigned long *p;
     RECT *tw;
 {
     setlen(p, 2);
-    p[1] = func_800500C0(tw);
+    p[1] = gpu_cmd_texwindow(tw);
     p[2] = 0;
 }
 
-void func_8004F938(p, r)
+void SetDrawArea(p, r)
     unsigned long *p;
     RECT *r;
 {
     setlen(p, 2);
-    p[1] = func_8004FE90(r->x, r->y);
-    p[2] = func_8004FF7C(r->x + r->w - 1, r->y + r->h - 1);
+    p[1] = gpu_cmd_drawarea_tl(r->x, r->y);
+    p[2] = gpu_cmd_drawarea_br(r->x + r->w - 1, r->y + r->h - 1);
 }
 
-void func_8004F9C8(p, r)
+void SetDrawOffset(p, r)
     unsigned long *p;
     RECT *r;
 {
     setlen(p, 2);
-    p[1] = func_80050068(r->x, r->y);
+    p[1] = gpu_cmd_drawoffset(r->x, r->y);
     p[2] = 0;
 }
 
-void func_8004FA24(p, a, b)
+void SetDrawMask(p, a, b)
     unsigned long *p;
     int a, b;
 {
@@ -392,19 +392,19 @@ void func_8004FA24(p, a, b)
     p[2] = 0;
 }
 
-void func_8004FA7C(p, dfe, dtd, tpage, tw)
+void SetDrawMode(p, dfe, dtd, tpage, tw)
     unsigned long *p;
     int dfe, dtd;
     int tpage;
     RECT *tw;
 {
     setlen(p, 2);
-    p[1] = func_8004FDF8(dfe, dtd, tpage & 0xFFFF);
-    p[2] = func_800500C0(tw);
+    p[1] = gpu_cmd_drawmode(dfe, dtd, tpage & 0xFFFF);
+    p[2] = gpu_cmd_texwindow(tw);
 }
 
 /* NON_MATCHING: 191 diffs; ROM keeps env/len/dr in s0/s1/s2 and p in v1 (spilled round each call at 0x2C), mine spills dr/len/p and takes one saved register (size 0x314 vs 0x304) */
-void func_8004FAF4(dr, env)
+void SetDrawEnv(dr, env)
     unsigned long *dr;
     DRAWENV *env;
 {
@@ -412,16 +412,16 @@ void func_8004FAF4(dr, env)
     int len;
     RECT r;
 
-    dr[1] = func_8004FE90(env->clip.x, env->clip.y);
+    dr[1] = gpu_cmd_drawarea_tl(env->clip.x, env->clip.y);
     len = 2;
     p = dr + len;
-    *p++ = func_8004FF7C(env->clip.x + env->clip.w - 1, env->clip.y + env->clip.h - 1);
+    *p++ = gpu_cmd_drawarea_br(env->clip.x + env->clip.w - 1, env->clip.y + env->clip.h - 1);
     len++;
-    *p++ = func_80050068(env->ofs[0], env->ofs[1]);
+    *p++ = gpu_cmd_drawoffset(env->ofs[0], env->ofs[1]);
     len++;
-    *p++ = func_8004FDF8(env->dfe, env->dtd, env->tpage);
+    *p++ = gpu_cmd_drawmode(env->dfe, env->dtd, env->tpage);
     len++;
-    *p++ = func_800500C0(&env->tw);
+    *p++ = gpu_cmd_texwindow(&env->tw);
     len++;
     *p++ = 0xE6000000;
     len++;
@@ -457,7 +457,7 @@ void func_8004FAF4(dr, env)
     setlen(dr, len - 1);
 }
 
-int func_8004FDF8(dfe, dtd, tpage)
+int gpu_cmd_drawmode(dfe, dtd, tpage)
     int dfe, dtd;
     unsigned short tpage;
 {
@@ -468,7 +468,7 @@ int func_8004FDF8(dfe, dtd, tpage)
 }
 
 /* NON_MATCHING: 11 diffs; D_80079294 copied into g first (18 -> 11). Left: ROM's x-clamp temp is v0, y clamp uses lim=v1 and a separate result temp a2, mine v1/a1/v1 */
-int func_8004FE90(x, y)
+int gpu_cmd_drawarea_tl(x, y)
     short x, y;
 {
     int g;
@@ -482,8 +482,8 @@ int func_8004FE90(x, y)
     return ((y & 0x3FF) << 10) | 0xE3000000 | (x & 0x3FF);
 }
 
-/* NON_MATCHING: 11 diffs; same residue as func_8004FE90 (g copy first: 18 -> 11) */
-int func_8004FF7C(x, y)
+/* NON_MATCHING: 11 diffs; same residue as gpu_cmd_drawarea_tl (g copy first: 18 -> 11) */
+int gpu_cmd_drawarea_br(x, y)
     short x, y;
 {
     int g;
@@ -497,7 +497,7 @@ int func_8004FF7C(x, y)
     return ((y & 0x1FF) << 10) | 0xE4000000 | (x & 0x3FF);
 }
 
-int func_80050068(x, y)
+int gpu_cmd_drawoffset(x, y)
     short x, y;
 {
     if (D_80079294 != 0) {
@@ -506,7 +506,7 @@ int func_80050068(x, y)
     return ((y & 0x7FF) << 11) | 0xE5000000 | (x & 0x7FF);
 }
 
-int func_800500C0(tw)
+int gpu_cmd_texwindow(tw)
     RECT *tw;
 {
     int x, y, w, h;
@@ -529,8 +529,8 @@ static PKT12 D_800DE9D8;
 static int D_800DEA08[4];               /* unreferenced */
 static unsigned long D_800DEA18[33];
 static int D_800DEA9C;
-extern void func_8005ABC0(), func_80050B58(), func_80051318();
-extern int func_80051330(), func_80050BB0(), func_80050C98(), func_80050DDC(), func_80050FBC();
+extern void func_8005ABC0(), _cwc(), gpu_timeout_arm();
+extern int gpu_timeout_check(), _param(), _addque(), _exeque(), _reset();
 
 typedef struct {
     int (*fn)();
@@ -540,7 +540,7 @@ typedef struct {
 
 extern DRAWQ D_800DDED8[];
 
-int func_80050138(rect)
+int gpu_disp_start_x(rect)
     RECT *rect;
 {
     switch (D_80079294) {
@@ -553,12 +553,12 @@ int func_80050138(rect)
     }
 }
 
-unsigned long func_8005021C()
+unsigned long _status()
 {
     return *D_800792E4;
 }
 
-int func_80050234(a, n)
+int _otc(a, n)
     int a, n;
 {
     *D_80079300;
@@ -567,9 +567,9 @@ int func_80050234(a, n)
     *D_800792F4 = a + n * 4 - 4;
     *D_800792F8 = n;
     *D_800792FC = 0x11000002;
-    func_80051318();
+    gpu_timeout_arm();
     while (*D_800792FC & 0x01000000) {
-        if (func_80051330()) {
+        if (gpu_timeout_check()) {
             return -1;
         }
     }
@@ -578,7 +578,7 @@ int func_80050234(a, n)
 
 /* NON_MATCHING: 8 words at +0xb4..+0xe0: the ROM leaves the branch delay slot empty (ours fills it
  * with the lh of the stack copy) and uses $v0/$v1 the other way round there. The buffer is a static struct of word pairs (a, b, e: the lui is shared inside a pair and reloaded between them) and the 0xFFFFFF mask lives in a register (m), loaded once per branch. */
-int func_80050310(rect, rgb)
+int _clr(rect, rgb)
     RECT *rect;
     int rgb;
 {
@@ -602,9 +602,9 @@ int func_80050310(rect, rgb)
         D_800DE9D8.e[0] = *(unsigned long *)&r.x;
         D_800DE9D8.e[1] = *(unsigned long *)&r.w;
         D_800DE9D8.f = 0x03FFFFFF;
-        D_800DE9D8.g = func_80050BB0(3) | 0xE3000000;
-        D_800DE9D8.h = func_80050BB0(4) | 0xE4000000;
-        D_800DE9D8.i = func_80050BB0(5) | 0xE5000000;
+        D_800DE9D8.g = _param(3) | 0xE3000000;
+        D_800DE9D8.h = _param(4) | 0xE4000000;
+        D_800DE9D8.i = _param(5) | 0xE5000000;
     } else {
         m = 0xFFFFFF;
         D_800DE9D8.a[0] = 0x04FFFFFF;
@@ -613,12 +613,12 @@ int func_80050310(rect, rgb)
         D_800DE9D8.b[1] = *(unsigned long *)&r.x;
         D_800DE9D8.c = *(unsigned long *)&r.w;
     }
-    func_80050B58(&D_800DE9D8);
+    _cwc(&D_800DE9D8);
     return 0;
 }
 
 /* NON_MATCHING: 54 diffs; register numbering only (ROM: GP0 pointer a1, count a2, n a0; mine a0/a1/v1) and one saved register fewer (size 0x2ac vs 0x2b0). The -1 is the ROM's `move $3,$n` before the loop test: ROM's n (the cnt % 16 result) is a register candidate in $a0 and the loop copies it, mine keeps n in a temp. Tried: t = n-- copies, k = n copies, `if (n)` after the loop (breaks allocation), for/do-while forms, cnt & 15, cnt - cnt/16*16 */
-int func_80050554(rect, p)
+int _dws(rect, p)
     RECT *rect;
     unsigned long *p;
 {
@@ -640,9 +640,9 @@ int func_80050554(rect, p)
         hi = 1;
     }
     cnt = (r.w * r.h + 1) / 2;
-    func_80051318();
+    gpu_timeout_arm();
     while (!(*D_800792E4 & 0x04000000)) {
-        if (func_80051330()) {
+        if (gpu_timeout_check()) {
             break;
         }
     }
@@ -668,8 +668,8 @@ int func_80050554(rect, p)
     return 0;
 }
 
-/* NON_MATCHING: 72 diffs; same residue as func_80050554 (n is a register candidate in the ROM, the loop test copies it: size 0x2a4 vs 0x2a8) */
-int func_80050804(rect, p)
+/* NON_MATCHING: 72 diffs; same residue as _dws (n is a register candidate in the ROM, the loop test copies it: size 0x2a4 vs 0x2a8) */
+int _drs(rect, p)
     RECT *rect;
     unsigned long *p;
 {
@@ -689,7 +689,7 @@ int func_80050804(rect, p)
         return -1;
     }
     while (!(*D_800792E4 & 0x04000000)) {
-        if (func_80051330()) {
+        if (gpu_timeout_check()) {
             break;
         }
     }
@@ -713,25 +713,25 @@ int func_80050804(rect, p)
     return 0;
 }
 
-void func_80050AAC()
+void gpu_clear_ctl_shadow()
 {
     func_8005ABC0(D_800DEA18, 0x84);
 }
 
-void func_80050AD4(v)
+void _ctl(v)
     unsigned long v;
 {
     *D_800792E4 = v;
     D_800DEA18[v >> 24] = v & 0xFFFFFF;
 }
 
-unsigned long func_80050B04(i)
+unsigned long _getctl(i)
     int i;
 {
     return D_800DEA18[i] | (i << 24);
 }
 
-int func_80050B20(p, n)
+int _cwb(p, n)
     unsigned long *p;
     int n;
 {
@@ -740,7 +740,7 @@ int func_80050B20(p, n)
     return 0;
 }
 
-void func_80050B58(p)
+void _cwc(p)
     unsigned long *p;
 {
     *D_800792E4 = 0x04000002;
@@ -750,44 +750,44 @@ void func_80050B58(p)
     *D_800792F0 = 0x01000401;
 }
 
-int func_80050BB0(v)
+int _param(v)
     int v;
 {
     *D_800792E4 = v | 0x10000000;
     return *D_800792E0 & 0xFFFFFF;
 }
 
-int func_80050BE0(v)
+int _param_dup(v)
     int v;
 {
     *D_800792E4 = v | 0x10000000;
     return *D_800792E0 & 0xFFFFFF;
 }
 
-void func_80050C10()
+void gpu_nop()
 {
 }
 
-int func_80050C18(fn, a1, a2, a3)
+int _addque2(fn, a1, a2, a3)
     int (*fn)();
     int a1, a2, a3;
 {
-    func_800513FC(D_800DDED8[D_800792D8].saved, a1, a2);
-    func_80050C98(fn, D_800DDED8[D_800792D8].saved, a3);
+    gpu_copy_bytes(D_800DDED8[D_800792D8].saved, a1, a2);
+    _addque(fn, D_800DDED8[D_800792D8].saved, a3);
 }
 
-/* NON_MATCHING: 41 diffs, size now equal (0x144): left is the frame, ROM 0x20 vs mine 0x28 (ROM has no stack slot for `next`; nolocal/block-scope forms change the code). The DRAWQ a1/a2 fields are volatile (that is what matched func_80050DDC) */
-int func_80050C98(fn, a1, a2)
+/* NON_MATCHING: 41 diffs, size now equal (0x144): left is the frame, ROM 0x20 vs mine 0x28 (ROM has no stack slot for `next`; nolocal/block-scope forms change the code). The DRAWQ a1/a2 fields are volatile (that is what matched _exeque) */
+int _addque(fn, a1, a2)
     int (*fn)();
     int a1, a2;
 {
     int next;
 
     next = (D_800792D8 + 1) & 0x3F;
-    func_80051318();
+    gpu_timeout_arm();
     if (next == D_800792DC) {
         while (1) {
-            if (func_80051330()) {
+            if (gpu_timeout_check()) {
                 return -1;
             }
             if (next != D_800792DC) {
@@ -800,12 +800,12 @@ int func_80050C98(fn, a1, a2)
     D_800DDED8[D_800792D8].a2 = a2;
     D_800792D8 = next;
     if (!(*D_800792F0 & 0x01000000)) {
-        func_80050DDC();
+        _exeque();
     }
     return (D_800792D8 - D_800792DC) & 0x3F;
 }
 
-int func_80050DDC()
+int _exeque()
 {
     int busy;
 
@@ -813,7 +813,7 @@ int func_80050DDC()
         return -1;
     }
     D_80079304 = 1;
-    func_80051318();
+    gpu_timeout_arm();
     for (;;) {
         if (*D_800792F0 & 0x01000000) {
             busy = 1;
@@ -824,7 +824,7 @@ int func_80050DDC()
             break;
         }
         while (!(*D_800792E4 & 0x10000000)) {
-            if (func_80051330()) {
+            if (gpu_timeout_check()) {
                 break;
             }
         }
@@ -839,7 +839,7 @@ int func_80050DDC()
     return busy;
 }
 
-int func_80050FBC(mode)
+int _reset(mode)
     int mode;
 {
     switch (mode) {
@@ -863,21 +863,21 @@ int func_80050FBC(mode)
     return (*D_800792E4 & 0x1000) ? 1 : 0;
 }
 
-int func_800510B0(mode)
+int _sync(mode)
     int mode;
 {
     if (mode == 0) {
-        func_80051318();
+        gpu_timeout_arm();
         while (D_800792D8 != D_800792DC) {
-            if (func_80051330()) {
+            if (gpu_timeout_check()) {
                 return -1;
             }
             if (!(*D_800792F0 & 0x01000000)) {
-                func_80050DDC();
+                _exeque();
             }
         }
         for (;;) {
-            if (func_80051330()) {
+            if (gpu_timeout_check()) {
                 return -1;
             }
             if (!(*D_800792E4 & 0x60000000)) {
@@ -892,7 +892,7 @@ int func_800510B0(mode)
             }
         }
         while (!(*D_800792E4 & 0x04000000)) {
-            if (func_80051330()) {
+            if (gpu_timeout_check()) {
                 return -1;
             }
         }
@@ -910,12 +910,12 @@ int func_800510B0(mode)
     }
 }
 
-void func_80051318()
+void gpu_timeout_arm()
 {
     D_800DEA9C = D_80079DDC + 0xF0;
 }
 
-int func_80051330()
+int gpu_timeout_check()
 {
     unsigned long s;            /* GPU status, read once for the busy flag */
 
@@ -924,13 +924,13 @@ int func_80051330()
         func_8005A950(D_80079308, D_800792D8, D_800792DC,
                       (s & 0x04000000) ? 1 : 0,
                       (*D_800792F0 & 0x01000000) ? 1 : 0, *D_800792E8);
-        func_80050FBC(1);
+        _reset(1);
         return -1;
     }
     return 0;
 }
 
-void func_800513FC(dst, src, n)
+void gpu_copy_bytes(dst, src, n)
     unsigned char *dst, *src;
     int n;
 {
@@ -939,6 +939,6 @@ void func_800513FC(dst, src, n)
     return;
 }
 
-void func_8005142C()
+void gpu_nop2()
 {
 }

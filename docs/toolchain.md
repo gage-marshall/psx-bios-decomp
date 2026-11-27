@@ -104,7 +104,7 @@ tools/sweep.py's rename test).
 ## Known miscompile (2026-11-27)
 
 MIPS 2.11 drops a constant load when storing through an `unsigned long *` in some branch
-shapes. In libspu func_80054740, case 2:
+shapes. In libspu spu_ioctl, case 2:
 
 ```c
 unsigned long *arg;  ...  if (reg & 0x4000) *arg = 0; else *arg = 1;
@@ -116,7 +116,7 @@ where unsigned arithmetic is needed. Not yet isolated into a minimal reproducer.
 
 ## Open: libspu poll-loop store (2026-11-27)
 
-In four libspu functions (func_800541CC, func_80054458, func_80054510, func_80054740) the ROM's
+In four libspu functions (_spu_init, spu_write_block, _spu_write, spu_ioctl) the ROM's
 poll loops store the counter on the already-ready path from its register (`sw $v0`, holding 0)
 where 2.11 propagates the known 0 (`sw $zero`), and the loop is rotated with the exit store
 duplicated at the bottom. A pattern-card agent tried ~25 source shapes (loop forms, gotos,

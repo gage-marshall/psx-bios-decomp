@@ -16,21 +16,21 @@ struct IntrVec {
 extern void func_8005A900();
 extern void func_8005A950();
 extern void *func_8005A9C0();
-extern void func_8005AA50();
-extern void func_8005AAD0();
+extern void SYS_ExitCriticalSection();
+extern void SYS_EnterCriticalSection();
 extern void func_8005ABE0();
 extern int func_8005AC10();
-extern void *func_8005A0C0();
+extern void *InterruptCallback();
 extern void func_8005AC20();
 extern void func_8005AC30();
-extern void func_8005A4D8();
-extern void *func_8005A570();
-extern void func_8005A5EC();
-extern void *func_8005A62C();
-extern void *func_8005A670();
-extern void func_8005A70C();
-extern void func_8005A73C();
-extern int func_8005A874();
+extern void intr_gpu_reset_check();
+extern void *vsync_cb_init();
+extern void vsync_irq_handler();
+extern void *vsync_set_callback();
+extern void *dma_cb_init();
+extern void dma_bus_error_cb();
+extern void dma_irq_handler();
+extern int dma_set_callback();
 
 
 
@@ -41,20 +41,20 @@ volatile int D_80079DDC = 0;            /* VSync counter (read by libcd and libg
 
 static void (*D_800DFF80)();            /* VSync callback */
 
-void *func_8005A570()
+void *vsync_cb_init()
 {
-    if (func_8005A0C0(0, func_8005A5EC) != (void *)func_8005A5EC) {
+    if (InterruptCallback(0, vsync_irq_handler) != (void *)vsync_irq_handler) {
         *D_80079DD8 = -1;
         *D_80079DD4 = 0x148;
-        func_8005A9C0(0, func_8005A5EC);
+        func_8005A9C0(0, vsync_irq_handler);
         func_8005AC30(3, 0);
         D_800DFF80 = 0;
     }
-    return func_8005A62C;
+    return vsync_set_callback;
 }
 
 /* root counter 0 interrupt: vsync tick */
-void func_8005A5EC()
+void vsync_irq_handler()
 {
     D_80079DDC++;
     if (D_800DFF80 != 0) {
@@ -63,12 +63,12 @@ void func_8005A5EC()
 }
 
 /* set the vsync callback; returns the previous one */
-void *func_8005A62C(cb)
+void *vsync_set_callback(cb)
     void (*cb)();
 {
     void (*old)();
 
-    func_8005A570();
+    vsync_cb_init();
     old = D_800DFF80;
     if (cb != old) {
         D_800DFF80 = cb;

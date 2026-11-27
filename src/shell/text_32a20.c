@@ -47,8 +47,8 @@ extern void bmp_and();
 extern void bmp_set_pixel();
 extern void bmp_flood_fill();
 extern void bmp_median_filter();
-extern void func_8004F398();
-extern void func_80051A6C();
+extern void DrawPrim();
+extern void SetPolyG4();
 extern int func_8005A930();     /* rand */
 extern void bg_random_color();
 
@@ -69,9 +69,9 @@ void bg_draw_random_gradient_quads(r)
             bg_random_color(&c[i][j]);
     for (i = 0; i < 2; i++) {
         for (j = 0; j < 2; j++) {
-            func_80051A6C(&p[i][j]);
+            SetPolyG4(&p[i][j]);
             setXY4(&p[i][j], j * w / 2 + r->x, i * h / 2 + r->y, j * w / 2 + r->x + w / 2, i * h / 2 + r->y, j * w / 2 + r->x, i * h / 2 + r->y + h / 2, j * w / 2 + r->x + w / 2, i * h / 2 + r->y + h / 2); setRGB3(&p[i][j], c[i][j], c[i][j + 1], c[i + 1][j]) setRGB1(&p[i][j], c[i + 1][j + 1]);
-            func_8004F398(&p[i][j]);
+            DrawPrim(&p[i][j]);
         }
     }
 }

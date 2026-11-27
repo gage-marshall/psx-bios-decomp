@@ -41,8 +41,8 @@ extern void util_clear_bytes();        /* clear */
 extern void func_8005A950();        /* printf */
 extern void vram_init(), vram_mark_pixel_rect(), vram_mark_clut_rect();
 extern int vram_alloc_rects();
-extern void func_8004F124();
-extern short func_80051660();
+extern void LoadImage();
+extern short GetTPage();
 extern void tim_parse_header();
 
 /* this file's .data (ROM 0x60240) */
@@ -263,7 +263,7 @@ int tim_upload_to_vram(tim, info, out)
     } else {
         return -1;
     }
-    out[0] = func_80051660(info->mode & 7, 0, D_80078350, D_80078354);
+    out[0] = GetTPage(info->mode & 7, 0, D_80078350, D_80078354);
     out[1] = D_80078350 % 64;
     out[2] = D_80078354 % 256;
     if (info->mode >= 2) {
@@ -278,7 +278,7 @@ int tim_upload_to_vram(tim, info, out)
     r.y = info->prect.y;
     r.w = (unsigned short)info->prect.w;
     r.h = (unsigned short)info->prect.h;
-    func_8004F124(&r, info->paddr);
+    LoadImage(&r, info->paddr);
     if (info->mode < 2) {
         info->crect.x = D_80078358;
         r.x = D_80078358;
@@ -286,7 +286,7 @@ int tim_upload_to_vram(tim, info, out)
         r.y = D_8007835C;
         r.w = (unsigned short)info->crect.w;
         r.h = (unsigned short)info->crect.h;
-        func_8004F124(&r, info->caddr);
+        LoadImage(&r, info->caddr);
     }
     return 0;
 }

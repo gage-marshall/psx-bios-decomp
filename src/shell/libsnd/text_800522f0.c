@@ -57,7 +57,7 @@ typedef struct {
 
 /* this file's .bss (0x800DEAA0..0x800DEE60). The voice/channel tables and the VAB state in
  * between are used through their extern names; bss_* reserve their place. */
-static signed char D_800DEAA0;          /* number of voices; static: uopt then keeps it in a register across the scans (func_8005247C) */
+static signed char D_800DEAA0;          /* number of voices; static: uopt then keeps it in a register across the scans (SpuVmAlloc) */
 extern VOICE D_800DEAA8[];
 extern CHAN D_800DECE8[];
 extern short D_800DEDF0;                /* VABs open */
@@ -73,7 +73,7 @@ static short D_800DEE08[2];
 static int bss_800DEE0C, bss_800DEE10, bss_800DEE14;    /* unreferenced */
 /* file-local .bss: the stores to its fields share one lui, and uopt knows the char stores
    through pointers can't alias it, so it hoists ntones/base/note out of the tone loops
-   (func_80052AF4) */
+   (snd_vm_collect_tones) */
 static SVMCUR D_800DEE18;
 static char bss_800DEE38[0x28];         /* D_800DEE38 .. D_800DEE50 */
 extern int D_800DEE38[];
@@ -112,41 +112,41 @@ extern unsigned short D_80079F52;
 extern unsigned short D_80079F54;
 extern unsigned short D_80079F56;
 
-extern void func_800558A0();
-extern void func_800558F0();
-extern int func_80055F00();
-extern void func_80055F50();
-extern void func_80055FC0();
-extern int func_80056050();
-extern void func_800560F0();
-extern int func_80056118();
-extern void func_80056354();
-extern int func_800563C0();
-extern void func_80056D70();
-extern int func_8005247C();
-extern void func_80052668();
-extern void func_80052BA0();
-extern int func_80052CCC();
-extern int func_80053084();
-extern short func_8005388C();
-extern short func_80053398();
-extern void func_8005298C();
-extern int func_80052AF4();
-extern unsigned short func_80052A1C();
-extern unsigned short func_80053994();
-extern void func_80053190();
+extern void SpuSetReverb();
+extern void SpuSetReverbModeParam();
+extern int SpuWrite();
+extern void SpuSetTransferMode();
+extern void SpuSetTransferStartAddr();
+extern int SpuIsTransferCompleted();
+extern void spu_set_transfer_pending();
+extern int spu_transfer_pending();
+extern void SpuInitMalloc();
+extern int SpuMalloc();
+extern void SpuFree();
+extern int SpuVmAlloc();
+extern void SpuVmKeyOnNow();
+extern void snd_vm_set_voice_regs();
+extern int SpuVmVSetUp();
+extern int SpuVmSeKeyOff();
+extern short SsVabTransBody();
+extern short SsVabOpenHead();
+extern void SpuVmKeyOffNow();
+extern int snd_vm_collect_tones();
+extern unsigned short snd_vm_note_pitch();
+extern unsigned short snd_vm_note2pitch();
+extern void SpuVmFlush();
 
-void func_800522F0(n)
+void SpuVmInit(n)
     char n;
 {
     unsigned short i;
     CHAN *c;
     unsigned short m;
 
-    func_800560F0(0);
+    spu_set_transfer_pending(0);
     D_800797C0 = 0;
     D_800DEDF8 = 0;
-    func_80056354(0x20, D_800DEE50);
+    SpuInitMalloc(0x20, D_800DEE50);
     D_800DEDF0 = 0;
     i = 0;
     do {
@@ -189,7 +189,7 @@ void func_800522F0(n)
 }
 
 /* pick a voice to use: a free one, else steal the best candidate; 0x63 = none */
-int func_8005247C()
+int SpuVmAlloc()
 {
     unsigned short a, b, c, d;
     unsigned char best, best2;
@@ -241,7 +241,7 @@ int func_8005247C()
 }
 
 /* NON_MATCHING: 8/201 differing, same size: only vox/&VOICE temps are swapped ($a3/$a2 vs $a2/$a3; the ROM has vox in $a3, the VOICE address in $a2). Fixed this pass: `l = l * l / 0x3FFF; r = r * r / 0x3FFF;` written back into l/r (product reuses their registers), and no `& 0xFFFF` on lo/hi (the unsigned short store already narrows; the extra mask doubled the andi) */
-void func_80052668(nvoices, pitch)
+void SpuVmKeyOnNow(nvoices, pitch)
     int nvoices;
     unsigned short pitch;
 {
@@ -304,7 +304,7 @@ void func_80052668(nvoices, pitch)
     D_80079F4E |= hi;
 }
 
-void func_8005298C(unused)
+void SpuVmKeyOffNow(unused)
     int unused;
 {
     unsigned short lo, hi;
@@ -327,7 +327,7 @@ void func_8005298C(unused)
 
 /* pitch table lookup for the current note */
 /* NON_MATCHING: 17/54 differing, same size (unchanged with D_800DEE18 static); only the n/oct temp registers are swapped ($a2/$a3) (ROM: n in $a2, oct in $a3; ours the reverse; reordering/typing/compiled-out uses did not flip it). unsigned short fine gives the ROM's sltiu/andi copies; oct = n / 12 before the fine clamp gives the hoisted div. Also tried: decl orders, int/short n and oct, a separate quotient var, dead `if (n)` uses, 6 compiled-out n forms x 4 positions: none flips them */
-unsigned short func_80052A1C()
+unsigned short snd_vm_note_pitch()
 {
     short n, oct;
     unsigned short fine;
@@ -347,7 +347,7 @@ unsigned short func_80052A1C()
 }
 
 /* collect the tones of the current program that cover the current note */
-int func_80052AF4(prog, tones)
+int snd_vm_collect_tones(prog, tones)
     char *prog;
     char *tones;
 {
@@ -365,7 +365,7 @@ int func_80052AF4(prog, tones)
 }
 
 /* program the SPU voice registers (start address, ADSR) for the current tone */
-void func_80052BA0()
+void snd_vm_set_voice_regs()
 {
     short v8;
     int tone, vag;
@@ -385,7 +385,7 @@ void func_80052BA0()
 
 /* NON_MATCHING: 9/51 differing, 4 bytes long (was 13/51). The ROM stores vab and prog back to back under one lui (after computing prog*16 first); ours schedules the vab store into the F3C load's delay slot and re-emits the lui for the next store. Store order vab, base, prog is the best of all orders and pointer-local forms tried. */
 /* select VAB vab / program prog as the current one; -1 if not available */
-int func_80052CCC(vab, prog)
+int SpuVmVSetUp(vab, prog)
     short vab;
     short prog;
 {
@@ -405,7 +405,7 @@ int func_80052CCC(vab, prog)
 #define PROG(f) (D_80079F3C[prog].f)
 
 /* NON_MATCHING: 170/187 (positional; most of it is one shift), size 0x2f4 vs 0x2ec, frame matches. tbase/tv locals dropped (static D_800DEE18 is read directly), `ntones = f()` without `& 0xFF` (the extra andi). Remaining: ROM has i in $s0 and t in $s1 (ours reversed; decl order and compiled-out i/t uses do not flip it); the ROM hoists vol/pan loads and the F3C load above the first field stores so all five stores sit under one lui, ours emits ch/note/fine first */
-int func_80052D98(ch, vab, prog, note, vol, pan)
+int SpuVmSeKeyOn(ch, vab, prog, note, vol, pan)
     short ch, vab, prog;
     unsigned short note;
     unsigned short vol, pan;
@@ -416,7 +416,7 @@ int func_80052D98(ch, vab, prog, note, vol, pan)
     unsigned char ntones, i;
     signed char t;
 
-    if (func_80052CCC(vab, prog) != 0)
+    if (SpuVmVSetUp(vab, prog) != 0)
         return -1;
     D_800DEE18.ch = ch; D_800DEE18.note = note; D_800DEE18.fine = 0; D_800DEE18.vol = vol; D_800DEE18.pan = pan;
     D_800DEE18.pvol = PROG(mvol); D_800DEE18.ppan = PROG(mpan); D_800DEE18.ntones = PROG(tones);
@@ -424,9 +424,9 @@ int func_80052D98(ch, vab, prog, note, vol, pan)
     if (D_800DEE18.base >= *(unsigned short *)(D_80079F38 + 0x12))
         return -1;
     if (vol == 0) {
-        func_80053084(ch, vab, prog, note);
+        SpuVmSeKeyOff(ch, vab, prog, note);
     } else {
-        ntones = func_80052AF4(progbuf, tonebuf);
+        ntones = snd_vm_collect_tones(progbuf, tonebuf);
         for (i = 0; i < ntones; i++) {
             D_800DEE18.vag = (unsigned char)tonebuf[i];
             t = progbuf[i];
@@ -438,7 +438,7 @@ int func_80052D98(ch, vab, prog, note, vol, pan)
             D_800DEE18.mode = TONE(mode);
             D_800DEE18.lo = TONE(min);
             D_800DEE18.hi = TONE(max);
-            D_800DEE18.voice = func_8005247C();
+            D_800DEE18.voice = SpuVmAlloc();
             if ((short)D_800DEE18.voice >= D_800DEAA0) {
                 D_800DEE18.tone = t;
             } else {
@@ -453,8 +453,8 @@ int func_80052D98(ch, vab, prog, note, vol, pan)
                 D_800DEAA8[(short)D_800DEE18.voice].pri = D_800DEE18.pri;
                 D_800DEAA8[(short)D_800DEE18.voice].f00 = D_800DEE18.vag;
                 D_800DEE18.tone = t;
-                func_80052BA0();
-                func_80052668(ntones, func_80052A1C() & 0xFFFF);
+                snd_vm_set_voice_regs();
+                SpuVmKeyOnNow(ntones, snd_vm_note_pitch() & 0xFFFF);
                 result = (result << 4) | (short)D_800DEE18.voice;
             }
         }
@@ -464,7 +464,7 @@ int func_80052D98(ch, vab, prog, note, vol, pan)
 
 /* key off every voice playing this channel/program/note/VAB */
 /* NON_MATCHING: only the saved registers for the voice count and the VOICE base are swapped ($s2/$s3); note unsigned short, i/count unsigned char, count++ */
-int func_80053084(ch, vab, prog, note)
+int SpuVmSeKeyOff(ch, vab, prog, note)
     short ch, vab, prog;
     unsigned short note;
 {
@@ -476,7 +476,7 @@ int func_80053084(ch, vab, prog, note)
     for (i = 0; i < n; i++) {
         if (note == D_800DEAA8[i].f08 && prog == D_800DEAA8[i].f0E && ch == D_800DEAA8[i].f0A && vab == D_800DEAA8[i].f12) {
             D_800DEE18.voice = i;
-            func_8005298C(0);
+            SpuVmKeyOffNow(0);
             count++;
         }
     }
@@ -484,7 +484,7 @@ int func_80053084(ch, vab, prog, note)
 }
 
 /* latch the SPU key-on/key-off state accumulated by the functions above */
-void func_80053190()
+void SpuVmFlush()
 {
     unsigned char i;
 
@@ -508,12 +508,12 @@ void func_80053190()
 }
 
 /* close a VAB */
-void func_800532C0(vab)
+void SsVabClose(vab)
     short vab;
 {
     if (vab >= 0 && vab <= 0) {
         if (D_800DEDF2[vab] == 1) {
-            func_80056D70(D_800DEE44[vab]);
+            SpuFree(D_800DEE44[vab]);
             D_800DEDF2[vab] = 0;
             D_800DEDF0--;
         }
@@ -521,21 +521,21 @@ void func_800532C0(vab)
 }
 
 /* open and transfer a VAB: claim a slot, validate "VABp"/"VAB " header, transfer the body */
-short func_8005333C(vab, unused)
+short SsVabOpen(vab, unused)
     int vab;
     int unused;
 {
     short id;
 
-    id = func_80053398(vab, -1);
+    id = SsVabOpenHead(vab, -1);
     if (id != -1)
-        id = func_8005388C(D_800DEDF4[id], id);
+        id = SsVabTransBody(D_800DEDF4[id], id);
     return id;
 }
 
 /* open a VAB header: claim a slot, check the id and sizes, compute the SPU addresses */
 /* NON_MATCHING: frame now 1096 as the ROM (dead `int unused[2]` was missing, plus the `magic` local so the magic compare is variable-first). Remaining: ROM allocates id/slot/ntones in $a1(9)/$t2/$t0 and total in $a1, ours one register higher with total in $t0; merging total into acc was worse */
-short func_80053398(vab, id)
+short SsVabOpenHead(vab, id)
     char *vab;
     short id;
 {
@@ -548,11 +548,11 @@ short func_80053398(vab, id)
     int body;
     int magic;
 
-    if (func_80056118(vab) == 1)
+    if (spu_transfer_pending(vab) == 1)
         return -1;
-    func_800560F0(1);
+    spu_set_transfer_pending(1);
     if (id > 0) {
-        func_800560F0(0);
+        spu_set_transfer_pending(0);
         return -1;
     }
     if (id == -1) {
@@ -575,7 +575,7 @@ short func_80053398(vab, id)
     }
     if (slot > 0) {
         D_800DEDF2[id] = 0;
-        func_800560F0(0);
+        spu_set_transfer_pending(0);
         D_800DEDF0--;
         return -1;
     }
@@ -584,7 +584,7 @@ short func_80053398(vab, id)
     magic = *(int *)vab;
     if (magic != 0x56414220 && magic != 0x56414270) {
         D_800DEDF2[id] = 0;
-        func_800560F0(0);
+        spu_set_transfer_pending(0);
         D_800DEDF0--;
         return -1;
     }
@@ -594,7 +594,7 @@ short func_80053398(vab, id)
         D_80079630 = 0x80;
     if ((unsigned)D_80079630 < *(unsigned short *)(vab + 0x12)) {
         D_800DEDF2[id] = 0;
-        func_800560F0(0);
+        spu_set_transfer_pending(0);
         D_800DEDF0--;
         return -1;
     }
@@ -623,16 +623,16 @@ short func_80053398(vab, id)
         }
     }
     D_800DEDF4[slot] = (int)vagsz;
-    body = func_800563C0(total, total, vagsz, 0x100);
+    body = SpuMalloc(total, total, vagsz, 0x100);
     if (body == -1) {
         D_800DEDF2[id] = 0;
-        func_800560F0(0);
+        spu_set_transfer_pending(0);
         D_800DEDF0--;
         return -1;
     }
     if ((unsigned)(body + total) >= 0x80001) {
         D_800DEDF2[id] = 0;
-        func_800560F0(0);
+        spu_set_transfer_pending(0);
         D_800DEDF0--;
         return -1;
     }
@@ -653,7 +653,7 @@ short func_80053398(vab, id)
 }
 
 /* transfer the VAB body to SPU RAM */
-short func_8005388C(body, id)
+short SsVabTransBody(body, id)
     int body;
     short id;
 {
@@ -664,22 +664,22 @@ short func_8005388C(body, id)
     if (D_800DEDF2[id] != 2)
         return -1;
     addr = D_800DEE44[id];
-    func_80055F50(1);
-    func_80055FC0(addr);
-    if (func_80055F00(body, D_800DEE48[id]) != D_800DEE48[id])
+    SpuSetTransferMode(1);
+    SpuSetTransferStartAddr(addr);
+    if (SpuWrite(body, D_800DEE48[id]) != D_800DEE48[id])
         return -1;
     D_800DEDF2[id] = 1;
     return id;
 }
 
-short func_8005396C(a)
+short SsVabTransCompleted(a)
     short a;
 {
-    return func_80056050(a);
+    return SpuIsTransferCompleted(a);
 }
 
 /* pitch table lookup for note n with fine shift f of the current tone */
-unsigned short func_80053994(n, f)
+unsigned short snd_vm_note2pitch(n, f)
     unsigned short n;
     unsigned short f;
 {
@@ -706,12 +706,12 @@ unsigned short func_80053994(n, f)
 
 /* simple key on: vab, prog, tone, note, fine, volume left/right */
 /* NON_MATCHING: 50/147, same size, frame 56 as the ROM. `(tone << 24) >> 24` for the f10 store stops the (signed char)tone CSE across the call (no spill); the vag null test first, then the store from a repeated load. Remaining: the ROM keeps vag in $a0 and tone in $a1 (ours $v1/$a0) and stores vag on both paths of the branch (delay slot) */
-short func_80053AA4(vab, prog, tone, note, fine, voll, volr)
+short SpuVmKeyOn(vab, prog, tone, note, fine, voll, volr)
     short vab, prog, tone, note, fine, voll, volr;
 {
     short v;
 
-    if (func_80052CCC(vab, prog) != 0)
+    if (SpuVmVSetUp(vab, prog) != 0)
         return -1;
     D_800DEE18.ch = 0x20;
     D_800DEE18.note = note;
@@ -731,7 +731,7 @@ short func_80053AA4(vab, prog, tone, note, fine, voll, volr)
     if (D_80079F40[(short)(D_800DEE18.base * 0x10 + (signed char)tone)].vag == 0)
         return -1;
     D_800DEE18.vag = D_80079F40[(short)(D_800DEE18.base * 0x10 + (signed char)tone)].vag;
-    v = func_8005247C();
+    v = SpuVmAlloc();
     if (D_800DEAA0 == v)
         return -1;
     D_800DEE18.voice = v;
@@ -744,13 +744,13 @@ short func_80053AA4(vab, prog, tone, note, fine, voll, volr)
     D_800DEAA8[v].state = 1;
     D_800DEAA8[v].age = 0;
     D_800DEAA8[v].f08 = note;
-    func_80052BA0();
-    func_80052668(1, func_80053994((unsigned short)note, (unsigned short)fine));
+    snd_vm_set_voice_regs();
+    SpuVmKeyOnNow(1, snd_vm_note2pitch((unsigned short)note, (unsigned short)fine));
     return v;
 }
 
 /* key off a voice if it still matches */
-int func_80053CF0(v, vab, prog, tone, note)
+int SpuVmKeyOff(v, vab, prog, tone, note)
     short v, vab, prog, tone, note;
 {
     VOICE *vp;
@@ -758,43 +758,43 @@ int func_80053CF0(v, vab, prog, tone, note)
     vp = &D_800DEAA8[v];
     if (vp->state == 1 && vab == vp->f12 && prog == vp->f0E && tone == vp->f10 && note == vp->f08) {
         D_800DEE18.voice = v;
-        func_8005298C(0, vab, prog, tone);
+        SpuVmKeyOffNow(0, vab, prog, tone);
         return 0;
     }
     return -1;
 }
 
-void func_80053DA8()
+void SsUtReverbOn()
 {
-    func_800558A0(1);
+    SpuSetReverb(1);
 }
 
-void func_80053DC8()
+void SsUtReverbOff()
 {
-    func_800558A0(0);
+    SpuSetReverb(0);
 }
 
-short func_80053DE8(n)
+short SsUtSetReverbType(n)
     short n;
 {
     if (n >= 0 && n < 10) {
         D_800DEE00[0] = 1;
         D_800DEE00[1] = n;
-        func_800558F0(D_800DEE00);
+        SpuSetReverbModeParam(D_800DEE00);
         return n;
     }
     return -1;
 }
 
 /* main volume left/right, scaled from 0..127 */
-void func_80053E48(l, r)
+void SsUtSetReverbDepth(l, r)
     short l, r;
 {
     D_80079634[0xC2] = l * 0x7FFF / 127;
     D_80079634[0xC3] = r * 0x7FFF / 127;
 }
 
-void func_80053E9C()
+void SsUtFlush()
 {
-    func_80053190();
+    SpuVmFlush();
 }

@@ -32,7 +32,7 @@ typedef struct {
     u32 w[10];
 } PRIM;
 
-extern int func_8004F020(void);
+extern int GetGraphType(void);
 extern void (*D_80079338)();    /* library printf hook */
 extern char D_8007939C[], D_800793B4[], D_800793CC[], D_800793DC[], D_800793F4[], D_80079404[];
 extern char D_8007941C[], D_80079428[], D_80079434[], D_80079450[], D_8007946C[], D_80079488[];
@@ -43,188 +43,188 @@ extern char D_800794A4[], D_800794B0[];
 #define getlen(p)       (u8)(*(u32 *)(p) >> 24)
 #define setlen(p, l)    (*(u32 *)(p) = (((((u8)(l) ^ (*(u32 *)(p) >> 24)) << 24))) ^ *(u32 *)(p))
 
-int func_80051660(int a0, int a1, int a2, int a3)
+int GetTPage(int a0, int a1, int a2, int a3)
 {
     int v;
 
-    if (func_8004F020() != 0)
+    if (GetGraphType() != 0)
         v = ((a0 & 3) << 9) | ((a1 & 3) << 7) | ((a3 & 0x300) >> 3) | ((a2 & 0x3FF) >> 6);
     else
         v = ((a0 & 3) << 7) | ((a1 & 3) << 5) | ((a3 & 0x100) >> 4) | ((a2 & 0x3FF) >> 6);
     return v & 0xFFFF;
 }
 
-int func_80051700(int x, int y)
+int GetClut(int x, int y)
 {
     return ((y << 6) | ((x >> 4) & 0x3F)) & 0xFFFF;
 }
 
-void func_80051718(u16 t)
+void DumpTPage(u16 t)
 {
-    if (func_8004F020() != 0)
+    if (GetGraphType() != 0)
         D_80079338(D_8007939C, (t >> 9) & 3, (t >> 7) & 3, (t << 6) & 0x7C0, (t << 3) & 0x300);
     else
         D_80079338(D_800793B4, (t >> 7) & 3, (t >> 5) & 3, (t << 6) & 0x7C0, (t << 4) & 0x100);
 }
 
-void func_800517C0(u16 c)
+void DumpClut(u16 c)
 {
     D_80079338(D_800793CC, (c & 0x3F) << 4, c >> 6);
 }
 
-u32 func_800517FC(u32 *p)
+u32 nextPrim(u32 *p)
 {
     return getaddr(p) | 0x80000000;
 }
 
-int func_80051814(u32 *p)
+int isendprim(u32 *p)
 {
     return getaddr(p) == 0xFFFFFF;
 }
 
-void func_80051834(u32 *ot, u32 *p)
+void AddPrim(u32 *ot, u32 *p)
 {
     setaddr(p, getaddr(ot));
     setaddr(ot, (u32)p);
 }
 
-void func_80051878(u32 *ot, u32 p, u32 *q)
+void AddPrims(u32 *ot, u32 p, u32 *q)
 {
     setaddr(q, getaddr(ot));
     setaddr(ot, p);
 }
 
-void func_800518BC(u32 *a, u32 *b)
+void CatPrim(u32 *a, u32 *b)
 {
     setaddr(a, getaddr(b));
 }
 
-void func_800518E4(u32 *p)
+void TermPrim(u32 *p)
 {
     *p = (*p & 0xFF000000) | 0xFFFFFF;
 }
 
-void func_80051904(PRIM *p, int on)
+void SetSemiTrans(PRIM *p, int on)
 {
     p->code = on ? (p->code | 2) : (p->code & ~2);
 }
 
-void func_80051940(PRIM *p, int on)
+void SetShadeTex(PRIM *p, int on)
 {
     p->code = on ? (p->code | 1) : (p->code & ~1);
 }
 
-void func_8005197C(PRIM *p)
+void SetPolyF3(PRIM *p)
 {
     p->tag = (p->tag & 0xFFFFFF) | 0x4000000; p->code = 0x20;
 }
 
-void func_800519A4(PRIM *p)
+void SetPolyFT3(PRIM *p)
 {
     p->tag = (p->tag & 0xFFFFFF) | 0x7000000; p->code = 0x24;
 }
 
-void func_800519CC(PRIM *p)
+void SetPolyG3(PRIM *p)
 {
     p->tag = (p->tag & 0xFFFFFF) | 0x6000000; p->code = 0x30;
 }
 
-void func_800519F4(PRIM *p)
+void SetPolyGT3(PRIM *p)
 {
     p->tag = (p->tag & 0xFFFFFF) | 0x9000000; p->code = 0x34;
 }
 
-void func_80051A1C(PRIM *p)
+void SetPolyF4(PRIM *p)
 {
     p->tag = (p->tag & 0xFFFFFF) | 0x5000000; p->code = 0x28;
 }
 
-void func_80051A44(PRIM *p)
+void SetPolyFT4(PRIM *p)
 {
     p->tag = (p->tag & 0xFFFFFF) | 0x9000000; p->code = 0x2C;
 }
 
-void func_80051A6C(PRIM *p)
+void SetPolyG4(PRIM *p)
 {
     p->tag = (p->tag & 0xFFFFFF) | 0x8000000; p->code = 0x38;
 }
 
-void func_80051A94(PRIM *p)
+void SetPolyGT4(PRIM *p)
 {
     p->tag = (p->tag & 0xFFFFFF) | 0xC000000; p->code = 0x3C;
 }
 
-void func_80051ABC(PRIM *p)
+void SetSprt8(PRIM *p)
 {
     p->tag = (p->tag & 0xFFFFFF) | 0x3000000; p->code = 0x74;
 }
 
-void func_80051AE4(PRIM *p)
+void SetSprt16(PRIM *p)
 {
     p->tag = (p->tag & 0xFFFFFF) | 0x3000000; p->code = 0x7C;
 }
 
-void func_80051B0C(PRIM *p)
+void SetSprt(PRIM *p)
 {
     p->tag = (p->tag & 0xFFFFFF) | 0x4000000; p->code = 0x64;
 }
 
-void func_80051B34(PRIM *p)
+void SetTile1(PRIM *p)
 {
     p->tag = (p->tag & 0xFFFFFF) | 0x2000000; p->code = 0x68;
 }
 
-void func_80051B5C(PRIM *p)
+void SetTile8(PRIM *p)
 {
     p->tag = (p->tag & 0xFFFFFF) | 0x2000000; p->code = 0x70;
 }
 
-void func_80051B84(PRIM *p)
+void SetTile16(PRIM *p)
 {
     p->tag = (p->tag & 0xFFFFFF) | 0x2000000; p->code = 0x78;
 }
 
-void func_80051BAC(PRIM *p)
+void SetTile(PRIM *p)
 {
     p->tag = (p->tag & 0xFFFFFF) | 0x3000000; p->code = 0x60;
 }
 
-void func_80051BD4(PRIM *p)
+void SetBlockFill(PRIM *p)
 {
     p->tag = (p->tag & 0xFFFFFF) | 0x3000000; p->code = 0x2;
 }
 
-void func_80051BFC(PRIM *p)
+void SetLineF2(PRIM *p)
 {
     p->tag = (p->tag & 0xFFFFFF) | 0x3000000; p->code = 0x40;
 }
 
-void func_80051C24(PRIM *p)
+void SetLineG2(PRIM *p)
 {
     p->tag = (p->tag & 0xFFFFFF) | 0x4000000; p->code = 0x50;
 }
 
-void func_80051C4C(PRIM *p)
+void SetLineF3(PRIM *p)
 {
     p->tag = (p->tag & 0xFFFFFF) | 0x5000000; p->code = 0x48;
 }
 
-void func_80051C74(PRIM *p)
+void SetLineG3(PRIM *p)
 {
     p->tag = (p->tag & 0xFFFFFF) | 0x7000000; p->code = 0x58; p->w[5] = 0x55555555;
 }
 
-void func_80051CA8(PRIM *p)
+void SetLineF4(PRIM *p)
 {
     p->tag = (p->tag & 0xFFFFFF) | 0x6000000; p->code = 0x4C; p->w[4] = 0x55555555;
 }
 
-void func_80051CDC(PRIM *p)
+void SetLineG4(PRIM *p)
 {
     p->tag = (p->tag & 0xFFFFFF) | 0x9000000; p->code = 0x5C; p->w[7] = 0x55555555;
 }
 
-int func_80051D10(u32 *a, u32 *b)
+int MargePrim(u32 *a, u32 *b)
 {
     int n;
 
@@ -236,7 +236,7 @@ int func_80051D10(u32 *a, u32 *b)
     return 0;
 }
 
-void func_80051D68(DISPENV *e)
+void DumpDispEnv(DISPENV *e)
 {
     u16 t;
 
@@ -245,7 +245,7 @@ void func_80051D68(DISPENV *e)
     D_80079338(D_80079404, e->screen.x, e->screen.y, e->screen.w, e->screen.h);
     D_80079338(D_8007941C, e->isinter);
     D_80079338(D_80079428, e->isrgb24);
-    if (func_8004F020() != 0) {
+    if (GetGraphType() != 0) {
         t = e->tpage;
         D_80079338(D_80079434, (t >> 9) & 3, (t >> 7) & 3, (t << 6) & 0x7C0, (t << 3) & 0x300);
     } else {
@@ -254,7 +254,7 @@ void func_80051D68(DISPENV *e)
     }
 }
 
-void func_80051EB4(DRAWENV *e)
+void DumpDrawEnv(DRAWENV *e)
 {
     D_80079338(D_8007946C, e->clip.x, e->clip.y, e->clip.w, e->clip.h);
     D_80079338(D_80079488, e->tw.x, e->tw.y, e->tw.w, e->tw.h);

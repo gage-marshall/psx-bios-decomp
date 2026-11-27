@@ -5,14 +5,14 @@
  */
 #include "common.h"
 
-extern void func_8005157C(), func_8004F464(), bg_draw_random_gradient_quads(), func_8004F160();
+extern void SetDefDispEnv(), PutDrawEnv(), bg_draw_random_gradient_quads(), StoreImage();
 extern void bmp_size_words(), bmp_init(), bmp_set_fill_stack(), bg_make_blob_mask();
 extern int func_8005A930(), bmp_get_pixel();
 extern void bmp_set_pixel();
-extern void func_80051BD4(), func_8004F398(), func_80051834(), func_800519CC();
+extern void SetBlockFill(), DrawPrim(), AddPrim(), SetPolyG3();
 extern int gfx_get_hires_flag();
-extern int func_8004C8C8();     /* rsin */
-extern int func_8004C9E8();     /* rcos */
+extern int rsin();     /* rsin */
+extern int rcos();     /* rcos */
 extern char D_80089E30[], D_800C9E30[], D_800CBE30[];
 
 #define ABS(a) ((a) < 0 ? -(a) : (a))
@@ -53,16 +53,16 @@ void gen_noise_image(tim, w, h, n)
     int rx, ry;
     short *data;
 
-    func_8005157C(&env, 0, 0, 0x348, 0x1E0);
+    SetDefDispEnv(&env, 0, 0, 0x348, 0x1E0);
     env.dfe = 1;
-    func_8004F464(&env);
+    PutDrawEnv(&env);
     r.y = 0;
     r.x = 0x280;
     r.w = w;
     r.h = h;
     bg_draw_random_gradient_quads(&r);
     data = tim->data;
-    func_8004F160(&r, data);
+    StoreImage(&r, data);
     bmp_size_words(w, h, 1);
     bmp_init(sp94, w, h, D_800C9E30, 1);
     bmp_init(sp84, w, h, D_800CBE30, 1);
@@ -129,14 +129,14 @@ void gen_ring_image(tim, step, w, h, cx, cy, r, ox, oy, c1, c2)
     RECT rect;
     RING ring;
 
-    func_8005157C(&env, 0, 0, 0x348, 0x1E0);
+    SetDefDispEnv(&env, 0, 0, 0x348, 0x1E0);
     env.dfe = 1;
-    func_8004F464(&env);
+    PutDrawEnv(&env);
     rect.y = 0;
     rect.x = 0x280;
     rect.w = w;
     rect.h = h;
-    func_80051BD4(&tile);
+    SetBlockFill(&tile);
     tile.r0 = 0;
     tile.g0 = 0;
     tile.b0 = 0;
@@ -144,14 +144,14 @@ void gen_ring_image(tim, step, w, h, cx, cy, r, ox, oy, c1, c2)
     tile.y0 = rect.y;
     tile.w = rect.w;
     tile.h = rect.h;
-    func_8004F398(&tile);
+    DrawPrim(&tile);
     if (gfx_get_hires_flag() != 0) {
         ring_init(&ring, step, cx + 0x280, cy, r, r, ox, oy, c1, c2);
     } else {
         ring_init(&ring, step, cx + 0x280, cy / 2, r, r / 2, ox, oy / 2, c1, c2);
     }
     ring_draw(&ring);
-    func_8004F160(&rect, tim->data);
+    StoreImage(&rect, tim->data);
     tim->id = 0x10;
     tim->flag = 2;
     tim->x = 0;
@@ -171,7 +171,7 @@ void ring_add_to_ot(ring, dr)
     p = ring->prim;
     a = 0;
     do {
-        func_80051834(dr, p++);
+        AddPrim(dr, p++);
         a += ring->step;
     } while (a < 0x1000);
 }
@@ -185,7 +185,7 @@ void ring_draw(ring)
     p = ring->prim;
     a = 0;
     do {
-        func_8004F398(p++);
+        DrawPrim(p++);
         a += ring->step;
     } while (a < 0x1000);
 }
@@ -247,7 +247,7 @@ void ring_make_slice(p, ang, cx, cy, rx, ry, ox, oy, c1, c2, step)
     int a2;
     int y2;
 
-    func_800519CC(p);
+    SetPolyG3(p);
     p->r0 = c2[0];
     p->g0 = c2[1];
     p->b0 = c2[2];
@@ -257,11 +257,11 @@ void ring_make_slice(p, ang, cx, cy, rx, ry, ox, oy, c1, c2, step)
     p->r2 = c1[0];
     p->g2 = c1[1];
     p->b2 = c1[2];
-    x1 = (rx * func_8004C9E8(ang)) >> 12;
+    x1 = (rx * rcos(ang)) >> 12;
     a2 = ang + step;
-    x2 = (rx * func_8004C9E8(a2)) >> 12;
-    y1 = (ry * -func_8004C8C8(ang)) >> 12;
-    y2 = (ry * -func_8004C8C8(a2)) >> 12;
+    x2 = (rx * rcos(a2)) >> 12;
+    y1 = (ry * -rsin(ang)) >> 12;
+    y2 = (ry * -rsin(a2)) >> 12;
     p->x0 = cx + ox;
     p->y0 = cy + oy;
     p->x1 = x1 + cx;

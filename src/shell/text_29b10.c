@@ -49,25 +49,25 @@ typedef struct {            /* per-buffer drawing state */
 extern FACE D_80138F28[];
 extern POLY3 D_80083FD0[2][600];
 extern BUF D_800EA8A8;
-extern void func_80051A1C();
-extern void func_8005197C();
+extern void SetPolyF4();
+extern void SetPolyF3();
 
 extern void audio_tone_set_c_on();
 extern void audio_tone_set_c_off();
 extern void disp_fade_out();
 extern void fx_init_gte();
-extern void func_8004BF30(), func_8004BF50(), func_8004BFE4(), func_8004BFFC();
-extern void func_8004C190();
-extern void func_8004CB20();
-extern void func_8004D89C(), func_8004D9E4();
-extern void func_8004DB08(), func_8004DB38(), func_8004DB68(), func_8004DB98();
-extern void func_8004E098();
-extern int func_8004E770();
-extern void func_8004F0A0();
-extern void func_8004F364(), func_8004F410(), func_8004F464(), func_8004F51C();
-extern void func_8005157C();    /* SetDefDrawEnv */
-extern void func_8005161C();    /* SetDefDispEnv */
-extern void func_80051834();    /* AddPrim-like */
+extern void SetBackColor(), SetFarColor(), SetGeomOffset(), SetGeomScreen();
+extern void RotMatrix();
+extern void SetFogFar();
+extern void TransMatrix(), ScaleMatrix();
+extern void SetRotMatrix(), SetLightMatrix(), SetColorMatrix(), SetTransMatrix();
+extern void NormalColorDpq();
+extern int RotAverageNclip3();
+extern void DrawSync();
+extern void ClearOTagR(), DrawOTag(), PutDrawEnv(), PutDispEnv();
+extern void SetDefDispEnv();    /* SetDefDrawEnv */
+extern void SetDefDrawEnv();    /* SetDefDispEnv */
+extern void AddPrim();    /* AddPrim-like */
 extern void VSync();
 extern int intro_unpack_model();
 extern void intro_init_buffer_bg();
@@ -94,10 +94,10 @@ void intro_run_scene(flag)
     nfaces = intro_unpack_model(D_80079F18);
     if (flag)
         disp_fade_out(0xC);
-    func_8005157C(&D_800EA8A8, 0, 0, 0x280, 0x1E0);
-    func_8005157C(&D_800EBCC8, 0, 0, 0x280, 0x1E0);
-    func_8005161C(D_800EA904, 0, 2, 0x280, 0x1DE);
-    func_8005161C(D_800EBD24, 0, 2, 0x280, 0x1DE);
+    SetDefDispEnv(&D_800EA8A8, 0, 0, 0x280, 0x1E0);
+    SetDefDispEnv(&D_800EBCC8, 0, 0, 0x280, 0x1E0);
+    SetDefDrawEnv(D_800EA904, 0, 2, 0x280, 0x1DE);
+    SetDefDrawEnv(D_800EBD24, 0, 2, 0x280, 0x1DE);
     D_800EBCDF = 0;
     D_800EA8BF = 0;
     if (D_80079E20) {
@@ -112,43 +112,43 @@ void intro_run_scene(flag)
     }
     D_800EBD32 = 0xEC;
     D_800EA912 = 0xEC;
-    func_8004BFE4(0x140, 0xF0);
-    func_8004BFFC(0x400);
-    func_8004BF30(0x64, 0x64, 0x64);
-    func_8004BF50(0, 0, 0);
-    func_8004CB20(0x2710, 0x400);
+    SetGeomOffset(0x140, 0xF0);
+    SetGeomScreen(0x400);
+    SetBackColor(0x64, 0x64, 0x64);
+    SetFarColor(0, 0, 0);
+    SetFogFar(0x2710, 0x400);
     intro_init_buffer_bg(&D_800EA8A8);
     intro_init_buffer_bg(&D_800EBCC8);
-    func_8004DB68(D_80078090);
-    func_8004DB38(D_80078070);
-    func_8004D9E4(D_8013E3C8, D_800780B0);
+    SetColorMatrix(D_80078090);
+    SetLightMatrix(D_80078070);
+    ScaleMatrix(D_8013E3C8, D_800780B0);
     D_800780C0 = 0x3C;
     audio_tone_set_c_on();
-    func_8004C190(D_800780C4, D_8013E3C8);
-    func_8004D89C(D_8013E3C8, D_800780CC);
+    RotMatrix(D_800780C4, D_8013E3C8);
+    TransMatrix(D_8013E3C8, D_800780CC);
     do {
         D_8005AE5C = D_8005AE5C == &D_800EA8A8 ? &D_800EBCC8 : &D_800EA8A8;
         buf = D_8005AE5C == &D_800EA8A8 ? 0 : 1;
-        func_8004F364(D_8005AE5C->ot, 0x400);
-        func_80051834(&D_8005AE5C->ot[0x3FF], &D_8005AE5C->bg);
-        func_8004F0A0(0);
+        ClearOTagR(D_8005AE5C->ot, 0x400);
+        AddPrim(&D_8005AE5C->ot[0x3FF], &D_8005AE5C->bg);
+        DrawSync(0);
         VSync(0);
         if (D_800780C0 >= 0x3C) {
-            func_8004DB08(D_8013E3C8);
-            func_8004DB98(D_8013E3C8);
-            func_8004CB20(D_800780C0 * 0x85 - 0x1B44, 0x400);
+            SetRotMatrix(D_8013E3C8);
+            SetTransMatrix(D_8013E3C8);
+            SetFogFar(D_800780C0 * 0x85 - 0x1B44, 0x400);
             for (i = 0; i < nfaces; i++) {
-                cnt = func_8004E770(&D_80138F28[i], &D_80138F30[i], &D_80138F38[i],
+                cnt = RotAverageNclip3(&D_80138F28[i], &D_80138F30[i], &D_80138F38[i],
                                     &D_80083FD0[buf][i].x0, &D_80083FD0[buf][i].x1,
                                     &D_80083FD0[buf][i].x2, &s9c, &sa0, &s98);
-                func_8004E098(&D_80138F40[i], &D_80138F48[i], s9c, &D_80083FD0[buf][i].r0);
+                NormalColorDpq(&D_80138F40[i], &D_80138F48[i], s9c, &D_80083FD0[buf][i].r0);
                 sa0 >>= 2;
                 if (sa0 > 0 && sa0 < 0x400 && cnt > 0)
-                    func_80051834(D_8005AE5C->ot + sa0, &D_80083FD0[buf][i]);
+                    AddPrim(D_8005AE5C->ot + sa0, &D_80083FD0[buf][i]);
             }
-            func_8004F464(D_8005AE5C);
-            func_8004F51C(D_8005AE5C->disp);
-            func_8004F410(&D_8005AE5C->ot[0x3FF]);
+            PutDrawEnv(D_8005AE5C);
+            PutDispEnv(D_8005AE5C->disp);
+            DrawOTag(&D_8005AE5C->ot[0x3FF]);
         }
         D_800780C0++;
     } while (D_800780C0 < 0x5B);
@@ -236,13 +236,13 @@ void intro_init_buffer_bg(buf)
     int i;
     POLY3 *p;
 
-    func_80051A1C(&buf->bg);
+    SetPolyF4(&buf->bg);
     buf->bg.r0 = 0;
     buf->bg.g0 = 0;
     buf->bg.b0 = 0;
     setXYWH(&buf->bg, buf->clip.x, buf->clip.y, 0x280, 0x1E0);
     for (i = 0; i < 0x258; i++) {
         p = D_80083FD0[buf == &D_800EA8A8 ? 0 : 1];     /* this buffer's polygon row */
-        func_8005197C(&p[i]);
+        SetPolyF3(&p[i]);
     }
 }

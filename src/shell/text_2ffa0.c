@@ -26,8 +26,8 @@ struct Shape {
 };
 
 extern void util_copy_bytes_b();
-extern void func_800519CC();
-extern void func_80051A6C();
+extern void SetPolyG3();
+extern void SetPolyG4();
 extern void shape_init_quad();
 extern void shape_init_tri();
 extern void shape_set_vertex_color();
@@ -76,8 +76,8 @@ void shape_init_quad(s)
     struct Shape *s;
 {
     s->type = 14;
-    func_80051A6C(&s->work);
-    func_80051A6C(&s->master);
+    SetPolyG4(&s->work);
+    SetPolyG4(&s->master);
     s->x = 0;
     s->y = 0;
     s->scale = 0x1000;
@@ -87,8 +87,8 @@ void shape_init_tri(s)
     struct Shape *s;
 {
     s->type = 13;
-    func_800519CC(&s->work);
-    func_800519CC(&s->master);
+    SetPolyG3(&s->work);
+    SetPolyG3(&s->master);
     s->x = 0;
     s->y = 0;
     s->scale = 0x1000;

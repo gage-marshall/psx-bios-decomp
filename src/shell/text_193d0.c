@@ -14,7 +14,7 @@ extern int D_800EA7C0;
 extern int D_800E6FB4;
 extern char D_800DFFB0[];
 extern SPRITE D_800E6FB8[][0x40];
-extern void func_8004F364(), func_80051834(), ring_add_to_ot(), spr_add_to_ot_by_depth();
+extern void ClearOTagR(), AddPrim(), ring_add_to_ot(), spr_add_to_ot_by_depth();
 extern void gfx_wait_frame_queue(), gfx_queue_frame();
 
 void gfx_flip_display_buffer(cur, pbuf, arg2)
@@ -30,8 +30,8 @@ void gfx_flip_display_buffer(cur, pbuf, arg2)
         *pbuf = cur;
         D_80079E64 = 0;
     }
-    func_8004F364(*pbuf + 0x70, 0x400);
-    func_80051834(*pbuf + 0x106C, *pbuf + 0x1070);
+    ClearOTagR(*pbuf + 0x70, 0x400);
+    AddPrim(*pbuf + 0x106C, *pbuf + 0x1070);
     ring_add_to_ot(*pbuf + 0x1088, *pbuf + 0x1064);
     if (D_800EA7C0 == -1) {
         for (i = 0; i < D_800E6FB4; i++) {

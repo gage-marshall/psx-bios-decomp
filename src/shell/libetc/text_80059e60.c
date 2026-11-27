@@ -19,7 +19,7 @@ struct SioRegs {
     int ctrl;
 };
 
-extern void func_8005A090();
+extern void ResetCallback();
 extern void func_8005A920();
 extern void func_8005A9C0();
 extern void func_8005ABF0();
@@ -37,7 +37,7 @@ extern int D_80079F70;
 extern int D_800DEF10;
 extern int D_800DEF14;
 
-int func_80059E60(port, baud, flags)
+int sio_init_port(port, baud, flags)
     unsigned short port;
     unsigned short baud;
     int flags;
@@ -71,7 +71,7 @@ int func_80059E60(port, baud, flags)
     return 1;
 }
 
-unsigned short func_80059F08(port)
+unsigned short sio_get_status(port)
     int port;
 {
     port &= 0xFFFF;
@@ -81,7 +81,7 @@ unsigned short func_80059F08(port)
     return D_80079CF4[port].stat;
 }
 
-int func_80059F40(port)
+int sio_enable_port(port)
     int port;
 {
     port &= 0xFFFF;
@@ -92,7 +92,7 @@ int func_80059F40(port)
     return 1;
 }
 
-int func_80059F84(port)
+int sio_disable_port(port)
     int port;
 {
     port &= 0xFFFF;
@@ -100,7 +100,7 @@ int func_80059F84(port)
     return 1;
 }
 
-int func_80059FB8(port)
+int sio_clear_status(port)
     int port;
 {
     port &= 0xFFFF;
@@ -111,25 +111,25 @@ int func_80059FB8(port)
     return 1;
 }
 
-void func_80059FF0(arg)
+void PadInit(arg)
     int arg;
 {
     D_80079F70 = arg;
     D_800DEF14 = 0;
     D_800DEF10 = -1;
-    func_8005A090();
+    ResetCallback();
     func_8005A920(0x20000001, &D_800DEF10);
     func_8005A9C0(0);
 }
 
-int func_8005A044(arg)
+int PadRead(arg)
     int arg;
 {
     func_8005ABF0();
     return ~D_800DEF10;
 }
 
-void func_8005A06C()
+void PadStop()
 {
     func_8005AC00();
 }

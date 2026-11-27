@@ -3,9 +3,9 @@
 
 extern int D_80079F58;
 extern int D_80079F60;
-extern int func_80054740();
+extern int spu_ioctl();
 
-void func_80055F50(int mode)
+void SpuSetTransferMode(int mode)
 {
     int arg;
 
@@ -20,5 +20,5 @@ void func_80055F50(int mode)
         arg = 1;
     }
     D_80079F60 = mode;
-    func_80054740(D_80079F58, 0x21, &arg);
+    spu_ioctl(D_80079F58, 0x21, &arg);
 }

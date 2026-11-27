@@ -70,13 +70,13 @@ struct Sprite {
 
 extern int gfx_get_hires_flag();
 extern int tim_upload_to_vram();
-extern void func_8004FA7C();
-extern int func_80051700();
-extern void func_80051834();
-extern void func_80051904();
-extern void func_80051940();
-extern void func_80051A44();
-extern void func_80051B0C();
+extern void SetDrawMode();
+extern int GetClut();
+extern void AddPrim();
+extern void SetSemiTrans();
+extern void SetShadeTex();
+extern void SetPolyFT4();
+extern void SetSprt();
 extern void spr_init_from_image();
 extern void spr_set_color();
 
@@ -126,7 +126,7 @@ void spr_init_from_image(spr, img_in, info_in, type)
     spr->type = type;
     spr->depth = 4;
     if (type != 0) {
-        func_80051A44(&spr->poly);
+        SetPolyFT4(&spr->poly);
         spr->x = 0;
         spr->y = 0;
         spr->w = img.pw;
@@ -135,7 +135,7 @@ void spr_init_from_image(spr, img_in, info_in, type)
         spr->poly.tpage = info.tpage;
         setXYWH(&spr->poly, 0, 0, img.pw, img.ph / d);
         setUVWH(&spr->poly, info.u, info.v, img.pw, img.ph);
-        spr->poly.clut = func_80051700(img.cx, img.cy);
+        spr->poly.clut = GetClut(img.cx, img.cy);
         spr->ix = img.px;
         spr->iy = img.py;
         spr->iw = img.pw;
@@ -149,7 +149,7 @@ void spr_init_from_image(spr, img_in, info_in, type)
         spr->hh = spr->h / 2;
         return;
     }
-    func_80051B0C(&spr->sprt);
+    SetSprt(&spr->sprt);
     setSprtXYWH(&spr->sprt, 0, 0, img.pw, img.ph);
     spr->x = 0;
     spr->y = 0;
@@ -158,13 +158,13 @@ void spr_init_from_image(spr, img_in, info_in, type)
     spr->tpage = info.tpage;
     spr->sprt.u = info.u;
     spr->sprt.v = info.v;
-    spr->sprt.clut = func_80051700(img.cx, img.cy);
+    spr->sprt.clut = GetClut(img.cx, img.cy);
     spr->cx = img.cx;
     spr->cy = img.cy;
     spr_set_color(spr, 0x80, 0x80, 0x80);
     spr->hw = spr->w / 2;
     spr->hh = spr->h / 2;
-    func_8004FA7C(spr->mode, 0, 0, spr->tpage, 0);
+    SetDrawMode(spr->mode, 0, 0, spr->tpage, 0);
 }
 
 void spr_set_position(spr, x, y)
@@ -233,18 +233,18 @@ void spr_set_semi_trans(spr)
     struct Sprite *spr;
 {
     if (spr->type != 0)
-        func_80051904(&spr->poly);
+        SetSemiTrans(&spr->poly);
     else
-        func_80051904(&spr->sprt);
+        SetSemiTrans(&spr->sprt);
 }
 
 void spr_set_shade_tex(spr)
     struct Sprite *spr;
 {
     if (spr->type != 0)
-        func_80051940(&spr->poly);
+        SetShadeTex(&spr->poly);
     else
-        func_80051940(&spr->sprt);
+        SetShadeTex(&spr->sprt);
 }
 
 void spr_add_to_ot(ot, spr)
@@ -252,10 +252,10 @@ void spr_add_to_ot(ot, spr)
     struct Sprite *spr;
 {
     if (spr->type != 0) {
-        func_80051834(ot, &spr->poly);
+        AddPrim(ot, &spr->poly);
     } else {
-        func_80051834(ot, &spr->sprt);
-        func_80051834(ot, spr->mode);
+        AddPrim(ot, &spr->sprt);
+        AddPrim(ot, spr->mode);
     }
 }
 
@@ -264,9 +264,9 @@ void spr_add_to_ot_by_depth(ot, spr)
     struct Sprite *spr;
 {
     if (spr->type != 0) {
-        func_80051834(ot + spr->depth * 4 + 0x70, &spr->poly);
+        AddPrim(ot + spr->depth * 4 + 0x70, &spr->poly);
     } else {
-        func_80051834(ot + spr->depth * 4 + 0x70, &spr->sprt);
-        func_80051834(ot + spr->depth * 4 + 0x70, spr->mode);
+        AddPrim(ot + spr->depth * 4 + 0x70, &spr->sprt);
+        AddPrim(ot + spr->depth * 4 + 0x70, spr->mode);
     }
 }

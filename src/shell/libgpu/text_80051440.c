@@ -22,11 +22,11 @@ typedef struct {
     u8 f10, f11, f12, f13;
 } DRAW;
 
-extern void func_8004F124(RECT *rect, int a);
-extern int func_80051660(int a, int b, int c, int d);
-extern void func_80051700(int a, int b);
+extern void LoadImage(RECT *rect, int a);
+extern int GetTPage(int a, int b, int c, int d);
+extern void GetClut(int a, int b);
 
-void func_80051440(a0, mode, a2, x, y, w, h)
+void LoadTPage(a0, mode, a2, x, y, w, h)
     int a0, mode, a2, x, y, w, h;
 {
     RECT r;
@@ -45,20 +45,20 @@ void func_80051440(a0, mode, a2, x, y, w, h)
         r.w = w;
         break;
     }
-    func_8004F124(&r, a0);
-    func_80051660(mode, a2, x, y);
+    LoadImage(&r, a0);
+    GetTPage(mode, a2, x, y);
 }
 
-void func_8005151C(int a0, int a1, int a2)
+void LoadClut(int a0, int a1, int a2)
 {
     RECT r;
 
     r.x = a1, r.y = a2, r.w = 0x100, r.h = 1;
-    func_8004F124(&r, a0);
-    func_80051700(a1, a2);
+    LoadImage(&r, a0);
+    GetClut(a1, a2);
 }
 
-DISP *func_8005157C(DISP *d, int x, int y, int w, int h)
+DISP *SetDefDispEnv(DISP *d, int x, int y, int w, int h)
 {
     d->w = w;
     d->f0C = 0;
@@ -77,12 +77,12 @@ DISP *func_8005157C(DISP *d, int x, int y, int w, int h)
         d->f17 = 1;
     d->x2 = x;
     d->y2 = y;
-    d->f14 = func_80051660(0, 0, 0x280, 0);
+    d->f14 = GetTPage(0, 0, 0x280, 0);
     d->f18 = 0;
     return d;
 }
 
-DRAW *func_8005161C(DRAW *d, int x, int y, int w, int h)
+DRAW *SetDefDrawEnv(DRAW *d, int x, int y, int w, int h)
 {
     d->x = x;
     d->y = y;

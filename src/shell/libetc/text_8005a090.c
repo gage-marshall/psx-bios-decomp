@@ -16,32 +16,32 @@ struct IntrVec {
 extern void func_8005A900();
 extern void func_8005A950();
 extern void *func_8005A9C0();
-extern void func_8005AA50();
-extern void func_8005AAD0();
+extern void SYS_ExitCriticalSection();
+extern void SYS_EnterCriticalSection();
 extern void func_8005ABE0();
 extern int func_8005AC10();
-extern void *func_8005A0C0();
+extern void *InterruptCallback();
 extern void func_8005AC20();
 extern void func_8005AC30();
-extern void func_8005A4D8();
-extern void *func_8005A570();
-extern void func_8005A5EC();
-extern void *func_8005A62C();
-extern void *func_8005A670();
-extern void func_8005A70C();
-extern void func_8005A73C();
-extern int func_8005A874();
+extern void intr_gpu_reset_check();
+extern void *vsync_cb_init();
+extern void vsync_irq_handler();
+extern void *vsync_set_callback();
+extern void *dma_cb_init();
+extern void dma_bus_error_cb();
+extern void dma_irq_handler();
+extern int dma_set_callback();
 
 
 
-void (*func_8005A3B0())();
-void func_8005A190();
-void func_8005A454();
+void (*intr_set_callback())();
+void intr_reset_callback();
+void intr_stop_callback();
 
 /* module descriptor (its first word points at the RCS id) */
 struct IntrVec D_80079D40 = {
-    "intr.c,v 1.1 1995/02/15 04:57:35 shima Exp", 0, (void *(*)())func_8005A3B0, func_8005A190,
-    func_8005A454, 0
+    "intr.c,v 1.1 1995/02/15 04:57:35 shima Exp", 0, (void *(*)())intr_set_callback, intr_reset_callback,
+    intr_stop_callback, 0
 };
 struct IntrVec *D_80079D84 = &D_80079D40;
 int D_80079D88 = 0;                 /* initialised once */
@@ -56,38 +56,38 @@ static int D_800DFF50[12];          /* jmp_buf for the handler */
 #define D_800DFED0 (&D_800DEF20[1004])
 #define D_800DFF54 D_800DFF50[1]    /* the jmp_buf's stack pointer */
 
-void func_8005A090()
+void ResetCallback()
 {
     D_80079D84->fC();
 }
 
-void *func_8005A0C0()
+void *InterruptCallback()
 {
     return D_80079D84->f8();
 }
 
-void func_8005A0F0()
+void DMACallback()
 {
     D_80079D84->f4();
 }
 
-void func_8005A120()
+void VSyncCallback()
 {
     D_80079D84->f14();
 }
 
-void func_8005A150()
+void StopCallback()
 {
     D_80079D84->f10();
 }
 
-int func_8005A180()
+int CheckCallback()
 {
     return D_80079D8C;
 }
 
 /* install the interrupt handler and callback tables (once) */
-void func_8005A190()
+void intr_reset_callback()
 {
     int i;
     int n;
@@ -95,8 +95,8 @@ void func_8005A190()
     void (*cb)();
 
     if (D_80079D88 == 0) {
-        func_8005AAD0();
-        func_8005A4D8();
+        SYS_EnterCriticalSection();
+        intr_gpu_reset_check();
         D_800DFF4C = 0;
         for (i = 0; i < 11; i++) {
             D_800DFF20[i] = 0;
@@ -126,14 +126,14 @@ void func_8005A190()
         D_800DFF54 = (int)D_800DFED0;
         func_8005AC20(D_800DFF50);
         D_80079D88 = 1;
-        D_80079D84->f14 = func_8005A570();
-        D_80079D84->f4 = func_8005A670();
-        func_8005AA50();
+        D_80079D84->f14 = vsync_cb_init();
+        D_80079D84->f4 = dma_cb_init();
+        SYS_ExitCriticalSection();
     }
 }
 
 /* set IRQ callback `irq`; returns the previous one */
-void (*func_8005A3B0(irq, cb))()
+void (*intr_set_callback(irq, cb))()
     int irq;
     void (*cb)();
 {
@@ -154,22 +154,22 @@ void (*func_8005A3B0(irq, cb))()
     return old;
 }
 
-void func_8005A454()
+void intr_stop_callback()
 {
     int i;
 
-    func_8005AAD0();
+    SYS_EnterCriticalSection();
     *D_80079D90 = 0;
     *D_80079D94 = 0;
     for (i = 0; i < 11; i++) {
         D_800DFF20[i] = 0;
     }
     D_80079D88 = 0;
-    func_8005AA50();
+    SYS_ExitCriticalSection();
 }
 
 /* GPU status/command sync (0x1F801810 = GP0, 0x1F801814 = GP1) */
-void func_8005A4D8()
+void intr_gpu_reset_check()
 {
     *(volatile int *)0x1F801810 = (*(volatile int *)0x1F801814 & 0x3FFF) | 0xE1001000;
     *(volatile int *)0x1F801810 = (*(volatile int *)0x1F801814 & 0x3FFF) | 0xE1001000;

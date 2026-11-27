@@ -1,6 +1,6 @@
 /*
  * shell: Sony SPU library core (libspu): SPU initialisation, the register-level helpers
- * (poll-with-timeout, transfer by PIO) and the command dispatcher func_80054740 that the
+ * (poll-with-timeout, transfer by PIO) and the command dispatcher spu_ioctl that the
  * Spu set/get API calls into. D_800797E0 points at the SPU register block (0x1F801C00);
  * word index = register offset / 2.
  */
@@ -49,16 +49,16 @@ extern short D_8013E450, D_8013E452;
 extern void func_8005A950();    /* printf */
 extern int func_8005AA10();     /* OpenEvent */
 extern void func_8005AA20();    /* EnableEvent */
-extern void func_8005AA50();
-extern void func_8005AAD0();
-extern int func_800541CC();
-extern int func_80054448();
-extern void func_80054510();
-extern int func_80054740();
-extern void func_80054170();
-extern int func_80054EF8();
-extern int func_80055334();
-extern int func_8005568C();
+extern void SYS_ExitCriticalSection();
+extern void SYS_EnterCriticalSection();
+extern int _spu_init();
+extern int spu_open();
+extern void _spu_write();
+extern int spu_ioctl();
+extern void spu_delay();
+extern int spu_set_reverb_regs();
+extern int spu_set_common_attr();
+extern int spu_get_common_attr();
 
 typedef struct {
     unsigned short vl, vr, pitch, addr, adsr1, adsr2, adsrx, loop;
@@ -77,7 +77,7 @@ typedef struct {
     long extMix;
 } CATTR;
 
-void func_80054020(which, left, right)
+void spu_set_input_volume(which, left, right)
     char which;
     short left, right;
 {
@@ -101,16 +101,16 @@ void func_80054020(which, left, right)
         a.mask = 0xC0;
         a.r1 = right;
     }
-    func_80054740(0, 0x100, &a.mask);
+    spu_ioctl(0, 0x100, &a.mask);
 }
 
-void func_80054090()
+void SpuInit()
 {
     int one;
     int r;
 
-    func_800541CC();
-    r = func_80054448(D_800797D4, 3);
+    _spu_init();
+    r = spu_open(D_800797D4, 3);
     D_80079F58 = r;
     D_8013E44C = 0;
     D_8013E450 = 0;
@@ -120,19 +120,19 @@ void func_80054090()
     D_80079F5C = 0;
     D_80079F60 = 0;
     one = 1;
-    func_80054740(r, 0x21, &one);
+    spu_ioctl(r, 0x21, &one);
     D_80079F68 = 1;
     if (D_800797D0 == 0) {
         D_800797D0 = 1;
-        func_8005AAD0();
+        SYS_EnterCriticalSection();
         D_80079F64 = func_8005AA10(0xF0000009, 0x20, 0x2000, 0);
         func_8005AA20(D_80079F64);
-        func_8005AA50();
+        SYS_ExitCriticalSection();
     }
 }
 
 /* busy-wait delay (the product is never used) */
-void func_80054170()
+void spu_delay()
 {
     volatile int i;
     volatile int x;
@@ -146,7 +146,7 @@ void func_80054170()
  * gets strength-reduced, the ROM computes each voice address from n. D_800797E0 is used directly
  * (no local copy; uopt keeps it in $s0 and reloads it after calls). */
 /* NON_MATCHING: 158/159; the ROM stores the poll count register (not $zero) on the already-ready path */
-int func_800541CC()
+int _spu_init()
 {
     volatile unsigned short *v;
     int i;
@@ -157,7 +157,7 @@ int func_800541CC()
     D_800DEE64 = 0;
     *D_800797F0 |= 0xB0000;
     D_800797E0[0xD5] = 0x8000;
-    func_80054170();
+    spu_delay();
     i = 0;
     if ((D_800797E0[0xD7] & 0x7FF) == 0) {
         D_800DEE60 = i;
@@ -193,7 +193,7 @@ int func_800541CC()
     D_800797E0[0xDB] = 0;
     D_800797E0[0xD6] = 4;
     D_800DEE64 = 0x200;
-    func_80054510(D_800797FC, 0x10);
+    _spu_write(D_800797FC, 0x10);
     D_800DEE70 = 0;
     for (n = 0; n < 0x18; n++) {
         v = D_800797E0 + (n << 3);
@@ -206,21 +206,21 @@ int func_800541CC()
     }
     D_800797E0[0xC4] |= 0xFFFF;
     D_800797E0[0xC5] |= 0xFF;
-    func_80054170();
-    func_80054170();
-    func_80054170();
-    func_80054170();
+    spu_delay();
+    spu_delay();
+    spu_delay();
+    spu_delay();
     D_800797E0[0xC6] |= 0xFFFF;
     D_800797E0[0xC7] |= 0xFF;
-    func_80054170();
-    func_80054170();
-    func_80054170();
-    func_80054170();
+    spu_delay();
+    spu_delay();
+    spu_delay();
+    spu_delay();
     D_800797E0[0xD5] = 0xC000;
     return 0;
 }
 
-int func_80054448(a, b)
+int spu_open(a, b)
     int a, b;
 {
     return 3;
@@ -229,7 +229,7 @@ int func_80054448(a, b)
 /* NON_MATCHING: 38/46 differ; poll-loop layout (ROM rotates the loop and duplicates the exit
  * store, with `sw i` not `sw $zero`; see docs/toolchain.md "Open: libspu poll-loop store") and
  * the ROM keeps spu in $v1 / i in $a3 where we get other temps. Logic is identical. */
-int func_80054458(src, len)
+int spu_write_block(src, len)
     unsigned short *src;
     unsigned long len;
 {
@@ -251,14 +251,14 @@ int func_80054458(src, len)
     }
     D_800DEE60 = i;
 done:
-    func_80054510(src, len);
+    _spu_write(src, len);
     return len;
 }
 
 /* NON_MATCHING: 77/140 differ; same poll-loop residue in the last loop, plus s-register order
  * (ROM: src $s0, spu $s1, i $s2; ours: i $s0, src $s1, spu $s2) and j/x temps ($v1/$v0).
  * The dead int unused[4] reproduces the ROM's 0x58 frame. */
-void func_80054510(src, len)
+void _spu_write(src, len)
     unsigned short *src;
     unsigned long len;
 {
@@ -269,7 +269,7 @@ void func_80054510(src, len)
     status = D_800797E0[0xD7];
     status &= 0x7FF;
     D_800797E0[0xD3] = D_800DEE64;
-    func_80054170();
+    spu_delay();
     i = 0;
     while (status != (D_800797E0[0xD7] & 0x7FF)) {
         if (++i >= SPU_POLL_LIMIT) {
@@ -291,7 +291,7 @@ void func_80054510(src, len)
         x &= 0xFFCF;
         x |= 0x10;
         D_800797E0[0xD5] = x;
-        func_80054170();
+        spu_delay();
         i = 0;
         while (D_800797E0[0xD7] & 0x400) {
             if (++i >= SPU_POLL_LIMIT) {
@@ -300,8 +300,8 @@ void func_80054510(src, len)
                 break;
             }
         }
-        func_80054170();
-        func_80054170();
+        spu_delay();
+        spu_delay();
         len -= chunk;
     }
     x = D_800797E0[0xD5];
@@ -324,7 +324,7 @@ void func_80054510(src, len)
  * temp register numbering (the ROM keeps the data local in $a1) and `sw $0` vs `sw $v0` for D_800DEE60 = i
  * on the already-ready path. */
 /* NON_MATCHING: temp register numbering and the D_800DEE60 store (see above) */
-int func_80054740(unused, cmd, arg)
+int spu_ioctl(unused, cmd, arg)
     int unused;
     unsigned long cmd;
     long *arg;
@@ -339,7 +339,7 @@ int func_80054740(unused, cmd, arg)
     shift = (D_800797E0[0xD6] & 0xE) >> 1;
     switch (cmd) {
     case 0x0:
-        func_800541CC();
+        _spu_init();
         break;
     case 0x1:
         if (arg == NULL)
@@ -375,8 +375,8 @@ int func_80054740(unused, cmd, arg)
         tmp = (unsigned short)*arg & 0xFFFF;
         D_800797E0[0xD3] = tmp;
         D_800DEE64 = tmp;
-        func_80054170();
-        func_80054170();
+        spu_delay();
+        spu_delay();
         i = 0;
         if (status == (D_800797E0[0xD7] & 0x7FF)) {
             D_800DEE60 = i;
@@ -405,9 +405,9 @@ int func_80054740(unused, cmd, arg)
         tmp &= 0xFFFF;
         D_800797E0[0xD3] = tmp;
         D_800DEE64 = tmp;
-        func_80054170();
-        func_80054170();
-        func_80054170();
+        spu_delay();
+        spu_delay();
+        spu_delay();
         i = 0;
         if (status == (D_800797E0[0xD7] & 0x7FF)) {
             D_800DEE60 = i;
@@ -454,7 +454,7 @@ int func_80054740(unused, cmd, arg)
         x = D_800797E0[0xD5];
         x &= 0xFFCF;
         D_800797E0[0xD5] = x;
-        func_80054170();
+        spu_delay();
         break;
     case 0x24:
         x = (D_800797E0[0xD6] & 0xE) >> 1;
@@ -497,7 +497,7 @@ int func_80054740(unused, cmd, arg)
         *arg = x << (shift + 1);
         break;
     case 0x63:
-        func_80054EF8(arg);
+        spu_set_reverb_regs(arg);
         break;
     case 0x65:
         x = D_800797E0[0xCC];
@@ -519,10 +519,10 @@ int func_80054740(unused, cmd, arg)
         D_800797E0[0xCD] = x;
         break;
     case 0x100:
-        func_80055334(arg);
+        spu_set_common_attr(arg);
         break;
     case 0x101:
-        func_8005568C(arg);
+        spu_get_common_attr(arg);
         break;
     default:
         func_8005A950(D_80079928);
@@ -532,7 +532,7 @@ int func_80054740(unused, cmd, arg)
 }
 
 /* SpuReverbAttr -> reverb register block (mask bit n writes field n) */
-int func_80054EF8(a)
+int spu_set_reverb_regs(a)
     long *a;
 {
     unsigned long mask;
@@ -612,7 +612,7 @@ int func_80054EF8(a)
 
 /* SpuCommonAttr -> common register block (mask bit n writes field n). The 16-bit field inserts are
  * (unsigned short) casts of the shifted value; a[4], a[5] (the volume copies) are signed shorts. */
-int func_80055334(a)
+int spu_set_common_attr(a)
     long *a;
 {
     unsigned long mask;
@@ -682,7 +682,7 @@ int func_80055334(a)
     return 0;
 }
 
-int func_8005568C(a)
+int spu_get_common_attr(a)
     long *a;
 {
     short *w;
@@ -729,7 +729,7 @@ int func_8005568C(a)
     return 0;
 }
 
-unsigned long func_80055840(unused, data)
+unsigned long spu_write_adpcm(unused, data)
     int unused;
     unsigned char *data;
 {
@@ -746,6 +746,6 @@ unsigned long func_80055840(unused, data)
         p += 0x10;
     }
     sp18 = size;
-    func_80054458(data, size);
+    spu_write_block(data, size);
     return size;
 }

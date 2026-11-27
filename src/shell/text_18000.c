@@ -15,15 +15,15 @@ typedef struct {
     SPRITE spr[2][0x80];
 } SPRLIST;
 
-extern void func_8005A900(), func_8005A910(), jingle_scale_timing_for_pal(), func_8004EFC0();
+extern void func_8005A900(), func_8005A910(), jingle_scale_timing_for_pal(), SetGraphDebug();
 extern void audio_init_mixer(), audio_open_sound_bank(), jingle_catch_up_script1(), logo_run_until_done();
-extern void VSync(), func_8004ED4C(), cdp_install_event_handlers(), cdp_init_state();
+extern void VSync(), ResetGraph(), cdp_install_event_handlers(), cdp_init_state();
 extern int cdp_check_controller_firmware(), cdp_check_disc_status();
-extern void func_80057020(), audio_send_startup_notes(), cdp_remove_event_handlers(), gfx_stop_frame_queue();
-extern void ptr_init(), func_80059E60(), func_80059F40(), fx_init_gte();
-extern void func_8005A920(), gfx_reset_vram_pages(), func_8005A930(), func_80059F84();
-extern int func_80059F08();
-extern void menu_init_display_buffers(), audio_mute_all(), func_8004F058(), gfx_start_frame_queue();
+extern void cd_cmd_readtoc(), audio_send_startup_notes(), cdp_remove_event_handlers(), gfx_stop_frame_queue();
+extern void ptr_init(), sio_init_port(), sio_enable_port(), fx_init_gte();
+extern void func_8005A920(), gfx_reset_vram_pages(), func_8005A930(), sio_disable_port();
+extern int sio_get_status();
+extern void menu_init_display_buffers(), audio_mute_all(), SetDispMask(), gfx_start_frame_queue();
 extern int menu_poll_frame(), cdp_read_toc(), ptr_get_press_anim_timer();
 extern void gfx_flip_display_buffer(), gfx_submit_buffer(), menu_setup_screen(), audio_set_master_volume();
 extern void ptr_poll_pad(), cdp_poll_events(), mc_update_screen(), mc_continue_copy();
@@ -58,14 +58,14 @@ void shell_main()
     D_80079E28 = 0;
     D_80079E2C = 0;
     jingle_scale_timing_for_pal(D_80079E20);
-    func_8004EFC0(0);
+    SetGraphDebug(0);
     audio_init_mixer(1);
     audio_open_sound_bank();
     jingle_catch_up_script1(D_80079E20);
     logo_run_until_done(0);
     shell_set_post_code(0);
     VSync(0);
-    func_8004ED4C(3);
+    ResetGraph(3);
     cdp_install_event_handlers();
     shell_set_post_code(1);
     cdp_init_state();
@@ -83,7 +83,7 @@ void shell_main()
     shell_set_post_code(2);
     if (cdp_check_disc_status(1) >= 0 && D_80079E3C != 0) {
         if (D_80079E30 != 0) {
-            func_80057020();
+            cd_cmd_readtoc();
         }
         if (cdp_check_disc_status(1) >= 0 && D_80079E3C != 0) {
             audio_send_startup_notes();
@@ -103,8 +103,8 @@ void shell_main()
     D_80079E5C = 0x02000200;
     D_8005AE50 = 0x04000400;
     ptr_init();
-    func_80059E60(0xF2000002, 0x1000, 0x1000);
-    func_80059F40(0xF2000002);
+    sio_init_port(0xF2000002, 0x1000, 0x1000);
+    sio_enable_port(0xF2000002);
     fx_init_gte();
     D_80079E50 = 0;
     D_80079E54 = 0;
@@ -118,12 +118,12 @@ void shell_run_frame_loop()
     int n, i;
 
     gfx_reset_vram_pages();
-    n = func_80059F08(0xF2000002);
+    n = sio_get_status(0xF2000002);
     while (n-- != 0) {
         func_8005A930();
     }
-    func_80059E60(0xF2000002, 0, 0x2000);
-    func_80059F84(0xF2000002);
+    sio_init_port(0xF2000002, 0, 0x2000);
+    sio_disable_port(0xF2000002);
     menu_init_display_buffers(D_800EA8A8);
     if (D_80079E34 != 0 || D_80079E38 != 0) {
         if (D_80079E38 != 0) {
@@ -153,7 +153,7 @@ void shell_run_frame_loop()
     }
     audio_send_startup_notes();
     audio_mute_all();
-    func_8004F058(1);
+    SetDispMask(1);
     gfx_start_frame_queue();
     while (menu_poll_frame() == 0 && D_80079E68 == 0) {
         if (D_800EA7C0 >= 0 && ptr_get_press_anim_timer() == 0) {
@@ -203,7 +203,7 @@ int shell_check_disc_and_show_logo(arg0)
         notps_build_text_sprites(1);
     }
     gfx_stop_frame_queue();
-    func_8004EFC0(1);
+    SetGraphDebug(1);
     if (arg0 == 0) {
         audio_init_mixer(0);
         audio_set_master_volume(0x5E);
@@ -214,7 +214,7 @@ int shell_check_disc_and_show_logo(arg0)
         VSync(0);
     }
     VSync(0);
-    func_8004ED4C(3);
+    ResetGraph(3);
     return 1;
 }
 

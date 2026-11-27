@@ -16,21 +16,21 @@ struct IntrVec {
 extern void func_8005A900();
 extern void func_8005A950();
 extern void *func_8005A9C0();
-extern void func_8005AA50();
-extern void func_8005AAD0();
+extern void SYS_ExitCriticalSection();
+extern void SYS_EnterCriticalSection();
 extern void func_8005ABE0();
 extern int func_8005AC10();
-extern void *func_8005A0C0();
+extern void *InterruptCallback();
 extern void func_8005AC20();
 extern void func_8005AC30();
-extern void func_8005A4D8();
-extern void *func_8005A570();
-extern void func_8005A5EC();
-extern void *func_8005A62C();
-extern void *func_8005A670();
-extern void func_8005A70C();
-extern void func_8005A73C();
-extern int func_8005A874();
+extern void intr_gpu_reset_check();
+extern void *vsync_cb_init();
+extern void vsync_irq_handler();
+extern void *vsync_set_callback();
+extern void *dma_cb_init();
+extern void dma_bus_error_cb();
+extern void dma_irq_handler();
+extern int dma_set_callback();
 
 
 
@@ -39,27 +39,27 @@ static volatile unsigned *D_80079DE0 = (volatile unsigned *)0x1F8010F4;    /* DI
 static void (*D_800DFF90[7])();         /* DMA channel callbacks */
 static void (*D_800DFFAC)();
 
-void *func_8005A670()
+void *dma_cb_init()
 {
     int i;
 
-    if (func_8005A0C0(3, func_8005A73C) != (void *)func_8005A73C) {
+    if (InterruptCallback(3, dma_irq_handler) != (void *)dma_irq_handler) {
         *D_80079DE0 = 0;
         for (i = 0; i < 7; i++) {
             D_800DFF90[i] = 0;
         }
-        D_800DFFAC = func_8005A70C;
+        D_800DFFAC = dma_bus_error_cb;
     }
-    return func_8005A874;
+    return dma_set_callback;
 }
 
-void func_8005A70C()
+void dma_bus_error_cb()
 {
     func_8005A950("DMA Bus Error: code=%08x\n", *D_80079DE0);
 }
 
 /* DMA interrupt: dispatch pending channel flags to their callbacks */
-void func_8005A73C()
+void dma_irq_handler()
 {
     int unused;
     int i;
@@ -86,7 +86,7 @@ void func_8005A73C()
 }
 
 /* set DMA channel callback; returns the previous one */
-int func_8005A874(ch, cb)
+int dma_set_callback(ch, cb)
     int ch;
     int cb;
 {
