@@ -96,7 +96,12 @@ extern char D_80138208[];
 extern OBJ D_80110F08[NOBJ];
 extern MOVE D_800ED2E0[NOBJ];
 extern char D_8013E3E8[NOBJ];
-static int D_80078360, D_80078364, D_80078388;
+/* this file's .data (ROM 0x60360) */
+static int D_80078360 = 0, D_80078364 = 0;
+int D_80078368 = 0x80, D_8007836C = 0xC0, D_80078370 = 0x40, D_80078374 = 0;
+int D_80078378 = 0x1000, D_8007837C = 0x1400, D_80078380 = 0x1000, D_80078384 = 8;
+static int D_80078388 = 0;
+int D_8007838C = 0x1000;
 extern int D_80079E64;
 extern int D_80089DB0[];
 
@@ -203,8 +208,6 @@ extern int func_8004647C();
 extern int D_80066BE8;
 typedef struct { short x, y; } Pt;
 extern Pt D_80066BF4[][15];
-extern int D_80078368, D_8007836C, D_80078370, D_80078374, D_80078378, D_8007837C, D_80078384;
-extern int D_8007838C;
 extern int D_80079E28, D_80079F08, D_80079F0C, D_80079F10, D_80079F14;
 static int D_80089DF0;
 /* one directory entry of the memory card screen (0x5C bytes; 16 per card, entry 0 is the header) */
