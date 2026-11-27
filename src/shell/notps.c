@@ -1,0 +1,87 @@
+/*
+ * shell: "please insert a PlayStation disc" (NotPS) screen. Replaces asm/shell/text_271c0.s
+ * (not linked yet). See docs/shell.md.
+ *
+ * func_8003F898 matches with NEWS-OS 2.11 (also IRIX 2.10 with -signed; IRIX's default
+ * unsigned char gives lbu where the ROM has lb).
+ * func_8003F414: with 2.11 everything but the four divides is already the ROM's size. The ROM
+ * divides constants at run time (li $v1,1; li $t7,0x122; div) with 2.10-order checks; no
+ * spelling tried (literal, variables, casts, enums, if/else, switch, prototypes, -O0..-O2, -g)
+ * stops NEWS 2.11, IRIX 2.10, NEWS cc 2.0 or RISC/os 4.52's uopt from folding them. Open.
+ * func_8003F1C0: not written yet.
+ */
+extern void func_80043290();    /* render a string into a buffer (kanji) */
+extern void func_80044320();    /* sprite from TIM */
+extern void func_80044824();    /* sprite position */
+extern void func_8005A980();    /* free */
+
+void func_8003F898(sprite, str, x, y, size)
+    char *sprite;
+    char *str;
+    int x, y, size;
+{
+    if (*str != '\0') {
+        func_80043290(str, 0x801E0000, 0x280, 0, 0x280, 0x1E0, 0xDAD6, 0, 1);
+        func_80044320(sprite, 0x801E0000, 1);
+        func_80044824(sprite, x, y);
+        func_8005A980(0x801E0000);
+    }
+}
+
+extern void func_80044A88();    /* sprite colour */
+extern void func_800449B8();    /* sprite size/offset */
+extern int func_8005A960();     /* strlen */
+extern int D_80079E2C;
+extern long D_80066FA0[], D_80067F80[], D_80068F60[];   /* TIMs */
+extern char D_800ED0E8[];       /* message */
+extern char D_80068FF0[], D_80068FF4[], D_80079F1C[];
+extern char D_80138208[2][12][0x70];    /* sprites, double-buffered */
+
+void func_8003F414(int show)
+{
+    char str[80];
+    int i, n, k;
+    char *a, *b, *c;
+
+    a = D_80138208[0][0];
+    b = D_80138208[0][1];
+    c = D_80138208[0][2];
+    for (k = 0; k < 2; k++) {
+        i = 0;
+        func_80044320(a, D_80079E2C ? D_80066FA0 : D_80067F80, 1);
+        func_80044320(b, D_80068F60, 1);
+        func_80044A88(a, 0x80, 0x80, 0x80);
+        func_80044A88(b, 0x80, 0x80, 0x80);
+        func_80044824(a, 0x148, 0x122 / 1);
+        func_800449B8(a, 0xC8, 0x26 / 1);
+        func_80044824(b, 0x16C, 0x193 / 1);
+        func_800449B8(b, 0x14, 8 / 1);
+        for (; i < func_8005A960(D_800ED0E8); i++)
+            str[i] = D_800ED0E8[i];
+        str[i] = '\0';
+        if (show) {
+            n = 0x16;
+            if (func_8005A960(&str[64]) == 3) {
+                n = -4;
+                func_8003F898(D_80138208[k][7], &str[64], 0x214, 0x168, 0x10);
+            } else if (func_8005A960(&str[64]) == 6) {
+                n = -0xE;
+                func_8003F898(D_80138208[k][7], &str[64], 0x212, 0x168, 0x10);
+            } else
+                func_8003F898(D_80138208[k][7], D_80068FF0, 0x240, 0x168, 0x10);
+            str[64] = '\0';
+            func_8003F898(D_80138208[k][6], &str[48], n + 0x1C0, 0x168, 0x10);
+            str[48] = '\0';
+            func_8003F898(D_80138208[k][5], &str[32], n + 0x104, 0x168, 0x10);
+            str[32] = '\0';
+            func_8003F898(D_80138208[k][4], &str[16], 0x1CD, 0x154, 0x10);
+            str[16] = '\0';
+            func_8003F898(D_80138208[k][3], &str[0], 0x15D, 0x154, 0x10);
+            func_8003F898(c, D_80079F1C, 0x140, 0x190, 4);
+        } else
+            func_8003F898(c, D_80068FF4, 0x140, 0x190, 4);
+        a += 12 * 0x70;
+        b += 12 * 0x70;
+        c += 12 * 0x70;
+    }
+}
