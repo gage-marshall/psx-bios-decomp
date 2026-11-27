@@ -274,6 +274,11 @@ declaration order (it moves stack slots), compound vs expanded assignment (`x -=
 differently from `x = x - e` in func_80034BBC).
 
 ## Unsolved
+- **Element pointer through a `$v0` temp instead of straight into `$s0`** (text_3e050
+  func_80056DE4, `b = D_800DEE84 + i` in a do/while): uopt makes the address an available
+  expression in a temp. Only `i++` between the assignment and the test removes it (but moves
+  the increment to the wrong block). `extern` on the table: no change; `BLK *volatile`: 9 -> 6
+  differing but breaks another function. ~30 loop/expression forms tried (card nm-56de4).
 - **char argument narrowed into a temp, then moved to its argument register** (func_80053F40):
   only reproduced by an identity arithmetic node (`arg * 1`, `arg << 0`): not applied (a
   trick), but evidence that the original had an expression there, probably a macro (card nm-53f40).
