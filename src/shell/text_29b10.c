@@ -160,11 +160,14 @@ void func_80041B10(flag)
     func_800403A0();
 }
 
-/* NON_MATCHING: 197/205; ROM keeps every vertex/normal pointer in its own register (saves s0-s7,fp) and loads the face count after base+=3 */
+/* NON_MATCHING: 197/205 (size 0x318 vs 0x334). Behaviour is identical to the ROM (the face table is
+ * walked with `base` itself, as the ROM does with $a0). Only register allocation differs: the ROM keeps
+ * vert/norm/i/table/the two switch constants in $t0-$t5 and all single-use index/pointer temps in
+ * $s2-$s7/$fp/$ra (10 saves, frame 0x68); we put the vars in $v0-$a3 and the temps in $t1-$t5. */
 int func_80042018(base)
     u_long *base;
 {
-    u_long *vert, *norm, *f;
+    u_long *vert, *norm;
     int n, i;
     FACE *o;
     u_long *p0, *p1, *p2, *q0, *q1, *q2;
@@ -174,14 +177,14 @@ int func_80042018(base)
     vert = base + (base[0] >> 2);
     norm = base + (base[2] >> 2);
     n = base[5];
-    f = base + 7;
+    base += 7;
     for (i = 0; i < n; i++) {
-        switch (f[0] >> 24) {
+        switch (base[0] >> 24) {
         case 0x20:
-            s2 = f[2];
-            p0 = vert + (s2 >> 16) * 2;
-            s5 = f[3];
+            s2 = base[2];
+            s5 = base[3];
             o = &D_80138F28[i];
+            p0 = vert + (s2 >> 16) * 2;
             o->v0.x = p0[0] & 0xFFFF;
             o->v0.y = p0[0] >> 16;
             o->v0.z = p0[1];
@@ -194,18 +197,18 @@ int func_80042018(base)
             o->v2.y = p2[0] >> 16;
             o->v2.z = p2[1];
             q0 = norm + (s2 & 0xFFFF) * 2;
-            f += 4;
+            base += 4;
             o->n.x = q0[0] & 0xFFFF;
             o->n.y = q0[0] >> 16;
             o->n.z = q0[1];
-            *(u_long *)o->rgb = f[-3];
+            *(u_long *)o->rgb = base[-3];
             break;
         case 0x30:
-            s2 = f[2];
-            p0 = vert + (s2 >> 16) * 2;
-            s5 = f[3];
-            ra = f[4];
+            s2 = base[2];
+            s5 = base[3];
+            ra = base[4];
             o = &D_80138F28[i];
+            p0 = vert + (s2 >> 16) * 2;
             o->v0.x = p0[0] & 0xFFFF;
             o->v0.y = p0[0] >> 16;
             o->v0.z = p0[1];
@@ -220,11 +223,11 @@ int func_80042018(base)
             q0 = norm + (s5 & 0xFFFF) * 2;
             q1 = norm + (s2 & 0xFFFF) * 2;
             q2 = norm + (ra & 0xFFFF) * 2;
-            f += 5;
+            base += 5;
             o->n.x = ((q1[0] & 0xFFFF) + (q0[0] & 0xFFFF) + (q2[0] & 0xFFFF)) / 3;
             o->n.y = ((q1[0] >> 16) + (q0[0] >> 16) + (q2[0] >> 16)) / 3;
             o->n.z = (q1[1] + q0[1] + q2[1]) / 3;
-            *(u_long *)o->rgb = f[-4];
+            *(u_long *)o->rgb = base[-4];
             o->code = 0x20;
             break;
         }
