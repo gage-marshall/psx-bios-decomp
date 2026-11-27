@@ -900,12 +900,14 @@ void func_80051318()
     D_800DEA9C = D_80079DDC + 0xF0;
 }
 
-/* NON_MATCHING: 12 diffs; pure register numbering: ROM's volatile load temps are v0/t9 (mine t9/t0) */
 int func_80051330()
 {
+    unsigned long s;            /* GPU status, read once for the busy flag */
+
     if (D_800DEA9C < D_80079DDC) {
+        s = *D_800792E4;
         func_8005A950(D_80079308, D_800792D8, D_800792DC,
-                      (*D_800792E4 & 0x04000000) ? 1 : 0,
+                      (s & 0x04000000) ? 1 : 0,
                       (*D_800792F0 & 0x01000000) ? 1 : 0, *D_800792E8);
         func_80050FBC(1);
         return -1;

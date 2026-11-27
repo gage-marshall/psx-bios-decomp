@@ -359,6 +359,11 @@ it to a fresh agent with minimal context; record what it finds here.
   index:** the source is a plain `for (i = 1; i < 8; i++)` copy (uopt peels i = 1..3); a
   hand-unrolled version moves the dead value to another register. Found: libcd func_800596A0
   (card dead-li).
+- The same peeling explains a *second pointer register* (base+1) for the first stores of a
+  copy: the peeled iterations of `for (i = 1; i < 8; i++)` use their own strength-reduced
+  pointer (libcd func_80058B98, card base-plus-one); and a discarded-read loop
+  `for (i = 0; i < 5; i++) *REG;` gives "one read, then a 4-read loop" (func_80059288).
+  Whenever the ROM shows peeled stores plus a 4x loop, write the rolled loop.
 - **But a 3x unroll without a remainder was written by hand:** the compiler's own unroll is 4x
   with a peeled remainder. Three offset induction registers stepping 3x the stride mean
   `for (k = 1; k < 16; k += 3) { e[k]...; e[k+1]...; e[k+2]...; }` (memory card
@@ -595,6 +600,12 @@ it to a fresh agent with minimal context; record what it finds here.
 - A DMA channel struct's fields (MADR, BCR, CHCR) declared `volatile`: their stores keep source
   order, so a constant's `lui` lands after the preceding volatile store as in the ROM (all three
   fields needed). Found: libcd func_80059BD8 (card lui-early).
+
+### One register value read into a local (only where it's used once)
+- A status register read into a local first (`s = *GPUSTAT;` then `(s & m) ? 1 : 0`) takes
+  `$v0` and shifts the later temps, where a direct `*GPUSTAT & m` is an expression temp from the
+  `$t` pool. Only the first flag in func_80051330 went through a local; doing it for both, or
+  hoisting both, breaks the numbering (card flag-regs).
 
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.

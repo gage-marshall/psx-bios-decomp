@@ -1069,15 +1069,8 @@ void func_80058B98()
         break;
     case 0x1A:
         D_800DEED8[0] = r;
-        D_800DEED8[1] = *D_80079C6C;
-        D_800DEED8[2] = *D_80079C6C;
-        D_800DEED8[3] = *D_80079C6C;
-        for (i = 4; i != 8; i += 4) {
+        for (i = 1; i < 8; i++)
             D_800DEED8[i] = *D_80079C6C;
-            D_800DEED8[i + 1] = *D_80079C6C;
-            D_800DEED8[i + 2] = *D_80079C6C;
-            D_800DEED8[i + 3] = *D_80079C6C;
-        }
         D_800DEE94 = 0xFFFF;
         func_8005ABD0(0xF0000003, 0x20);
         return;
@@ -1192,7 +1185,6 @@ void func_80059230(which)
     *D_80079C6C = D_800DEE94;
 }
 
-/* NON_MATCHING: 19/45 words differ: register colouring: ROM puts the D_800DEED0 pointer and the loop counter in $v0 (shared), D_80079C6C in $v1 */
 void func_80059288()
 {
     int i;
@@ -1200,15 +1192,8 @@ void func_80059288()
     D_800DEED0[0] = *D_80079C6C;
     D_800DEED0[1] = *D_80079C6C;
     D_800DEED0[2] = *D_80079C6C;
-    *D_80079C6C;
-    i = 1;
-    do {
+    for (i = 0; i < 5; i++)
         *D_80079C6C;
-        *D_80079C6C;
-        *D_80079C6C;
-        *D_80079C6C;
-        i += 4;
-    } while (i != 5);
     if (D_800DEE98 != 0xFFFF) {
         D_800DEE94 = D_800DEE98;
         D_800DEE98 = 0xFFFF;
