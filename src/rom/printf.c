@@ -1,14 +1,17 @@
 /*
- * WIP: replaces asm/rom/text_18e0.s (printf wrapper). Closest: K&R with 4 params, &a passed;
- * the ROM homes a1/a2 through temps and puts the a3 store in the jal delay slot, probably
- * from an older (RISC/os-style) <varargs.h> or varargs handling in the BIOS compiler.
+ * printf: formats to stdout through doprnt (the BIOS's _doprnt).
  */
 extern int doprnt();
 
-/* NON_MATCHING: argument homing order (the ROM copies a1/a2 through $3/$8, a3 store in the jal delay slot) */
+/* Spill the register arguments to their home slots so they can be walked as a list. The ROM's
+ * code only reproduces this way (only fmt is homed by the prologue; a, b, c are stored here):
+ * probably the expansion of an old MIPS varargs macro. */
+#define VA_SPILL(a, b, c) { int *p_ = &(a); *p_++ = (a); *p_++ = (b); *p_ = (c); }
+
 void printf(fmt, a, b, c)
     char *fmt;
-    long a, b, c;
+    int a, b, c;
 {
+    VA_SPILL(a, b, c);
     doprnt(1, fmt, &a);
 }

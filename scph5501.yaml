@@ -39,7 +39,7 @@ segments:
       - [0x150, asm, rom/boot]
       - [0x460, asm, rom/text_0460]
       - [0xDA0, c, rom/doprnt]
-      - [0x18E0, asm, rom/text_18e0]
+      - [0x18E0, c, rom/printf]
       - [0x1920, asm, rom/text_1920]
       - [0x1A60, c, rom/post]
       - [0x1A90, c, rom/bstring]
