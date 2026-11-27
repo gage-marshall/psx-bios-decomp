@@ -7,9 +7,15 @@ ROM defaults to build-nonmatching/scph5501.bin. A private portable copy of DuckS
 up under build/duckstation/ (the user's own DuckStation settings are never touched), with TTY
 logging on and the BIOS search path pointing at the image under test. Both ROMs are booted to
 the shell; the TTY lines (kernel banner, configuration, system ROM and pad driver messages) must
-be identical.
+be identical, and the last frame (DuckStation's window, captured with screencapture just before
+it is closed) must look the same: the TTY alone misses a corrupted or blank screen. Both frames
+are kept as build/duckstation/last_{orig,test}.png. Capturing needs the Screen Recording
+permission for the terminal (System Settings > Privacy & Security); without it the frame check
+is skipped with a note.
 """
 import argparse
+import ctypes
+import ctypes.util
 import glob
 import os
 import re
@@ -62,13 +68,96 @@ def setup(app):
     return data
 
 
-def boot(data, rom, seconds):
+def window_of(pid):
+    """The CGWindowID of the largest on-screen window owned by pid (CoreGraphics via ctypes)."""
+    cg = ctypes.cdll.LoadLibrary(ctypes.util.find_library("CoreGraphics"))
+    cf = ctypes.cdll.LoadLibrary(ctypes.util.find_library("CoreFoundation"))
+    cg.CGWindowListCopyWindowInfo.restype = ctypes.c_void_p
+    cg.CGWindowListCopyWindowInfo.argtypes = [ctypes.c_uint32, ctypes.c_uint32]
+    cf.CFArrayGetCount.restype = ctypes.c_long
+    cf.CFArrayGetCount.argtypes = [ctypes.c_void_p]
+    cf.CFArrayGetValueAtIndex.restype = ctypes.c_void_p
+    cf.CFArrayGetValueAtIndex.argtypes = [ctypes.c_void_p, ctypes.c_long]
+    cf.CFDictionaryGetValue.restype = ctypes.c_void_p
+    cf.CFDictionaryGetValue.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    cf.CFStringCreateWithCString.restype = ctypes.c_void_p
+    cf.CFStringCreateWithCString.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32]
+    cf.CFNumberGetValue.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p]
+    cg.CGRectMakeWithDictionaryRepresentation.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+
+    def key(k):
+        return cf.CFStringCreateWithCString(None, k.encode(), 0x08000100)   # UTF-8
+
+    def num(d, k):
+        v = ctypes.c_int64(0)
+        ref = cf.CFDictionaryGetValue(d, key(k))
+        if ref:
+            cf.CFNumberGetValue(ref, 4, ctypes.byref(v))                     # kCFNumberSInt64Type
+        return v.value
+
+    rect = (ctypes.c_double * 4)()
+    arr = cg.CGWindowListCopyWindowInfo(1, 0)                                # on-screen windows
+    best, area = None, 0
+    for i in range(cf.CFArrayGetCount(arr)):
+        d = cf.CFArrayGetValueAtIndex(arr, i)
+        if num(d, "kCGWindowOwnerPID") != pid:
+            continue
+        b = cf.CFDictionaryGetValue(d, key("kCGWindowBounds"))
+        if b and cg.CGRectMakeWithDictionaryRepresentation(b, rect) and rect[2] * rect[3] > area:
+            best, area = num(d, "kCGWindowNumber"), rect[2] * rect[3]
+    return best
+
+
+def read_bmp(path):
+    """(width, height, rows of (r, g, b) bytes) from a 24/32-bit BMP (what screencapture -t bmp writes)."""
+    d = open(path, "rb").read()
+    off, w, h, bpp = struct_u("<I", d, 10), struct_u("<i", d, 18), struct_u("<i", d, 22), struct_u("<H", d, 28)
+    step = bpp // 8
+    stride = (w * step + 3) & ~3
+    rows = []
+    for y in range(abs(h)):
+        r = d[off + y * stride: off + y * stride + w * step]
+        rows.append(bytes(r[x * step + c] for x in range(w) for c in (2, 1, 0)))
+    if h > 0:
+        rows.reverse()
+    return w, abs(h), rows
+
+
+def struct_u(fmt, d, o):
+    import struct
+    return struct.unpack_from(fmt, d, o)[0]
+
+
+def frame_diff(a, b):
+    """Fraction of pixels that differ by more than 32 in some channel (None if sizes differ)."""
+    wa, ha, ra = read_bmp(a)
+    wb, hb, rb = read_bmp(b)
+    if (wa, ha) != (wb, hb):
+        return None
+    top = round(64 * wa / 1280)      # the window's title bar (the title names the BIOS by its hash)
+    ra, rb, ha = ra[top:], rb[top:], ha - top
+    bad = 0
+    for x, y in zip(ra, rb):
+        for i in range(0, len(x), 3):
+            if max(abs(x[i] - y[i]), abs(x[i + 1] - y[i + 1]), abs(x[i + 2] - y[i + 2])) > 32:
+                bad += 1
+    return bad / (wa * ha)
+
+
+def boot(data, rom, seconds, shot=None):
     shutil.copy(rom, os.path.join(data, "bios/test.bin"))
     log = os.path.join(WORK, "boot.log")
     with open(log, "w") as f:       # a file, not a pipe: a full pipe would stall the emulator
         p = subprocess.Popen([os.path.join(data, "DuckStation"), "-nogui", "-batch", "-bios"],
                              stdout=f, stderr=subprocess.STDOUT)
         time.sleep(seconds)
+        if shot:
+            if os.path.exists(shot):
+                os.remove(shot)
+            wid = window_of(p.pid)
+            if wid:
+                subprocess.run(["screencapture", "-x", "-o", "-t", "bmp", f"-l{wid}", shot],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         p.terminate()
         try:
             p.wait(timeout=5)
@@ -85,22 +174,41 @@ def main():
     ap.add_argument("rom", nargs="?", default=os.path.join(ROOT, "build-nonmatching/scph5501.bin"))
     ap.add_argument("--seconds", type=float, default=15)
     ap.add_argument("--duckstation")
+    ap.add_argument("--frame-tolerance", type=float, default=0.02,
+                    help="fraction of pixels allowed to differ in the last frame (default 0.02)")
     a = ap.parse_args()
     data = setup(find_app(a.duckstation))
-    want = boot(data, ORIG, a.seconds)
-    got = boot(data, a.rom, a.seconds)
+    shots = [os.path.join(WORK, f"last_{n}.bmp") for n in ("orig", "test")]
+    want = boot(data, ORIG, a.seconds, shots[0])
+    got = boot(data, a.rom, a.seconds, shots[1])
     for l in got:
         print("  " + l)
     if not want:
         sys.exit("no TTY output from the original ROM: DuckStation didn't boot")
-    if got == want:
+    ok = got == want
+    if ok:
         print(f"TTY identical to the original ({len(got)} lines)")
-        return 0
-    print("TTY differs from the original:")
-    for l in want:
-        if l not in got:
-            print("  missing: " + l)
-    return 1
+    else:
+        print("TTY differs from the original:")
+        for l in want:
+            if l not in got:
+                print("  missing: " + l)
+    if all(os.path.exists(s) for s in shots):
+        for s in shots:
+            subprocess.run(["sips", "-s", "format", "png", s, "--out", s[:-4] + ".png"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        frac = frame_diff(*shots)
+        if frac is None:
+            print("last frame: window sizes differ (see build/duckstation/last_*.png)")
+            ok = False
+        elif frac > a.frame_tolerance:
+            print(f"last frame differs: {frac:.1%} of pixels (see build/duckstation/last_*.png)")
+            ok = False
+        else:
+            print(f"last frame matches ({frac:.2%} of pixels differ)")
+    else:
+        print("last frame not checked: no window capture (Screen Recording permission for the terminal?)")
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":
