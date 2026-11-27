@@ -43,7 +43,7 @@ segments:
       - [0xE20, c, dtlh2000/rom/monitor]      # ROM monitor: command parser, line editor, commands
       - [0x23C0, c, dtlh2000/rom/memreg]      # ROM monitor: register and memory commands
       - [0x39F0, asm, dtlh2000/rom/moncall]   # ROM monitor: call/resume with stored registers (hand-written)
-      - [0x3C70, asm, dtlh2000/rom/text_3c70]
+      - [0x3C70, c, dtlh2000/rom/dis]         # ROM monitor: disassembler
       - [0x4980, c, dtlh2000/rom/bp]          # ROM monitor: breakpoints and single-stepping
       - [0x5980, c, rom/doprnt]
       - [0x64C0, c, rom/printf]
@@ -126,7 +126,7 @@ segments:
       - [0x11FC0, asm, rom/stub/A_85]
       # .rodata in object order: each jump-table run is named after the code piece it belongs to
       - [0x11FD0, .rodata, dtlh2000/rom/monitor]
-      - [0x12050, rodata, dtlh2000/rom/text_3c70]
+      - [0x12050, .rodata, dtlh2000/rom/dis]
       - [0x121C0, .rodata, dtlh2000/rom/bp]
       - [0x122F0, .rodata, rom/stdlib]
       - [0x12300, rodata, dtlh2000/rom/text_8c20]
@@ -136,7 +136,7 @@ segments:
       - [0x123E0, .data, dtlh2000/rom/monitor]
       - [0x12F90, .data, dtlh2000/rom/memreg]
       - [0x137A0, data, dtlh2000/rom/data_137a0]   # the monitor's command table (names, handlers)
-      - [0x13C00, data, dtlh2000/rom/text_3c70]
+      - [0x13C00, .data, dtlh2000/rom/dis]
       - [0x14C20, .data, dtlh2000/rom/bp]
       - [0x14DC0, .data, rom/doprnt]
       - [0x14E10, data, dtlh2000/rom/data_14e10]

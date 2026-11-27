@@ -4,6 +4,7 @@ rom:
   vram: 0xA0009000
   end: 0xA000C100
   owners:
+    - [0xA0009240, 0x18, dtlh2000/rom/dis]
     - [0xA0009280, 0x10, rom/heap]
     - [0xA0009290, 0x4, rom/rand]
     - [0xA00092B0, 0x104, rom/string]
