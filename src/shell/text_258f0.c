@@ -425,7 +425,7 @@ int func_8003DEBC()
  * scroll arrow (*result = pad word), -2 when a pad press selected a "hot" handler, 0 for
  * nothing, -1 when a button handler was hit.
  */
-/* NON_MATCHING: 156/269 (size 0x43c vs 0x434; the old pointer-walker version scored 203 but was 0x444 and reloaded D_80079E64). Index loops (D_80110F08[i].f, no walker) promote D_80079E64 to a register as in the ROM; what remains is register naming (ROM: walker $9, i $10, bx $5, 0x60/0x3FE in $12/$13, table in $31; ours i $5, bx $10, table $13, 0x60 in $31), the ROM's i++ on the hit path and 8 extra bytes of spill */
+/* NON_MATCHING: 61/269 (was 156): the handler calls pass only the first argument (bx, h, by already sit in $a1..$a3), and a dead `int unused[2]` gives the 0x58 frame. Remaining: register naming (ROM: walker $9, i $10, bx $5, 0x60/0x3FE in $12/$13, table in $31; ours i $5, bx $10, table $13, 0x60 in $31) */
 int func_8003DF28(x, y, hit, pad, result)
     int x;
     int y;
@@ -440,6 +440,7 @@ int func_8003DF28(x, y, hit, pad, result)
     int i;
     int bx;
     int by;
+    int unused[2];
 
     if (D_80066F14 != 0) {
         D_80066F14 = 0;
@@ -473,9 +474,9 @@ int func_8003DF28(x, y, hit, pad, result)
             if (bx < x && x < bx + D_80110F08[i].w && by < y && y < by + D_80110F08[i].h) {
                 if (id != D_80110F08[i].id && !(D_80110F08[i].flags & 0x20)) {
                     if (D_80079E6C == 3 && D_80110F08[i].id == 0x16) {
-                        func_8004647C(10, bx, D_80110F08[i].h, by);
+                        func_8004647C(10);
                     } else {
-                        func_8004647C(D_80110F08[i].id, bx, D_80110F08[i].h, by);
+                        func_8004647C(D_80110F08[i].id);
                     }
                 }
                 *hit = spr;

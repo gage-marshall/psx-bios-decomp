@@ -648,6 +648,11 @@ it to a fresh agent with minimal context; record what it finds here.
   `$a1..$a3` and cost nothing. Each call's arity decides whether uopt keeps values in argument
   registers (spill to homes, rematerialise) or promotes them to saved registers: going from 4
   args to the real 1 on func_800466E8's handler call took it from 117 to 0 diffs.
+- The choice looks per-function: in func_800468FC only *mixed* arities reproduce the ROM (three
+  K&R calls with just the key, one with `(key, keys, table)`; brute force over per-site arities).
+  Too many arguments also grows the frame and can hide a real dead-local gap (func_8003DF28).
+- Unsolved: func_80042018 is a leaf but the ROM saves $ra and 8 $s registers as if it had a
+  call; unreachable calls are dropped before allocation and don't reproduce it.
 - An unreferenced first parameter still gets a home store (`sw $a0,N($sp)`) that shifts what
   follows; a compiled-out `if (unused) ;` keeps it in its register and removes the store
   (func_80046D4C).

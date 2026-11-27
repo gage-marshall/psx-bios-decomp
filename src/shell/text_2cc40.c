@@ -556,15 +556,15 @@ void func_800468FC(keys)
     cur = D_80078360;
     if (keys & 0x80008000) {
         if (D_80110F08[D_80078360].h.key_a != 0)
-            func_8004647C(D_80110F08[cur].h.key_a, keys, D_80110F08);
+            func_8004647C(D_80110F08[cur].h.key_a);
     }
     if (keys & 0x20002000) {
         if (D_80110F08[cur].h.key_b != 0)
-            func_8004647C(D_80110F08[cur].h.key_b, keys, D_80110F08);
+            func_8004647C(D_80110F08[cur].h.key_b);
     }
     if (keys & 0x10001000) {
         if (D_80110F08[cur].h.key_c != 0)
-            func_8004647C(D_80110F08[cur].h.key_c, keys, D_80110F08);
+            func_8004647C(D_80110F08[cur].h.key_c);
     }
     if (keys & 0x40004000) {
         if (D_80110F08[cur].h.key_d != 0)
