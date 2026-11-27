@@ -1,9 +1,8 @@
 /*
- * WIP: replaces asm/kernel/text_13e90.s (kernel PAD + memory-card SIO driver; -signed).
- * All 34 functions drafted, 23 match. Statics live in the kernel BSS (0x74A0..0x75C0)
- * and still need laying out. Near-misses: the card SIO step machines (51F4, 5688, 5B64,
- * 4D6C, 5000), where the ROM rematerialises constants per call; index CSE; PAD_init2
- * (store order in an unrolled loop).
+ * Kernel PAD + memory-card SIO driver (-signed); replaces asm/kernel/text_13e90.s from
+ * 0x13ED0 on (pad_irq_regs/pad_wait_vblank are padvbl.c). Owns .rdata 0x16770, .data
+ * 0x16D30..0x16DF0 and the kernel .bss 0x74A0..0x75BA (bss.yaml). The unused_* statics
+ * fill gaps of the ROM layout (unreferenced statics, which the compiler still emits).
  */
 #include "common.h"
 
@@ -35,22 +34,22 @@ extern void k_ExitCriticalSection(void);                /* exit critical */
 long PAD_dr(void);
 int sio_card_vblank(void);
 
-static volatile long *pad_irq_regs = (long *)0x1F801070;
-
-void pad_wait_vblank(void)
-{
-    while (!(*pad_irq_regs & 1))
-        ;
-    *pad_irq_regs = ~1;
-}
-
 static char *pad_version = "PS-X Control PAD Driver  Ver 3.0";
 static volatile struct sio *sio_regs = (struct sio *)0x1F801040;
 static volatile long *sio_irq_regs = (long *)0x1F801070;
 
 extern long pad_autoclear;                 /* auto-clear PAD irq */
+extern void A_bufs_cb_4(void);
+extern void func_00006380(void);
+extern void A_bufs_cb_0(void), A_bufs_cb_1(void), A_bufs_cb_2(void), A_bufs_cb_3(void);
+extern void DeliverEvent(long class, long spec);
+extern void UnDeliverEvent(unsigned long class, long spec);
+extern void func_00006390(unsigned char *buf, volatile unsigned char *st, long *chk);
+
+/* .bss, in ROM address order (0x74A8..) */
+static long D_000074A0;
+static long D_000074A4;
 static struct INTRQ pad_intrq;
-extern long D_000074A0;
 static long pads_enabled;             /* pads enabled */
 static long cards_enabled;             /* cards enabled */
 static long D_000074C0;
@@ -59,26 +58,23 @@ static unsigned char *D_000074C8[2];
 static char *pad_buf[2];
 static long D_000074D8[2];
 static long pad_buflen[2];
-extern long D_000074A4;
+static long unused_000074E8[4];
+static unsigned long D_000074F8[2];
 static long sio_card_chan[2];          /* card: channel per port */
 static long sio_card_sector[2];          /* card: sector */
-extern long D_00007514;
-extern long D_00007520;
-static long sio_card_sum[2];         /* card: checksum */
-static unsigned long D_000074F8[2];
-static unsigned char sio_card_sendbyte[2];      /* card read: byte to send */         /* card: status byte from the card */
-extern void A_bufs_cb_4(void);
-extern void func_00006380(void);
-extern void A_bufs_cb_0(void), A_bufs_cb_1(void), A_bufs_cb_2(void), A_bufs_cb_3(void);
-extern void DeliverEvent(long class, long spec);
-extern void UnDeliverEvent(unsigned long class, long spec);
-extern void func_00006390(unsigned char *buf, volatile unsigned char *st, long *chk);
-extern long sio_card_port;             /* card: current port */
+static long unused_00007510;
+static long D_00007514;
+static long unused_00007518;
+static long sio_card_port;             /* card: current port */
+static long D_00007520;
+static long unused_00007524;
 static int (*sio_card_state_fn[2])();      /* card: transfer state function */
+static long unused_00007530[4];
 static struct INTRQ sio_card_intrq;
 static unsigned char *sio_card_buf[2];    /* card: buffer */
-extern unsigned char D_0000755A;
-extern volatile unsigned char D_00007264;
+static unsigned char sio_card_sendbyte[2];      /* card read: byte to send */
+static unsigned char D_0000755A;
+static long sio_card_sum[2];         /* card: checksum */
 static volatile unsigned char sio_card_status[2]; /* (updated by the SIO interrupt) card: status (1 idle, 2 read, 4 write, 8 info) */
 static long D_0000756C;
 static unsigned char pad1_reply[34];    /* pad 1 reply */
@@ -288,6 +284,8 @@ int InitPAD2(unsigned char *buf0, int n0, unsigned char *buf1, int n1)
     pad_enable();
     return 1;
 }
+
+volatile unsigned char D_00007264 = 0;
 
 int pad_set_buffers(char *b0, int n0, char *b1, int n1)
 {

@@ -14,7 +14,6 @@ files:
   rom/heap:     {asm: rom/text_1b80, dropin: true}
   rom/qsort:    {asm: rom/text_2f20, dropin: true}
   rom/cdfs:     {asm: rom/text_71a0, dropin: false}       # .data strings in a different order
-  kernel/pad:   {asm: kernel/text_13e90, dropin: false}   # data/statics not split out yet
   rom/duart:    {asm: rom/text_c890, dropin: false}        # .rdata piece shared with another object
   rom/card:     {asm: rom/text_8720, dropin: false}        # three functions change size
   rom/cdrom:    {asm: rom/text_4610, dropin: false}        # cd_toc_gettn changes size

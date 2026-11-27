@@ -21,6 +21,7 @@ kernel:
   end: 0x00008500
   owners:
     - [0x00007480, 0x4, kernel/io]    # ff_fcb: firstfile/nextfile FCB
+    - [0x000074A0, 0x11A, kernel/pad]  # PAD + memory-card SIO driver statics
 
 shell:
   vram: 0x8007C000   # after the shell image (the zero tail at 0x80079E20 is assembled as data)
