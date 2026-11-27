@@ -20,4 +20,4 @@ kernel:
   vram: 0x00007460   # the kernel image's zero-filled tail (ROM 0x16F60..0x18000)
   end: 0x00008500
   owners:
-    - [0x00007480, 0x4, kernel/io]    # D_00007480: firstfile/nextfile FCB
+    - [0x00007480, 0x4, kernel/io]    # ff_fcb: firstfile/nextfile FCB

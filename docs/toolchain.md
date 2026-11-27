@@ -95,3 +95,11 @@ compiler and the residue is source not yet reconstructed:
 Everything else still has structural differences and is open source work, notably card.c's large
 functions, func_BFC07410, func_BFC062CC/063CC and func_BFC01C8C. printf's argument homing (a1/a2
 copied through $3/$8) has no second instance in the BIOS to compare against, so it isn't attributed.
+
+## Names don't affect code generation (2026-11-26)
+
+The naming pass renamed 175 functions and 148 data symbols across the ROM and kernel (C sources,
+hand-written asm via symbol_addrs.txt, and every partial file). The ROM stayed byte-exact after
+each batch and every partial file kept exactly the same match counts, so neither global nor
+function names influence 2.11's output (local names were already shown irrelevant by
+tools/sweep.py's rename test).

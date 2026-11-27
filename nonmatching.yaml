@@ -19,7 +19,7 @@ files:
   kernel/pad:   {asm: kernel/text_13e90, dropin: false}   # data/statics not split out yet
   rom/duart:    {asm: rom/text_c890, dropin: false}        # .rdata piece shared with another object
   rom/card:     {asm: rom/text_8720, dropin: false}        # three functions change size
-  rom/cdrom:    {asm: rom/text_4610, dropin: false}        # func_BFC062CC changes size
+  rom/cdrom:    {asm: rom/text_4610, dropin: false}        # cd_toc_gettn changes size
   rom/stdlib:   {asm: rom/text_22c0, dropin: true}
 
 # file statics of drop-in files, merged into bss.yaml's owners for --non-matching builds
