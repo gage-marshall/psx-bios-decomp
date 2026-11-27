@@ -203,23 +203,26 @@ int func_80054448(a, b)
     return 3;
 }
 
-/* NON_MATCHING: 37/46; ROM keeps spu in one register ($v1) and emits an extra andi 0xffff after the control-register mask and on status; mine copies spu to a second register */
+/* NON_MATCHING: 38/46 differ; poll-loop layout (ROM rotates the loop and duplicates the exit
+ * store, with `sw i` not `sw $zero`; see docs/toolchain.md "Open: libspu poll-loop store") and
+ * the ROM keeps spu in $v1 / i in $a3 where we get other temps. Logic is identical. */
 int func_80054458(src, len)
     unsigned short *src;
     unsigned long len;
 {
-    volatile unsigned short *spu;
-    unsigned short status;
+    unsigned short status, x;
     int i;
 
-    spu = D_800797E0;
-    status = spu[0xD7] & 0x7FF;
-    spu[0xD5] &= 0xFFCF;
+    status = D_800797E0[0xD7];
+    status &= 0x7FF;
+    x = D_800797E0[0xD5];
+    x &= 0xFFCF;
+    D_800797E0[0xD5] = x;
     i = 0;
-    while (status != (spu[0xD7] & 0x7FF)) {
+    while (status != (D_800797E0[0xD7] & 0x7FF)) {
         if (++i >= SPU_POLL_LIMIT) {
             D_800DEE60 = i;
-            func_8005A950(D_80079830, D_80079844, status, i);
+            func_8005A950(D_80079830, D_80079844);
             goto done;
         }
     }
@@ -229,41 +232,48 @@ done:
     return len;
 }
 
-/* NON_MATCHING: 111/140; same poll/pointer-caching differences as func_80054458 */
+/* NON_MATCHING: 77/140 differ; same poll-loop residue in the last loop, plus s-register order
+ * (ROM: src $s0, spu $s1, i $s2; ours: i $s0, src $s1, spu $s2) and j/x temps ($v1/$v0).
+ * The dead int unused[4] reproduces the ROM's 0x58 frame. */
 void func_80054510(src, len)
     unsigned short *src;
     unsigned long len;
 {
-    volatile unsigned short *spu;
-    int status, i, j, chunk;
+    int unused[4];
+    unsigned short status, x;
+    int i, j, chunk;
 
-    spu = D_800797E0;
-    status = spu[0xD7] & 0x7FF;
-    spu[0xD3] = D_800DEE64;
+    status = D_800797E0[0xD7];
+    status &= 0x7FF;
+    D_800797E0[0xD3] = D_800DEE64;
     func_80054170();
     i = 0;
-    while (status != (spu[0xD7] & 0x7FF)) {
+    while (status != (D_800797E0[0xD7] & 0x7FF)) {
         if (++i >= SPU_POLL_LIMIT) {
             D_800DEE60 = i;
             func_8005A950(D_80079860, D_80079874);
-            spu = D_800797E0;
             break;
         }
     }
     while (len != 0) {
-        chunk = len < 0x41 ? len : 0x40;
+        if (len > 0x40)
+            chunk = 0x40;
+        else
+            chunk = len;
         for (j = 0; j < chunk; j += 2) {
-            spu[0xD4] = *src;
-            src += 2;
+            D_800797E0[0xD4] = *src;
+            src += 1;
         }
-        spu[0xD5] = (spu[0xD5] & 0xFFCF) | 0x10;
+        x = D_800797E0[0xD5];
+        x &= 0xFFCF;
+        x |= 0x10;
+        D_800797E0[0xD5] = x;
         func_80054170();
         i = 0;
-        while (spu[0xD7] & 0x400) {
+        while (D_800797E0[0xD7] & 0x400) {
             if (++i >= SPU_POLL_LIMIT) {
                 D_800DEE60 = i;
                 func_8005A950(D_80079888, D_8007989C);
-                spu = D_800797E0;
                 break;
             }
         }
@@ -271,9 +281,11 @@ void func_80054510(src, len)
         func_80054170();
         len -= chunk;
     }
-    spu[0xD5] = spu[0xD5] & 0xFFCF;
+    x = D_800797E0[0xD5];
+    x &= 0xFFCF;
+    D_800797E0[0xD5] = x;
     i = 0;
-    while (status != (spu[0xD7] & 0x7FF)) {
+    while (status != (D_800797E0[0xD7] & 0x7FF)) {
         if (++i >= SPU_POLL_LIMIT) {
             D_800DEE60 = i;
             func_8005A950(D_800798B0, D_800798C4);
