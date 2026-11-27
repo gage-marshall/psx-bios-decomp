@@ -395,6 +395,19 @@ it to a fresh agent with minimal context; record what it finds here.
 - `px.r * t / n` with an `unsigned short` bitfield divides unsigned; the ROM's signed `div`
   needs `(int)px.r * t / n`. Found: func_800417A0.
 
+### Two values swapped between registers: uopt's priority order (copy the parameter first)
+- **Rule:** uopt ranks register candidates by use count weighted by loop depth, ties broken by
+  order of definition, and hands out the lowest free register ($v1, $a0, $a1, ...; or $s0...)
+  in that order. A parameter used once in a loop loses to a local with an entry use plus loop
+  uses.
+- **Fix:** copy the parameter into a local as the FIRST statement and use the local: the copy
+  is a new candidate defined first, so it outranks its rival. (Placed after the rival's
+  definition, it doesn't work.) For a loaded value, define it earlier than its rival.
+  ```c
+  void f(p) unsigned long p; { unsigned long addr; int i, n; ...  addr = p; i = 0; n = cnt; ... }
+  ```
+- **Found:** func_80056D70 (card reg-swap; 6 -> 0).
+
 ### Register order follows the order of first assignment
 - uopt hands out `$v0`..`$a3` in order of first assignment: initialise the accumulators first
   and load `n = global` just before the loop if the ROM has them that way round. Two-stage

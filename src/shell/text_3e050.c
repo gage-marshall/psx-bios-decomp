@@ -467,14 +467,15 @@ int func_80056CE8(addr)
     }
 }
 
-/* NON_MATCHING: 18/29; the ROM keeps D_80079C34 in $a3 across the loop and the address in $a2 */
-void func_80056D70(addr)
-    unsigned long addr;
+void func_80056D70(p)
+    unsigned long p;
 {
+    unsigned long addr;
     int i, n;
     BLK *b;
     unsigned long a;
 
+    addr = p;
     i = 0;
     n = D_80079C34;
     if (n > 0) {
