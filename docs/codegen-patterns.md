@@ -22,6 +22,9 @@ it to a fresh agent with minimal context; record what it finds here.
 - **All or nothing:** mixing a fresh load at one site with a local `c` elsewhere adds an `andi`
   copy and shuffles registers. Drop the local entirely and write `*p` at every use (the loads
   are CSE'd into one per iteration). Found: text_2a460 func_80042460 (card nm-42460).
+- **cnf_get_hex (card cnf-hex):** fresh `*p` in all five compares, `x = *++p` as the only copy (the
+  ctype index), and a compiled-out `if (x) ;` before the printf, which keeps `x` live so `v`
+  ranks into `$s1` as in the ROM. startup.c is now fully C.
 
 ### Global loaded before an unrelated pointer store
 - **Symptom:** a global is loaded *before* a store through a pointer even though the C reads

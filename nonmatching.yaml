@@ -11,7 +11,6 @@
 
 files:
   kernel/kmem:  {asm: kernel/text_10b30, dropin: true}
-  rom/startup:  {asm: rom/text_0460, dropin: true}
   rom/heap:     {asm: rom/text_1b80, dropin: true}
   rom/qsort:    {asm: rom/text_2f20, dropin: true}
   rom/cdfs:     {asm: rom/text_71a0, dropin: false}       # .data strings in a different order

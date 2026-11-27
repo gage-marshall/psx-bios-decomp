@@ -1,7 +1,7 @@
 /*
- * WIP: replaces asm/rom/text_0460.s up to 0xDA0 (boot helpers; -signed) and owns .data
+ * Boot helpers (-signed): owns .data
  * 0xDD10..0xDD60. The formatter at 0xDA0 is a separate object (its data starts at 0xDD60).
- * 7/9. Open: cnf_get_boot (22 off: compare operand canonicalisation), cnf_get_hex
+ * All nine functions match (cnf_get_boot/cnf_get_hex: fresh *p compares, see docs/codegen-patterns.md).
  * (the ROM keeps `x = c` register copies that 2.10 copy-propagates away).
  */
 #include "common.h"
@@ -132,45 +132,38 @@ void parse_system_cnf(char *cnf, long *conf, char *boot)
     cnf_get_boot(cnf, boot, (char *)0x180, "BOOT");
 }
 
-/* key = hex value */
-/* NON_MATCHING: compare operand order only (beq $17,$4 in the ROM, 3 sites); see cnf_get_boot */
 void cnf_get_hex(char *cnf, long *val, char *key)
 {
     char *p;
     long v;
-    char c;
     unsigned x;
     int t;
 
     p = cnf;
     if (*cnf != '\0' && strncmp(cnf, key, strlen(key)) != 0) {
         for (;;) {
-            c = *p;
-            while (c != '\n') {
-                if (c == '\0')
+            while (*p != '\n') {
+                if (*p == '\0')
                     return;
-                c = *++p;
+                p++;
             }
             if (*++p == '\0' || strncmp(p, key, strlen(key)) == 0)
                 break;
         }
     }
     p += strlen(key);
-    c = *p;
-    while (isspace(c)) {
-        if (c == '\n' || c == '\0')
+    while (isspace(*p)) {
+        if (*p == '\n' || *p == '\0')
             return;
-        c = *++p;
+        p++;
     }
-    if (c == '=' && c != '\n' && c != '\0') {
-        c = *++p;
-        x = c;
+    if (*p == '=' && *p != '\n' && *p != '\0') {
+        x = *++p;
         t = (ctype + 1)[(unsigned char)x];
         while (t & 8) {
-            if (c == '\n' || c == '\0')
+            if (*p == '\n' || *p == '\0')
                 return;
-            c = *++p;
-            x = c;
+            x = *++p;
             t = (ctype + 1)[(unsigned char)x];
         }
         v = 0;
@@ -178,15 +171,13 @@ void cnf_get_hex(char *cnf, long *val, char *key)
             if (t & 4)
                 v = v * 16 + x - '0';
             else
-                v = v * 16 + toupper(c) - 'A' + 10;
-            c = *++p;
-            x = c;
+                v = v * 16 + toupper(*p) - 'A' + 10;
+            x = *++p;
             t = (ctype + 1)[(unsigned char)x];
         }
         *val = v;
-        if (c)
-            ;   /* dead: c stays live to here in the ROM's allocation; the body
-                   generated no code (presumably a debug print compiled out of retail) */
+        if (x)
+            ;
         printf("%s\t%08x\n", key, v);
     }
 }
