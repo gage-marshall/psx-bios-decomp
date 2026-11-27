@@ -402,6 +402,15 @@ it to a fresh agent with minimal context; record what it finds here.
   `int v = (short)field;` gives a plain `lh` of an unsigned field. Found: libsnd func_8005247C,
   func_80052668 (size gaps -14/+10 -> -2/+2).
 
+### Loop counter in memory (sw/lw each iteration): a `volatile` delay counter
+- A short delay loop `for (i = 2; i < 4; i++)` whose counter lives on the stack in the ROM has
+  `volatile int i`; without it the loop folds into a register and the function is ~12
+  instructions short. Found: libcd func_80058E18.
+
+### Increment repeated at every branch tail: explicit `i++; b++; continue;`
+- `addiu i; b top; addiu ptr` duplicated at each exit means the source increments before each
+  `continue`; `for (;; i++, b++)` shares one tail (~10 instructions shorter). Found: func_800569B0.
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list

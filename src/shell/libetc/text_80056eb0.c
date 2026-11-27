@@ -1066,12 +1066,14 @@ void func_80058B98()
     }
 }
 
-/* CD "disk error" (INT5) handler */
-/* NON_MATCHING: 59/83 words differ, size 0x11c vs 0x14c: register allocation/scheduling of the ROM not reproduced */
+/* CD "disk error" (INT5) handler. The three dead locals only size the frame (0x28);
+ * D_800DEE94 is promoted to a register, so the resume-command copy is a direct assignment. */
 void func_80058E18()
 {
-    int i;
-    int saved;
+    int unused1;
+    int unused2;
+    int unused3;
+    volatile int i;
 
     D_800DEEE0 = *D_80079C6C;
     D_800DEEE1 = *D_80079C6C;
@@ -1092,9 +1094,8 @@ void func_80058E18()
         return;
     }
     D_800DEEEC = 0;
-    saved = D_800DEE98;
+    D_800DEE94 = D_800DEE98;
     D_800DEE98 = 0xFFFF;
-    D_800DEE94 = saved;
     func_8005ABD0(0xF0000003, 0x8000);
 }
 

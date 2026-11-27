@@ -59,7 +59,7 @@ typedef struct {
 
 static int D_80079C34, D_80079C38;
 static BLK *D_800DEE84;
-extern int D_800DEE80;
+static int D_800DEE80;
 extern unsigned short *D_80079C30;
 
 /* NON_MATCHING: 128/133; the ROM reloads D_800DEE84 in each branch instead of hoisting it above the first test */
@@ -340,19 +340,30 @@ int func_80056664(idx, start, size)
     return start;
 }
 
+/* NON_MATCHING: 179/206 instrs differ, size 0x31c vs 0x338. Structure matches (rounded sizes,
+ * reserve, empty-table case, free-block search with the increment duplicated at each `continue`,
+ * call result returned through `ret`); the ROM additionally has a 0x38 frame (a0 and a1 copied to
+ * $a3/$t1 and a local spilled at 0x28 across func_80056140) and different register numbering. */
 int func_800569B0(a0, a1)
     long a0, a1;
 {
-    long reserve, mask, rb, ra, end;
-    long i, avail;
+    long mask;
+    long rb;
+    long ra;
+    long end;
+    long i;
+    long avail;
+    long reserve;
     BLK *b;
     unsigned long addr;
+    long ret;
 
+    mask = 1 << D_800DEE80;
     if (D_80079F6C == 0)
         reserve = 0;
     else
         reserve = (0x10000 - D_80079950[D_8013E44C]) << D_800DEE80;
-    mask = (1 << D_800DEE80) - 1;
+    mask = mask - 1;
     rb = 0;
     if (a1 & ~mask)
         rb = mask;
@@ -392,30 +403,46 @@ int func_800569B0(a0, a1)
     func_80056140();
     i = 0;
     b = D_800DEE84;
-    for (;; i++, b++) {
+    for (;;) {
         addr = b->addr;
         if (addr & BLK_FREE) {
             unsigned long fa = addr & BLK_MASK;
             if ((unsigned long)a0 >= fa) {
                 avail = b->size - a0;
                 if ((unsigned long)a0 >= fa + b->size) {
-                    if (!(b[1].addr & BLK_END))
+                    if (!(b[1].addr & BLK_END)) {
+                        i++;
+                        b++;
                         continue;
+                    }
                 }
-                if (avail + fa < a1)
+                if (avail + fa < a1) {
+                    i++;
+                    b++;
                     continue;
-                return func_80056664(i, a0, a1);
+                }
+                ret = func_80056664(i, a0, a1);
+                break;
             }
-            if (b->size < a1)
+            if (b->size < a1) {
+                i++;
+                b++;
                 continue;
-            return func_80056664(i, fa, a1);
+            }
+            ret = func_80056664(i, fa, a1);
+            break;
         }
-        if (!(addr & BLK_END))
+        if (!(addr & BLK_END)) {
+            i++;
+            b++;
             continue;
+        }
         if (b->size - reserve < a1)
             return -1;
-        return func_80056664(i, addr & BLK_MASK, a1);
+        ret = func_80056664(i, addr & BLK_MASK, a1);
+        break;
     }
+    return ret;
 }
 
 /* NON_MATCHING: 32/34; ROM loop layout (free-block test first, shared back-edge) differs */

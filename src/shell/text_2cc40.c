@@ -604,7 +604,7 @@ void func_800468FC(keys)
     }
 }
 
-/* NON_MATCHING: 133/127; the ROM moves n/spr to $t0/$t1 up front and indexes D_80110F08[n] directly for the sprite copies (o only for anim/nframes), final call args via n */
+/* NON_MATCHING: same size as the ROM (127 instrs), 89 differ: only register numbering/scheduling of the address chains (the ROM computes D_80079E64 first into $v0, we start with the n chain) */
 int func_80046AC4(n, spr)
     int n;
     SPRITE *spr;
@@ -620,7 +620,7 @@ int func_80046AC4(n, spr)
         o->h.flags |= 4;
     }
     o->anim[D_80079E64][o->nframes] = *spr;
-    func_80044824(&o->anim[D_80079E64][o->nframes], o->spr[D_80079E64].s.x, o->spr[D_80079E64].s.y, o->nframes);
+    func_80044824(&D_80110F08[n].anim[D_80079E64][o->nframes], o->spr[D_80079E64].s.x, o->spr[D_80079E64].s.y);
     o->nframes++;
     return 0;
 }
