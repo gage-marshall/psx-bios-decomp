@@ -69,8 +69,13 @@ compiler and the residue is source not yet reconstructed:
   the constant '\n' hoisted into $s1 (identical in both builds); `c == '\n'`, `'\n' == c`, casts, an
   `int c`, and a `switch` all give the same operand order (a switch reorders the tests but still puts
   c first). Tested 2026-11-26; the strongest compiler-side class.
-- **Frame 8 bytes larger, everything else identical** (offsets shift by a constant): func_00004498
-  (pad), func_BFC0D11C (duart).
+- **One stack slot placed differently, everything else identical**: atoi, func_BFC0D11C (duart),
+  func_00004498 (pad), func_BFC08B3C and func_BFC09598 (card), part of dev_card_erase. In atoi our
+  2.11 output (`cc -S`) reserves a slot at sp+48 that no instruction touches and saves the lazily
+  saved $s1 at sp+52; the ROM saves $s1 at sp+48 and its frame is one aligned slot smaller. The
+  eager register mask and every other slot agree, and the reserved slot survives every variant of
+  atoi's only dead code (14 spellings), all local type changes, block scope, declaration order and
+  renaming. Tested 2026-11-26; treated as compiler-side (stack-slot assignment in ugen).
 - **malloc / alloc_kernel_memory**: the ROM heap and kernel heap are the same source compiled twice
   and leave identical residue, so they count as one case, not two.
 
