@@ -165,7 +165,6 @@ void func_80040BB4(arg0)
 /* Mesh slide: arg0 != 0 sets up the motion (arg1 = low resolution, arg2 = length in steps);
  * arg0 == 0 advances the step counter D_80083FA8 and moves the two mesh halves, returning 1
  * once the length is exceeded. */
-/* NON_MATCHING: 266 diffs; same expressions, but the ROM keeps the step counter in a3 (also used as the 0 returned/stored on the init path) and compares D_80083FC0 in v0; mine uses v0/v1 and an extra sll/sra */
 int func_800411F4(arg0, arg1, arg2)
     short arg0, arg1, arg2;
 {
