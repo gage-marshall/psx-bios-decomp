@@ -878,7 +878,10 @@ void func_BFC06288(void)
 #define BCD2BIN(x) ((unsigned char)(((x) >> 4) * 10) + ((x) & 0xF))
 #define BIN2BCD(x) ((unsigned char)(((x) / 10) * 16) + (x) % 10)
 
-/* NON_MATCHING: BCD conversion register use; ours 3 words shorter */
+/* NON_MATCHING: the ROM keeps first/last in $a0/$a1 and multiplies them in place (as1's
+ * `mul rd,rs,10` macro through $at). 2.11 only leaves `x *= 10` to as1 when x is a
+ * register-resident parameter; our locals get folded into shift sequences (3 words shorter).
+ * K&R/ANSI parameter forms reproduce the macro but home the parameters to the stack. */
 void func_BFC062CC(void)
 {
     unsigned c, st;
