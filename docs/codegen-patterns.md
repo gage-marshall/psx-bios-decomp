@@ -430,6 +430,11 @@ it to a fresh agent with minimal context; record what it finds here.
   register per access before unifying (20 instructions in func_80045110).
 - `o->tick > 0x1E / o->nframes` loads tick before the divide checks; `0x1E / n < tick` doesn't.
 
+### Test after the body: a `switch` with stacked cases, not an `if`
+- An `if (x == 7 || x == 8) {...} else {...}` whose compare chain sits *after* the body (with a
+  `b` over the else code) is `switch (x) { case 7: case 8: ...; break; default: ...; }`; the
+  `if` form tests first and is ~8 instructions shorter per occurrence. Found: func_800558F0.
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list

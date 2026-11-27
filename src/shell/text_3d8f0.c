@@ -17,7 +17,7 @@ struct SpuAttr {
 
 struct SpuRegs {
     unsigned mask;
-    short reg[32];
+    unsigned short reg[32];
 };
 
 struct SoundState {
@@ -42,7 +42,8 @@ extern short D_8013E452;
 extern int D_8013E454;
 extern int D_8013E458;
 
-/* NON_MATCHING: logic matches; ROM stack-slot layout/spill order differs (~330/350 words differ), size 0x550 vs 0x578 */
+/* NON_MATCHING: logic matches (cases 7/8 are a switch, as in the ROM); the ROM keeps `shift` in $v1 (saved around calls)
+ * and `mask` in memory, ours does the opposite; size 0x570 vs 0x578, ~322/350 words differ */
 int func_800558F0(attr)
     struct SpuAttr *attr;
 {
@@ -59,16 +60,17 @@ int func_800558F0(attr)
     int shift;
 
     mask = attr->mask;
-    all = 0;
     if (mask == 0) {
-        all = 1;
+        all2 = 1;
+    } else {
+        all2 = 0;
     }
+    all = all2;
     mode_set = 0;
     dep_set = 0;
     vol_set = 0;
     regs.mask = 0;
     shift = ((D_80079C20->flags & 0xE) >> 1) + 1;
-    all2 = all;
     func_80054740(D_80079F58, 0x6A, &cmd6a, attr);
     if (cmd6a != 0) {
         cmd60 = 0;
@@ -107,9 +109,9 @@ int func_800558F0(attr)
         D_80079C20->vol_r = 0;
     }
     if (all || (mask & 8)) {
-        if (D_8013E44C != 7 && D_8013E44C != 8) {
-            D_8013E454 = 0;
-        } else {
+        switch (D_8013E44C) {
+        case 7:
+        case 8:
             dep_set = 1;
             if (mode_set == 0) {
                 func_8005A990(&regs, &D_80079978[D_8013E44C], 0x44, attr);
@@ -122,12 +124,16 @@ int func_800558F0(attr)
             regs.reg[16] = (D_8013E454 << 12) / 127 + regs.reg[17];
             regs.reg[26] = (D_8013E454 << 12) / 127 + regs.reg[28];
             regs.reg[27] = (D_8013E454 << 12) / 127 + regs.reg[29];
+            break;
+        default:
+            D_8013E454 = 0;
+            break;
         }
     }
     if (all || (mask & 0x10)) {
-        if (D_8013E44C != 7 && D_8013E44C != 8) {
-            D_8013E458 = 0;
-        } else {
+        switch (D_8013E44C) {
+        case 7:
+        case 8:
             vol_set = 1;
             if (mode_set == 0) {
                 if (dep_set == 0) {
@@ -139,6 +145,10 @@ int func_800558F0(attr)
             }
             D_8013E458 = attr->depth_r;
             regs.reg[7] = (D_8013E458 * 0x8100) / 127;
+            break;
+        default:
+            D_8013E458 = 0;
+            break;
         }
     }
     if (mode_set != 0 || dep_set != 0 || vol_set != 0) {
