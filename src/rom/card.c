@@ -867,7 +867,6 @@ struct DIRENTRY *dev_card_firstfile(struct FCB *f, char *pattern, struct DIRENTR
 int card_find_file(int chan, int start, char *name)
 {
     struct cardent *dir, *e;
-    int u;
     int i;
 
     dir = card_dir[chan / 16];
@@ -875,13 +874,13 @@ int card_find_file(int chan, int start, char *name)
         e = &dir[i];
         if (C_get_card_find_mode() == 0) {
             if (e->attr == 0x51) {
-                if (strlen(e->name) != 0 && card_match_name(e->name, name) != 0) {
+                if (strlen(e->name) && card_match_name(e->name, name)) {
                     card_last_found = i;
                     return i;
                 }
             }
         } else if (e->attr == 0xA1) {
-            if (strlen(e->name) != 0 && card_match_name(e->name, name) != 0) {
+            if (strlen(e->name) && card_match_name(e->name, name)) {
                 card_last_found = i;
                 return i;
             }

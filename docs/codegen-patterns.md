@@ -570,6 +570,15 @@ it to a fresh agent with minimal context; record what it finds here.
 - A frame short by 8-12 bytes may be a dead array in the middle of the declarations; scan
   sizes 1-4 at every position (func_80048E20's `int unused[3]`).
 
+### Frame smaller but save area higher: call-result temps in conditions
+- A call result compared explicitly in an `&&`/`||` chain (`f() != 0`, `f() == 0`) gets a
+  ucode temporary (VREG) with its own stack home just below the locals; a bare call used as
+  the condition (`f()`, `!f()`) doesn't. These homes shift the shrink-wrapped save area, so a
+  frame 8 smaller with saves 4 higher means one fewer call-result temp, not fewer locals.
+  Count them with a ucode dump (`cc211 -j`, then `btou2.11`). Found: card_find_file
+  (`strlen(e->name) != 0 && card_match_name(e->name, name)`: card frame-parity). The same
+  mechanism is likely behind atoi (its `switch (*s)` temp), duart_getc and card_mount.
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list
