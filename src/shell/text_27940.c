@@ -288,11 +288,11 @@ void func_800403A0(void)
     }
 }
 
-/* NON_MATCHING: loop 2 only: the ROM keeps the pointer in $v1 and the loaded time in $v0 (we swap them); loop 1 matches. Tried i/j/e variants, ++i, for(;;) */
 void func_80040420(scale)
 int scale;
 {
     int i;
+    u32 t;
 
     if (scale) {
         i = 0;
@@ -303,8 +303,9 @@ int scale;
         }
         i = 0;
         while (1) {
-            if (0x270F == D_80074BC8[i].time) break;
-            D_80074BC8[i].time = D_80074BC8[i].time * 5 / 6;
+            t = D_80074BC8[i].time;
+            if (0x270F == t) break;
+            D_80074BC8[i].time = t * 5 / 6;
             i++;
         }
     }
