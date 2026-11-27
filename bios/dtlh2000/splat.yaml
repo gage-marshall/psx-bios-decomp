@@ -148,7 +148,7 @@ segments:
       - [0x12390, .data, rom/cnf]
       - [0x123E0, .data, dtlh2000/rom/monitor]
       - [0x12F90, .data, dtlh2000/rom/memreg]
-      - [0x137A0, data, dtlh2000/rom/data_137a0]   # the monitor's command table (names, handlers)
+      - [0x137A0, .data, dtlh2000/rom/cmdtab]       # the monitor's command table (names, handlers)
       - [0x13C00, .data, dtlh2000/rom/dis]
       - [0x14C20, .data, dtlh2000/rom/bp]
       - [0x14DC0, .data, rom/doprnt]
