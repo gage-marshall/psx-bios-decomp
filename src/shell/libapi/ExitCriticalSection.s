@@ -11,8 +11,8 @@
 	.ent	SYS_ExitCriticalSection
 	.globl	SYS_ExitCriticalSection
 SYS_ExitCriticalSection:
-	li	a0, 0x2
-	syscall
+	li	a0, 0x2		/* syscall function 2: ExitCriticalSection */
+	syscall			/* the kernel's exception handler dispatches on a0 */
 	j	ra
 	nop
 	.end	SYS_ExitCriticalSection
@@ -21,9 +21,9 @@ SYS_ExitCriticalSection:
 	.ent	A_strcpy
 	.globl	A_strcpy
 A_strcpy:
-	li	t2, 0xA0
+	li	t2, 0xA0		/* the A0 dispatcher */
 	j	t2
-	li	t1, 0x19
-	nop
+	li	t1, 0x19		/* (delay slot) function A(19h): strcpy */
+	nop			/* pad the stub to 16 bytes */
 	.end	A_strcpy
 
