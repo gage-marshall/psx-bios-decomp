@@ -155,7 +155,8 @@ def main():
         return 0
 
     funcs = asm_functions(a.asm)
-    obj = os.path.join(ROOT, "build/check", os.path.basename(a.src)[:-2] + ".o")
+    # per-process name: parallel agents checking same-named copies must not share an object
+    obj = os.path.join(ROOT, "build/check", f"{os.path.basename(a.src)[:-2]}.{os.getpid()}.o")
     os.makedirs(os.path.dirname(obj), exist_ok=True)
     if os.path.exists(obj):
         os.unlink(obj)

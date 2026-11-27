@@ -15,6 +15,19 @@ typedef struct {
 } SaveEnt;
 
 /* per-card cursor state */
+/* sprite (0x70 bytes): a textured quad plus two rects */
+typedef struct { short x, y, w, h; } SRect;
+typedef struct {
+    u8 pad0[0x24];
+    u8 u0, v0; u8 p26[6];
+    u8 u1, v1; u8 p2E[6];
+    u8 u2, v2; u8 p36[6];
+    u8 u3, v3; u8 p3E[0x4A - 0x3E];
+    SRect r0;   /* 0x4A */
+    SRect r1;   /* 0x52 */
+    u8 p5A[0x70 - 0x5A];
+} Spr;
+
 typedef struct {
     int f00;
     int f04;    /* number of header blocks read + 1 */
@@ -838,7 +851,14 @@ void func_8003B560(mode)
         func_8003B584();
 }
 
-/* NON_MATCHING: first draft; the ROM recomputes the 0x2B50-stride sprite pointers inline each time (273/518) */
+/* sprite of the current display buffer (0x2B50 bytes per buffer, 0x70 per sprite) */
+#define SPR(n) ((Spr *)(D_8007A8F8 + D_80079E64 * 0x2B50 + (n) * 0x70))
+/* one of the 4 template sprites of the current buffer */
+#define TPL(n) ((Spr *)(D_8007A568 + D_80079E64 * 0x1C0 + (n) * 0x70))
+
+/* NON_MATCHING: 517/518 instructions but registers differ: first/second are spilled instead of
+ * living in s1/s2, and the ROM re-evaluates the template-sprite addresses inside the copy loop
+ * where we hoist them (see report) */
 /* move the cursor to entry `sel` of the file list and update the highlighted sprites */
 void func_8003B584(sel)
     int sel;
@@ -850,9 +870,11 @@ void func_8003B584(sel)
     SaveEnt *list, *cur;
     int i;
     int v;
+    int x, y, u, w;
 
     if (sel == 0) {
         card = 1;
+        cardi = 0;
         idx = 0;
         first = 0;
         second = 1;
@@ -860,6 +882,7 @@ void func_8003B584(sel)
         cur = D_800EDBE0[0];
     } else if (sel == 1) {
         card = 0;
+        cardi = 1;
         idx = 0;
         first = 2;
         second = 3;
@@ -886,42 +909,61 @@ void func_8003B584(sel)
         }
     }
     if (D_80083BA8 != cur->id) {
-        char *base = D_8007A8F8 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70;
-        char *spr;
-
-        rect[0] = *(short *)(base - 0x8E);
-        rect[1] = *(short *)(base - 0x8C);
-        rect[2] = *(short *)(base - 0x8A);
-        rect[3] = *(short *)(base - 0x88);
-        func_80049DF4(rect, idx);
-        rect[0] = *(short *)(base - 0x96);
-        rect[1] = *(short *)(base - 0x94);
-        rect[2] = *(short *)(base - 0x92);
-        rect[3] = *(short *)(base - 0x90);
-        func_80049EA4(rect);
-        spr = D_8007A568 + D_80079E64 * 0x1C0 + first * 0x70;
-        func_80044320(spr, first * 0x8040 + 0x80166000, 1);
-        func_80044824(spr, 0xC0, 0x19B);
-        func_800449B8(spr, 0x100, 0x20);
-        func_80044B10(spr, 1);
-        rect[0] = *(short *)(base - 0x1E);
-        rect[1] = *(short *)(base - 0x1C);
-        rect[2] = *(short *)(base - 0x1A);
-        rect[3] = *(short *)(base - 0x18);
+        rect[0] = SPR(D_8007FF98 - 2)->r1.x;
+        rect[1] = SPR(D_8007FF98 - 2)->r1.y;
+        rect[2] = SPR(D_8007FF98 - 2)->r1.w;
+        rect[3] = SPR(D_8007FF98 - 2)->r1.h;
         func_80049DF4(rect);
-        rect[0] = *(short *)(base - 0x26);
-        rect[1] = *(short *)(base - 0x24);
-        rect[2] = *(short *)(base - 0x22);
-        rect[3] = *(short *)(base - 0x20);
+        rect[0] = SPR(D_8007FF98 - 2)->r0.x;
+        rect[1] = SPR(D_8007FF98 - 2)->r0.y;
+        rect[2] = SPR(D_8007FF98 - 2)->r0.w;
+        rect[3] = SPR(D_8007FF98 - 2)->r0.h;
         func_80049EA4(rect);
-        spr = D_8007A568 + D_80079E64 * 0x1C0 + second * 0x70;
-        func_80044320(spr, second * 0x8040 + 0x80166000, 1);
-        func_80044824(spr, 0x1C0, 0x19B);
-        func_800449B8(spr, 0x100, 0x20);
-        func_80044B10(spr, 1);
+        func_80044320(TPL(first), first * 0x8040 + 0x80166000, 1);
+        func_80044824(TPL(first), 0xC0, 0x19B);
+        func_800449B8(TPL(first), 0x100, 0x20);
+        func_80044B10(TPL(first), 1);
+        rect[0] = SPR(D_8007FF98 - 1)->r1.x;
+        rect[1] = SPR(D_8007FF98 - 1)->r1.y;
+        rect[2] = SPR(D_8007FF98 - 1)->r1.w;
+        rect[3] = SPR(D_8007FF98 - 1)->r1.h;
+        func_80049DF4(rect);
+        rect[0] = SPR(D_8007FF98 - 1)->r0.x;
+        rect[1] = SPR(D_8007FF98 - 1)->r0.y;
+        rect[2] = SPR(D_8007FF98 - 1)->r0.w;
+        rect[3] = SPR(D_8007FF98 - 1)->r0.h;
+        func_80049EA4(rect);
+        func_80044320(TPL(second), second * 0x8040 + 0x80166000, 1);
+        func_80044824(TPL(second), 0x1C0, 0x19B);
+        func_800449B8(TPL(second), 0x100, 0x20);
+        func_80044B10(TPL(second), 1);
+        if (D_80083BA8 == list->id) {
+            x = list->f08;
+            y = list->f0C;
+        } else {
+            x = D_800EDBE0[card][0].f08;
+            y = D_800EDBE0[card][0].f0C;
+        }
+        for (i = 0; i < 16; i++) {
+            if (D_80083BA8 != D_800EDBE0[cardi][i].id) {
+                D_800EDBE0[cardi][i].f00 = TPL(first)->u0;
+                D_800EDBE0[cardi][i].f04 = TPL(second)->u0;
+                D_800EDBE0[cardi][i].f08 = TPL(first)->v0 + (D_800EDBE0[cardi][i].f08 - x);
+                D_800EDBE0[cardi][i].f0C = TPL(second)->v0 + (D_800EDBE0[cardi][i].f0C - y);
+            }
+        }
+        D_80083BA8 = cur->id;
     }
-    func_800308C4(D_8007A568 + D_80079E64 * 0x1C0 + first * 0x70, D_8007A818 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70, 0x70);
-    func_800308C4(D_8007A568 + D_80079E64 * 0x1C0 + second * 0x70, D_8007A888 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70, 0x70);
+    func_800308C4(TPL(first), D_8007A818 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70, 0x70);
+    func_800308C4(TPL(second), D_8007A888 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70, 0x70);
+    SPR(D_8007FF98 - 2)->u0 = SPR(D_8007FF98 - 2)->u2 = cur->f00;
+    SPR(D_8007FF98 - 1)->u0 = SPR(D_8007FF98 - 1)->u2 = cur->f04;
+    SPR(D_8007FF98 - 2)->u1 = SPR(D_8007FF98 - 2)->u3 = cur->f00 + 0xFF;
+    SPR(D_8007FF98 - 2)->v0 = SPR(D_8007FF98 - 2)->v1 = cur->f08;
+    SPR(D_8007FF98 - 2)->v2 = SPR(D_8007FF98 - 2)->v3 = cur->f08 + 0xF;
+    SPR(D_8007FF98 - 1)->v0 = SPR(D_8007FF98 - 1)->v1 = cur->f0C;
+    SPR(D_8007FF98 - 1)->v2 = SPR(D_8007FF98 - 1)->v3 = cur->f0C + 0xF;
+    SPR(D_8007FF98 - 1)->u1 = SPR(D_8007FF98 - 1)->u3 = cur->f04 + 0xFF;
 }
 
 /* NON_MATCHING: same logic and frame as the ROM, but uopt allocates $s1 (name, -1, &D_8007A558) where the ROM keeps name/nblk in memory and uses only $s0 (364 vs 339 instructions) */
