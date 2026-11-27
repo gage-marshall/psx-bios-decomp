@@ -97,45 +97,45 @@ extern E8 D_800F0EE8[], D_800F0EF8[];
 extern Spr D_800EE760[][45];
 extern char D_800EE144[];
 
-extern int func_800308C4();
-extern int func_80031A68();
-extern int func_8003212C();
-extern int func_80039454();
-extern int func_8003E4D0();
-extern int func_8003E580();
-extern int func_8003E5F0();
-extern int func_8003E640();
-extern int func_80042510();
-extern int func_8004322C();
-extern int func_8004325C();
-extern int func_80044320();
-extern int func_80044824();
-extern int func_800449B8();
-extern int func_80044A80();
-extern int func_80044B10();
-extern int func_80044BB0();
-extern int func_80044F84();
-extern int func_800450D4();
-extern int func_8004647C();
-extern int func_80046500();
-extern int func_80046574();
-extern int func_800465A4();
-extern int func_800465E4();
-extern int func_800465F0();
-extern void *func_8004668C();
-extern int func_800468FC();
-extern int func_80046AC4();
-extern int func_80046CC0();
-extern int func_80046E9C();
-extern int func_80046EF0();
-extern int func_80046F30();
-extern int func_80046F70();
-extern int func_80047CF4();
-extern int func_80049A1C();
-extern int func_80049C94();
-extern int func_80049D44();
-extern int func_80049DF4();
-extern int func_80049EA4();
+extern int util_copy_bytes_b();
+extern int menu_setup_screen();
+extern int menu_return_to_main();
+extern int cdp_noop();
+extern int ptr_set_bounds_center_panel();
+extern int ptr_set_bounds_confirm_dialog();
+extern int ptr_set_bounds_card1_list();
+extern int ptr_set_bounds_card2_list();
+extern int font_render_string();
+extern int util_copy_bytes();
+extern int util_clear_bytes();
+extern int spr_init_from_tim();
+extern int spr_set_position();
+extern int spr_set_size();
+extern int spr_set_depth();
+extern int spr_set_shade_tex();
+extern int spr_add_to_ot_by_depth();
+extern int obj_create_from_sprite();
+extern int obj_remove_by_id();
+extern int obj_select();
+extern int obj_get_selected_id();
+extern int obj_push_selection();
+extern int obj_pop_selection();
+extern int obj_clear_selection_stack();
+extern int obj_find_slot_by_id();
+extern void *obj_get_sprite();
+extern int obj_navigate_keys();
+extern int obj_add_anim_frame();
+extern int obj_set_flags();
+extern int obj_find_nth_slot_by_id();
+extern int obj_count_by_id();
+extern int obj_count_by_id_alt();
+extern int obj_duplicate_group();
+extern int tim_build_image_packet();
+extern int vram_alloc_rects();
+extern int vram_mark_pixel_rect();
+extern int vram_mark_clut_rect();
+extern int vram_free_pixel_rect();
+extern int vram_free_clut_rect();
 extern int func_8004F364();
 extern int func_8005A940();
 extern int func_8005A960();
@@ -163,29 +163,29 @@ extern int func_8005AB50();
 extern int func_8005AB60();
 extern int func_8005AB70();
 
-extern void func_8003992C();
-extern void func_8003999C();
-extern int func_80039AFC();
-extern void func_8003A1C4();
-extern int func_8003AE7C();
-extern void func_8003AEF0();
-extern void func_8003ABE0();
-extern void func_8003B0D8();
-extern void func_8003B124();
-extern void func_8003B17C();
-extern int func_8003B2AC();
-extern int func_8003B33C();
-extern void func_8003B560();
-extern void func_8003B584();
-extern int func_8003BD9C();
-extern int func_8003CF10();
-extern int func_8003D1B8();
-extern int func_8003D210();
-extern void func_8003D2CC();
-extern void func_8003D32C();
+extern void mc_handle_pad_no_card();
+extern void mc_read_directory();
+extern int mc_load_file_headers_step();
+extern void mc_build_card_labels();
+extern int mc_read_file_header();
+extern void mc_create_icon_sprites();
+extern void mc_handle_pad_cursor();
+extern void mc_remove_card_entry_objects();
+extern void mc_remove_entry_objects_from();
+extern void mc_remove_file_from_list();
+extern int mc_check_name_free();
+extern int mc_render_label_sprite();
+extern void mc_refresh_cursor();
+extern void mc_select_entry();
+extern int mc_copy_file_step();
+extern int mc_poll_card_event();
+extern int mc_get_card_status();
+extern int mc_wait_card_event();
+extern void mc_clear_card_events();
+extern void mc_close_card_events();
 
 /* per-frame update of the memory card screen */
-void func_80039510(pad)
+void mc_update_screen(pad)
     int pad;
 {
     int i;
@@ -194,16 +194,16 @@ void func_80039510(pad)
         D_8007A174++;
         if (D_8007A174 >= 0x3D) {
             D_8007A174 = 0;
-            func_8003CF10(0);
-            func_8003CF10(1);
+            mc_poll_card_event(0);
+            mc_poll_card_event(1);
         }
     }
     if (D_8007A16C == 0) {
         if (D_8007A170 == 0) {
-            func_8003999C(0);
-            func_8003999C(1);
+            mc_read_directory(0);
+            mc_read_directory(1);
             D_8007A8EC = 1;
-            func_8003E4D0();
+            ptr_set_bounds_center_panel();
         }
         D_8007A170++;
         if (D_8007A170 >= 3)
@@ -213,48 +213,48 @@ void func_80039510(pad)
     }
     for (i = 0; i < D_8007FF98; i++) {
         if (D_8007A8F8[D_80079E64][i].tag != 0x3FE)
-            func_80044BB0(D_8005AE5C, &D_8007A8F8[D_80079E64][i]);
+            spr_add_to_ot_by_depth(D_8005AE5C, &D_8007A8F8[D_80079E64][i]);
     }
     if (D_80066BF0 == 3)
-        func_8003992C(pad);
+        mc_handle_pad_no_card(pad);
     if (D_80066BF0 == 7) {
-        if (func_80039AFC(0) != -1)
-            func_80039AFC(1);
+        if (mc_load_file_headers_step(0) != -1)
+            mc_load_file_headers_step(1);
     } else if (D_80066BF0 != 0 && D_80066BEC != 0) {
         if (D_8007A1C0 != 0) {
-            func_8003E580();
-            func_80044A80(func_8004668C(0xA), 2);
-            func_80044A80(func_8004668C(0xB), 2);
-            func_80044A80(func_8004668C(0x11), 3);
-            func_80044A80(func_8004668C(0x6E), 3);
-            func_80044A80(func_8004668C(0x6F), 3);
-            func_80044A80(D_800E86E8 + D_80079E64 * 0x1C00, 4);
-            func_80044A80(func_8004668C(4), 0x3FE);
-            func_80044A80(func_8004668C(5), 0x3FE);
-            func_80046574();
+            ptr_set_bounds_confirm_dialog();
+            spr_set_depth(obj_get_sprite(0xA), 2);
+            spr_set_depth(obj_get_sprite(0xB), 2);
+            spr_set_depth(obj_get_sprite(0x11), 3);
+            spr_set_depth(obj_get_sprite(0x6E), 3);
+            spr_set_depth(obj_get_sprite(0x6F), 3);
+            spr_set_depth(D_800E86E8 + D_80079E64 * 0x1C00, 4);
+            spr_set_depth(obj_get_sprite(4), 0x3FE);
+            spr_set_depth(obj_get_sprite(5), 0x3FE);
+            obj_push_selection();
             switch (D_80066BF0) {
             case 4:
-                func_80044A80(func_8004668C(0xC), 3);
-                func_80044A80(func_8004668C(0x12), 3);
-                func_8004647C(0xA);
+                spr_set_depth(obj_get_sprite(0xC), 3);
+                spr_set_depth(obj_get_sprite(0x12), 3);
+                obj_select(0xA);
                 break;
             case 5:
-                func_80044A80(func_8004668C(0xC), 3);
-                func_80044A80(func_8004668C(0x13), 3);
-                func_8004647C(0xA);
+                spr_set_depth(obj_get_sprite(0xC), 3);
+                spr_set_depth(obj_get_sprite(0x13), 3);
+                obj_select(0xA);
                 break;
             case 6:
-                func_80044A80(func_8004668C(0xD), 3);
-                func_80044A80(func_8004668C(0x12), 3);
-                func_8004647C(0xB);
+                spr_set_depth(obj_get_sprite(0xD), 3);
+                spr_set_depth(obj_get_sprite(0x12), 3);
+                obj_select(0xB);
                 break;
             }
             D_80066BE8 = D_80066BF0;
             D_8007A1C0 = 0;
             D_80066BF0 = 0;
         } else {
-            func_800465E4();
-            func_8004647C(D_80066BF0);
+            obj_clear_selection_stack();
+            obj_select(D_80066BF0);
             D_80066BE8 = D_80066BF0;
             D_80066BEC = 0;
             D_80066BF0 = 0;
@@ -263,21 +263,21 @@ void func_80039510(pad)
 }
 
 /* pad handler for the "no card" state */
-void func_8003992C(pad)
+void mc_handle_pad_no_card(pad)
     int pad;
 {
     if (D_80079F08 == 0) {
         if (pad & 0xF000F0) {
-            func_8003D32C();
-            func_8003212C(pad);
+            mc_close_card_events();
+            menu_return_to_main(pad);
         } else if (pad & 0x50005000) {
-            func_800468FC();
+            obj_navigate_keys();
         }
     }
 }
 
 /* read the directory of card `slot` into the file list */
-void func_8003999C(slot)
+void mc_read_directory(slot)
     int slot;
 {
     int n;
@@ -304,7 +304,7 @@ void func_8003999C(slot)
 
 /* NON_MATCHING: 338/434. blk is no longer a named local (HDR(slot, last) at each use; slightly closer). ROM keeps the header pointer as a stack temp (100($sp)) and has no 6th saved register: we promote it to $s4 and cs lands in $s5; 13 instructions too long */
 /* per-frame handler while loading the file headers of card `slot` */
-int func_80039AFC(slot)
+int mc_load_file_headers_step(slot)
     int slot;
 {
     int unused[12];   /* dead: the ROM's frame has 0x30 bytes above path */
@@ -324,12 +324,12 @@ int func_80039AFC(slot)
         cs->f0C++;
         return;
     }
-    if (func_8003CF10(slot) == -2)
+    if (mc_poll_card_event(slot) == -2)
         return -1;
     cs->f0C = 0;
     if (D_800F0ED0 == -1 && D_800F0EE4 == -1) {
-        func_8003A1C4(0);
-        func_8003A1C4(1);
+        mc_build_card_labels(0);
+        mc_build_card_labels(1);
         D_80066BF0 = 0;
         return;
     }
@@ -346,7 +346,7 @@ int func_80039AFC(slot)
         }
         last = cs->f04 - 1;
         func_8005AA90(path, D_800EDBE0[slot][cs->f10].name);
-        if (func_8003AE7C(path, HDR(slot, last)) != 0) {
+        if (mc_read_file_header(path, HDR(slot, last)) != 0) {
             for (i = cs->f10; i < *count; i++)
                 func_8005AA60(D_800EDBE0[slot][i].name, D_800EDBE0[slot][i + 1].name);
             func_8005AA60(D_800EDBE0[slot][i].name, D_80066A50);
@@ -373,12 +373,12 @@ int func_80039AFC(slot)
         nspr = HDR(slot, last)->nblk - 0x10;
         spr = &D_800EE760[slot][cs->f08];
         for (i = 0; i < nspr; i++, spr++) {
-            func_80047CF4(0x80020000, 4, 0x10, 0, (char *)HDR(slot, last) + 0x80 + i * 0x80, HDR(slot, last)->data);
-            func_80044320(spr, 0x80020000, 1);
-            func_800449B8(spr, 0x20, 0x20);
-            func_80044A80(spr, 0x203);
+            tim_build_image_packet(0x80020000, 4, 0x10, 0, (char *)HDR(slot, last) + 0x80 + i * 0x80, HDR(slot, last)->data);
+            spr_init_from_tim(spr, 0x80020000, 1);
+            spr_set_size(spr, 0x20, 0x20);
+            spr_set_depth(spr, 0x203);
         }
-        func_8003AEF0(slot, period, last);
+        mc_create_icon_sprites(slot, period, last);
         cs->f08 += nspr;
         cs->f04++;
         cs->f10++;
@@ -391,7 +391,7 @@ int func_80039AFC(slot)
 /* NON_MATCHING: 329/347 instructions; the ROM's save-entry rectangle stores (q[]) and prologue allocation differ slightly (size 0x558 vs 0x56c). The ROM keeps `slot` in $s5 from entry (move $s5,$a0) and recomputes slot*0x1E00 each use; a `sl = slot` copy as first statement reproduces the $s5 but CSEs the address math (0x528, too short), and merging x1/y1 into x0/y0 trims the frame by 8 */
 /* build the two title-line strings for card `slot` and fill its 16 save-icon entries (ent[0..15]; ent[k] is offset k*16 in y).
    The ROM loop writes 15 entries unrolled by hand 3x (the compiler's own 4x unroll gives a different shape). */
-void func_8003A1C4(slot)
+void mc_build_card_labels(slot)
     int slot;
 {
     char line1[0x201];
@@ -400,8 +400,8 @@ void func_8003A1C4(slot)
     char *p;
     int i, len;
 
-    func_8004325C(line1, 0x201);
-    func_8004325C(line2, 0x201);
+    util_clear_bytes(line1, 0x201);
+    util_clear_bytes(line2, 0x201);
     if (slot == 0) {
         func_8005AA60(line1, D_80066A5C);
         func_8005AA60(line2, D_80066A80);
@@ -441,8 +441,8 @@ void func_8003A1C4(slot)
         Spr *spr;
         int x0, y0, x1, y1;   /* rectangle corners read from the entry */
 
-        a = func_8003B33C(((slot << 9) + slot) * 0x80 + 0x80166000, line1, 6);
-        t = (a << 8) | func_8003B33C(((slot << 9) + slot) * 0x80 + 0x8016E040, line2, 7);
+        a = mc_render_label_sprite(((slot << 9) + slot) * 0x80 + 0x80166000, line1, 6);
+        t = (a << 8) | mc_render_label_sprite(((slot << 9) + slot) * 0x80 + 0x8016E040, line2, 7);
         id = a * 0x8040 + 0x80166000;
         ent->id = id;
         spr = TPL(0);
@@ -477,8 +477,8 @@ void func_8003A1C4(slot)
         }
         if (ent == D_800EDBE0[0]) {
             D_8007FF98 += 2;
-            func_8004322C(spr, D_8007A818 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70, 0x70);
-            func_8004322C(D_8007A5D8 + D_80079E64 * 0x1C0, D_8007A888 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70, 0x70);
+            util_copy_bytes(spr, D_8007A818 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70, 0x70);
+            util_copy_bytes(D_8007A5D8 + D_80079E64 * 0x1C0, D_8007A888 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70, 0x70);
             x0 = ent->f00;
             SPR(D_8007FF98 - 2)->u0 = x0;
             y0 = ent->f08;
@@ -505,48 +505,48 @@ void func_8003A1C4(slot)
 }
 
 /* pad handler for the main card list */
-void func_8003A730(pad)
+void mc_handle_pad_file_list(pad)
     int pad;
 {
     int unused[2];
     if (D_80079F08 != 0)
         return;
     if (pad & 0xF000F0) {
-        D_80066BF0 = func_80046500() % 10;
-        if (func_800465A4() < 0) {
-            func_80046574();
-            if (func_8004647C(0x1E) != -1) {
-                func_8003B584(0x1E);
-                func_8003E5F0();
-            } else if (func_8004647C(0x3C) != -1) {
-                func_8003B584(0x3C);
-                func_8003E640();
+        D_80066BF0 = obj_get_selected_id() % 10;
+        if (obj_pop_selection() < 0) {
+            obj_push_selection();
+            if (obj_select(0x1E) != -1) {
+                mc_select_entry(0x1E);
+                ptr_set_bounds_card1_list();
+            } else if (obj_select(0x3C) != -1) {
+                mc_select_entry(0x3C);
+                ptr_set_bounds_card2_list();
             } else {
-                while (func_800465A4() != -1)
+                while (obj_pop_selection() != -1)
                     ;
             }
         } else {
-            func_8003B560(0);
-            func_8003E4D0();
-            while (func_800465A4() != -1)
+            mc_refresh_cursor(0);
+            ptr_set_bounds_center_panel();
+            while (obj_pop_selection() != -1)
                 ;
         }
     } else if (pad & 0x50005000) {
-        func_800468FC();
+        obj_navigate_keys();
     } else if ((pad & 0x80008) && (pad & 0x20002) && (pad & 0x40004)) {
         if (pad & 0x10001) {
             if (func_8005AAB0(D_8007A178, D_80066B00, 5) == 0 || func_8005AAB0(D_8007A178, D_80066B08, 5) == 0) {
                 if (func_8005AAC0(D_8007A178) == 0)
                     return;
-                func_8003D32C();
-                func_80031A68(1);
+                mc_close_card_events();
+                menu_setup_screen(1);
             }
         }
     }
 }
 
 /* initialise the card screen (full init when mode == 0) */
-void func_8003A938(mode)
+void mc_init_screen(mode)
     int mode;
 {
     
@@ -563,8 +563,8 @@ void func_8003A938(mode)
         D_80083BA8 = 0;
         D_8007A16C = 0;
         D_8007A170 = 0;
-        func_8004325C(D_800EDBE0, 0xB80);
-        func_8004325C(D_8007A178, 0x40);
+        util_clear_bytes(D_800EDBE0, 0xB80);
+        util_clear_bytes(D_8007A178, 0x40);
         {
         int i;
         for (i = 0; i < 2; i++) {
@@ -577,7 +577,7 @@ void func_8003A938(mode)
             D_8007A208[i] = 0;
         }
         }
-        func_80039454();
+        cdp_noop();
         func_8005AAD0();
         D_80083BAC = func_8005AA10(0xF4000001, 4, 0x2000, 0);
         D_8007A160 = func_8005AA10(0xF4000001, 0x8000, 0x2000, 0);
@@ -594,9 +594,9 @@ void func_8003A938(mode)
     else
         D_80066BF0 = 0;
     D_80066BE8 = 3;
-    if (func_80049A1C(0x40, 0x100, 0x10, 1, &D_800F0EE8[mode], &D_800F0EF8[mode]) != 0) {
-        func_80049C94(&D_800F0EE8[mode]);
-        func_80049D44(&D_800F0EF8[mode]);
+    if (vram_alloc_rects(0x40, 0x100, 0x10, 1, &D_800F0EE8[mode], &D_800F0EF8[mode]) != 0) {
+        vram_mark_pixel_rect(&D_800F0EE8[mode]);
+        vram_mark_clut_rect(&D_800F0EF8[mode]);
     }
     if (D_800F0EF8 != &D_800F0EF8[mode]) {
         func_8005AAE0(D_80066B10);
@@ -606,7 +606,7 @@ void func_8003A938(mode)
 }
 
 /* pad handler for the file selection cursor */
-void func_8003ABE0(pad)
+void mc_handle_pad_cursor(pad)
     int pad;
 {
     int sel;
@@ -614,7 +614,7 @@ void func_8003ABE0(pad)
     int base;
     int n;
 
-    sel = func_80046500();
+    sel = obj_get_selected_id();
     if (pad & 0x40004000) {
         do {
             sel--;
@@ -625,59 +625,59 @@ void func_8003ABE0(pad)
                 sel++;
                 break;
             }
-        } while (func_8004647C(sel) < 0);
-        func_8003B560(1);
-        func_8003B584(sel);
+        } while (obj_select(sel) < 0);
+        mc_refresh_cursor(1);
+        mc_select_entry(sel);
     } else if (pad & 0x10001000) {
         sel++;
-        if (func_8004647C(sel) < 0)
+        if (obj_select(sel) < 0)
             sel--;
-        func_8003B560(1);
-        func_8003B584(sel);
+        mc_refresh_cursor(1);
+        mc_select_entry(sel);
     } else if (pad & 0x09000900) {
-        n = func_800465A4(pad);
+        n = obj_pop_selection(pad);
         if (n < 0)
             n = 4;
-        func_8004647C(n % 10);
-        while (func_800465A4() != -1)
+        obj_select(n % 10);
+        while (obj_pop_selection() != -1)
             ;
         D_80066BF0 = 0;
-        func_8003B560(0);
-        func_8003E4D0();
+        mc_refresh_cursor(0);
+        ptr_set_bounds_center_panel();
     } else if (pad & 0xF000F0) {
-        D_80066BEC = func_80046500(pad);
-        sel = func_800465A4();
+        D_80066BEC = obj_get_selected_id(pad);
+        sel = obj_pop_selection();
         if (sel < 0) {
-            func_80046574();
-            func_8004647C(D_80066BE8);
+            obj_push_selection();
+            obj_select(D_80066BE8);
         } else {
             if (sel == 5) {
                 for (i = 0; i != 0xF; i++) {
                     base = D_80066BEC < 0x3C ? 0x1E : 0x3C;
-                    func_8004647C(base + i);
-                    func_80046574();
+                    obj_select(base + i);
+                    obj_push_selection();
                 }
             }
             D_8007A1C0 = 1;
-            func_8003E580();
+            ptr_set_bounds_confirm_dialog();
         }
     } else if (pad & 0x80008000) {
-        if (sel >= 0x3C && func_8004647C(0x1E) >= 0) {
-            func_8003B560(1);
-            func_8003B584(0x1E);
-            func_8003E5F0();
+        if (sel >= 0x3C && obj_select(0x1E) >= 0) {
+            mc_refresh_cursor(1);
+            mc_select_entry(0x1E);
+            ptr_set_bounds_card1_list();
         }
     } else if (pad & 0x20002000) {
-        if (sel < 0x3C && func_8004647C(0x3C) >= 0) {
-            func_8003B560(1);
-            func_8003B584(0x3C);
-            func_8003E640();
+        if (sel < 0x3C && obj_select(0x3C) >= 0) {
+            mc_refresh_cursor(1);
+            mc_select_entry(0x3C);
+            ptr_set_bounds_card2_list();
         }
     }
 }
 
 /* read the first sector of a file ("bu00:..." path) */
-int func_8003AE7C(path, buf)
+int mc_read_file_header(path, buf)
     char *path;
     void *buf;
 {
@@ -696,7 +696,7 @@ int func_8003AE7C(path, buf)
 
 /* NON_MATCHING: same code shape and size as the ROM (spr computed before the icons test, as in the ROM), but our frame is 16 bytes bigger (ROM 160: two fewer local slots; removing any one local gives 160 or 168 but they are all needed) and cs/spr/k land in $s4/$s5/$s6 where the ROM has spr $s4, cs $s5, k $s6 (spr outranks cs here) */
 /* open the icon animation sprites of a file in the list */
-void func_8003AEF0(slot, x0, blkno)
+void mc_create_icon_sprites(slot, x0, blkno)
     int slot, x0, blkno;
 {
     struct {
@@ -727,7 +727,7 @@ void func_8003AEF0(slot, x0, blkno)
     menu.k = 0;
     menu.mode = 2;
     menu.z = 0;
-    menu.cb = func_8003ABE0;
+    menu.cb = mc_handle_pad_cursor;
     menu.color = 0xF9F0F9F0;
     blk = (CardBlock *)(D_8007FFA8 + slot * 0x1E00 + (blkno << 9));
     cs = &D_800F0EC0[slot];
@@ -738,12 +738,12 @@ void func_8003AEF0(slot, x0, blkno)
         do {
             pos = &D_80066BF4[slot][cs->f00];
             n = 1;
-            func_80044824(spr, pos->x + 0x19, pos->y + 0x19);
-            win = func_80044F84(&menu, spr);
+            spr_set_position(spr, pos->x + 0x19, pos->y + 0x19);
+            win = obj_create_from_sprite(&menu, spr);
             if (w >= 2) {
                 Spr *s = spr + 1;
                 do {
-                    func_80046AC4(win, s);
+                    obj_add_anim_frame(win, s);
                     n++;
                     s++;
                 } while (n != w);
@@ -754,23 +754,23 @@ void func_8003AEF0(slot, x0, blkno)
     }
 }
 
-void func_8003B0D0(void)
+void mc_stub_a(void)
 {
 }
 
-void func_8003B0D8(base)
+void mc_remove_card_entry_objects(base)
     int base;
 {
     int i;
 
     i = 0;
     do {
-        func_800450D4(base + i);
+        obj_remove_by_id(base + i);
         i++;
     } while (i != 0xF);
 }
 
-void func_8003B124(card, start)
+void mc_remove_entry_objects_from(card, start)
     int card, start;
 {
     int end;
@@ -781,11 +781,11 @@ void func_8003B124(card, start)
     else
         end = 0x4B;
     for (i = start; i < end; i++)
-        func_800450D4(i);
+        obj_remove_by_id(i);
 }
 
 /* remove the entry of the file matching D_8007A1C8 from card `card`'s list */
-void func_8003B17C(card)
+void mc_remove_file_from_list(card)
     int card;
 {
     int i, j;
@@ -793,14 +793,14 @@ void func_8003B17C(card)
     for (i = 1; i != 0x10; i++) {
         if (func_8005A940(D_8007A1C8, D_800EDBE0[card][i].name) == 0) {
             for (j = i; j < 0xF; j++)
-                func_8004322C(&D_800EDBE0[card][j + 1], &D_800EDBE0[card][j], 0x5C);
-            func_8004325C(D_800EE144 + card * 0x5C0, 0x5C);
+                util_copy_bytes(&D_800EDBE0[card][j + 1], &D_800EDBE0[card][j], 0x5C);
+            util_clear_bytes(D_800EE144 + card * 0x5C0, 0x5C);
             return;
         }
     }
 }
 
-int func_8003B2AC(name, card)
+int mc_check_name_free(name, card)
     char *name;
     int card;
 {
@@ -816,30 +816,30 @@ int func_8003B2AC(name, card)
 /* render a text label into a texture and create its sprite; returns the sprite index */
 #define CUR_SPR (D_8007A568 + D_80079E64 * 0x1C0 + D_8007A8E8 * 0x70)
 
-int func_8003B33C(tex, text, x)
+int mc_render_label_sprite(tex, text, x)
     char *tex, *text;
     int x;
 {
-    func_8004325C(tex, 0x8040);
-    func_80042510(text, tex, 0, 0, 0, 0, 0xFFFF, 0, 1);
+    util_clear_bytes(tex, 0x8040);
+    font_render_string(text, tex, 0, 0, 0, 0, 0xFFFF, 0, 1);
     if (D_8007A8E8 < 2) {
         D_8007A8E8 = D_8007A8E8;
-        func_80049DF4(&D_800F0EE8[D_8007A8E8]);
-        func_80049DF4(&D_800F0EF8[D_8007A8E8]);
-        func_80044320(CUR_SPR, tex, 1);
-        func_80044824(CUR_SPR, (x << 8) - 0x540, 0x19B);
-        func_800449B8(CUR_SPR, 0x100, 0x20);
-        func_80044B10(CUR_SPR, 1);
-        func_80044A80(CUR_SPR, 2);
+        vram_free_pixel_rect(&D_800F0EE8[D_8007A8E8]);
+        vram_free_pixel_rect(&D_800F0EF8[D_8007A8E8]);
+        spr_init_from_tim(CUR_SPR, tex, 1);
+        spr_set_position(CUR_SPR, (x << 8) - 0x540, 0x19B);
+        spr_set_size(CUR_SPR, 0x100, 0x20);
+        spr_set_shade_tex(CUR_SPR, 1);
+        spr_set_depth(CUR_SPR, 2);
     }
     return D_8007A8E8++;
 }
 
-void func_8003B560(mode)
+void mc_refresh_cursor(mode)
     int mode;
 {
     if (mode == 0)
-        func_8003B584();
+        mc_select_entry();
 }
 
 
@@ -850,7 +850,7 @@ void func_8003B560(mode)
  * grows to ~525 instructions and the frame is 128 vs 160 (ROM has ~8 more local words: card at
  * 0x98, rect at 0x70, list at 0x40), so it is not applied */
 /* move the cursor to entry `sel` of the file list and update the highlighted sprites */
-void func_8003B584(sel)
+void mc_select_entry(sel)
     int sel;
 {
     short rect[4];
@@ -903,30 +903,30 @@ void func_8003B584(sel)
         rect[1] = SPR(D_8007FF98 - 2)->r1.y;
         rect[2] = SPR(D_8007FF98 - 2)->r1.w;
         rect[3] = SPR(D_8007FF98 - 2)->r1.h;
-        func_80049DF4(rect);
+        vram_free_pixel_rect(rect);
         rect[0] = SPR(D_8007FF98 - 2)->r0.x;
         rect[1] = SPR(D_8007FF98 - 2)->r0.y;
         rect[2] = SPR(D_8007FF98 - 2)->r0.w;
         rect[3] = SPR(D_8007FF98 - 2)->r0.h;
-        func_80049EA4(rect);
-        func_80044320(TPL(first), first * 0x8040 + 0x80166000, 1);
-        func_80044824(TPL(first), 0xC0, 0x19B);
-        func_800449B8(TPL(first), 0x100, 0x20);
-        func_80044B10(TPL(first), 1);
+        vram_free_clut_rect(rect);
+        spr_init_from_tim(TPL(first), first * 0x8040 + 0x80166000, 1);
+        spr_set_position(TPL(first), 0xC0, 0x19B);
+        spr_set_size(TPL(first), 0x100, 0x20);
+        spr_set_shade_tex(TPL(first), 1);
         rect[0] = SPR(D_8007FF98 - 1)->r1.x;
         rect[1] = SPR(D_8007FF98 - 1)->r1.y;
         rect[2] = SPR(D_8007FF98 - 1)->r1.w;
         rect[3] = SPR(D_8007FF98 - 1)->r1.h;
-        func_80049DF4(rect);
+        vram_free_pixel_rect(rect);
         rect[0] = SPR(D_8007FF98 - 1)->r0.x;
         rect[1] = SPR(D_8007FF98 - 1)->r0.y;
         rect[2] = SPR(D_8007FF98 - 1)->r0.w;
         rect[3] = SPR(D_8007FF98 - 1)->r0.h;
-        func_80049EA4(rect);
-        func_80044320(TPL(second), second * 0x8040 + 0x80166000, 1);
-        func_80044824(TPL(second), 0x1C0, 0x19B);
-        func_800449B8(TPL(second), 0x100, 0x20);
-        func_80044B10(TPL(second), 1);
+        vram_free_clut_rect(rect);
+        spr_init_from_tim(TPL(second), second * 0x8040 + 0x80166000, 1);
+        spr_set_position(TPL(second), 0x1C0, 0x19B);
+        spr_set_size(TPL(second), 0x100, 0x20);
+        spr_set_shade_tex(TPL(second), 1);
         if (D_80083BA8 == list->id) {
             x = list->f08;
             y = list->f0C;
@@ -944,8 +944,8 @@ void func_8003B584(sel)
         }
         D_80083BA8 = cur->id;
     }
-    func_800308C4(TPL(first), D_8007A818 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70, 0x70);
-    func_800308C4(TPL(second), D_8007A888 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70, 0x70);
+    util_copy_bytes_b(TPL(first), D_8007A818 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70, 0x70);
+    util_copy_bytes_b(TPL(second), D_8007A888 + D_80079E64 * 0x2B50 + D_8007FF98 * 0x70, 0x70);
     SPR(D_8007FF98 - 2)->u0 = SPR(D_8007FF98 - 2)->u2 = cur->f00;
     SPR(D_8007FF98 - 1)->u0 = SPR(D_8007FF98 - 1)->u2 = cur->f04;
     SPR(D_8007FF98 - 2)->u1 = SPR(D_8007FF98 - 2)->u3 = cur->f00 + 0xFF;
@@ -959,7 +959,7 @@ void func_8003B584(sel)
 /* NON_MATCHING: same logic and frame as the ROM, but uopt allocates $s1 (name, -1, &D_8007A558) where the ROM keeps name/nblk in memory and uses only $s0 (364 vs 339 instructions). The ROM also routes every `D_80066B30 = 0` / `D_80066B34 = 0` through the promoted global's temp ($v1/$a3: `addu $v1,$zero; sw $v1`), ours stores $zero; for(;;){ if (f() != -1) break; ... } loops drop the $s1 -1 but give a different loop shape */
 /* copy a file between the cards: name != NULL opens source and creates the destination and reads the first
    0x80-byte header; later calls (name == NULL) copy one 0x80-byte sector per call, alternating read and write */
-int func_8003BD9C(slot, name, nblk)
+int mc_copy_file_step(slot, name, nblk)
     int slot;
     char *name;
     int nblk;
@@ -1087,26 +1087,26 @@ int func_8003BD9C(slot, name, nblk)
 }
 
 /* continue a pending copy */
-void func_8003C2E8(void)
+void mc_continue_copy(void)
 {
     int r;
     int card;
 
     if (D_80079F10 != -1) {
         if (D_80079F14 != -1) {
-            r = func_8003BD9C(0, NULL, 0);
+            r = mc_copy_file_step(0, NULL, 0);
             if (D_80079F10 < 0x3C)
                 card = 0;
             else
                 card = 1;
             if (r == -1) {
-                func_8003B124(card, D_80079F10);
-                func_8003B17C(card);
+                mc_remove_entry_objects_from(card, D_80079F10);
+                mc_remove_file_from_list(card);
                 D_80079F0C = -1;
                 D_80079F08 = 0;
                 D_80079F14 = -1;
                 D_80079F10 = -1;
-                func_8003B560(0);
+                mc_refresh_cursor(0);
             } else if (r > 0) {
                 D_8007A1B8[card] += r;
                 D_8007FFA0[card] += 1;
@@ -1114,7 +1114,7 @@ void func_8003C2E8(void)
                 D_80079F10 = -1;
                 if (D_80079F0C == -1) {
                     D_80079F08 = 0;
-                    func_8003B560(0);
+                    mc_refresh_cursor(0);
                 }
             }
         }
@@ -1122,7 +1122,7 @@ void func_8003C2E8(void)
 }
 
 /* delete the selected file */
-void func_8003C428(void)
+void mc_delete_selected_file(void)
 {
     int idx, card, i;
     char path[0x40];
@@ -1142,11 +1142,11 @@ void func_8003C428(void)
         func_8005AA60(D_8007A178, path);
         D_8007A1B8[card] -= D_800EDBE0[card][idx + 1].blocks;
         for (i = idx; i < 0xE; i++)
-            func_8004322C(&D_800EDBE0[card][i + 2], &D_800EDBE0[card][i + 1], 0x5C);
-        func_8004325C(D_800EE144 + card * 0x5C0, 0x5C);
-        func_80046CC0(D_80066BEC, 0x10);
+            util_copy_bytes(&D_800EDBE0[card][i + 2], &D_800EDBE0[card][i + 1], 0x5C);
+        util_clear_bytes(D_800EE144 + card * 0x5C0, 0x5C);
+        obj_set_flags(D_80066BEC, 0x10);
         D_80066BEC = 0;
-        func_8003B560(0);
+        mc_refresh_cursor(0);
         D_8007FFA0[card] -= 1;
         D_80079F08 = 1;
     }
@@ -1161,7 +1161,7 @@ typedef struct {
 extern IconAnim D_800ED2E0[];
 
 /* copy: look for a free slot on the other card */
-void func_8003C650(void)
+void mc_start_copy_file(void)
 {
     int src, dst;
     int idx, base;
@@ -1173,12 +1173,12 @@ void func_8003C650(void)
     int k;
     Pt *p;
 
-    func_8004325C(D_8007A178, 0x40);
+    util_clear_bytes(D_8007A178, 0x40);
     if (D_80066BEC < 0x3C) {
         src = 0;
         dst = 1;
         idx = D_80066BEC - 0x1E;
-        if (func_8003B2AC(D_800EDBE0[0][idx + 1].name, 1) == -1)
+        if (mc_check_name_free(D_800EDBE0[0][idx + 1].name, 1) == -1)
             return;
         func_8005AA60(path, D_800EDBE0[0][idx + 1].name);
         base = 0x3C;
@@ -1186,7 +1186,7 @@ void func_8003C650(void)
         src = 1;
         dst = 0;
         idx = D_80066BEC - 0x3C;
-        if (func_8003B2AC(D_800EDBE0[1][idx + 1].name, 0) == -1)
+        if (mc_check_name_free(D_800EDBE0[1][idx + 1].name, 0) == -1)
             return;
         func_8005AA60(path, D_800EDBE0[1][idx + 1].name);
         base = 0x1E;
@@ -1194,17 +1194,17 @@ void func_8003C650(void)
     if (D_8007A1B8[dst] + D_800EDBE0[src][idx + 1].blocks >= 0x10)
         return;
     for (i = 0, off = 0; i != 0xF; i++) {
-        v = func_80046EF0(base + i);
+        v = obj_count_by_id(base + i);
         if (v == 0)
             break;
         off += v;
     }
     if (i == 0xF)
         return;
-    func_8004322C(&D_800EDBE0[src][idx + 1], &D_800EDBE0[dst][i + 1], 0x5C);
-    file = func_80046F70(D_80066BEC, i);
-    for (k = 0; k < func_80046F30(file); k++) {
-        a = func_80046E9C(file, k);
+    util_copy_bytes(&D_800EDBE0[src][idx + 1], &D_800EDBE0[dst][i + 1], 0x5C);
+    file = obj_duplicate_group(D_80066BEC, i);
+    for (k = 0; k < obj_count_by_id_alt(file); k++) {
+        a = obj_find_nth_slot_by_id(file, k);
         p = &D_80066BF4[dst][off + k];
         D_800ED2E0[a].dx = p->x + 0x19;
         D_800ED2E0[a].dy = p->y + 0x19;
@@ -1219,13 +1219,13 @@ void func_8003C650(void)
         else
             D_800ED2E0[a].vy = -v;
     }
-    func_80046CC0(file, 0x20);
+    obj_set_flags(file, 0x20);
     D_80079F08 = 1;
     D_80066BEC = 0;
 }
 
 /* copy every file that fits on the other card */
-void func_8003CA58(void)
+void mc_start_copy_all(void)
 {
     /* the original frame has 4 dead words between these (and 0x2C bytes below):
        unused locals of the compiled-out code, kept to reproduce the frame/slot layout */
@@ -1244,7 +1244,7 @@ void func_8003CA58(void)
     int unused3[11];
 
     size = 0;
-    func_8004325C(D_8007A178, 0x40);
+    util_clear_bytes(D_8007A178, 0x40);
     if (D_80066BEC < 0x3C) {
         src = 0;
         dst = 1;
@@ -1257,12 +1257,12 @@ void func_8003CA58(void)
         base_dst = 0x1E;
     }
     for (idx = 0; idx < 0xF; idx++) {
-        if (func_800465F0(base_src + idx) == -1)
+        if (obj_find_slot_by_id(base_src + idx) == -1)
             continue;
-        if (func_8003B2AC(D_800EDBE0[src][idx + 1].name, dst) == -1)
+        if (mc_check_name_free(D_800EDBE0[src][idx + 1].name, dst) == -1)
             continue;
         for (i = 0, off = 0; i != 0xF; i++) {
-            int n = func_80046EF0(base_dst + i);
+            int n = obj_count_by_id(base_dst + i);
             if (n == 0)
                 break;
             off += n;
@@ -1273,24 +1273,24 @@ void func_8003CA58(void)
     }
     if (D_8007A1B8[dst] + size < 0x10) {
         for (idx = 0; idx < 0xF; idx++) {
-            if (func_800465F0(base_src + idx) == -1)
+            if (obj_find_slot_by_id(base_src + idx) == -1)
                 continue;
-            if (func_8003B2AC(D_800EDBE0[src][idx + 1].name, dst) == -1)
+            if (mc_check_name_free(D_800EDBE0[src][idx + 1].name, dst) == -1)
                 continue;
             for (i = 0, off = 0; i != 0xF; i++) {
-                int n = func_80046EF0(base_dst + i);
+                int n = obj_count_by_id(base_dst + i);
                 if (n == 0)
                     break;
                 off += n;
             }
             if (i == 0xF)
                 break;
-            func_8004322C(&D_800EDBE0[src][idx + 1], &D_800EDBE0[dst][i + 1], 0x5C);
-            file = func_80046F70(base_src + idx, i);
+            util_copy_bytes(&D_800EDBE0[src][idx + 1], &D_800EDBE0[dst][i + 1], 0x5C);
+            file = obj_duplicate_group(base_src + idx, i);
             if (file == -1)
                 continue;
-            for (k = 0; k < func_80046F30(file); k++) {
-                a = func_80046E9C(file, k);
+            for (k = 0; k < obj_count_by_id_alt(file); k++) {
+                a = obj_find_nth_slot_by_id(file, k);
                 p = &D_80066BF4[dst][off + k];
                 D_800ED2E0[a].dx = p->x + 0x19;
                 D_800ED2E0[a].dy = p->y + 0x19;
@@ -1305,7 +1305,7 @@ void func_8003CA58(void)
                 else
                     D_800ED2E0[a].vy = -v;
             }
-            func_80046CC0(file, 0x20);
+            obj_set_flags(file, 0x20);
             D_80079F08 = 1;
         }
         D_80066BEC = 0;
@@ -1313,7 +1313,7 @@ void func_8003CA58(void)
 }
 
 /* poll the card event state; returns -1 (no card), 1 (new card), -2 (swapped), 0 (ok) */
-int func_8003CF10(slot)
+int mc_poll_card_event(slot)
     int slot;
 {
     int r;
@@ -1328,7 +1328,7 @@ int func_8003CF10(slot)
         ev = 0x10;
         period = 0x3C;
     }
-    r = func_8003D1B8(ev);
+    r = mc_get_card_status(ev);
     if (r == 0 && D_8007A208[slot] == -1) {
         r = 1;
         D_8007A208[slot] = 0;
@@ -1337,25 +1337,25 @@ int func_8003CF10(slot)
     }
     if (r == -1) {
         if (D_8007FFA0[slot] != 0) {
-            func_80044A80(func_8004668C(0xA, slot), 0x3FE);
-            func_80044A80(func_8004668C(0xB), 0x3FE);
-            func_80044A80(func_8004668C(0x6E), 0x3FE);
-            func_80044A80(func_8004668C(0x6F), 0x3FE);
-            func_80044A80(func_8004668C(0xC), 0x3FE);
-            func_80044A80(func_8004668C(0xD), 0x3FE);
-            func_80044A80(func_8004668C(0x11), 0x3FE);
-            func_80044A80(func_8004668C(0x12), 0x3FE);
-            func_80044A80(func_8004668C(0x13), 0x3FE);
-            func_80044A80(D_800E86E8 + D_80079E64 * 0x1C00, 0x3FE);
-            func_80044A80(func_8004668C(4), 4);
-            func_80044A80(func_8004668C(5), 5);
-            func_8003B0D8(period);
-            while (func_800465A4() != -1)
+            spr_set_depth(obj_get_sprite(0xA, slot), 0x3FE);
+            spr_set_depth(obj_get_sprite(0xB), 0x3FE);
+            spr_set_depth(obj_get_sprite(0x6E), 0x3FE);
+            spr_set_depth(obj_get_sprite(0x6F), 0x3FE);
+            spr_set_depth(obj_get_sprite(0xC), 0x3FE);
+            spr_set_depth(obj_get_sprite(0xD), 0x3FE);
+            spr_set_depth(obj_get_sprite(0x11), 0x3FE);
+            spr_set_depth(obj_get_sprite(0x12), 0x3FE);
+            spr_set_depth(obj_get_sprite(0x13), 0x3FE);
+            spr_set_depth(D_800E86E8 + D_80079E64 * 0x1C00, 0x3FE);
+            spr_set_depth(obj_get_sprite(4), 4);
+            spr_set_depth(obj_get_sprite(5), 5);
+            mc_remove_card_entry_objects(period);
+            while (obj_pop_selection() != -1)
                 ;
-            func_8004647C(D_80066BE8);
-            func_8003E4D0();
+            obj_select(D_80066BE8);
+            ptr_set_bounds_center_panel();
             D_80066BEC = 0;
-            func_8003B560(0);
+            mc_refresh_cursor(0);
             D_8007FFA0[slot] = 0;
             D_8007A1B8[slot] = 0;
             D_80079F08 = 0;
@@ -1364,48 +1364,48 @@ int func_8003CF10(slot)
     }
     if (r == 1) {
         D_80066BEC = 0;
-        func_8003D32C(r, slot);
+        mc_close_card_events(r, slot);
         func_8004F364(D_8005AE5C + 0x70, 0x400);
-        func_80031A68(1);
+        menu_setup_screen(1);
         D_8007A8EC = 1;
         return -2;
     }
     return 0;
 }
 
-int func_8003D1B8(ev)
+int mc_get_card_status(ev)
     int ev;
 {
     func_8005AB40();
     if (func_8005AB50(ev) == 0)
         return -1;
-    return D_80066B98[func_8003D210()];
+    return D_80066B98[mc_wait_card_event()];
 }
 
 /* wait for one of the four card events (ready / error / no card / new card) */
-int func_8003D210(void)
+int mc_wait_card_event(void)
 {
     while (1) {
         if (func_8005AA40(D_80083BAC) == 1) {
-            func_8003D2CC();
+            mc_clear_card_events();
             return 0;
         }
         if (func_8005AA40(D_8007A160) == 1) {
-            func_8003D2CC();
+            mc_clear_card_events();
             return 1;
         }
         if (func_8005AA40(D_8007A164) == 1) {
-            func_8003D2CC();
+            mc_clear_card_events();
             return 2;
         }
         if (func_8005AA40(D_8007A168) == 1) {
-            func_8003D2CC();
+            mc_clear_card_events();
             return 3;
         }
     }
 }
 
-void func_8003D2CC(void)
+void mc_clear_card_events(void)
 {
     func_8005AB60(0xF4000001, 4);
     func_8005AB60(0xF4000001, 0x8000);
@@ -1413,11 +1413,11 @@ void func_8003D2CC(void)
     func_8005AB60(0xF4000001, 0x200);
 }
 
-void func_8003D324(void)
+void mc_stub_b(void)
 {
 }
 
-void func_8003D32C(void)
+void mc_close_card_events(void)
 {
     func_8005AAD0();
     func_8005AB70(D_80083BAC);

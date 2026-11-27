@@ -40,12 +40,12 @@ extern void func_80054090();
 extern void func_80054458();
 extern void func_80054740();
 extern void VSync();
-extern void func_8003FEE4();
-extern void func_80040094();
+extern void audio_set_reverb_mode();
+extern void audio_set_master_volume();
 
-int func_8003F940(int flag)
+int jingle_catch_up_script1(int flag)
 {
-    func_80040094(0x5E);
+    audio_set_master_volume(0x5E);
     if (D_80074A80[D_80083EB0].time != 0x270F) {
         while (D_80083EB4 >= D_80083EB8) {
             func_80052D98(0, D_80079F22, D_80074A80[D_80083EB0].a, D_80074A80[D_80083EB0].b, D_80074A80[D_80083EB0].c, D_80074A80[D_80083EB0].d);
@@ -62,7 +62,7 @@ int func_8003F940(int flag)
     return 0;
 }
 
-int func_8003FA5C(void)
+int jingle_step_script1(void)
 {
     if (D_80074A80[D_80083EB0].time != 0x270F) {
         while (D_80083EB4 >= D_80083EB8) {
@@ -77,7 +77,7 @@ int func_8003FA5C(void)
     return 0;
 }
 
-void func_8003FB54(void)
+void audio_send_startup_notes(void)
 {
     VSync(0);
     func_80052D98(0, D_80079F22, 3, 0x3E, 0, 0x40);
@@ -87,7 +87,7 @@ void func_8003FB54(void)
     func_80053E9C();
 }
 
-int func_8003FC0C(void)
+int jingle_step_script2(void)
 {
     if (D_80074BC8[D_80083EBC].time != 0x270F) {
         while (D_80083EC4 == D_80083EC0) {
@@ -102,7 +102,7 @@ int func_8003FC0C(void)
     return 0;
 }
 
-void func_8003FCF8(void)
+void jingle_reset_scripts(void)
 {
     func_80054090();
     func_800522F0(0x18);
@@ -127,7 +127,7 @@ typedef struct {
 #define SPU ((SpuRegs *)0x1F801C00)
 
 /* clear the 24 SPU voice volumes, set master volume and key off every voice */
-void func_8003FD5C(void)
+void audio_silence_voices(void)
 {
     SpuRegs *spu = SPU;
     int i;
@@ -142,11 +142,11 @@ void func_8003FD5C(void)
     spu->koffHi = 0xFFFF;
 }
 
-void func_8003FDE0(int init)
+void audio_init_mixer(int init)
 {
     if (init)
-        func_8003FCF8();
-    func_8003FEE4(6);
+        jingle_reset_scripts();
+    audio_set_reverb_mode(6);
     func_80053EC0(0x7F, 0x6F);
     func_80054020(0, 0, 0);
     func_80054020(1, 0, 0);
@@ -161,18 +161,18 @@ void func_8003FDE0(int init)
     func_80053F40(0);
 }
 
-void func_8003FE98(void)
+void audio_mute_all(void)
 {
-    func_8003FD5C();
+    audio_silence_voices();
 }
 
-void func_8003FEB8(void)
+void audio_open_sound_bank(void)
 {
     D_80079F22 = func_8005333C(D_80069000, 0);
 }
 
 /* select the reverb mode (0..5) or, for 6, clear the reverb work area in SPU RAM */
-void func_8003FEE4(mode)
+void audio_set_reverb_mode(mode)
     int mode;
 {
     int i;
@@ -182,7 +182,7 @@ void func_8003FEE4(mode)
 
     switch (mode) {
     case 0:
-        func_80040094(0);
+        audio_set_master_volume(0);
         func_80054020(0, 0x7FFF, 0x7FFF);
         break;
     case 1:
@@ -221,12 +221,12 @@ void func_8003FEE4(mode)
     func_80053DA8();
 }
 
-void func_80040094(s16 v)
+void audio_set_master_volume(s16 v)
 {
     func_80053E48(v, v);
 }
 
-void func_800400BC(void)
+void audio_tone_set_a_on(void)
 {
     if (D_80079F24 == 0) {
         func_80052D98(0, D_80079F22, 1, 0x1D, 0xA, 0x40);
@@ -237,7 +237,7 @@ void func_800400BC(void)
     }
 }
 
-void func_8004016C(void)
+void audio_tone_set_a_off(void)
 {
     if (D_80079F24 == 1) {
         func_80052D98(0, D_80079F22, 1, 0x1D, 0, 0x40);
@@ -248,7 +248,7 @@ void func_8004016C(void)
     }
 }
 
-void func_80040210(void)
+void audio_tone_set_b_on(void)
 {
     if (D_80079F26 == 0) {
         func_80052D98(0, D_80079F22, 0, 0x48, 0x1E, 0x40);
@@ -258,7 +258,7 @@ void func_80040210(void)
     }
 }
 
-void func_80040298(void)
+void audio_tone_set_b_off(void)
 {
     if (D_80079F26 == 1) {
         func_80052D98(0, D_80079F22, 0, 0x48, 0, 0x40);
@@ -268,7 +268,7 @@ void func_80040298(void)
     }
 }
 
-void func_80040318(void)
+void audio_tone_set_c_on(void)
 {
     if (D_80079F28 == 0) {
         func_80052D98(0, D_80079F22, 2, 0x1F, 0x7F, 0x40);
@@ -278,7 +278,7 @@ void func_80040318(void)
     }
 }
 
-void func_800403A0(void)
+void audio_tone_set_c_off(void)
 {
     if (D_80079F28 == 1) {
         func_80052D98(0, D_80079F22, 2, 0x1F, 0, 0x40);
@@ -288,7 +288,7 @@ void func_800403A0(void)
     }
 }
 
-void func_80040420(scale)
+void jingle_scale_timing_for_pal(scale)
 int scale;
 {
     int i;

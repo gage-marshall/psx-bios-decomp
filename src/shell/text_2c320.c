@@ -1,8 +1,8 @@
 /*
  * shell: 2D sprite helper. A Sprite wraps either a plain SPRT primitive (type 0) or a
  * four-point textured polygon POLY_FT4 (type != 0) plus a DR_MODE primitive; it is built
- * from a TIM image (func_80044320 / func_80044410) and then positioned, scaled, tinted
- * and added to an ordering table (func_80044824 ... func_80044BB0).
+ * from a TIM image (spr_init_from_tim / spr_init_from_image) and then positioned, scaled, tinted
+ * and added to an ordering table (spr_set_position ... spr_add_to_ot_by_depth).
  */
 #include "common.h"
 
@@ -68,8 +68,8 @@ struct Sprite {
     int depth;                  /* 0x6C */
 };
 
-extern int func_80043F30();
-extern int func_80043FA4();
+extern int gfx_get_hires_flag();
+extern int tim_upload_to_vram();
 extern void func_8004FA7C();
 extern int func_80051700();
 extern void func_80051834();
@@ -77,10 +77,10 @@ extern void func_80051904();
 extern void func_80051940();
 extern void func_80051A44();
 extern void func_80051B0C();
-extern void func_80044410();
-extern void func_80044A88();
+extern void spr_init_from_image();
+extern void spr_set_color();
 
-void func_80044320(spr, tim, mode)
+void spr_init_from_tim(spr, tim, mode)
     struct Sprite *spr;
     char *tim;
     int mode;
@@ -91,18 +91,18 @@ void func_80044320(spr, tim, mode)
     unsigned int *p;
     int x, y;
 
-    if (func_80043FA4(tim, &img, &info) == 0) {
+    if (tim_upload_to_vram(tim, &img, &info) == 0) {
         if (mode == 2) {
             p = img.paddr;
             for (y = img.py; y < img.py + img.ph; y++)
                 for (x = img.px; x < img.px + img.pw / 2; x++)
                     *p++ |= 0x80008000;
         }
-        func_80044410(spr, &img, &info, mode);
+        spr_init_from_image(spr, &img, &info, mode);
     }
 }
 
-void func_80044410(spr, img_in, info_in, type)
+void spr_init_from_image(spr, img_in, info_in, type)
     struct Sprite *spr;
     struct TimImage *img_in;
     struct TimInfo *info_in;
@@ -122,7 +122,7 @@ void func_80044410(spr, img_in, info_in, type)
     if (img.mode == 2)
         k = 1;
     img.pw *= k;
-    d = func_80043F30() ? 1 : 2;
+    d = gfx_get_hires_flag() ? 1 : 2;
     spr->type = type;
     spr->depth = 4;
     if (type != 0) {
@@ -144,7 +144,7 @@ void func_80044410(spr, img_in, info_in, type)
         spr->cy = img.cy;
         spr->cw = img.cw;
         spr->ch = img.ch;
-        func_80044A88(spr, 0x80, 0x80, 0x80);
+        spr_set_color(spr, 0x80, 0x80, 0x80);
         spr->hw = spr->w / 2;
         spr->hh = spr->h / 2;
         return;
@@ -161,13 +161,13 @@ void func_80044410(spr, img_in, info_in, type)
     spr->sprt.clut = func_80051700(img.cx, img.cy);
     spr->cx = img.cx;
     spr->cy = img.cy;
-    func_80044A88(spr, 0x80, 0x80, 0x80);
+    spr_set_color(spr, 0x80, 0x80, 0x80);
     spr->hw = spr->w / 2;
     spr->hh = spr->h / 2;
     func_8004FA7C(spr->mode, 0, 0, spr->tpage, 0);
 }
 
-void func_80044824(spr, x, y)
+void spr_set_position(spr, x, y)
     struct Sprite *spr;
     short x;
     short y;
@@ -181,7 +181,7 @@ void func_80044824(spr, x, y)
     }
 }
 
-void func_800448D8(spr, w, h)
+void spr_set_scale(spr, w, h)
     struct Sprite *spr;
     int w;
     int h;
@@ -193,7 +193,7 @@ void func_800448D8(spr, w, h)
     }
 }
 
-void func_800449B8(spr, w, h)
+void spr_set_size(spr, w, h)
     struct Sprite *spr;
     int w;
     int h;
@@ -207,14 +207,14 @@ void func_800449B8(spr, w, h)
     }
 }
 
-void func_80044A80(spr, depth)
+void spr_set_depth(spr, depth)
     struct Sprite *spr;
     int depth;
 {
     spr->depth = depth;
 }
 
-void func_80044A88(spr, r, g, b)
+void spr_set_color(spr, r, g, b)
     struct Sprite *spr;
     short r, g, b;
 {
@@ -229,7 +229,7 @@ void func_80044A88(spr, r, g, b)
     }
 }
 
-void func_80044ACC(spr)
+void spr_set_semi_trans(spr)
     struct Sprite *spr;
 {
     if (spr->type != 0)
@@ -238,7 +238,7 @@ void func_80044ACC(spr)
         func_80051904(&spr->sprt);
 }
 
-void func_80044B10(spr)
+void spr_set_shade_tex(spr)
     struct Sprite *spr;
 {
     if (spr->type != 0)
@@ -247,7 +247,7 @@ void func_80044B10(spr)
         func_80051940(&spr->sprt);
 }
 
-void func_80044B54(ot, spr)
+void spr_add_to_ot(ot, spr)
     int ot;
     struct Sprite *spr;
 {
@@ -259,7 +259,7 @@ void func_80044B54(ot, spr)
     }
 }
 
-void func_80044BB0(ot, spr)
+void spr_add_to_ot_by_depth(ot, spr)
     char *ot;
     struct Sprite *spr;
 {

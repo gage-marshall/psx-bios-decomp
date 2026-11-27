@@ -60,7 +60,7 @@ extern void func_80051A6C(POLY_G4 *p);
 extern void func_80051BD4(FILL *p);
 extern void func_80051BFC(LINE_F2 *p);
 
-void func_80048990(img, w, h, color)
+void gfx_make_solid_image(img, w, h, color)
     IMG *img;
     int w, h;
     u8 *color;
@@ -95,7 +95,7 @@ void func_80048990(img, w, h, color)
     img->size = w * h * 2 + 0xC;
 }
 
-void func_80048AB0(img, w, h, top, bottom, c1, c2)
+void gfx_make_bevel_image(img, w, h, top, bottom, c1, c2)
     IMG *img;
     int w, h;
     u8 *top, *bottom;

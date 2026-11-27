@@ -1,8 +1,8 @@
 /*
  * shell: boot logo animation (the Sony Computer Entertainment screen shown before the
- * main menu). func_80040520 runs the whole sequence: it builds the three logo sprites
- * (func_8004089C) and the animated mesh objects (func_80040BB4), then loops drawing frames
- * while func_800411F4 moves the mesh and func_800417A0 fades the logo palettes (3 CLUTs of
+ * main menu). logo_run_sequence runs the whole sequence: it builds the three logo sprites
+ * (logo_build_sprites) and the animated mesh objects (logo_build_mesh_objects), then loops drawing frames
+ * while logo_step_mesh_slide moves the mesh and logo_fade_palettes fades the logo palettes (3 CLUTs of
  * 16 colours, 5-bit channels) between frames.
  */
 #include "common.h"
@@ -27,16 +27,16 @@ typedef struct {
 
 #define SCREEN_H (D_80079E20 ? 0xC8 : 0xF0)
 
-extern void func_8003FA5C(), func_80043F4C(), func_80044320(), func_80044824();
-extern void func_80044A88(), func_80044B54(), func_80047240(), func_800476D0();
-extern void func_80047748(), func_800477CC(), func_8004788C(), func_800478DC();
-extern void func_80047C40(), func_8004813C(), func_8004818C(), func_800481DC();
-extern void func_8004825C(), func_800482CC(), func_8004834C();
+extern void jingle_step_script1(), gfx_reset_vram_pages(), spr_init_from_tim(), spr_set_position();
+extern void spr_set_color(), spr_add_to_ot(), disp_set_video_mode(), disp_swap_buffer();
+extern void disp_end_frame(), disp_apply_fade_color(), disp_flush_frames(), disp_fade_in();
+extern void disp_set_fade_color(), shape_init_quad(), shape_init_tri(), shape_set_vertex_color();
+extern void shape_set_vertex_pos(), shape_set_scale(), shape_set_position();
 extern void func_8004F058(), func_8004F0A0(), func_8004F124(), func_8004F160();
 extern void func_80051834();
-extern int func_80040520();
-extern void func_8004089C(), func_80040BB4();
-extern int func_800411F4(), func_800417A0();
+extern int logo_run_sequence();
+extern void logo_build_sprites(), logo_build_mesh_objects();
+extern int logo_step_mesh_slide(), logo_fade_palettes();
 
 extern char *D_8005AE5C;
 extern char D_80074C70[], D_80076330[], D_80077F90[];
@@ -49,40 +49,40 @@ extern int D_80083FB8, D_80083FBC, D_80083FC0, D_80083FC4, D_80083FC8;
 extern SET D_80138208[], D_80138278[], D_801382E8[];
 extern SET D_80138C88[], D_80138C94[], D_80138CDC[], D_80138CE8[], D_80138D30[], D_80138D3C[];
 
-int func_800404C0(arg0)
+int logo_run_until_done(arg0)
     short arg0;
 {
-    while (func_80040520() == 0 && arg0 == 1) {
+    while (logo_run_sequence() == 0 && arg0 == 1) {
     }
     return 0;
 }
 
-/* returns nothing useful; func_800404C0 tests the leftover $v0 */
-int func_80040520()
+/* returns nothing useful; logo_run_until_done tests the leftover $v0 */
+int logo_run_sequence()
 {
     int n;
 
-    func_80047240(0);
-    func_80047C40(0, 0, 0);
-    func_8004788C();
-    func_80047240(D_80078068);
-    func_80047C40(0, 0, 0);
-    func_8004788C();
+    disp_set_video_mode(0);
+    disp_set_fade_color(0, 0, 0);
+    disp_flush_frames();
+    disp_set_video_mode(D_80078068);
+    disp_set_fade_color(0, 0, 0);
+    disp_flush_frames();
     D_80078064 = 0x46;
     D_80078060 = 0x100;
-    func_8004089C(D_80078068);
-    func_80040BB4(D_80078068);
+    logo_build_sprites(D_80078068);
+    logo_build_mesh_objects(D_80078068);
     func_8004F058(1);
     if (D_8007806C != 0) {
-        func_80047C40(0xB4, 0xB4, 0xB4);
-        func_800478DC(SCREEN_H / 4);
+        disp_set_fade_color(0xB4, 0xB4, 0xB4);
+        disp_fade_in(SCREEN_H / 4);
     }
-    func_800411F4(1, D_80078068, SCREEN_H / 4);
-    func_800417A0(0x11);
+    logo_step_mesh_slide(1, D_80078068, SCREEN_H / 4);
+    logo_fade_palettes(0x11);
     n = 0;
     while (n < SCREEN_H / 2) {
-        n += func_800411F4(0, D_80078068, 0);
-        func_800476D0();
+        n += logo_step_mesh_slide(0, D_80078068, 0);
+        disp_swap_buffer();
         if (n >= 0x2329) {
             n = 1;
         }
@@ -91,38 +91,38 @@ int func_80040520()
         func_80051834(D_8005AE5C + 0x84, &D_80138C94[D_80079E64]);
         if (n != 0) {
             D_80079E64 = 1;
-            func_800417A0(0);
-            func_80044B54(D_8005AE5C + 0x74, &D_80138208[D_80079E64]);
-            func_80044B54(D_8005AE5C + 0x78, &D_80138278[D_80079E64]);
-            func_80044B54(D_8005AE5C + 0x7C, &D_801382E8[D_80079E64]);
+            logo_fade_palettes(0);
+            spr_add_to_ot(D_8005AE5C + 0x74, &D_80138208[D_80079E64]);
+            spr_add_to_ot(D_8005AE5C + 0x78, &D_80138278[D_80079E64]);
+            spr_add_to_ot(D_8005AE5C + 0x7C, &D_801382E8[D_80079E64]);
         }
-        func_80047C40(0xB4, 0xB4, 0xB4);
-        func_800477CC();
-        func_80047748();
-        func_8003FA5C();
+        disp_set_fade_color(0xB4, 0xB4, 0xB4);
+        disp_apply_fade_color();
+        disp_end_frame();
+        jingle_step_script1();
     }
 }
 
-void func_8004089C(arg0)
+void logo_build_sprites(arg0)
     short arg0;
 {
-    func_80043F4C();
+    gfx_reset_vram_pages();
     for (D_80079E64 = 0; D_80079E64 < 2; D_80079E64++) {
-        func_80044320(&D_80138208[D_80079E64], D_80074C70, 1);
-        func_80044320(&D_80138278[D_80079E64], D_80076330, 1);
-        func_80044320(&D_801382E8[D_80079E64], D_80077F90, 1);
-        func_80044A88(&D_80138208[D_80079E64], 0x80, 0x80, 0x80);
-        func_80044A88(&D_80138278[D_80079E64], 0x80, 0x80, 0x80);
-        func_80044A88(&D_801382E8[D_80079E64], 0x80, 0x80, 0x80);
-        func_80044824(&D_80138208[D_80079E64], 0x140, 0x50 / (arg0 ? 1 : 2));
-        func_80044824(&D_80138278[D_80079E64], 0x140, 0x19C / (arg0 ? 1 : 2));
-        func_80044824(&D_801382E8[D_80079E64], 0x160, 0x16D / (arg0 ? 1 : 2));
+        spr_init_from_tim(&D_80138208[D_80079E64], D_80074C70, 1);
+        spr_init_from_tim(&D_80138278[D_80079E64], D_80076330, 1);
+        spr_init_from_tim(&D_801382E8[D_80079E64], D_80077F90, 1);
+        spr_set_color(&D_80138208[D_80079E64], 0x80, 0x80, 0x80);
+        spr_set_color(&D_80138278[D_80079E64], 0x80, 0x80, 0x80);
+        spr_set_color(&D_801382E8[D_80079E64], 0x80, 0x80, 0x80);
+        spr_set_position(&D_80138208[D_80079E64], 0x140, 0x50 / (arg0 ? 1 : 2));
+        spr_set_position(&D_80138278[D_80079E64], 0x140, 0x19C / (arg0 ? 1 : 2));
+        spr_set_position(&D_801382E8[D_80079E64], 0x160, 0x16D / (arg0 ? 1 : 2));
     }
 }
 
 /* Builds the three animated mesh objects per display buffer: a fan of quads coloured
  * (r, g) from the brightness D_80078064, sized by half/quarter of the screen scale. */
-void func_80040BB4(arg0)
+void logo_build_mesh_objects(arg0)
     short arg0;
 {
     short r, g;
@@ -133,39 +133,39 @@ void func_80040BB4(arg0)
     r = D_80078064 * 0xFF / 100;
     g = D_80078064 * 0xC8 / 100;
     for (D_80079E64 = 0; D_80079E64 < 2; D_80079E64++) {
-        func_8004813C(&D_80138C88[D_80079E64], D_80079E64);
-        func_800481DC(&D_80138C88[D_80079E64], 0, r, 0, 0);
-        func_800481DC(&D_80138C88[D_80079E64], 1, r, g, 0);
-        func_800481DC(&D_80138C88[D_80079E64], 2, r, g, 0);
-        func_800481DC(&D_80138C88[D_80079E64], 3, r, 0, 0);
-        func_8004825C(&D_80138C88[D_80079E64], 0, -hw, 0);
-        func_8004825C(&D_80138C88[D_80079E64], 1, 0, -h);
-        func_8004825C(&D_80138C88[D_80079E64], 2, 0, h);
-        func_8004825C(&D_80138C88[D_80079E64], 3, hw, 0);
-        func_8004834C(&D_80138C88[D_80079E64], 0, 0);
-        func_8004818C(&D_80138CDC[D_80079E64]);
-        func_800481DC(&D_80138CDC[D_80079E64], 0, r, 0, 0);
-        func_800481DC(&D_80138CDC[D_80079E64], 1, r, g, 0);
-        func_800481DC(&D_80138CDC[D_80079E64], 2, r, g, 0);
-        func_8004825C(&D_80138CDC[D_80079E64], 0, 0, 0);
-        func_8004825C(&D_80138CDC[D_80079E64], 1, hw, -h);
-        func_8004825C(&D_80138CDC[D_80079E64], 2, hw, h);
-        func_8004834C(&D_80138CDC[D_80079E64], -hw, 0);
-        func_8004818C(&D_80138D30[D_80079E64]);
-        func_800481DC(&D_80138D30[D_80079E64], 0, r, 0, 0);
-        func_800481DC(&D_80138D30[D_80079E64], 1, r, g, 0);
-        func_800481DC(&D_80138D30[D_80079E64], 2, r, g, 0);
-        func_8004825C(&D_80138D30[D_80079E64], 0, 0, 0);
-        func_8004825C(&D_80138D30[D_80079E64], 1, -hw, -h);
-        func_8004825C(&D_80138D30[D_80079E64], 2, -hw, h);
-        func_8004834C(&D_80138D30[D_80079E64], hw, 0);
+        shape_init_quad(&D_80138C88[D_80079E64], D_80079E64);
+        shape_set_vertex_color(&D_80138C88[D_80079E64], 0, r, 0, 0);
+        shape_set_vertex_color(&D_80138C88[D_80079E64], 1, r, g, 0);
+        shape_set_vertex_color(&D_80138C88[D_80079E64], 2, r, g, 0);
+        shape_set_vertex_color(&D_80138C88[D_80079E64], 3, r, 0, 0);
+        shape_set_vertex_pos(&D_80138C88[D_80079E64], 0, -hw, 0);
+        shape_set_vertex_pos(&D_80138C88[D_80079E64], 1, 0, -h);
+        shape_set_vertex_pos(&D_80138C88[D_80079E64], 2, 0, h);
+        shape_set_vertex_pos(&D_80138C88[D_80079E64], 3, hw, 0);
+        shape_set_position(&D_80138C88[D_80079E64], 0, 0);
+        shape_init_tri(&D_80138CDC[D_80079E64]);
+        shape_set_vertex_color(&D_80138CDC[D_80079E64], 0, r, 0, 0);
+        shape_set_vertex_color(&D_80138CDC[D_80079E64], 1, r, g, 0);
+        shape_set_vertex_color(&D_80138CDC[D_80079E64], 2, r, g, 0);
+        shape_set_vertex_pos(&D_80138CDC[D_80079E64], 0, 0, 0);
+        shape_set_vertex_pos(&D_80138CDC[D_80079E64], 1, hw, -h);
+        shape_set_vertex_pos(&D_80138CDC[D_80079E64], 2, hw, h);
+        shape_set_position(&D_80138CDC[D_80079E64], -hw, 0);
+        shape_init_tri(&D_80138D30[D_80079E64]);
+        shape_set_vertex_color(&D_80138D30[D_80079E64], 0, r, 0, 0);
+        shape_set_vertex_color(&D_80138D30[D_80079E64], 1, r, g, 0);
+        shape_set_vertex_color(&D_80138D30[D_80079E64], 2, r, g, 0);
+        shape_set_vertex_pos(&D_80138D30[D_80079E64], 0, 0, 0);
+        shape_set_vertex_pos(&D_80138D30[D_80079E64], 1, -hw, -h);
+        shape_set_vertex_pos(&D_80138D30[D_80079E64], 2, -hw, h);
+        shape_set_position(&D_80138D30[D_80079E64], hw, 0);
     }
 }
 
 /* Mesh slide: arg0 != 0 sets up the motion (arg1 = low resolution, arg2 = length in steps);
  * arg0 == 0 advances the step counter D_80083FA8 and moves the two mesh halves, returning 1
  * once the length is exceeded. */
-int func_800411F4(arg0, arg1, arg2)
+int logo_step_mesh_slide(arg0, arg1, arg2)
     short arg0, arg1, arg2;
 {
     int a, b;
@@ -189,18 +189,18 @@ int func_800411F4(arg0, arg1, arg2)
         D_80083FA8++;
     }
     if (D_80083FC0 < D_80083FA8) {
-        func_8004834C(&D_80138CDC[D_80079E64], (D_80083FAE + D_80083FAA) / 100,
+        shape_set_position(&D_80138CDC[D_80079E64], (D_80083FAE + D_80083FAA) / 100,
                       (D_80083FB0 - D_80083FAC) / 100);
-        func_8004834C(&D_80138D30[D_80079E64], (D_80083FB2 - D_80083FAA) / 100,
+        shape_set_position(&D_80138D30[D_80079E64], (D_80083FB2 - D_80083FAA) / 100,
                       (D_80083FB4 + D_80083FAC) / 100);
         return 1;
     }
-    func_800482CC(&D_80138CDC[D_80079E64], D_80083FB8 - D_80083FBC * D_80083FA8 / D_80083FC0);
-    func_8004834C(&D_80138CDC[D_80079E64],
+    shape_set_scale(&D_80138CDC[D_80079E64], D_80083FB8 - D_80083FBC * D_80083FA8 / D_80083FC0);
+    shape_set_position(&D_80138CDC[D_80079E64],
                   (D_80083FAE + D_80083FAA * D_80083FA8 / D_80083FC0) / 100,
                   (D_80083FB0 - D_80083FAC * D_80083FA8 / D_80083FC0) / 100);
-    func_800482CC(&D_80138D30[D_80079E64], D_80083FB8 - D_80083FBC * D_80083FA8 / D_80083FC0);
-    func_8004834C(&D_80138D30[D_80079E64],
+    shape_set_scale(&D_80138D30[D_80079E64], D_80083FB8 - D_80083FBC * D_80083FA8 / D_80083FC0);
+    shape_set_position(&D_80138D30[D_80079E64],
                   (D_80083FB2 - D_80083FAA * D_80083FA8 / D_80083FC0) / 100,
                   (D_80083FB4 + D_80083FAC * D_80083FA8 / D_80083FC0) / 100);
     return 0;
@@ -213,7 +213,7 @@ int func_800411F4(arg0, arg1, arg2)
  * the source palettes), arg0 == 0 continues it. Returns -1 once the fade is finished.
  * Each colour channel becomes c * step / total + (total - step) * 22 / total.
  */
-int func_800417A0(arg0)
+int logo_fade_palettes(arg0)
     short arg0;
 {
     int i, j;

@@ -1,10 +1,10 @@
 /*
  * shell: CD player screen and CD-ROM layer (asm/shell/text_19640.s, shell 0x80031640).
  *
- * Screen setup (func_80031A68 builds the sprites of a screen from the Screen/Btn tables),
+ * Screen setup (menu_setup_screen builds the sprites of a screen from the Screen/Btn tables),
  * the button handlers of the audio CD player (track keys, number pad, program list, shuffle,
- * repeat, time display), the CD event poller (func_80036400, func_80036200 starts a command)
- * and the retry wrappers around the libcd primitives (func_80038C44.. : up to 10 attempts).
+ * repeat, time display), the CD event poller (cdp_poll_events, cdp_start_command starts a command)
+ * and the retry wrappers around the libcd primitives (cdc_read_toc.. : up to 10 attempts).
  *
  * Probable original file boundaries: screens/sprites (0x31640-0x32e78), CD-player UI state
  * (0x32e78-0x35990), CD-ROM init/events (0x35990-0x37d28), CD command wrappers (0x38c44-0x39454).
@@ -171,10 +171,10 @@ static int D_80079FE8[2];           /* unreferenced */
 static unsigned char D_80079FF0[101][3];
 static unsigned char D_8007A120[32];
 static unsigned char D_8007A140[8];
-/* static: the two byte stores in func_80035DFC share one lui */
+/* static: the two byte stores in cdp_init_state share one lui */
 static char D_8007A148[2];
 static int D_8007A14C;
-static volatile int D_8007A150;     /* volatile: reloaded after every call in func_80034DE8 */
+static volatile int D_8007A150;     /* volatile: reloaded after every call in cdp_build_time_display */
 static volatile int D_8007A154;
 extern int D_800DFFB0;
 extern char D_800DFFB4[];
@@ -194,36 +194,36 @@ extern int D_800ED134;
 extern char D_800ED2C0[];
 extern char D_800ED2C1;
 extern unsigned char D_800ED2D0[];
-extern int func_8003A938();
-extern int func_8003B560();
-extern int func_8003C428();
-extern int func_8003C650();
-extern int func_8003CA58();
-extern int func_8003D324();
-extern int func_8003D95C();
-extern int func_8003DBA4();
-extern int func_8003DDBC();
-extern int func_8003E47C();
-extern int func_8003E4D0();
-extern int func_8004322C();
-extern int func_80044320();
-extern int func_80044824();
-extern int func_800449B8();
-extern int func_80044A80();
-extern int func_80044A88();
-extern int func_80044ACC();
-extern int func_80044B10();
-extern int func_80044BB0();
-extern int func_80044C40();
-extern int func_80044E38();
-extern int func_80044F84();
-extern int func_8004647C();
-extern int func_80046500();
-extern int func_800465A4();
-extern int func_800465F0();
-extern Sprite *func_8004668C();
-extern char *func_80046D08();
-extern int func_80049800();
+extern int mc_init_screen();
+extern int mc_refresh_cursor();
+extern int mc_delete_selected_file();
+extern int mc_start_copy_file();
+extern int mc_start_copy_all();
+extern int mc_stub_b();
+extern int ptr_set_position();
+extern int ptr_poll_input();
+extern int ptr_init_cursor_sprites();
+extern int ptr_reset_bounds_full_screen();
+extern int ptr_set_bounds_center_panel();
+extern int util_copy_bytes();
+extern int spr_init_from_tim();
+extern int spr_set_position();
+extern int spr_set_size();
+extern int spr_set_depth();
+extern int spr_set_color();
+extern int spr_set_semi_trans();
+extern int spr_set_shade_tex();
+extern int spr_add_to_ot_by_depth();
+extern int obj_reset_all();
+extern int obj_create_from_image();
+extern int obj_create_from_sprite();
+extern int obj_select();
+extern int obj_get_selected_id();
+extern int obj_pop_selection();
+extern int obj_find_slot_by_id();
+extern Sprite *obj_get_sprite();
+extern char *obj_get_sprite_by_slot();
+extern int vram_init();
 extern int func_800570C0();
 extern int func_800572E4();
 extern int func_800574B4();
@@ -259,88 +259,88 @@ extern int func_8005AA10();
 extern int func_8005AA20();
 extern int func_8005AA30();
 extern int func_8005AA50();
-extern void func_800323C8();
-extern void func_80036140();
-extern void func_800344D0();
-extern void func_80033EF0();
-extern void func_80033F54();
-extern void func_80034D50();
-extern void func_80034140();
-extern void func_800341B4();
-extern void func_80037D28();
-extern void func_80036400();
-extern void func_80034DA0();
-extern void func_80034DE8();
-extern void func_80036200();
-extern int func_800359D4();
-extern int func_800377D8();
-extern int func_8003945C();
-extern void func_80035990();
-extern void func_80035C04();
-extern void func_80035DFC();
-extern int func_80035F74();
-extern void func_800360E8();
-extern void func_80035990();
+extern void cdp_reset_display_state();
+extern void cdp_set_report_mode();
+extern void cdp_cycle_time_display();
+extern void cdp_clear_play_mode_if_set();
+extern void cdp_reset_play_mode();
+extern void cdp_reset_program_time();
+extern void cdp_enable_shuffle();
+extern void cdp_shuffle_tracks();
+extern void cdp_stop();
+extern void cdp_poll_events();
+extern void cdp_get_track_start_time();
+extern void cdp_build_time_display();
+extern void cdp_start_command();
+extern int cdp_check_disc_status();
+extern int cdp_read_toc();
+extern int cdp_wait_state();
+extern void cdp_set_no_disc_state();
+extern void cdp_install_event_handlers();
+extern void cdp_init_state();
+extern int cdp_check_controller_firmware();
+extern void cdp_remove_event_handlers();
+extern void cdp_set_no_disc_state();
 extern int func_8005AA40();
 extern int func_800571CC();
-extern void func_80036400();
-extern void func_80038C44();
-extern void func_80038CC4();
-extern void func_80038D44();
-extern void func_80038DAC();
-extern void func_80038E14();
-extern void func_80038E70();
-extern void func_80038ECC();
-extern void func_80038F28();
-extern void func_80038F84();
-extern void func_80038FEC();
-extern void func_80039048();
-extern void func_800390A4();
-extern void func_80039120();
-extern void func_80039188();
-extern void func_800391E4();
-extern void func_80039260();
-extern void func_800392BC();
-extern void func_80039324();
-extern void func_80039380();
+extern void cdp_poll_events();
+extern void cdc_read_toc();
+extern void cdc_set_loc_track();
+extern void cdc_set_loc_msf();
+extern void cdc_send_cmd_with_ptr();
+extern void cdc_pause_after_seek();
+extern void cdc_pause();
+extern void cdc_unused_cmd();
+extern void cdc_stop_cmd();
+extern void cdc_play_bcd_track();
+extern void cdc_fast_forward();
+extern void cdc_rewind();
+extern void cdc_set_mode();
+extern void cdc_get_status();
+extern void cdc_send_cmd_13();
+extern void cdc_get_track_range();
+extern void cdc_get_media_status();
+extern void cdc_get_position();
+extern void cdc_send_cmd_23();
+extern void cdc_test_command();
 extern char D_80079ED4[];
 extern char D_80079ED8[];
-extern int func_80039404();
+extern int cdp_bcd_to_int();
 extern int func_8005A9F0();
-extern void func_800349C4();
-extern void func_800379E0();
-extern void func_800386FC();
-extern void func_80038398();
-extern void func_80038BC0();
-extern void func_80038BFC();
-extern void func_80032AA0();
-extern void func_800345C8();
-extern void func_8003479C();
-extern void func_80033794();
-extern void func_800336FC();
-extern void func_80034BBC();
-extern void func_80037D28();
-extern void func_80038008();
-extern void func_8003770C();
+extern void cdp_handle_pad_buttons();
+extern void cdp_toggle_pause();
+extern void cdp_next_track();
+extern void cdp_prev_track();
+extern void cdp_start_fast_forward();
+extern void cdp_start_rewind();
+extern void cdp_update_time_display();
+extern void cdp_enable_program_mode();
+extern void cdp_cycle_repeat_mode();
+extern void cdp_select_track();
+extern void cdp_set_track_button_scale();
+extern void cdp_add_track_to_program_time();
+extern void cdp_stop();
+extern void cdp_play_track();
+extern void cdp_queue_play_current();
 extern int func_800584B4();
 extern int func_80058658();
 extern int func_80058710();
 extern int func_80058730();
 
-void func_80031640(arg0, arg1)
+void menu_draw_pointer_sprite(arg0, arg1)
     int arg0;
     Sprite *arg1;
 {
     Sprite *s;
 
     if (D_80079E6C != 4) {
-        s = func_8004668C(func_80046500());
-        func_80044824(arg1, s->x + arg1->w / 2, s->y + arg1->h * 2 / 4);
-        func_80044BB0(arg0, arg1);
+        s = obj_get_sprite(obj_get_selected_id());
+        spr_set_position(arg1, s->x + arg1->w / 2, s->y + arg1->h * 2 / 4);
+        spr_add_to_ot_by_depth(arg0, arg1);
     }
 }
 
-void func_800316D8(arg0)
+void menu_set_screen_id(arg0)
     int arg0;
 {
     D_80079E6C = arg0;
@@ -348,7 +348,7 @@ void func_800316D8(arg0)
 
 /* NON_MATCHING: spr stays in a1 until the first call and lives in its home slot (0x4C) afterwards in the ROM, with only src/n/out in
  * registers and hdr in memory; ours register-allocates spr (move t4,a1; frame 0x40 vs 0x48). 5040 declaration permutations: no change. */
-int func_800316E4(dst, spr, mode)
+int obj_init_from_packed_image(dst, spr, mode)
     char *dst;
     char *spr;
     int mode;
@@ -406,9 +406,9 @@ int func_800316E4(dst, spr, mode)
             }
         }
     }
-    func_8004322C(spr, hdr, 0x44);
-    func_8004322C(out, hdr + 0x40, n);
-    func_80044320(dst, hdr, 1);
+    util_copy_bytes(spr, hdr, 0x44);
+    util_copy_bytes(out, hdr + 0x40, n);
+    spr_init_from_tim(dst, hdr, 1);
     func_8005A980(out);
     func_8005A980(hdr);
     return 0;
@@ -417,7 +417,7 @@ int func_800316E4(dst, spr, mode)
 /* NON_MATCHING: stack layout now matches (t/spr at 0x40/0x64 from the declaration order below: one local above spr,
  * one between spr and t). Remaining: the ROM stores t.i..t.l/t.a after the t.g division branch, ours hoists them
  * above it (joining statements on one line, any of 512 join patterns, did not change it). */
-void func_80031A68(n)
+void menu_setup_screen(n)
     int n;
 {
     Sprite spr;
@@ -434,17 +434,17 @@ void func_80031A68(n)
     Sprite *s;
     int i;
 
-    func_8003E47C();
-    func_80049800(D_800665F4[n].f14, D_800665F4[n].f1C);
-    func_80044C40();
+    ptr_reset_bounds_full_screen();
+    vram_init(D_800665F4[n].f14, D_800665F4[n].f1C);
+    obj_reset_all();
     if (n == 0) {
-        func_800316E4(&spr, D_8005BF88, 1);
+        obj_init_from_packed_image(&spr, D_8005BF88, 1);
     } else if (n == 3) {
-        func_800316E4(&spr, D_8006088C, 1);
+        obj_init_from_packed_image(&spr, D_8006088C, 1);
     } else if (n == 1) {
-        func_800316E4(&spr, D_8005D868, 1);
+        obj_init_from_packed_image(&spr, D_8005D868, 1);
     } else if (n == 4) {
-        func_800316E4(&spr, D_800623CC, 1);
+        obj_init_from_packed_image(&spr, D_800623CC, 1);
     }
     scr = &D_800665F4[n];
     i = 0;
@@ -464,13 +464,13 @@ void func_80031A68(n)
             t.h = r->d;
             t.b = r->e * 4;
             t.c = r->f;
-            func_80044E38(it, &t.d, &t);
+            obj_create_from_image(it, &t.d, &t);
             it = &scr->items[i];
             if (it->type == 0x64) {
                 D_80079E64 = D_80079E64 == 0;
-                func_80044A80(func_8004668C(it->id), 0x3FE);
+                spr_set_depth(obj_get_sprite(it->id), 0x3FE);
                 D_80079E64 = D_80079E64 == 0;
-                func_80044A80(func_8004668C(scr->items[i].id), 0x3FE);
+                spr_set_depth(obj_get_sprite(scr->items[i].id), 0x3FE);
                 it = &scr->items[i];
             }
             i++;
@@ -478,26 +478,26 @@ void func_80031A68(n)
         } while (it->id != 0);
     }
     if (n == 1) {
-        func_8003A938(0);
-        func_8003A938(1);
-        func_8003E4D0();
+        mc_init_screen(0);
+        mc_init_screen(1);
+        ptr_set_bounds_center_panel();
     }
-    func_8004647C(scr->arg);
-    s = func_8004668C(func_80046500());
-    func_8003D95C(s->x - 0xC, s->y - 0xC);
+    obj_select(scr->arg);
+    s = obj_get_sprite(obj_get_selected_id());
+    ptr_set_position(s->x - 0xC, s->y - 0xC);
     D_80079E6C = n;
     if (scr == &D_800665F4[3]) {
         D_80079EB8 = 0;
     }
-    D_800E6FB4 = func_80031E04(scr->btnA, D_800E6FB8, D_800E8BB8);
-    D_800DFFB0 = func_80031E04(scr->btnB, D_800DFFB4, D_800E37B4);
-    func_80031E04(scr->btnC, D_800EA7C4, D_800EA834);
-    func_80044ACC(D_800EA7C4, 1);
-    func_80044ACC(D_800EA834, 1);
-    func_8003DDBC();
+    D_800E6FB4 = menu_build_buttons(scr->btnA, D_800E6FB8, D_800E8BB8);
+    D_800DFFB0 = menu_build_buttons(scr->btnB, D_800DFFB4, D_800E37B4);
+    menu_build_buttons(scr->btnC, D_800EA7C4, D_800EA834);
+    spr_set_semi_trans(D_800EA7C4, 1);
+    spr_set_semi_trans(D_800EA834, 1);
+    ptr_init_cursor_sprites();
 }
 
-int func_80031E04(def, buf, save)
+int menu_build_buttons(def, buf, save)
     Btn *def;
     char *buf;
     char *save;
@@ -518,18 +518,18 @@ int func_80031E04(def, buf, save)
         dst = save; sp = (Sprite *)buf; b = def;
         do {
             if (b->src == -1) {
-                func_80044320(sp, b->data, b->mode);
+                spr_init_from_tim(sp, b->data, b->mode);
             } else {
                 func_8005A990(sp, buf + b->src * 0x70, 0x70);
             }
-            func_80044824(sp, b->x, b->y);
-            func_80044ACC(sp, 0);
-            func_80044B10(sp, 1);
+            spr_set_position(sp, b->x, b->y);
+            spr_set_semi_trans(sp, 0);
+            spr_set_shade_tex(sp, 1);
             if (b->mode == 2) {
-                func_80044ACC(sp, 1);
+                spr_set_semi_trans(sp, 1);
             }
             if (b->mode != 0 || b->sw != 0) {
-                func_800449B8(sp, b->sw, b->sh);
+                spr_set_size(sp, b->sw, b->sh);
             }
             sp->f6C = b->f0C;
             if (first == 0 && b->order >= 0) {
@@ -538,9 +538,9 @@ int func_80031E04(def, buf, save)
             }
             if (first != 0) {
                 D_800666F0 = b->order;
-                func_80044F84(D_800666EC, sp);
+                obj_create_from_sprite(D_800666EC, sp);
             }
-            func_8004322C(sp, dst, 0x70);
+            util_copy_bytes(sp, dst, 0x70);
             idx++;
             b++;
             sp++;
@@ -557,7 +557,7 @@ int func_80031E04(def, buf, save)
     return ret;
 }
 
-void func_80031FE0(arg0)
+void menu_enter_card_manager(arg0)
     int arg0;
 {
     if (arg0 & 0xF000F0) {
@@ -574,14 +574,14 @@ void func_80031FE0(arg0)
     }
 }
 
-void func_80032060(arg0)
+void menu_enter_cd_player(arg0)
     int arg0;
 {
     if (arg0 & 0xF000F0) {
-        func_800359D4(1);
+        cdp_check_disc_status(1);
         if (D_80079E40 != 0) {
             if (D_80079E38 == 0 && D_80079E34 == 0) {
-                func_800377D8();
+                cdp_read_toc();
             }
         } else {
             D_80079EB1 = 0;
@@ -591,83 +591,83 @@ void func_80032060(arg0)
         D_80079EB8 = 0;
         D_80079E70 = 1;
         D_80079E58 = 0;
-        func_800323C8();
+        cdp_reset_display_state();
         D_8006667C = 0xCB;
         D_800EA7C0 = 3;
     }
 }
 
-void func_8003212C(arg0)
+void menu_return_to_main(arg0)
     int arg0;
 {
     if (arg0 & 0xF000F0) {
         D_80066604 = 2;
         D_800EA7C0 = 0;
-        func_8003D324();
+        mc_stub_b();
     }
 }
 
-void func_8003216C()
+void mc_on_copy_button()
 {
-    func_8003C650();
+    mc_start_copy_file();
 }
 
-void func_8003218C()
+void mc_on_copy_all_button()
 {
-    func_8003CA58();
+    mc_start_copy_all();
 }
 
-void func_800321AC()
+void mc_on_delete_button()
 {
-    func_8003C428();
+    mc_delete_selected_file();
 }
 
-void func_800321CC(arg0)
+void mc_handle_confirm_dialog(arg0)
     int arg0;
 {
     int v;
 
     if (arg0 & 0xF000F0) {
-        func_8003E4D0();
-        func_80044A80(func_8004668C(0xA), 0x3FE);
-        func_80044A80(func_8004668C(0xB), 0x3FE);
-        func_80044A80(func_8004668C(0xC), 0x3FE);
-        func_80044A80(func_8004668C(0xD), 0x3FE);
-        func_80044A80(func_8004668C(0x6E), 0x3FE);
-        func_80044A80(func_8004668C(0x6F), 0x3FE);
-        func_80044A80(func_8004668C(0x11), 0x3FE);
-        func_80044A80(func_8004668C(0x12), 0x3FE);
-        func_80044A80(func_8004668C(0x13), 0x3FE);
-        func_80044A80(D_800E86E8 + D_80079E64 * 0x1C00, 0x3FE);
-        func_80044A80(func_8004668C(4), 4);
-        func_80044A80(func_8004668C(5), 5);
-        func_800465A4();
-        v = func_80046500();
+        ptr_set_bounds_center_panel();
+        spr_set_depth(obj_get_sprite(0xA), 0x3FE);
+        spr_set_depth(obj_get_sprite(0xB), 0x3FE);
+        spr_set_depth(obj_get_sprite(0xC), 0x3FE);
+        spr_set_depth(obj_get_sprite(0xD), 0x3FE);
+        spr_set_depth(obj_get_sprite(0x6E), 0x3FE);
+        spr_set_depth(obj_get_sprite(0x6F), 0x3FE);
+        spr_set_depth(obj_get_sprite(0x11), 0x3FE);
+        spr_set_depth(obj_get_sprite(0x12), 0x3FE);
+        spr_set_depth(obj_get_sprite(0x13), 0x3FE);
+        spr_set_depth(D_800E86E8 + D_80079E64 * 0x1C00, 0x3FE);
+        spr_set_depth(obj_get_sprite(4), 4);
+        spr_set_depth(obj_get_sprite(5), 5);
+        obj_pop_selection();
+        v = obj_get_selected_id();
         switch (v) {
         case 0xA:
             switch (D_80066BE8) {
             case 4:
-                func_8003216C();
+                mc_on_copy_button();
                 break;
             case 5:
-                func_8003218C();
+                mc_on_copy_all_button();
                 break;
             case 6:
-                func_800321AC();
+                mc_on_delete_button();
                 break;
             }
         case 0xB:
             D_80066BEC = 0;
             break;
         }
-        func_8004647C(D_80066BE8);
-        while (func_800465A4() != -1) {
+        obj_select(D_80066BE8);
+        while (obj_pop_selection() != -1) {
         }
-        func_8003B560(0);
+        mc_refresh_cursor(0);
     }
 }
 
-void func_800323C8()
+void cdp_reset_display_state()
 {
     D_80079FA4 = 0;
     D_80079FA8 = 0;
@@ -681,13 +681,13 @@ void func_800323C8()
     }
 }
 
-void func_80032424(arg0)
+void cdp_set_time_mode(arg0)
     int arg0;
 {
     D_80079FA4 = arg0;
 }
 
-int func_80032430()
+int cdp_get_time_mode()
 {
     return D_80079FA4;
 }
@@ -698,7 +698,7 @@ int func_80032430()
  * after the first loop, `i == 0`, or storing i do nothing. Tried: for/while/do forms, <=, !=, ++i, continue, `if (i == arg0) ;
  * else`, int/char/short/unsigned i, register i, a separate counter per loop, an outer 2-iteration loop, a `break`; the dead
  * `unused[2]` is needed for the frame (0x40). */
-void func_80032440(arg0)
+void cdp_highlight_transport_button(arg0)
     int arg0;
 {
     int i;
@@ -707,65 +707,65 @@ void func_80032440(arg0)
     if (arg0 != D_80079FC0 || arg0 == 0xCC) {
         for (i = 0xC9; i < 0xD0; i++) {
             if (i != arg0) {
-                func_80044A88(func_8004668C(i), 0xA, 0xA, 0xA);
-                func_800449B8(func_8004668C(i + 0x64), 0x30, 0x30);
+                spr_set_color(obj_get_sprite(i), 0xA, 0xA, 0xA);
+                spr_set_size(obj_get_sprite(i + 0x64), 0x30, 0x30);
             }
         }
-        func_80044A88(func_8004668C(arg0), 0xC8, 0xC8, 0xC8);
-        func_800449B8(func_8004668C(arg0 + 0x64), 0x3C, 0x3C);
+        spr_set_color(obj_get_sprite(arg0), 0xC8, 0xC8, 0xC8);
+        spr_set_size(obj_get_sprite(arg0 + 0x64), 0x3C, 0x3C);
         D_80079E64 = D_80079E64 == 0;
         for (i = 0xC9; i < 0xD0; i++) {
             if (i != arg0) {
-                func_80044A88(func_8004668C(i), 0xA, 0xA, 0xA);
-                func_800449B8(func_8004668C(i + 0x64), 0x30, 0x30);
+                spr_set_color(obj_get_sprite(i), 0xA, 0xA, 0xA);
+                spr_set_size(obj_get_sprite(i + 0x64), 0x30, 0x30);
             }
         }
-        func_80044A88(func_8004668C(arg0), 0xC8, 0xC8, 0xC8);
-        func_800449B8(func_8004668C(arg0 + 0x64), 0x3C, 0x3C);
+        spr_set_color(obj_get_sprite(arg0), 0xC8, 0xC8, 0xC8);
+        spr_set_size(obj_get_sprite(arg0 + 0x64), 0x3C, 0x3C);
         D_80079E64 = D_80079E64 == 0;
         D_80079FC0 = arg0;
         if (i != 0xD0) ;
     }
 }
 
-void func_800325C0(arg0)
+void cdp_handle_transport_button(arg0)
     int arg0;
 {
     int v;
 
-    func_800349C4(arg0);
+    cdp_handle_pad_buttons(arg0);
     if (arg0 & 0xF000F0) {
         if (D_80079E38 == 0 && D_80079E34 == 0 && D_80079EB8 != 0) {
-            v = func_80046500();
-            func_80032440(v);
+            v = obj_get_selected_id();
+            cdp_highlight_transport_button(v);
             switch (v % 100) {
             case 1:
-                func_800386FC();
+                cdp_next_track();
                 break;
             case 2:
-                func_80038BC0();
+                cdp_start_fast_forward();
                 break;
             case 3:
-                func_80038008(0);
+                cdp_play_track(0);
                 break;
             case 4:
-                func_80037D28();
+                cdp_stop();
                 break;
             case 5:
-                func_800379E0();
+                cdp_toggle_pause();
                 break;
             case 6:
-                func_80038BFC();
+                cdp_start_rewind();
                 break;
             case 7:
-                func_80038398();
+                cdp_prev_track();
                 break;
             }
         }
     }
 }
 
-void func_800326FC(arg0, arg1)
+void cdp_set_display_digit(arg0, arg1)
     int arg0;
     int arg1;
 {
@@ -774,35 +774,35 @@ void func_800326FC(arg0, arg1)
     Sprite *src;
 
     D_80079E64 = D_80079E64 == 0;
-    a = (Sprite *)func_80046D08(func_800465F0(arg0));
+    a = (Sprite *)obj_get_sprite_by_slot(obj_find_slot_by_id(arg0));
     D_80079E64 = D_80079E64 == 0;
-    b = (Sprite *)func_80046D08(func_800465F0(arg0));
+    b = (Sprite *)obj_get_sprite_by_slot(obj_find_slot_by_id(arg0));
     if (arg0 >= 0x2B && arg0 < 0x2F) {
         if ((D_80066978 == 0x32 && D_80079FA4 != 3) || D_80079EB4 != 0) {
-            func_80044A80(a, 0x3FE);
-            func_80044A80(b, 0x3FE);
+            spr_set_depth(a, 0x3FE);
+            spr_set_depth(b, 0x3FE);
             return;
         }
     }
     if (arg1 == 0) {
         arg1 = 0x16;
         if ((D_80079FB4 != 2 && arg0 == 0x29) || arg0 == 0x2B) {
-            func_80044A80(a, 0x3FE);
-            func_80044A80(b, 0x3FE);
+            spr_set_depth(a, 0x3FE);
+            spr_set_depth(b, 0x3FE);
             return;
         }
     }
     if (D_80079FA4 == 2 && (arg0 == 0x29 || arg0 == 0x2A)) {
-        func_80044A80(a, 0x3FE);
-        func_80044A80(b, 0x3FE);
+        spr_set_depth(a, 0x3FE);
+        spr_set_depth(b, 0x3FE);
         return;
     }
     if (D_80079FA4 == 4 && D_80079FB4 == 2 && arg0 == 0x2A) {
-        func_80044A80(a, 0x3FE);
-        func_80044A80(b, 0x3FE);
+        spr_set_depth(a, 0x3FE);
+        spr_set_depth(b, 0x3FE);
         return;
     }
-    src = func_8004668C(arg1);
+    src = obj_get_sprite(arg1);
     if (a->f00 != 0) {
         *(S28 *)((char *)a + 0x18) = *(S28 *)((char *)src + 0x18);
         *(S28 *)((char *)b + 0x18) = *(S28 *)((char *)src + 0x18);
@@ -810,15 +810,15 @@ void func_800326FC(arg0, arg1)
         *(S14 *)((char *)a + 4) = *(S14 *)((char *)src + 4);
         *(S14 *)((char *)b + 4) = *(S14 *)((char *)src + 4);
     }
-    func_800449B8(a, src->w, src->h);
-    func_80044824(a, a->x, a->y);
-    func_80044A80(a, 3);
-    func_800449B8(b, src->w, src->h);
-    func_80044824(b, b->x, b->y);
-    func_80044A80(b, 3);
+    spr_set_size(a, src->w, src->h);
+    spr_set_position(a, a->x, a->y);
+    spr_set_depth(a, 3);
+    spr_set_size(b, src->w, src->h);
+    spr_set_position(b, b->x, b->y);
+    spr_set_depth(b, 3);
 }
 
-void func_80032AA0()
+void cdp_update_time_display()
 {
     struct {
         unsigned char f0, f1, f2, f3, f4, pad[3];
@@ -827,33 +827,33 @@ void func_80032AA0()
     int idx;
 
     if (D_80079E6C == 3) {
-        func_80034DE8(&t, D_80079FA4);
+        cdp_build_time_display(&t, D_80079FA4);
         if ((t.f1 >> 4) >= 0xA) {
             t.f1 &= 0xF;
         }
         if ((t.f1 & 0xF) >= 0xA) {
             t.f1 &= 0xF0;
         }
-        func_800326FC(0x29, t.f1 >> 4);
-        func_800326FC(0x2A, t.f1 & 0xF);
-        func_800326FC(0x2B, t.f3 >> 4);
-        func_800326FC(0x2C, t.f3 & 0xF);
-        func_800326FC(0x2D, t.f4 >> 4);
-        func_800326FC(0x2E, t.f4 & 0xF);
+        cdp_set_display_digit(0x29, t.f1 >> 4);
+        cdp_set_display_digit(0x2A, t.f1 & 0xF);
+        cdp_set_display_digit(0x2B, t.f3 >> 4);
+        cdp_set_display_digit(0x2C, t.f3 & 0xF);
+        cdp_set_display_digit(0x2D, t.f4 >> 4);
+        cdp_set_display_digit(0x2E, t.f4 & 0xF);
         idx = D_80079E6C != 3 ? t.f8 : 2;
         if (t.f2 == 0) {
-            func_80044824(D_800DFFB4 + D_80079E64 * 0x3800 + idx * 0x70, 0xB8, 0x5E);
+            spr_set_position(D_800DFFB4 + D_80079E64 * 0x3800 + idx * 0x70, 0xB8, 0x5E);
             return;
         }
         if (t.f0 != 0) {
-            func_80044824(D_800DFFB4 + D_80079E64 * 0x3800 + idx * 0x70, 0xB8, 0x5E);
+            spr_set_position(D_800DFFB4 + D_80079E64 * 0x3800 + idx * 0x70, 0xB8, 0x5E);
             return;
         }
-        func_80044824(D_800DFFB4 + D_80079E64 * 0x3800 + idx * 0x70, 0xDA, 0x5E);
+        spr_set_position(D_800DFFB4 + D_80079E64 * 0x3800 + idx * 0x70, 0xDA, 0x5E);
     }
 }
 
-void func_80032C78()
+void cdp_update_transport_highlight()
 {
     int sel;
     int pressed;
@@ -882,7 +882,7 @@ void func_80032C78()
         }
         pressed = 0;
         if (D_80066978 == 0x3A || D_80066978 == 0x3B) {
-            func_8003DBA4(&v.ptr_x, &v.ptr_y, &v.btn);
+            ptr_poll_input(&v.ptr_x, &v.ptr_y, &v.btn);
             if (D_80066978 == 0x3A) {
                 if (!(v.btn & 0xF000F0) && !(v.btn & 0x20002)) {
                     pressed = 1;
@@ -895,21 +895,21 @@ void func_80032C78()
             }
             if (pressed != 0 && D_80079E8C == 0x33) {
                 D_80066978 = 0x33;
-                func_80038008(0);
+                cdp_play_track(0);
             }
         }
         if (pressed == 0 && sel != 0) {
-            func_80032440(sel);
+            cdp_highlight_transport_button(sel);
         }
     }
 }
 
-int func_80032E34()
+int cdp_get_repeat_mode()
 {
     return D_80079FA8;
 }
 
-void func_80032E44()
+void cdp_cancel_digit_entry()
 {
     if (D_80079FB4 == 2) {
         D_80079FB4 = 1;
@@ -926,16 +926,16 @@ void func_80032E44()
  * branch: it changes uopt's loop test replacement in the program-list loop. `i` is declared
  * before `v` (slot order).
  */
-void func_80032E78(arg0)
+void cdp_handle_number_key(arg0)
     int arg0;
 {
     int i;
     int v;
     char buf[0x78];
 
-    func_800349C4(arg0);
+    cdp_handle_pad_buttons(arg0);
     if ((arg0 & 0xF000F0) && D_80079E38 == 0 && D_80079E34 == 0) {
-        v = func_80046500();
+        v = obj_get_selected_id();
         if (v < 0x15) {
             if (D_80079FB4 != 0) {
                 if ((D_80079FB8 != 0 && D_80079FBC == 0x63) || v >= 0xB) {
@@ -961,7 +961,7 @@ void func_80032E78(arg0)
                         D_80079FA4 = 4;
                         D_80079EA8 = v * 10;
                         D_80079FB4 = 2;
-                        func_80032AA0();
+                        cdp_update_time_display();
                     }
                 }
             }
@@ -973,62 +973,62 @@ void func_80032E78(arg0)
                                 if (i >= 0x15) {
                                     break;
                                 }
-                                func_800336FC(i, 8);
+                                cdp_set_track_button_scale(i, 8);
                             }
                         }
                         if (D_80079FBC < 0x63) {
                             if (v < 0x15) {
-                                func_800336FC(v, 0x28);
+                                cdp_set_track_button_scale(v, 0x28);
                             }
                             D_80079FBC++;
                             D_800ED130[D_80079FBC] = v;
-                            func_80034BBC(v);
+                            cdp_add_track_to_program_time(v);
                         }
                     }
                 } else if (D_80079FB4 != 0 && D_80079FC8 == -1) {
                     if (v != 0 && D_80079FBC < 0x63) {
                         D_80079FBC++;
                         D_800ED130[D_80079FBC] = v;
-                        func_80034BBC(v);
+                        cdp_add_track_to_program_time(v);
                         if (D_80066978 != 0x34) {
                             D_80079EA8 = v;
                             D_80079E90 = v;
                         }
                         D_80079FB4 = 1;
                         D_80079FA4 = D_80079EAC;
-                        func_80032AA0();
+                        cdp_update_time_display();
                     }
                 }
             } else if (D_80079FB0 == 0 && v >= D_80079EB0 && v <= D_80079EB1) {
                 if (D_80079FB4 == 0) {
                     i = D_80079EB0;
                     while (i < v) {
-                        func_800336FC(i, 8);
+                        cdp_set_track_button_scale(i, 8);
                         i++;
                     }
                     for (i = v; i <= D_80079EB1; i++) {
                         if (i >= 0x15) {
                             break;
                         }
-                        func_800336FC(i, 0x28);
+                        cdp_set_track_button_scale(i, 0x28);
                     }
-                    func_80033794(v);
+                    cdp_select_track(v);
                     if (D_80066978 == 0x34) {
                         D_80079E9C = v;
-                        func_8003770C(1);
+                        cdp_queue_play_current(1);
                     } else {
-                        func_80038008(D_800ED130[v]);
+                        cdp_play_track(D_800ED130[v]);
                     }
                 } else if (D_80079FB4 != 0 && D_80079FC8 == -1) {
-                    func_80033794(v);
+                    cdp_select_track(v);
                     D_80079EA8 = v;
                     D_80079FB4 = 1;
                     D_80079FA4 = D_80079EAC;
                     if (D_80066978 == 0x34) {
                         D_80079E9C = v;
-                        func_8003770C(1);
+                        cdp_queue_play_current(1);
                     } else {
-                        func_80038008(D_800ED130[v]);
+                        cdp_play_track(D_800ED130[v]);
                     }
                 }
             }
@@ -1039,14 +1039,14 @@ void func_80032E78(arg0)
                 D_80079EA8 = 0;
                 for (i = 1; i != 0x15; i++) {
                     if (D_80079EB1 >= i) {
-                        func_800336FC(i, 8);
-                        func_80044A80(func_8004668C(i), 3);
+                        cdp_set_track_button_scale(i, 8);
+                        spr_set_depth(obj_get_sprite(i), 3);
                     }
                 }
                 i = 1;
                 if (D_80079EB0 >= 2) {
                     do {
-                        func_80044A80(func_8004668C(i), 0x3FE);
+                        spr_set_depth(obj_get_sprite(i), 0x3FE);
                         i++;
                     } while (i < D_80079EB0);
                 }
@@ -1055,52 +1055,52 @@ void func_80032E78(arg0)
                         if (D_800ED130[i] >= 0x15) {
                             ; /* compiled out */
                         } else {
-                            func_800336FC(D_800ED130[i], 0x28);
+                            cdp_set_track_button_scale(D_800ED130[i], 0x28);
                         }
                     }
                 } else {
                     for (i = D_80079E9C; i < D_80079EB1; i++) {
                         if (i < 0x15) {
-                            func_800336FC(D_800ED130[i], 0x28);
+                            cdp_set_track_button_scale(D_800ED130[i], 0x28);
                         }
                     }
                 }
-                func_80044A80(func_8004668C(0xA), 3);
-                func_80044A80(func_8004668C(0x16), 0x3FE);
+                spr_set_depth(obj_get_sprite(0xA), 3);
+                spr_set_depth(obj_get_sprite(0x16), 0x3FE);
             } else {
                 D_80079FB4 = 1;
                 D_80079FC8 = -1;
                 D_80079FCC = 0;
                 for (i = 1; i != 0xB; i++) {
-                    func_800336FC(i, 0x28);
-                    func_80044A80(func_8004668C(i), 3);
+                    cdp_set_track_button_scale(i, 0x28);
+                    spr_set_depth(obj_get_sprite(i), 3);
                 }
                 for (i = 0xB; i != 0x15; i++) {
-                    func_800336FC(i, 8);
-                    func_80044A80(func_8004668C(i), 0x3FE);
+                    cdp_set_track_button_scale(i, 8);
+                    spr_set_depth(obj_get_sprite(i), 0x3FE);
                 }
-                func_80044A80(func_8004668C(0xA), 0x3FE);
-                func_80044A80(func_8004668C(0x16), 3);
+                spr_set_depth(obj_get_sprite(0xA), 0x3FE);
+                spr_set_depth(obj_get_sprite(0x16), 3);
             }
         }
     }
 }
 
-void func_800336FC(arg0, arg1)
+void cdp_set_track_button_scale(arg0, arg1)
     int arg0;
     int arg1;
 {
     if (arg0 < 0x15) {
         if (D_80079E6C == 3) {
             D_80079E64 = D_80079E64 == 0;
-            func_800449B8(func_8004668C(arg0 + 0x64), arg1, arg1);
+            spr_set_size(obj_get_sprite(arg0 + 0x64), arg1, arg1);
             D_80079E64 = D_80079E64 == 0;
-            func_800449B8(func_8004668C(arg0 + 0x64), arg1, arg1);
+            spr_set_size(obj_get_sprite(arg0 + 0x64), arg1, arg1);
         }
     }
 }
 
-void func_80033794(arg0)
+void cdp_select_track(arg0)
     int arg0;
 {
     D_80079E9C = arg0;
@@ -1114,35 +1114,35 @@ void func_80033794(arg0)
     D_80079E88 = 0;
 }
 
-void func_800337F0()
+void cdp_update_ui()
 {
     int i;
 
     if (D_80079E6C == 3) {
         if (D_80079FB0 != 0) {
             if (D_80079FB0 != D_80079FD4) {
-                func_800326FC(0x33, 0x20);
+                cdp_set_display_digit(0x33, 0x20);
             }
         } else if (D_80079FB8 != 0) {
             if (D_80079FB8 != D_80079FD8) {
-                func_800326FC(0x33, 0x21);
+                cdp_set_display_digit(0x33, 0x21);
             }
         } else if (D_80079FB0 != D_80079FD4 || D_80079FB8 != D_80079FD8) {
-            func_800326FC(0x33, 0x1F);
+            cdp_set_display_digit(0x33, 0x1F);
         }
         if (D_80079FA8 != D_80079FDC) {
             switch (D_80079FA8) {
             case 1:
-                func_800326FC(0x34, 0x35);
-                func_800326FC(0x37, 0x22);
+                cdp_set_display_digit(0x34, 0x35);
+                cdp_set_display_digit(0x37, 0x22);
                 break;
             case 2:
-                func_800326FC(0x34, 0x36);
-                func_800326FC(0x37, 0x22);
+                cdp_set_display_digit(0x34, 0x36);
+                cdp_set_display_digit(0x37, 0x22);
                 break;
             case 0:
-                func_800326FC(0x34, 0x32);
-                func_800326FC(0x37, 0x32);
+                cdp_set_display_digit(0x34, 0x32);
+                cdp_set_display_digit(0x37, 0x32);
                 break;
             }
         }
@@ -1151,22 +1151,22 @@ void func_800337F0()
         D_80079FDC = D_80079FA8;
         if (D_80079E7C++ == 0xB4 && D_80066978 == 0x32) {
             D_80079FA4 = 3;
-            func_800344D0();
+            cdp_cycle_time_display();
         }
         if (D_80079EB8 == 0) {
             if (D_80079EB1 < 0x15) {
-                func_80044A80(func_8004668C(0x15), 0x3FE);
+                spr_set_depth(obj_get_sprite(0x15), 0x3FE);
             } else {
-                func_80044A80(func_8004668C(0x15), 3);
+                spr_set_depth(obj_get_sprite(0x15), 3);
             }
             if (D_80079E70 != 0) {
                 D_80079E70 = 0;
             }
-            func_800326FC(0x33, 0x1F);
-            func_80032440(0xCC);
-            func_80032C78();
+            cdp_set_display_digit(0x33, 0x1F);
+            cdp_highlight_transport_button(0xCC);
+            cdp_update_transport_highlight();
             D_80079EB8 = 1;
-            func_80036140(2);
+            cdp_set_report_mode(2);
             if (D_80079E38 == 0) {
                 D_80066978 = 0x32;
                 D_80079E90 = 0;
@@ -1177,75 +1177,75 @@ void func_800337F0()
                 D_80079FA4 = 3;
                 D_80079FBC = 0;
                 D_80079E9C = 0;
-                func_80032AA0();
+                cdp_update_time_display();
                 D_80079E7C = 0;
             }
             for (i = 1; i < D_80079EB0; i++) {
-                func_800336FC(i, 8);
-                func_80044A80(func_8004668C(i), 0x3FE);
+                cdp_set_track_button_scale(i, 8);
+                spr_set_depth(obj_get_sprite(i), 0x3FE);
             }
             for (i = D_80079EB0; i <= D_80079EB1; i++) {
                 if (i >= 0x15) {
                     break;
                 }
-                func_800336FC(i, 0x28);
-                func_80044A80(func_8004668C(i), 3);
+                cdp_set_track_button_scale(i, 0x28);
+                spr_set_depth(obj_get_sprite(i), 3);
             }
             for (i = 1; i < D_80079E9C; i++) {
-                func_800336FC(D_800ED130[i], 8);
+                cdp_set_track_button_scale(D_800ED130[i], 8);
             }
             for (i = D_80079EB1 + 1; i < 0x15; i++) {
-                func_800336FC(i, 8);
-                func_80044A80(func_8004668C(i), 0x3FE);
+                cdp_set_track_button_scale(i, 8);
+                spr_set_depth(obj_get_sprite(i), 0x3FE);
             }
             if (D_80079FB8 != 0) {
                 for (i = 1; i != 0x15; i++) {
-                    func_800336FC(i, 8);
+                    cdp_set_track_button_scale(i, 8);
                 }
                 for (i = 1; i < D_80079FBC + 1; i++) {
-                    func_800336FC(D_800ED130[i], 8);
+                    cdp_set_track_button_scale(D_800ED130[i], 8);
                 }
                 for (i = D_80079E9C; i < D_80079FBC + 1; i++) {
-                    func_800336FC(D_800ED130[i], 0x28);
+                    cdp_set_track_button_scale(D_800ED130[i], 0x28);
                 }
             }
         }
     }
 }
 
-int func_80033D3C()
+int cdp_get_ui_ready()
 {
     return D_80079EB8;
 }
 
-void func_80033D4C(arg0)
+void cdp_set_ui_ready(arg0)
     int arg0;
 {
     D_80079EB8 = arg0;
 }
 
-int func_80033D58()
+int cdp_get_last_button()
 {
     return D_80079FAC;
 }
 
-int func_80033D68()
+int cdp_get_digit_entry_state()
 {
     return D_80079FB4;
 }
 
-void func_80033D78(arg0)
+void cdp_handle_mode_button(arg0)
     int arg0;
 {
     int v;
 
-    func_800349C4(arg0);
+    cdp_handle_pad_buttons(arg0);
     if ((arg0 & 0xF000F0) && D_80079E38 == 0 && D_80079E34 == 0 && D_80079EB8 != 0) {
-        v = func_80046500();
+        v = obj_get_selected_id();
         D_80079FAC = v;
         switch (v) {
         case 0x1F:
-            func_80033EF0();
+            cdp_clear_play_mode_if_set();
             break;
         case 0x20:
             if (D_80079FB0 == 0) {
@@ -1253,78 +1253,78 @@ void func_80033D78(arg0)
                 if (D_80079FA4 == 4) {
                     D_80079FA4 = D_80079EAC;
                 }
-                func_80036140(1);
-                func_800326FC(0x33, v);
-                func_80034140();
+                cdp_set_report_mode(1);
+                cdp_set_display_digit(0x33, v);
+                cdp_enable_shuffle();
             }
             break;
         case 0x23:
-            func_800344D0();
+            cdp_cycle_time_display();
             break;
         case 0x21:
-            func_80036140(1);
-            func_800326FC(0x33, v);
-            func_800345C8();
+            cdp_set_report_mode(1);
+            cdp_set_display_digit(0x33, v);
+            cdp_enable_program_mode();
             break;
         case 0x22:
-            func_8003479C();
+            cdp_cycle_repeat_mode();
             break;
         }
     }
 }
 
-void func_80033EF0()
+void cdp_clear_play_mode_if_set()
 {
     if (D_80079FB0 != 0 || D_80079FB8 != 0) {
         if (D_80079FA4 == 4) {
             D_80079FA4 = D_80079EAC;
         }
-        func_80033F54(0);
+        cdp_reset_play_mode(0);
     }
 }
 
 /* arg0 is dead on entry; the original reuses it as the loop counter */
-void func_80033F54(arg0)
+void cdp_reset_play_mode(arg0)
     int arg0;
 {
     int *list;
 
-    func_800326FC(0x33, 0x1F);
+    cdp_set_display_digit(0x33, 0x1F);
     D_80079FB0 = 0;
     D_80079FB8 = 0;
     D_80079FBC = 0;
-    func_80034D50();
+    cdp_reset_program_time();
     D_80079FB4 = 0;
-    func_80036140(0);
+    cdp_set_report_mode(0);
     list = D_800ED130;
     D_80079E9C = list[D_80079E9C];
     for (arg0 = 1; arg0 < D_80079EB0; arg0++) {
         D_800ED130[arg0] = 0;
-        func_800336FC(arg0, 8);
-        func_80044A80(func_8004668C(arg0), 0x3FE);
+        cdp_set_track_button_scale(arg0, 8);
+        spr_set_depth(obj_get_sprite(arg0), 0x3FE);
     }
     for (arg0 = D_80079EB0; arg0 <= D_80079EB1; arg0++) {
         D_800ED130[arg0] = arg0;
         if (arg0 < 0x15) {
-            func_800336FC(arg0, 0x28);
-            func_80044A80(func_8004668C(arg0), 3);
+            cdp_set_track_button_scale(arg0, 0x28);
+            spr_set_depth(obj_get_sprite(arg0), 3);
         }
-        func_80044A80(func_8004668C(0x16), 0x3FE);
+        spr_set_depth(obj_get_sprite(0x16), 0x3FE);
     }
     if (D_80066978 == 0x33 || D_80066978 == 0x34) {
         for (arg0 = 1; arg0 < D_80079E9C; arg0++) {
             if (arg0 >= 0x15) {
                 break;
             }
-            func_800336FC(D_800ED130[arg0], 8);
+            cdp_set_track_button_scale(D_800ED130[arg0], 8);
         }
     } else {
         D_80079E9C = 0;
     }
-    func_80032AA0();
+    cdp_update_time_display();
 }
 
-void func_80034140()
+void cdp_enable_shuffle()
 {
     D_80079FB0 = 1;
     if (D_80079FA8 != 2) {
@@ -1336,13 +1336,13 @@ void func_80034140()
     if (D_80079FB8 != 0) {
         D_80079FB8 = 0;
     }
-    func_800341B4(0);
+    cdp_shuffle_tracks(0);
 }
 
 /* NON_MATCHING: 183/199 insns; the ROM gives i to s0 and the strength-reduced D_800ED130 walker to s1 (ours the reverse) and
  * saves s1 lazily; declaration order of the scalars makes no difference (500 random permutations). size 0x314 vs 0x31c */
 /* shuffle the program list between the first and last track: random keys, then selection */
-void func_800341B4(arg0)
+void cdp_shuffle_tracks(arg0)
     int arg0;
 {
     int out[100];
@@ -1357,17 +1357,17 @@ void func_800341B4(arg0)
 
     for (i = 1; i < D_80079EB0; i++) {
         D_800ED130[i] = 0;
-        func_800336FC(i, 8);
-        func_80044A80(func_8004668C(i), 0x3FE);
+        cdp_set_track_button_scale(i, 8);
+        spr_set_depth(obj_get_sprite(i), 0x3FE);
     }
     for (i = D_80079EB0; i <= D_80079EB1; i++) {
         D_800ED130[i] = i;
         if (i < 0x15) {
-            func_800336FC(i, 0x28);
-            func_80044A80(func_8004668C(i), 3);
+            cdp_set_track_button_scale(i, 0x28);
+            spr_set_depth(obj_get_sprite(i), 3);
         }
     }
-    func_80044A80(func_8004668C(0x16), 0x3FE);
+    spr_set_depth(obj_get_sprite(0x16), 0x3FE);
     lo = D_80079EB0;
     hi = D_80079EB1;
     n = hi - lo + 1;
@@ -1400,19 +1400,19 @@ void func_800341B4(arg0)
     for (j = lo; j <= hi; j++) {
         D_800ED130[j] = out[j];
     }
-    func_80032AA0();
+    cdp_update_time_display();
 }
 
-void func_800344D0()
+void cdp_cycle_time_display()
 {
     if (D_80066978 == 0x32) {
         if (D_80079FA4 == 3) {
             D_80079E90 = 0;
             D_80079FA4 = 0;
-            func_80032AA0();
+            cdp_update_time_display();
         } else {
             D_80079FA4 = 3;
-            func_80032AA0();
+            cdp_update_time_display();
         }
     } else {
         switch (++D_80079FA4) {
@@ -1429,12 +1429,12 @@ void func_800344D0()
             break;
         }
         if (D_80066978 == 0x34) {
-            func_80032AA0();
+            cdp_update_time_display();
         }
     }
 }
 
-void func_800345C8()
+void cdp_enable_program_mode()
 {
     int i;
     int sel;
@@ -1449,7 +1449,7 @@ void func_800345C8()
     if (D_80079FB8 == 0) {
         D_80079FB8 = 1;
         D_80079FBC = 0;
-        func_80034D50();
+        cdp_reset_program_time();
         if (D_80079E9C == 0) {
             sel = D_80079EB0;
         } else {
@@ -1460,65 +1460,65 @@ void func_800345C8()
             D_800ED130[i] = 0;
         }
         if (D_80066978 == 0x33 || D_80066978 == 0x34) {
-            func_80034BBC(sel);
+            cdp_add_track_to_program_time(sel);
             if (D_80079FB4 == 0) {
                 for (i = D_80079EB0; i <= D_80079EB1; i++) {
                     if (i >= 0x15) {
                         break;
                     }
-                    func_800336FC(i, 8);
+                    cdp_set_track_button_scale(i, 8);
                 }
-                func_800336FC(sel, 0x28);
+                cdp_set_track_button_scale(sel, 0x28);
             }
             D_80079FBC++;
             D_800ED130[D_80079FBC] = sel;
         }
     }
-    func_80032AA0();
+    cdp_update_time_display();
 }
 
-void func_8003479C()
+void cdp_cycle_repeat_mode()
 {
     switch (++D_80079FA8) {
     case 1:
         if (D_80079FB0 != 0 || D_80079FB8 != 0) {
-            func_800326FC(0x34, 0x36);
-            func_800326FC(0x37, 0x22);
+            cdp_set_display_digit(0x34, 0x36);
+            cdp_set_display_digit(0x37, 0x22);
             D_80079FA8 = 2;
         } else {
-            func_800326FC(0x34, 0x35);
-            func_800326FC(0x37, 0x22);
+            cdp_set_display_digit(0x34, 0x35);
+            cdp_set_display_digit(0x37, 0x22);
         }
-        func_80036140(1);
+        cdp_set_report_mode(1);
         break;
     case 2:
         if (D_80079FB8 == 0 && D_80079FB0 == 0) {
-            func_80036140(0);
+            cdp_set_report_mode(0);
         }
-        func_800326FC(0x34, 0x36);
-        func_800326FC(0x37, 0x22);
+        cdp_set_display_digit(0x34, 0x36);
+        cdp_set_display_digit(0x37, 0x22);
         break;
     case 0:
     default:
         D_80079FA8 = 0;
         if (D_80079FB8 == 0 && D_80079FB0 == 0) {
-            func_80036140(0);
+            cdp_set_report_mode(0);
         }
-        func_800326FC(0x34, 0x32);
-        func_800326FC(0x37, 0x32);
+        cdp_set_display_digit(0x34, 0x32);
+        cdp_set_display_digit(0x37, 0x32);
         break;
     }
 }
 
-void func_800348FC(arg0)
+void cdp_exit_to_main_menu(arg0)
     int arg0;
 {
-    func_800349C4(arg0);
+    cdp_handle_pad_buttons(arg0);
     if (arg0 & 0xF000F0) {
         D_80066604 = 3;
         D_800EA7C0 = 0;
-        func_80037D28();
-        func_80036400();
+        cdp_stop();
+        cdp_poll_events();
         D_80066970 = 0x32;
         D_80066978 = 0x32;
         D_80079E78 = 0;
@@ -1526,28 +1526,28 @@ void func_800348FC(arg0)
     }
 }
 
-int func_80034988()
+int cdp_get_shuffle_flag()
 {
     return D_80079FB0;
 }
 
-int func_80034998()
+int cdp_get_program_flag()
 {
     return D_80079FB8;
 }
 
-int func_800349A8()
+int cdp_get_program_count()
 {
     return D_80079FBC;
 }
 
-void func_800349B8(arg0)
+void cdp_set_program_count(arg0)
     int arg0;
 {
     D_80079FBC = arg0;
 }
 
-void func_800349C4(arg0)
+void cdp_handle_pad_buttons(arg0)
     int arg0;
 {
     if (D_80079E38 == 0) {
@@ -1555,27 +1555,27 @@ void func_800349C4(arg0)
             if (D_80079EB8 != 0) {
                 if (arg0 & 0x08000800) {
                     if (D_80066978 == 0x33) {
-                        func_800379E0();
+                        cdp_toggle_pause();
                     } else {
-                        func_80038008(0);
+                        cdp_play_track(0);
                     }
                 } else if (arg0 & 0x01000100) {
-                    func_80037D28();
+                    cdp_stop();
                 } else if (arg0 & 0x80008) {
-                    func_800386FC();
+                    cdp_next_track();
                 } else if (arg0 & 0x40004) {
-                    func_80038398();
+                    cdp_prev_track();
                 } else if (arg0 & 0x20002) {
-                    func_80038BC0();
+                    cdp_start_fast_forward();
                 } else if (arg0 & 0x10001) {
-                    func_80038BFC();
+                    cdp_start_rewind();
                 }
             }
         }
     }
 }
 
-void func_80034B00()
+void cdp_reset_ui_for_no_disc()
 {
     int i;
 
@@ -1583,20 +1583,20 @@ void func_80034B00()
         D_80079EB1 = 0;
         D_80079EB0 = 0;
         for (i = 1; i != 0x15; i++) {
-            func_800336FC(i, 8);
-            func_80044A80(func_8004668C(i), 0x3FE);
+            cdp_set_track_button_scale(i, 8);
+            spr_set_depth(obj_get_sprite(i), 0x3FE);
         }
-        func_80044A80(func_8004668C(0x15), 0x3FE);
-        func_80044A80(func_8004668C(0x16), 0x3FE);
+        spr_set_depth(obj_get_sprite(0x15), 0x3FE);
+        spr_set_depth(obj_get_sprite(0x16), 0x3FE);
         D_80079E9C = 0;
-        func_800323C8();
-        func_80032AA0();
+        cdp_reset_display_state();
+        cdp_update_time_display();
     }
 }
 
 /* Adjusts the time-display offsets D_80079FE0/FE4 by the difference between track arg0 and
  * its successor; the offsets are updated in place (uopt promotes them to a0/a1). */
-void func_80034BBC(arg0)
+void cdp_add_track_to_program_time(arg0)
     unsigned int arg0;
 {
     struct {
@@ -1606,13 +1606,13 @@ void func_80034BBC(arg0)
     int secs;
 
     if (arg0 == D_80079EB1) {
-        func_80034DA0(&t, 0);
+        cdp_get_track_start_time(&t, 0);
     } else {
-        func_80034DA0(&t, arg0 + 1);
+        cdp_get_track_start_time(&t, arg0 + 1);
     }
     mins = (t.f3 >> 4) * 10 + (t.f3 & 0xF);
     secs = (t.f4 >> 4) * 10 + (t.f4 & 0xF);
-    func_80034DA0(&t, arg0);
+    cdp_get_track_start_time(&t, arg0);
     mins -= (t.f3 >> 4) * 10 + (t.f3 & 0xF);
     secs -= (t.f4 >> 4) * 10 + (t.f4 & 0xF);
     if (secs < 0) {
@@ -1634,10 +1634,10 @@ void func_80034BBC(arg0)
     D_80079E90 = arg0;
     D_80079EA0 = D_80079FE0;
     D_80079EA4 = D_80079FE4;
-    func_80032AA0();
+    cdp_update_time_display();
 }
 
-void func_80034D50()
+void cdp_reset_program_time()
 {
     D_80079FE0 = 0;
     D_80079FE4 = 0;
@@ -1646,17 +1646,17 @@ void func_80034D50()
     }
 }
 
-int func_80034D80()
+int cdp_get_program_minutes()
 {
     return D_80079FE0;
 }
 
-int func_80034D90()
+int cdp_get_program_seconds()
 {
     return D_80079FE4;
 }
 
-void func_80034DA0(buf, idx)
+void cdp_get_track_start_time(buf, idx)
     char *buf;
     int idx;
 {
@@ -1669,7 +1669,7 @@ void func_80034DA0(buf, idx)
  * Build the BCD time display {mode, track, index, minutes, seconds} into buf for the given
  * display mode (0 track elapsed, 1 track remaining, 2 total elapsed, 3 total remaining, 4 other).
  */
-void func_80034DE8(buf, mode)
+void cdp_build_time_display(buf, mode)
     unsigned char *buf;
     unsigned int mode;
 {
@@ -1706,12 +1706,12 @@ void func_80034DE8(buf, mode)
             if (idx == 0) {
                 secs += 1;
             }
-        } else if (func_80034998() != 0 && D_80066978 == 0x32) {
+        } else if (cdp_get_program_flag() != 0 && D_80066978 == 0x32) {
             idx = D_80079EEC;
             track = D_80079E90;
             mins = D_80079EA0;
             secs = D_80079EA4;
-        } else if (func_80034988() != 0 && D_80066978 == 0x32) {
+        } else if (cdp_get_shuffle_flag() != 0 && D_80066978 == 0x32) {
             D_80079E94 = 0;
             D_80079E98 = 0;
             D_80079E90 = 0;
@@ -1742,22 +1742,22 @@ void func_80034DE8(buf, mode)
                 secs = 0;
                 D_80079EA4 = 0;
             } else if (track == D_80079EB1) {
-                mins = func_80039404(D_80079FF0[0][0]) - D_80079E94;
-                secs = func_80039404(D_80079FF0[0][1]) - D_80079E98;
+                mins = cdp_bcd_to_int(D_80079FF0[0][0]) - D_80079E94;
+                secs = cdp_bcd_to_int(D_80079FF0[0][1]) - D_80079E98;
             } else {
-                mins = func_80039404(D_80079FF0[D_800ED130[D_80079E9C] + 1][0]) - D_80079E94;
-                secs = func_80039404(D_80079FF0[D_800ED130[D_80079E9C] + 1][1]) - D_80079E98;
+                mins = cdp_bcd_to_int(D_80079FF0[D_800ED130[D_80079E9C] + 1][0]) - D_80079E94;
+                secs = cdp_bcd_to_int(D_80079FF0[D_800ED130[D_80079E9C] + 1][1]) - D_80079E98;
             }
         } else if (track == D_80079EB1) {
-            mins = func_80039404(D_80079FF0[0][0]) - D_80079E94;
-            secs = func_80039404(D_80079FF0[0][1]) - D_80079E98;
+            mins = cdp_bcd_to_int(D_80079FF0[0][0]) - D_80079E94;
+            secs = cdp_bcd_to_int(D_80079FF0[0][1]) - D_80079E98;
         } else {
             if (D_80079E9C == 0 || D_80079EB4 != 0) {
                 mins = 0;
                 secs = 0;
             } else {
-                mins = func_80039404(D_80079FF0[D_800ED130[D_80079E9C] + 1][0]) - D_80079E94;
-                secs = func_80039404(D_80079FF0[D_800ED130[D_80079E9C] + 1][1]) - D_80079E98;
+                mins = cdp_bcd_to_int(D_80079FF0[D_800ED130[D_80079E9C] + 1][0]) - D_80079E94;
+                secs = cdp_bcd_to_int(D_80079FF0[D_800ED130[D_80079E9C] + 1][1]) - D_80079E98;
             }
         }
         buf[0] = 1;
@@ -1766,7 +1766,7 @@ void func_80034DE8(buf, mode)
         int i;
         idx = D_80079EEC;
         track = D_80079E90;
-        if (func_80034998() != 0) {
+        if (cdp_get_program_flag() != 0) {
             secs = 0;
             mins = 0;
             if (D_8007A14C != D_80079E9C) {
@@ -1775,61 +1775,61 @@ void func_80034DE8(buf, mode)
                 D_8007A150 = 0;
                 for (i = 1; i < D_80079E9C; i++) {
                     if (D_80079EB1 == D_800ED130[i]) {
-                        D_8007A150 = D_8007A150 + func_80039404(D_80079FF0[0][0])
-                                - func_80039404(D_80079FF0[D_800ED130[i]][0]);
-                        D_8007A154 = D_8007A154 + func_80039404(D_80079FF0[0][1])
-                                - func_80039404(D_80079FF0[D_800ED130[i]][1]);
+                        D_8007A150 = D_8007A150 + cdp_bcd_to_int(D_80079FF0[0][0])
+                                - cdp_bcd_to_int(D_80079FF0[D_800ED130[i]][0]);
+                        D_8007A154 = D_8007A154 + cdp_bcd_to_int(D_80079FF0[0][1])
+                                - cdp_bcd_to_int(D_80079FF0[D_800ED130[i]][1]);
                     } else {
-                        D_8007A150 = D_8007A150 + func_80039404(D_80079FF0[D_800ED130[i] + 1][0])
-                                - func_80039404(D_80079FF0[D_800ED130[i]][0]);
-                        D_8007A154 = D_8007A154 + func_80039404(D_80079FF0[D_800ED130[i] + 1][1])
-                                - func_80039404(D_80079FF0[D_800ED130[i]][1]);
+                        D_8007A150 = D_8007A150 + cdp_bcd_to_int(D_80079FF0[D_800ED130[i] + 1][0])
+                                - cdp_bcd_to_int(D_80079FF0[D_800ED130[i]][0]);
+                        D_8007A154 = D_8007A154 + cdp_bcd_to_int(D_80079FF0[D_800ED130[i] + 1][1])
+                                - cdp_bcd_to_int(D_80079FF0[D_800ED130[i]][1]);
                     }
                 }
             }
             if (D_80079E80 == 0) {
-                mins = func_80034D80() - D_8007A150;
-                secs = func_80034D90() - D_8007A154;
-                mins = mins - D_80079E94 + func_80039404(D_80079FF0[D_800ED130[D_80079E9C]][0]);
-                secs = secs - D_80079E98 + func_80039404(D_80079FF0[D_800ED130[D_80079E9C]][1]);
+                mins = cdp_get_program_minutes() - D_8007A150;
+                secs = cdp_get_program_seconds() - D_8007A154;
+                mins = mins - D_80079E94 + cdp_bcd_to_int(D_80079FF0[D_800ED130[D_80079E9C]][0]);
+                secs = secs - D_80079E98 + cdp_bcd_to_int(D_80079FF0[D_800ED130[D_80079E9C]][1]);
             }
         } else if (D_80066978 == 0x34 && D_80079E80 != 0) {
-            mins = func_80039404(D_80079FF0[0][0])
-                    - func_80039404(D_80079FF0[D_800ED130[D_80079E9C]][0]);
-            secs = func_80039404(D_80079FF0[0][1])
-                    - func_80039404(D_80079FF0[D_800ED130[D_80079E9C]][1]);
+            mins = cdp_bcd_to_int(D_80079FF0[0][0])
+                    - cdp_bcd_to_int(D_80079FF0[D_800ED130[D_80079E9C]][0]);
+            secs = cdp_bcd_to_int(D_80079FF0[0][1])
+                    - cdp_bcd_to_int(D_80079FF0[D_800ED130[D_80079E9C]][1]);
         } else {
-            mins = func_80039404(D_80079FF0[0][0]) - D_80079E94;
-            secs = func_80039404(D_80079FF0[0][1]) - D_80079E98;
+            mins = cdp_bcd_to_int(D_80079FF0[0][0]) - D_80079E94;
+            secs = cdp_bcd_to_int(D_80079FF0[0][1]) - D_80079E98;
         }
         buf[0] = 1;
         break;
     }
     case 3: {
         int j;
-        if (func_80034998() != 0) {
-            track = func_800349A8();
+        if (cdp_get_program_flag() != 0) {
+            track = cdp_get_program_count();
             secs = 0;
             mins = 0;
             idx = D_80079EEC;
-            for (j = 1; j <= func_800349A8(); j++) {
+            for (j = 1; j <= cdp_get_program_count(); j++) {
                 if (D_80079EB1 == D_800ED130[j]) {
-                    mins = mins + func_80039404(D_80079FF0[0][0])
-                            - func_80039404(D_80079FF0[D_800ED130[j]][0]);
-                    secs = secs + func_80039404(D_80079FF0[0][1])
-                            - func_80039404(D_80079FF0[D_800ED130[j]][1]);
+                    mins = mins + cdp_bcd_to_int(D_80079FF0[0][0])
+                            - cdp_bcd_to_int(D_80079FF0[D_800ED130[j]][0]);
+                    secs = secs + cdp_bcd_to_int(D_80079FF0[0][1])
+                            - cdp_bcd_to_int(D_80079FF0[D_800ED130[j]][1]);
                 } else {
-                    mins = mins + func_80039404(D_80079FF0[D_800ED130[j] + 1][0])
-                            - func_80039404(D_80079FF0[D_800ED130[j]][0]);
-                    secs = secs + func_80039404(D_80079FF0[D_800ED130[j] + 1][1])
-                            - func_80039404(D_80079FF0[D_800ED130[j]][1]);
+                    mins = mins + cdp_bcd_to_int(D_80079FF0[D_800ED130[j] + 1][0])
+                            - cdp_bcd_to_int(D_80079FF0[D_800ED130[j]][0]);
+                    secs = secs + cdp_bcd_to_int(D_80079FF0[D_800ED130[j] + 1][1])
+                            - cdp_bcd_to_int(D_80079FF0[D_800ED130[j]][1]);
                 }
             }
         } else {
             track = D_80079EB1 - D_80079EB0 + 1;
             idx = D_80079EEC;
-            mins = func_80039404(D_80079FF0[0][0]);
-            secs = func_80039404(D_80079FF0[0][1]);
+            mins = cdp_bcd_to_int(D_80079FF0[0][0]);
+            secs = cdp_bcd_to_int(D_80079FF0[0][1]);
         }
         buf[0] = 0;
         break;
@@ -1865,7 +1865,7 @@ void func_80034DE8(buf, mode)
     buf[4] = ((secs / 10) << 4) | (secs % 10);
 }
 
-void func_80035990()
+void cdp_set_no_disc_state()
 {
     D_80079E38 = 1;
     D_80079E34 = 1;
@@ -1876,28 +1876,28 @@ void func_80035990()
     D_80079F00 = 0;
 }
 
-int func_800359D4(arg0)
+int cdp_check_disc_status(arg0)
     int arg0;
 {
     D_80079EF0 = 0;
     D_80066970 = 0;
     D_80066974 = 5;
-    if (func_8003945C(0x37, 6) == 0) {
-        func_80035990();
-        func_80034B00();
+    if (cdp_wait_state(0x37, 6) == 0) {
+        cdp_set_no_disc_state();
+        cdp_reset_ui_for_no_disc();
         return 0;
     }
     if (D_80079EF4 & 0x10) {
-        func_80035990();
-        func_80034B00();
+        cdp_set_no_disc_state();
+        cdp_reset_ui_for_no_disc();
         D_80066970 = 0;
         D_80066974 = 5;
-        if (func_8003945C(0x37, 6) == 0) {
-            func_80035990();
+        if (cdp_wait_state(0x37, 6) == 0) {
+            cdp_set_no_disc_state();
             return 0;
         }
         if (D_80079EF4 & 0x10) {
-            func_80035990();
+            cdp_set_no_disc_state();
         } else {
             D_80079E38 = 0;
         }
@@ -1908,8 +1908,8 @@ int func_800359D4(arg0)
         if (D_80079E38 == 0) {
             D_80066970 = 0;
             D_80066974 = 0x16;
-            if (func_8003945C(0x38, 0x2D0) == 0) {
-                func_80035990();
+            if (cdp_wait_state(0x38, 0x2D0) == 0) {
+                cdp_set_no_disc_state();
                 return 0;
             }
             if (D_80079EF0 == 0 && !(D_8007A140[1] & 0x80)) {
@@ -1937,7 +1937,7 @@ int func_800359D4(arg0)
 
 /* (matched only when compiled alone until the file's other functions settled: uopt CSE'd
  * D_80079F04 after the ++ in the joined file, where the ROM reloads it) */
-void func_80035C04()
+void cdp_install_event_handlers()
 {
     D_80079F04 = (Hook *)func_8005A970(0x20);
     if (D_80079F04 != NULL) {
@@ -1967,12 +1967,12 @@ void func_80035C04()
     }
 }
 
-void func_80035DFC()
+void cdp_init_state()
 {
     int i;
 
     D_80079EE8 = 0x25;
-    func_800316D8(0);
+    menu_set_screen_id(0);
     D_80079EB4 = 0;
     D_80079EFC = 0;
     D_80066980 = 0;
@@ -1982,7 +1982,7 @@ void func_80035DFC()
     D_80079E9C = 0;
     D_80079EB0 = 0;
     D_80079EB1 = 0;
-    func_800349B8(0);
+    cdp_set_program_count(0);
     D_8006698C = 0;
     D_80066970 = 0x32;
     D_80066978 = 0x32;
@@ -2010,7 +2010,7 @@ void func_80035DFC()
 }
 
 /* check the CD-ROM controller firmware date; returns -1 for a version older than 95/07/06 */
-int func_80035F74()
+int cdp_check_controller_firmware()
 {
     int i;
 
@@ -2025,7 +2025,7 @@ int func_80035F74()
     do {
         D_80066970 = 0;
         D_80066974 = 0x19;
-        if (func_8003945C(0x3D, 0x3C) == 0) {
+        if (cdp_wait_state(0x3D, 0x3C) == 0) {
             continue;
         }
         if (D_80079EF0 != 0) {
@@ -2050,7 +2050,7 @@ int func_80035F74()
     return 0;
 }
 
-void func_800360E8()
+void cdp_remove_event_handlers()
 {
     D_80079F04--;
     func_8005AA30(0, D_80079F04);
@@ -2058,7 +2058,7 @@ void func_800360E8()
     func_8005AA30(0, D_80079F04);
 }
 
-void func_80036140(arg0)
+void cdp_set_report_mode(arg0)
     int arg0;
 {
     int save;
@@ -2074,8 +2074,8 @@ void func_80036140(arg0)
     save = D_80066970;
     D_80066970 = 0;
     D_80066974 = 0x11;
-    if (func_8003945C(0x3E, 0xB4) == 0) {
-        func_80037D28();
+    if (cdp_wait_state(0x3E, 0xB4) == 0) {
+        cdp_stop();
     }
     if (D_80079EF0 != 0) {
         D_80079EF0 = 0;
@@ -2084,16 +2084,16 @@ void func_80036140(arg0)
 }
 
 /* start the CD command for CD-ROM state `arg0` (retry wrappers below) */
-void func_80036200(arg0)
+void cdp_start_command(arg0)
     int arg0;
 {
     D_80066970 = arg0;
     switch (arg0) {
     case 15:
-        func_80038C44();
+        cdc_read_toc();
         return;
     case 20:
-        func_80038F84((unsigned char)D_80079EF8);
+        cdc_play_bcd_track((unsigned char)D_80079EF8);
         D_80066978 = 0x33;
         D_80066970 = 0x33;
         D_80079EB4 = 2;
@@ -2101,54 +2101,54 @@ void func_80036200(arg0)
         D_80066980 = 0;
         return;
     case 18:
-        func_80038FEC();
+        cdc_fast_forward();
         D_80066978 = 0x3A;
         D_80066970 = 0x3A;
         D_80066980 = 0;
         return;
     case 19:
-        func_80039048();
+        cdc_rewind();
         D_80066978 = 0x3B;
         D_80066970 = 0x3B;
         D_80066980 = 0;
         return;
     case 11:
-        func_80038F28();
+        cdc_stop_cmd();
         D_80066978 = 0xB;
         return;
     case 10:
-        func_80038E70();
+        cdc_pause();
         return;
     case 2:
-        func_80038CC4(D_800ED130[D_80079E9C]);
+        cdc_set_loc_track(D_800ED130[D_80079E9C]);
         return;
     case 24:
-        func_80038D44(D_80079ED4);
+        cdc_set_loc_msf(D_80079ED4);
         return;
     case 13:
-        func_80039188();
+        cdc_send_cmd_13();
         return;
     case 17:
-        func_800390A4(D_80079EE8);
+        cdc_set_mode(D_80079EE8);
         return;
     case 5:
-        func_80039120(&D_80079EF4);
+        cdc_get_status(&D_80079EF4);
         return;
     case 22:
-        func_80039260(D_8007A140, D_8007A148);
+        cdc_get_media_status(D_8007A140, D_8007A148);
         return;
     case 23:
-        func_80039324();
+        cdc_send_cmd_23();
         return;
     case 9:
-        func_80038E14();
+        cdc_pause_after_seek();
         D_80066980 = 0;
         return;
     case 4:
-        func_80038DAC(D_80079ED8);
+        cdc_send_cmd_with_ptr(D_80079ED8);
         return;
     case 25:
-        func_80039380();
+        cdc_test_command();
         return;
     }
 }
@@ -2159,7 +2159,7 @@ void func_80036200(arg0)
  * command queue D_8007A120 and refreshes the display.
  * NON_MATCHING: 5/1219 words. The frame now matches (st/fl are declared in the `func_8005AA40(D_80079ECC)`
  * block, which puts them below the function-scope slots as in the ROM). What is left: the ROM has
- * `li v0,0x3A` in the delay slot of the func_80034B00() call that ends the `st & 0x10` branch (a
+ * `li v0,0x3A` in the delay slot of the cdp_reset_ui_for_no_disc() call that ends the `st & 0x10` branch (a
  * dead write before the call; `return 0x3A` with an int return type puts it after the call, in the
  * delay slot of the branch to the epilogue, and a dead `a = 0x3A` is removed by uopt). `a`, `save`
  * and `unused[2]` are dead/spill locals that only fix the frame; `j` is a separate block-scope
@@ -2167,7 +2167,7 @@ void func_80036200(arg0)
  * static (promoted in the tail, loop unrolled with the `<`-test) and D_80066970 is extern.
  */
 /* NON_MATCHING: 5/1219: one `li $v0,0x3A` in a jal delay slot (probably an as1 difference, docs/toolchain.md) */
-void func_80036400()
+void cdp_poll_events()
 {
     int found;
     int unused[2];
@@ -2182,14 +2182,14 @@ void func_80036400()
         case 11:
             D_80066978 = 0x32;
             D_80066970 = 0x32;
-            func_80032AA0();
+            cdp_update_time_display();
             break;
         case 9:
         case 10:
             D_80066978 = 0x34;
             D_80066970 = 0x34;
             D_80079E80 = 0;
-            func_80032AA0();
+            cdp_update_time_display();
             break;
         case 15:
             D_80066970 = 0x36;
@@ -2238,7 +2238,7 @@ void func_80036400()
             int j;
 
             D_80066980 = 1;
-            func_80036200(D_8007A120[0]);
+            cdp_start_command(D_8007A120[0]);
             for (j = 0; j < D_8006697C; j++) {
                 D_8007A120[j] = D_8007A120[j + 1];
             }
@@ -2251,15 +2251,15 @@ void func_80036400()
             if (D_80079EB4 != 0) {
                 D_80079EB4 -= 1;
             }
-            func_800392BC(D_80079EE0);
-            D_80079E90 = func_80039404(D_80079EE0[1]);
-            D_80079EEC = func_80039404(D_80079EE0[2]);
+            cdc_get_position(D_80079EE0);
+            D_80079E90 = cdp_bcd_to_int(D_80079EE0[1]);
+            D_80079EEC = cdp_bcd_to_int(D_80079EE0[2]);
             if (D_80079EE0[4] & 0x80) {
-                D_80079EA0 = func_80039404(D_80079EE0[3]);
-                D_80079EA4 = func_80039404(D_80079EE0[4] & 0x7F);
+                D_80079EA0 = cdp_bcd_to_int(D_80079EE0[3]);
+                D_80079EA4 = cdp_bcd_to_int(D_80079EE0[4] & 0x7F);
             } else {
-                D_80079E94 = func_80039404(D_80079EE0[3]);
-                D_80079E98 = func_80039404(D_80079EE0[4] & 0x7F);
+                D_80079E94 = cdp_bcd_to_int(D_80079EE0[3]);
+                D_80079E98 = cdp_bcd_to_int(D_80079EE0[4] & 0x7F);
             }
             if (D_80079E90 == 0) {
                 D_80079EEC = 0;
@@ -2269,114 +2269,114 @@ void func_80036400()
                 D_80079E90 = 1;
                 D_80079EA4 = 1;
             }
-            if (D_80079E90 != D_800669C8 && func_80034998() == 0 && func_80034988() == 0 && func_80032E34() != 1) {
+            if (D_80079E90 != D_800669C8 && cdp_get_program_flag() == 0 && cdp_get_shuffle_flag() == 0 && cdp_get_repeat_mode() != 1) {
                 D_80079E9C = D_80079E90;
-                if (func_80033D68() == 0) {
+                if (cdp_get_digit_entry_state() == 0) {
                     for (i = D_80079EB0; i < D_80079E90; i++) {
-                        func_800336FC(i, 8);
+                        cdp_set_track_button_scale(i, 8);
                     }
                     for (i = D_80079E90; i < D_80079EB1; i++) {
-                        func_800336FC(i, 0x28);
+                        cdp_set_track_button_scale(i, 0x28);
                     }
                 }
             }
-            if (func_80032430() == 4 && D_80079EA8 % 10 != 0) {
-                func_80032424(D_80079EAC);
+            if (cdp_get_time_mode() == 4 && D_80079EA8 % 10 != 0) {
+                cdp_set_time_mode(D_80079EAC);
             }
             D_800669C8 = D_80079E90;
             D_800669C4 = D_80079E98;
         }
     }
     if (func_8005AA40(D_80079EC8) == 1) {
-        if (func_80032E34() == 1) {
+        if (cdp_get_repeat_mode() == 1) {
             if (D_80079E8C == 0x34) {
-                func_8003770C(1);
+                cdp_queue_play_current(1);
                 D_80079EA0 = 0;
                 D_80079EA4 = 0;
-                func_80032AA0();
+                cdp_update_time_display();
             } else {
-                func_80038008(D_800ED130[D_80079E9C]);
+                cdp_play_track(D_800ED130[D_80079E9C]);
             }
-        } else if (func_80034998() != 0 && D_80079E9C >= func_800349A8()) {
+        } else if (cdp_get_program_flag() != 0 && D_80079E9C >= cdp_get_program_count()) {
             if (D_80079E84 == 2 || D_80066970 == 0x3B) {
                 if (D_80066978 == 0x34) {
-                    func_8003770C(1);
+                    cdp_queue_play_current(1);
                 } else {
-                    func_80038008(D_800ED130[D_80079E9C]);
+                    cdp_play_track(D_800ED130[D_80079E9C]);
                 }
-            } else if (func_80032E34() == 2) {
-                if (func_80033D68() == 0) {
-                    for (i = 1, n = func_800349A8(); i <= n; i++) {
-                        func_800336FC(D_800ED130[i], 0x28);
+            } else if (cdp_get_repeat_mode() == 2) {
+                if (cdp_get_digit_entry_state() == 0) {
+                    for (i = 1, n = cdp_get_program_count(); i <= n; i++) {
+                        cdp_set_track_button_scale(D_800ED130[i], 0x28);
                     }
                 }
                 D_80079E9C = 1;
                 if (D_80066978 == 0x34) {
-                    func_8003770C(1);
+                    cdp_queue_play_current(1);
                 } else {
-                    func_80038008(D_800ED130[1]);
+                    cdp_play_track(D_800ED130[1]);
                 }
-            } else if (D_80079E9C == func_800349A8()) {
-                func_80037D28();
+            } else if (D_80079E9C == cdp_get_program_count()) {
+                cdp_stop();
             }
-            if (func_80033D68() == 0) {
+            if (cdp_get_digit_entry_state() == 0) {
                 if (D_80079E84 == 1) {
-                    for (i = 1, n = func_800349A8(); i <= n; i++) {
-                        func_800336FC(D_800ED130[i], 0x28);
+                    for (i = 1, n = cdp_get_program_count(); i <= n; i++) {
+                        cdp_set_track_button_scale(D_800ED130[i], 0x28);
                     }
                 }
             }
-        } else if (D_80079E9C >= D_80079EB1 && func_80034998() == 0) {
-            if (func_80032E34() == 2) {
-                if (func_80034988() != 0) {
+        } else if (D_80079E9C >= D_80079EB1 && cdp_get_program_flag() == 0) {
+            if (cdp_get_repeat_mode() == 2) {
+                if (cdp_get_shuffle_flag() != 0) {
                     if (D_80079E84 != 2 && D_80066970 != 0x3B) {
                         save = D_80066978;
-                        func_800341B4(1);
+                        cdp_shuffle_tracks(1);
                         D_80079E9C = D_80079EB0;
                         if (save == 0x34) {
-                            func_8003770C(1);
+                            cdp_queue_play_current(1);
                         } else {
-                            func_80038008(D_800ED130[D_80079E9C]);
+                            cdp_play_track(D_800ED130[D_80079E9C]);
                         }
                     } else {
-                        func_80038008(D_800ED130[D_80079E9C]);
+                        cdp_play_track(D_800ED130[D_80079E9C]);
                     }
                 } else {
                     D_80079E9C = D_80079EB0;
                     if (D_80066978 == 0x34) {
-                        func_8003770C(1);
+                        cdp_queue_play_current(1);
                     } else {
-                        func_80038008(D_800ED130[D_80079E9C]);
-                        if (func_80033D68() == 0) {
+                        cdp_play_track(D_800ED130[D_80079E9C]);
+                        if (cdp_get_digit_entry_state() == 0) {
                             for (i = D_80079EB0; i <= D_80079EB1; i++) {
-                                func_800336FC(D_800ED130[i], 0x28);
+                                cdp_set_track_button_scale(D_800ED130[i], 0x28);
                             }
                         }
                     }
                 }
-            } else if (func_80034988() != 0 && D_80079E84 == 2 && D_80066970 == 0x3B) {
-                func_8003770C(1);
+            } else if (cdp_get_shuffle_flag() != 0 && D_80079E84 == 2 && D_80066970 == 0x3B) {
+                cdp_queue_play_current(1);
             } else {
-                func_80037D28();
+                cdp_stop();
             }
-            if (func_80033D68() == 0) {
+            if (cdp_get_digit_entry_state() == 0) {
                 if (D_80079E84 == 1) {
                     for (i = D_80079EB0; i <= D_80079EB1; i++) {
-                        func_800336FC(D_800ED130[i], 0x28);
+                        cdp_set_track_button_scale(D_800ED130[i], 0x28);
                     }
                 }
             }
         } else {
-            if (func_80034988() != 0 || func_80034998() != 0) {
+            if (cdp_get_shuffle_flag() != 0 || cdp_get_program_flag() != 0) {
                 if (D_80079E84 == 2 || D_80066970 == 0x3B) {
                     if (D_80079E8C == 0x34) {
-                        func_8003770C(1);
+                        cdp_queue_play_current(1);
                     } else {
-                        func_80038008(D_800ED130[D_80079E9C]);
+                        cdp_play_track(D_800ED130[D_80079E9C]);
                     }
                 } else {
-                    if (func_80033D68() == 0 && D_80079E9C != func_800349A8()) {
-                        for (i = D_80079E9C + 1; i <= func_800349A8(); i++) {
+                    if (cdp_get_digit_entry_state() == 0 && D_80079E9C != cdp_get_program_count()) {
+                        for (i = D_80079E9C + 1; i <= cdp_get_program_count(); i++) {
                             found = 0;
                             if (D_800ED130[i] == D_800ED130[D_80079E9C]) {
                                 found = 1;
@@ -2385,39 +2385,39 @@ void func_80036400()
                         }
                         if (found == 0) {
                             if (D_800ED130[D_80079E9C] < 0x15) {
-                                func_800336FC(D_800ED130[D_80079E9C], 8);
+                                cdp_set_track_button_scale(D_800ED130[D_80079E9C], 8);
                             }
                         }
                     }
-                    if (func_80034988() != 0) {
-                        func_800336FC(D_800ED130[D_80079E9C], 8);
+                    if (cdp_get_shuffle_flag() != 0) {
+                        cdp_set_track_button_scale(D_800ED130[D_80079E9C], 8);
                     }
                     D_80079E9C += 1;
                     if (D_80079E8C == 0x34) {
-                        func_8003770C(1);
+                        cdp_queue_play_current(1);
                     } else {
-                        func_80038008(D_800ED130[D_80079E9C]);
+                        cdp_play_track(D_800ED130[D_80079E9C]);
                     }
                 }
             } else if (D_80079E84 == 1) {
                 D_80079E9C += 1;
-                func_80038BC0();
+                cdp_start_fast_forward();
             } else if (D_80079E84 == 2 || D_80066970 == 0x3B) {
                 if (D_80079E9C == 1) {
                     if (D_80079E8C == 0x34) {
-                        func_8003770C(1);
+                        cdp_queue_play_current(1);
                         D_80066988 = 1;
                     } else {
-                        func_80038008(0);
+                        cdp_play_track(0);
                     }
                 } else {
                     D_80079E9C -= 1;
-                    func_80038BFC();
+                    cdp_start_rewind();
                 }
             } else {
-                func_800336FC(D_800ED130[D_80079E9C], 8);
+                cdp_set_track_button_scale(D_800ED130[D_80079E9C], 8);
                 D_80079E9C += 1;
-                func_80038F84(0);
+                cdc_play_bcd_track(0);
             }
         }
         D_8006698C = 1;
@@ -2429,7 +2429,7 @@ void func_80036400()
         func_800571CC(&st, &fl);
         D_80079EF0 = 1;
         if (st & 0x10) {
-            func_80035990();
+            cdp_set_no_disc_state();
             D_80066980 = 0;
             D_8006697C = 0;
             if (D_80066970 == 0x16) {
@@ -2444,7 +2444,7 @@ void func_80036400()
             if (D_80066970 == 0x33) {
                 D_80066978 = 0x32;
             }
-            func_80034B00();
+            cdp_reset_ui_for_no_disc();
             return;
         }
         if (st & 8) {
@@ -2467,19 +2467,19 @@ void func_80036400()
         if (st & 4) {
             D_80066980 = 0;
             if (fl & 8) {
-                func_80035990();
+                cdp_set_no_disc_state();
                 D_8006697C = 0;
                 if (D_80066970 == 0x16) {
                     D_80066970 = 0x38;
                 } else if (D_80066970 == 0xF) {
                     D_80066970 = 0x37;
                 } else if (D_80066978 != 0x32) {
-                    func_80034B00();
+                    cdp_reset_ui_for_no_disc();
                     D_80066970 = 0x32;
                     D_80066978 = 0x32;
                 }
             } else if ((fl & 0x40) || (fl & 0x20) || (fl & 0x10)) {
-                func_80037D28();
+                cdp_stop();
             }
         }
         if (st & 1) {
@@ -2509,7 +2509,7 @@ void func_80036400()
         int j;
 
         D_80066980 = 1;
-        func_80036200(D_8007A120[0]);
+        cdp_start_command(D_8007A120[0]);
         for (j = 0; j < D_8006697C; j++) {
             D_8007A120[j] = D_8007A120[j + 1];
         }
@@ -2521,31 +2521,31 @@ void func_80036400()
             D_8006697C += 1;
         } else {
             D_80066980 = 1;
-            func_80036200(D_80066974);
+            cdp_start_command(D_80066974);
         }
         D_80066974 = 0;
     }
-    func_80032C78();
-    func_800337F0();
+    cdp_update_transport_highlight();
+    cdp_update_ui();
     if ((D_80066978 == 0x33 || D_80066978 == 0x34) && D_80079E38 != 0) {
-        func_80037D28();
+        cdp_stop();
     }
-    if (func_80032430() == 4) {
+    if (cdp_get_time_mode() == 4) {
         if (D_80066978 == 0x32 || D_80066978 == 0x33) {
-            func_80032AA0();
+            cdp_update_time_display();
         }
     } else if (D_80066978 != 0x32) {
-        func_80032AA0();
+        cdp_update_time_display();
     }
 }
 
-void func_8003770C(arg0)
+void cdp_queue_play_current(arg0)
     int arg0;
 {
     if (D_80066978 == 0x34) {
         D_80079EFC = 1;
-        D_80079E94 = func_80039404(D_80079FF0[D_800ED130[D_80079E9C]][0]);
-        D_80079E98 = func_80039404(D_80079FF0[D_800ED130[D_80079E9C]][1]);
+        D_80079E94 = cdp_bcd_to_int(D_80079FF0[D_800ED130[D_80079E9C]][0]);
+        D_80079E98 = cdp_bcd_to_int(D_80079FF0[D_800ED130[D_80079E9C]][1]);
         D_80079EA0 = 0;
         D_80079EA4 = 0;
     }
@@ -2554,7 +2554,7 @@ void func_8003770C(arg0)
 }
 
 /* read the table of contents; returns 1 when the disc was read, 0 on timeout/error */
-int func_800377D8()
+int cdp_read_toc()
 {
     int unused;
     int i;
@@ -2567,10 +2567,10 @@ int func_800377D8()
     D_80079E8C = 0;
     D_80079EF8 = 0;
     D_80079EB4 = 0;
-    func_800323C8();
+    cdp_reset_display_state();
     D_80066970 = 0;
     D_80066974 = 0xF;
-    if (func_8003945C(0x36, 0x258) == 0) {
+    if (cdp_wait_state(0x36, 0x258) == 0) {
         return 0;
     }
     if (D_80079EF0 != 0) {
@@ -2579,7 +2579,7 @@ int func_800377D8()
     }
     D_80079E78 = 1;
     D_80079E38 = 0;
-    func_800391E4(&first, &last);
+    cdc_get_track_range(&first, &last);
     D_80079EB0 = first;
     D_80079EB1 = last;
     for (i = 0; i != 100; i++) {
@@ -2594,12 +2594,12 @@ int func_800377D8()
     D_80079EEC = 1;
     D_80079EA0 = 0;
     D_80079EA4 = 0;
-    func_80032AA0();
+    cdp_update_time_display();
     D_80079EE8 = 0x25;
     D_80066970 = 0;
     D_80066974 = 0x11;
-    if (func_8003945C(0x3E, 0xB4) == 0) {
-        func_80037D28();
+    if (cdp_wait_state(0x3E, 0xB4) == 0) {
+        cdp_stop();
     }
     if (D_80079EF0 != 0) {
         D_80079EF0 = 0;
@@ -2607,8 +2607,8 @@ int func_800377D8()
     }
     D_80066970 = 0;
     D_80066974 = 0xB;
-    if (func_8003945C(0x32, 0xB4) == 0) {
-        func_80037D28();
+    if (cdp_wait_state(0x32, 0xB4) == 0) {
+        cdp_stop();
     }
     if (D_80079EF0 != 0) {
         D_80079EF0 = 0;
@@ -2619,76 +2619,76 @@ int func_800377D8()
     return 1;
 }
 
-void func_800379E0()
+void cdp_toggle_pause()
 {
     if (D_80066978 == 0x33) {
         D_80079E8C = 0x34;
         D_80066974 = 0xA;
-        if (func_8003945C(0x34, 0x78) == 0) {
+        if (cdp_wait_state(0x34, 0x78) == 0) {
             func_8005A950(D_800669CC);
-            func_80037D28();
+            cdp_stop();
         } else {
             if (D_80079EF0 != 0) {
                 D_80079EF0 = 0;
             }
             if (D_80079E9C == 0) {
-                if (func_80034998() != 0) {
+                if (cdp_get_program_flag() != 0) {
                     D_80079E9C = 1;
-                } else if (func_80034988() != 0) {
+                } else if (cdp_get_shuffle_flag() != 0) {
                     D_80079E9C = D_80079EB0;
                 } else {
                     D_80079E9C = D_80079EB0;
                 }
                 D_80079E90 = D_800ED130[D_80079E9C];
-                func_80032424(0);
-                func_8003770C(1);
+                cdp_set_time_mode(0);
+                cdp_queue_play_current(1);
             }
         }
     } else if (D_80066978 == 0x34 || D_80066970 == 9) {
         if (D_80079EFC != 0) {
-            func_80038008(D_800ED130[D_80079E9C]);
+            cdp_play_track(D_800ED130[D_80079E9C]);
             D_80079EFC = 0;
         } else if (D_80079E84 != 0 || D_80079E8C == 0x34) {
-            func_80038008(0);
+            cdp_play_track(0);
         } else {
-            func_80038008(D_800ED130[D_80079E9C]);
+            cdp_play_track(D_800ED130[D_80079E9C]);
         }
     } else if (D_80066978 == 0x3A || D_80066978 == 0x3B) {
         D_80079E8C = 0x34;
         D_80079E80 = 0;
         D_80066974 = 0xA;
     } else if (D_80066978 == 0x32) {
-        if (func_80034998() != 0 && func_800349A8() == 0) {
-            func_80033F54(1);
+        if (cdp_get_program_flag() != 0 && cdp_get_program_count() == 0) {
+            cdp_reset_play_mode(1);
         }
         D_80079E8C = 0x34;
         D_80066974 = 9;
-        if (func_8003945C(0x34, 0xB4) == 0) {
-            func_80037D28();
+        if (cdp_wait_state(0x34, 0xB4) == 0) {
+            cdp_stop();
             if (D_80079EF0 != 0) {
                 D_80079EF0 = 0;
             }
         } else {
             if (D_80079E9C == 0) {
-                if (func_80034998() != 0) {
+                if (cdp_get_program_flag() != 0) {
                     D_80079E9C = 1;
-                } else if (func_80034988() != 0) {
+                } else if (cdp_get_shuffle_flag() != 0) {
                     D_80079E9C = D_80079EB0;
                 } else {
                     D_80079E9C = D_80079EB0;
                 }
                 D_80079E90 = D_800ED130[D_80079E9C];
-                func_80032424(0);
+                cdp_set_time_mode(0);
             }
-            func_8003770C(1);
-            func_80036400();
+            cdp_queue_play_current(1);
+            cdp_poll_events();
             D_80079E90 = D_800ED130[D_80079E9C];
-            func_80032AA0();
+            cdp_update_time_display();
         }
     }
 }
 
-void func_80037D28()
+void cdp_stop()
 {
     int unused[2];
     int i;
@@ -2699,61 +2699,61 @@ void func_80037D28()
     D_80079E98 = 0;
     D_80079EA0 = 0;
     D_80079EA4 = 0;
-    func_80032AA0();
-    func_80032424(0);
-    if (func_80034998() != 0) {
-        func_80032424(0);
+    cdp_update_time_display();
+    cdp_set_time_mode(0);
+    if (cdp_get_program_flag() != 0) {
+        cdp_set_time_mode(0);
     } else {
-        func_800349B8(0);
+        cdp_set_program_count(0);
     }
-    if (func_80034998() != 0) {
-        if (func_80033D68() == 0) {
-            for (i = 1; i <= func_800349A8(); i++) {
-                func_800336FC(D_800ED130[i], 0x28);
+    if (cdp_get_program_flag() != 0) {
+        if (cdp_get_digit_entry_state() == 0) {
+            for (i = 1; i <= cdp_get_program_count(); i++) {
+                cdp_set_track_button_scale(D_800ED130[i], 0x28);
             }
         }
         if (D_80066978 == 0x32) {
-            if (func_80033D68() == 0) {
+            if (cdp_get_digit_entry_state() == 0) {
                 for (i = 1; i != 0x15; i++) {
                     if (D_80079EB1 < i) {
                         break;
                     }
-                    func_800336FC(i, 0x28);
+                    cdp_set_track_button_scale(i, 0x28);
                 }
             }
-            func_800349B8(0);
-            func_80034D50();
+            cdp_set_program_count(0);
+            cdp_reset_program_time();
         }
-    } else if (func_80034988() != 0) {
+    } else if (cdp_get_shuffle_flag() != 0) {
         if (D_80066978 == 0x32) {
             for (i = D_80079EB0; i < D_80079EB1; i++) {
                 if (i >= 0x15) {
                     break;
                 }
-                func_800336FC(i, 0x28);
+                cdp_set_track_button_scale(i, 0x28);
             }
         }
-        func_800341B4(1);
+        cdp_shuffle_tracks(1);
         D_80079E9C = 0;
         D_80079E90 = 0;
-    } else if (func_80033D68() == 0) {
+    } else if (cdp_get_digit_entry_state() == 0) {
         for (i = D_80079EB0; i <= D_80079EB1; i++) {
             if (i >= 0x15) {
                 break;
             }
-            func_800336FC(D_800ED130[i], 0x28);
+            cdp_set_track_button_scale(D_800ED130[i], 0x28);
         }
     }
     D_80079E80 = 0;
     D_80079E84 = 0;
     D_80079E88 = 0;
     D_80079EB4 = 0;
-    func_80032E44();
+    cdp_cancel_digit_entry();
     D_80079E8C = 0x32;
     D_80066974 = 0xB;
 }
 
-void func_80038008(arg0)
+void cdp_play_track(arg0)
     unsigned int arg0;
 {
     int v;
@@ -2769,19 +2769,19 @@ void func_80038008(arg0)
     }
     D_80079EF8 = arg0;
     if (arg0 == 0) {
-        if (func_80034998() != 0) {
+        if (cdp_get_program_flag() != 0) {
             if (D_80066978 == 0x32 || D_80066978 == 0xB) {
                 D_80079EF8 = D_800ED130[1];
                 D_80079E9C = 1;
-                if (func_800349A8() == 0) {
-                    func_80033F54(1);
+                if (cdp_get_program_count() == 0) {
+                    cdp_reset_play_mode(1);
                     D_80079EF8 = D_800ED130[1];
                     D_80079E9C = 1;
                 }
             } else if (D_80066978 == 0x34 && D_80079E80 != 0) {
                 D_80079EF8 = D_800ED130[D_80079E9C];
             }
-        } else if (func_80034988() != 0) {
+        } else if (cdp_get_shuffle_flag() != 0) {
             if (D_80066978 == 0x32 || D_80066978 == 0xB) {
                 if (D_80079E9C == 0) {
                     D_80079E9C = D_80079EB0;
@@ -2795,9 +2795,9 @@ void func_80038008(arg0)
                 D_80079E9C = D_80079EB0;
             }
             D_80079EF8 = D_800ED130[D_80079E9C];
-            if (func_80033D68() == 0) {
+            if (cdp_get_digit_entry_state() == 0) {
                 for (i = D_80079EB0; i < D_80079E9C; i++) {
-                    func_800336FC(i, 8);
+                    cdp_set_track_button_scale(i, 8);
                 }
             }
         } else if (D_80066978 == 0x34 && D_80079E80 != 0) {
@@ -2807,7 +2807,7 @@ void func_80038008(arg0)
         D_8006698C = 1;
     }
     if (D_80066978 == 0x32) {
-        func_80032424(0);
+        cdp_set_time_mode(0);
     }
     D_80079E88 = 0;
     D_80079E84 = 0;
@@ -2818,34 +2818,34 @@ void func_80038008(arg0)
 }
 
 /* the condition spans two lines: as1 then keeps the lbu before the lw as in the ROM */
-void func_80038398()
+void cdp_prev_track()
 {
     int unused[3];
     int i;
 
-    if (func_80034998() != 0) {
+    if (cdp_get_program_flag() != 0) {
         if (D_80079E9C > 0) {
             if (D_80066978 == 0x32 || (D_80066978 != 0x32 && D_80079EA4 == 0)) {
-                if (func_80032E34() == 2 && D_80079E9C == 1) {
-                    D_80079E9C = func_800349A8();
-                    if (func_80033D68() == 0) {
-                        for (i = 1; i < func_800349A8(); i++) {
-                            func_800336FC(D_800ED130[i], 8);
+                if (cdp_get_repeat_mode() == 2 && D_80079E9C == 1) {
+                    D_80079E9C = cdp_get_program_count();
+                    if (cdp_get_digit_entry_state() == 0) {
+                        for (i = 1; i < cdp_get_program_count(); i++) {
+                            cdp_set_track_button_scale(D_800ED130[i], 8);
                         }
                     }
                 } else if (D_80079E9C != 1) {
                     D_80079E9C -= 1;
                 }
             }
-            if (func_80033D68() == 0) {
-                func_800336FC(D_800ED130[D_80079E9C], 0x28);
+            if (cdp_get_digit_entry_state() == 0) {
+                cdp_set_track_button_scale(D_800ED130[D_80079E9C], 0x28);
             }
             D_80079E80 = 2;
         }
-    } else if (func_80034988() != 0) {
+    } else if (cdp_get_shuffle_flag() != 0) {
         if (D_80066978 == 0x34) {
             D_80079E80 = 2;
-            func_8003770C(1);
+            cdp_queue_play_current(1);
         }
     } else if (D_80079EB0 <
                D_80079E9C) {
@@ -2854,8 +2854,8 @@ void func_80038398()
         } else if (D_80079EA4 == 0) {
             D_80079E9C -= 1;
         }
-        if (func_80033D68() == 0) {
-            func_800336FC(D_800ED130[D_80079E9C], 0x28);
+        if (cdp_get_digit_entry_state() == 0) {
+            cdp_set_track_button_scale(D_800ED130[D_80079E9C], 0x28);
         }
         D_80079E80 = 2;
     } else if (D_80079E9C == D_80079EB0) {
@@ -2866,14 +2866,14 @@ void func_80038398()
         }
     }
     if (D_80066978 == 0x32) {
-        if (func_80034998() == 0 && func_80034988() == 0) {
-            func_80032424(0);
-            func_80032AA0();
+        if (cdp_get_program_flag() == 0 && cdp_get_shuffle_flag() == 0) {
+            cdp_set_time_mode(0);
+            cdp_update_time_display();
         }
     } else if (D_80066978 == 0x34) {
-        func_8003770C(1);
+        cdp_queue_play_current(1);
     } else if (D_80066978 == 0x33) {
-        func_80038008(D_800ED130[D_80079E9C]);
+        cdp_play_track(D_800ED130[D_80079E9C]);
     }
     D_80079E90 = D_800ED130[D_80079E9C];
 }
@@ -2881,30 +2881,30 @@ void func_80038398()
 /* CD player: step to the next track (forward), repeating/looping as needed.
  * found is only set inside the duplicate-scan loop (its `found = 0` is hoisted by uopt, so
  * when the loop doesn't run it is read uninitialised, as in the ROM). */
-void func_800386FC()
+void cdp_next_track()
 {
     int i;
     int moved;
 
     moved = 0;
-    if (func_80034998() != 0) {
-        if (D_80066978 != 0x32 && func_800349A8() >= D_80079E9C) {
-            if (func_80032E34() == 2 && D_80079E9C == func_800349A8()) {
+    if (cdp_get_program_flag() != 0) {
+        if (D_80066978 != 0x32 && cdp_get_program_count() >= D_80079E9C) {
+            if (cdp_get_repeat_mode() == 2 && D_80079E9C == cdp_get_program_count()) {
                 D_80079E9C = 1;
-                if (func_80033D68() == 0) {
-                    for (i = 1; i <= func_800349A8(); i++) {
-                        func_800336FC(D_800ED130[i], 0x28);
+                if (cdp_get_digit_entry_state() == 0) {
+                    for (i = 1; i <= cdp_get_program_count(); i++) {
+                        cdp_set_track_button_scale(D_800ED130[i], 0x28);
                     }
                 }
-            } else if (D_80079E9C != func_800349A8()) {
+            } else if (D_80079E9C != cdp_get_program_count()) {
                 D_80079E9C += 1;
                 moved = 1;
             }
-            if (func_80033D68() == 0 && D_80079E9C != func_800349A8() + 1) {
+            if (cdp_get_digit_entry_state() == 0 && D_80079E9C != cdp_get_program_count() + 1) {
                 int found;
 
                 i = D_80079E9C;
-                for (; i <= func_800349A8(); i++) {
+                for (; i <= cdp_get_program_count(); i++) {
                     found = 0;
                     if (D_800ED130[i] == D_800ED130[D_80079E9C - 1]) {
                         found = 1;
@@ -2913,7 +2913,7 @@ void func_800386FC()
                 }
                 if (found == 0) {
                     if (D_800ED130[D_80079E9C - 1] < 0x15) {
-                        func_800336FC(D_800ED130[D_80079E9C - 1], 8);
+                        cdp_set_track_button_scale(D_800ED130[D_80079E9C - 1], 8);
                     }
                 }
             }
@@ -2922,46 +2922,46 @@ void func_800386FC()
                 if (D_80079E90 == D_800ED130[D_80079E9C] && moved == 0) {
                     D_80079E80 = 0;
                 } else {
-                    func_80038008(D_800ED130[D_80079E9C]);
+                    cdp_play_track(D_800ED130[D_80079E9C]);
                 }
             } else if (D_80066978 == 0x34) {
-                func_8003770C(1);
+                cdp_queue_play_current(1);
                 D_80079EA4 = 0;
             }
         }
     } else {
-        if (func_80034988() != 0) {
+        if (cdp_get_shuffle_flag() != 0) {
             if (D_80066978 != 0x32 && D_80079E9C < D_80079EB1) {
-                func_800336FC(D_800ED130[D_80079E9C], 8);
+                cdp_set_track_button_scale(D_800ED130[D_80079E9C], 8);
                 D_80079E9C += 1;
                 D_80079E80 = 1;
                 if (D_80066978 == 0x33) {
-                    func_80038008(D_800ED130[D_80079E9C]);
+                    cdp_play_track(D_800ED130[D_80079E9C]);
                 } else if (D_80066978 == 0x34) {
-                    func_8003770C(1);
+                    cdp_queue_play_current(1);
                 }
             }
         } else if (D_80079E9C < D_80079EB1) {
-            if (func_80033D68() == 0 && D_80079E9C != 0) {
-                func_800336FC(D_800ED130[D_80079E9C], 8);
+            if (cdp_get_digit_entry_state() == 0 && D_80079E9C != 0) {
+                cdp_set_track_button_scale(D_800ED130[D_80079E9C], 8);
             }
             D_80079E9C += 1;
             D_80079E80 = 1;
             if (D_80066978 == 0x33) {
-                func_80038008(D_800ED130[D_80079E9C]);
+                cdp_play_track(D_800ED130[D_80079E9C]);
             } else if (D_80066978 == 0x34) {
-                func_8003770C(1);
-                func_80032AA0();
+                cdp_queue_play_current(1);
+                cdp_update_time_display();
             } else if (D_80066978 == 0x32) {
-                func_80032424(0);
-                func_80032AA0();
+                cdp_set_time_mode(0);
+                cdp_update_time_display();
             }
         }
     }
     D_80079E90 = D_800ED130[D_80079E9C];
 }
 
-void func_80038BC0()
+void cdp_start_fast_forward()
 {
     if (D_80066978 != 0x34 && D_80066978 == 0x33) {
         D_80079E84 = 1;
@@ -2969,7 +2969,7 @@ void func_80038BC0()
     }
 }
 
-void func_80038BFC()
+void cdp_start_rewind()
 {
     if (D_80066978 != 0x34 && D_80066978 == 0x33) {
         D_80079E8C = 0x33;
@@ -2978,7 +2978,7 @@ void func_80038BFC()
     }
 }
 
-void func_80038C44()
+void cdc_read_toc()
 {
     int i;
 
@@ -2991,7 +2991,7 @@ void func_80038C44()
     }
 }
 
-void func_80038CC4(arg0)
+void cdc_set_loc_track(arg0)
     int arg0;
 {
     int i;
@@ -3002,7 +3002,7 @@ void func_80038CC4(arg0)
     }
 }
 
-void func_80038D44(arg0)
+void cdc_set_loc_msf(arg0)
     char *arg0;
 {
     int i;
@@ -3013,7 +3013,7 @@ void func_80038D44(arg0)
     }
 }
 
-void func_80038DAC(arg0)
+void cdc_send_cmd_with_ptr(arg0)
     char *arg0;
 {
     int i;
@@ -3024,7 +3024,7 @@ void func_80038DAC(arg0)
     }
 }
 
-void func_80038E14()
+void cdc_pause_after_seek()
 {
     int i;
 
@@ -3034,7 +3034,7 @@ void func_80038E14()
     }
 }
 
-void func_80038E70()
+void cdc_pause()
 {
     int i;
 
@@ -3044,7 +3044,7 @@ void func_80038E70()
     }
 }
 
-void func_80038ECC()
+void cdc_unused_cmd()
 {
     int i;
 
@@ -3054,7 +3054,7 @@ void func_80038ECC()
     }
 }
 
-void func_80038F28()
+void cdc_stop_cmd()
 {
     int i;
 
@@ -3064,7 +3064,7 @@ void func_80038F28()
     }
 }
 
-void func_80038F84(arg0)
+void cdc_play_bcd_track(arg0)
     unsigned char arg0;
 {
     int i;
@@ -3075,7 +3075,7 @@ void func_80038F84(arg0)
     }
 }
 
-void func_80038FEC()
+void cdc_fast_forward()
 {
     int i;
 
@@ -3085,7 +3085,7 @@ void func_80038FEC()
     }
 }
 
-void func_80039048()
+void cdc_rewind()
 {
     int i;
 
@@ -3095,7 +3095,7 @@ void func_80039048()
     }
 }
 
-void func_800390A4(arg0)
+void cdc_set_mode(arg0)
     int arg0;
 {
     int i;
@@ -3109,7 +3109,7 @@ void func_800390A4(arg0)
     }
 }
 
-void func_80039120(arg0)
+void cdc_get_status(arg0)
     char *arg0;
 {
     int i;
@@ -3120,7 +3120,7 @@ void func_80039120(arg0)
     }
 }
 
-void func_80039188()
+void cdc_send_cmd_13()
 {
     int i;
 
@@ -3130,7 +3130,7 @@ void func_80039188()
     }
 }
 
-void func_800391E4(arg0, arg1)
+void cdc_get_track_range(arg0, arg1)
     char *arg0;
     char *arg1;
 {
@@ -3142,7 +3142,7 @@ void func_800391E4(arg0, arg1)
     }
 }
 
-void func_80039260(arg0, arg1)
+void cdc_get_media_status(arg0, arg1)
     char *arg0;
     char *arg1;
 {
@@ -3155,7 +3155,7 @@ void func_80039260(arg0, arg1)
     } while (i > 0 && func_80058290(arg0, arg1) == 0);
 }
 
-void func_800392BC(arg0)
+void cdc_get_position(arg0)
     char *arg0;
 {
     int i;
@@ -3166,7 +3166,7 @@ void func_800392BC(arg0)
     }
 }
 
-void func_80039324()
+void cdc_send_cmd_23()
 {
     int i;
 
@@ -3176,7 +3176,7 @@ void func_80039324()
     }
 }
 
-void func_80039380()
+void cdc_test_command()
 {
     int i;
 
@@ -3186,27 +3186,27 @@ void func_80039380()
     }
 }
 
-int func_80039404(arg0)
+int cdp_bcd_to_int(arg0)
     unsigned char arg0;
 {
     int hi;
 
-    hi = func_80039448(arg0 >> 4);
-    return hi * 10 + func_80039448(arg0);
+    hi = cdp_bcd_low_digit(arg0 >> 4);
+    return hi * 10 + cdp_bcd_low_digit(arg0);
 }
 
-int func_80039448(arg0)
+int cdp_bcd_low_digit(arg0)
     unsigned char arg0;
 {
     return arg0 & 0xF;
 }
 
-void func_80039454()
+void cdp_noop()
 {
 }
 
 /* run the poller until the CD state reaches `want` or an error flag is set; 0 on timeout */
-int func_8003945C(want, limit)
+int cdp_wait_state(want, limit)
     int want;
     int limit;
 {
@@ -3214,7 +3214,7 @@ int func_8003945C(want, limit)
 
     D_80079EF0 = 0;
     for (i = 0; i < limit; i++) {
-        func_80036400();
+        cdp_poll_events();
         VSync(0);
         if (D_80066970 == want || D_80079EF0 != 0) {
             break;

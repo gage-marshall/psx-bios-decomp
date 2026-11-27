@@ -1,14 +1,14 @@
 /*
  * shell: software drawing into a framebuffer buffer: Bresenham line and filled rectangle,
- * built on a plot-pixel routine (func_8004A220).
+ * built on a plot-pixel routine (bmp_set_pixel).
  */
 #include "common.h"
 
 #define ABS(a) ((a) < 0 ? -(a) : (a))
 
-extern void func_8004A220();    /* plot pixel (buf, x, y, color) */
+extern void bmp_set_pixel();    /* plot pixel (buf, x, y, color) */
 
-void func_8004B1D0(buf, x, y, x1, y1, color)
+void bmp_draw_line(buf, x, y, x1, y1, color)
     int buf;
     short x, y, x1, y1;
     int color;
@@ -30,7 +30,7 @@ void func_8004B1D0(buf, x, y, x1, y1, color)
     if (dy < dx) {
         err = dx >> 1;
         for (i = 0; i <= dx; i++) {
-            func_8004A220(buf, x, y, color);
+            bmp_set_pixel(buf, x, y, color);
             err += dy;
             if (err > dx) {
                 err -= dx;
@@ -41,7 +41,7 @@ void func_8004B1D0(buf, x, y, x1, y1, color)
     } else {
         err = dy >> 1;
         for (i = 0; i <= dy; i++) {
-            func_8004A220(buf, x, y, color);
+            bmp_set_pixel(buf, x, y, color);
             err += dx;
             if (err > dy) {
                 err -= dy;
@@ -53,7 +53,7 @@ void func_8004B1D0(buf, x, y, x1, y1, color)
 }
 
 /* rect: x, y, w, h */
-void func_8004B388(buf, rect, color)
+void bmp_fill_rect(buf, rect, color)
     int buf;
     short *rect;
     int color;
@@ -61,6 +61,6 @@ void func_8004B388(buf, rect, color)
     short y;
 
     for (y = rect[1]; y < rect[1] + rect[3]; y++) {
-        func_8004B1D0(buf, rect[0], y, rect[0] + rect[2] - 1, y, color);
+        bmp_draw_line(buf, rect[0], y, rect[0] + rect[2] - 1, y, color);
     }
 }

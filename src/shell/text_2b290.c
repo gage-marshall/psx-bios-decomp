@@ -1,9 +1,9 @@
 /*
  * shell: Shift-JIS text rendering and TIM loading.
- * func_80043290 renders a string ("bad sjis code" is its error message) from the 16x15 kanji
+ * kanji_render_string renders a string ("bad sjis code" is its error message) from the 16x15 kanji
  * and kana fonts stored in the BIOS ROM (0xBFC66000 kana/symbols, 0xBFC69D68 level-1 kanji,
- * 0x1E bytes per glyph) into a 4bpp TIM image with a 2-entry palette; func_80043FA4 uploads a
- * TIM to VRAM using the page allocator in text_31800.c, func_800441F4 is its TIM header parser.
+ * 0x1E bytes per glyph) into a 4bpp TIM image with a 2-entry palette; tim_upload_to_vram uploads a
+ * TIM to VRAM using the page allocator in text_31800.c, tim_parse_header is its TIM header parser.
  */
 #include "common.h"
 
@@ -34,16 +34,16 @@ typedef struct {
 #define SWAP16(x) ((((x) & 0xFF) << 8) | (((x) >> 8) & 0xFF))
 #define BIT(v, n) (((v) >> (n)) & 1)
 
-extern int func_80042D00();         /* Shift-JIS code -> glyph index */
-extern int func_800430D8();         /* ASCII char -> Shift-JIS code */
-extern void func_8004322C();        /* copy */
-extern void func_8004325C();        /* clear */
+extern int font_sjis_to_glyph_index();         /* Shift-JIS code -> glyph index */
+extern int font_ascii_to_sjis();         /* ASCII char -> Shift-JIS code */
+extern void util_copy_bytes();        /* copy */
+extern void util_clear_bytes();        /* clear */
 extern void func_8005A950();        /* printf */
-extern void func_80049800(), func_80049C94(), func_80049D44();
-extern int func_80049A1C();
+extern void vram_init(), vram_mark_pixel_rect(), vram_mark_clut_rect();
+extern int vram_alloc_rects();
 extern void func_8004F124();
 extern short func_80051660();
-extern void func_800441F4();
+extern void tim_parse_header();
 
 /* this file's .data (ROM 0x60240) */
 FONTADJ D_80078240[62] = {            /* adjust for glyph indices 0x93..0xD0 */
@@ -77,7 +77,7 @@ extern int D_80089DAC;
  * the low area below the saved registers, so every saved-register slot is 8 lower in ours). The ROM spills n and blk to memory
  * and hoists 10, 0xBFC66000 and 15 into registers in the string loop (and 16, 4 in the blit loop); ours keeps n in $fp and
  * hoists a lui instead, so every register number after the first loop differs. */
-int func_80043290(str, out, a2, a3, x, y, c1, c0, bold)
+int kanji_render_string(str, out, a2, a3, x, y, c1, c0, bold)
     unsigned char *str;
     unsigned long *out;
     int a2, a3, x, y, c1, c0, bold;
@@ -96,8 +96,8 @@ int func_80043290(str, out, a2, a3, x, y, c1, c0, bold)
 
     n = 0;
     pos = 0;
-    func_8004325C(glyph, 0x2000);
-    func_8004325C(tex, 0x10000);
+    util_clear_bytes(glyph, 0x2000);
+    util_clear_bytes(tex, 0x10000);
     if (*str != 0) {
         do {
             if (*str == '\n') {
@@ -108,7 +108,7 @@ int func_80043290(str, out, a2, a3, x, y, c1, c0, bold)
                     code = (*str << 8) | str[1];
                     str += 2;
                 } else {
-                    code = func_800430D8(*str);
+                    code = font_ascii_to_sjis(*str);
                     if (code == 0) {
                         return -1;
                     }
@@ -124,10 +124,10 @@ int func_80043290(str, out, a2, a3, x, y, c1, c0, bold)
                     func_8005A950(D_8007833C, code);
                     return -1;
                 }
-                idx = func_80042D00(code);
+                idx = font_sjis_to_glyph_index(code);
                 if (font == (unsigned char *)0xBFC66000 && idx >= 0x93 && idx < 0xD1) {
                     width[n] = D_80078240[idx - 0x93].width;
-                    func_8004322C(font + idx * 0x1E, dst, 0x1E);
+                    util_copy_bytes(font + idx * 0x1E, dst, 0x1E);
                     for (k = 0; k < 15; k++) {
                         v = SWAP16(glyph[n * 16 + k]);
                         v = (v << D_80078240[idx - 0x93].shift) & 0xFFFF;
@@ -135,7 +135,7 @@ int func_80043290(str, out, a2, a3, x, y, c1, c0, bold)
                     }
                 } else if (font == (unsigned char *)0xBFC66000 && idx == 0) {
                     width[n] = D_80078338.width;
-                    func_8004322C(font + idx * 0x1E, dst, 0x1E);
+                    util_copy_bytes(font + idx * 0x1E, dst, 0x1E);
                     for (k = 0; k < 15; k++) {
                         v = SWAP16(glyph[n * 16 + k]);
                         v = (v << D_80078338.shift) & 0xFFFF;
@@ -143,7 +143,7 @@ int func_80043290(str, out, a2, a3, x, y, c1, c0, bold)
                     }
                 } else {
                     width[n] = 0x10;
-                    func_8004322C(font + idx * 0x1E, dst, 0x1E);
+                    util_copy_bytes(font + idx * 0x1E, dst, 0x1E);
                 }
                 n++;
             }
@@ -185,7 +185,7 @@ int func_80043290(str, out, a2, a3, x, y, c1, c0, bold)
         words = rows * 0x200 + 0x200;
     }
     size = words * 4;
-    func_8004325C(out, size + 0x40);
+    util_clear_bytes(out, size + 0x40);
     out[1] = 8;
     out[0] = 0x10;
     out[2] = 0x2C;
@@ -214,27 +214,27 @@ int func_80043290(str, out, a2, a3, x, y, c1, c0, bold)
     return 0;
 }
 
-int func_80043F30()
+int gfx_get_hires_flag()
 {
     return D_80089DAC;
 }
 
-void func_80043F40(arg0)
+void gfx_set_hires_flag(arg0)
     int arg0;
 {
     D_80089DAC = arg0;
 }
 
-void func_80043F4C()
+void gfx_reset_vram_pages()
 {
     RECT a, b;
 
     setRECT(&a, 0, 0, 0x280, 0x1E0);
     setRECT(&b, 0, 0x1E0, 0x280, 0x20);
-    func_80049800(&a, &b);
+    vram_init(&a, &b);
 }
 
-int func_80043FA4(tim, info, out)
+int tim_upload_to_vram(tim, info, out)
     unsigned long *tim;
     TIMIMG *info;
     short *out;
@@ -245,20 +245,20 @@ int func_80043FA4(tim, info, out)
     if (*tim != 0x10) {
         return -1;
     }
-    func_800441F4(tim + 1, info);
+    tim_parse_header(tim + 1, info);
     if ((info->mode & 8) == 0) {
         info->crect.w = 0;
         info->crect.h = 0;
     }
     info->mode &= 3;
-    if (func_80049A1C((short)info->prect.w, (short)info->prect.h, (short)info->crect.w, (short)info->crect.h, &ra, &rb) != 0) {
+    if (vram_alloc_rects((short)info->prect.w, (short)info->prect.h, (short)info->crect.w, (short)info->crect.h, &ra, &rb) != 0) {
         D_80078350 = ra.x;
         D_80078354 = ra.y;
-        func_80049C94(&ra);
+        vram_mark_pixel_rect(&ra);
         if ((unsigned short)info->crect.w != 0 && (unsigned short)info->crect.h != 0) {
             D_80078358 = rb.x;
             D_8007835C = rb.y;
-            func_80049D44(&rb);
+            vram_mark_clut_rect(&rb);
         }
     } else {
         return -1;
@@ -293,7 +293,7 @@ int func_80043FA4(tim, info, out)
 
 /* NON_MATCHING: 50/75; p++ steps now match the ROM, but the ROM hoists the p[1] length load as a temp ($t0) where mine
  * allocates a saved-length local to $v0 (q lands in $v1 instead of $v0) and places the first addiu later */
-void func_800441F4(p, t)
+void tim_parse_header(p, t)
     unsigned long *p;
     TIMIMG *t;
 {

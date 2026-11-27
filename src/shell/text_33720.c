@@ -5,18 +5,18 @@
  */
 #include "common.h"
 
-/* hand-written asm: func_8004B720 (GTE / hand-scheduled integer code) */
-/* hand-written asm: func_8004B788 (GTE / hand-scheduled integer code) */
-/* hand-written asm: func_8004B7DC (GTE / hand-scheduled integer code) */
-/* hand-written asm: func_8004B830 (GTE / hand-scheduled integer code) */
-/* hand-written asm: func_8004B8BC (GTE / hand-scheduled integer code) */
-/* hand-written asm: func_8004B948 (GTE / hand-scheduled integer code) */
-/* hand-written asm: func_8004B9A8 (GTE / hand-scheduled integer code) */
-/* hand-written asm: func_8004BA20 (GTE / hand-scheduled integer code) */
-/* hand-written asm: func_8004BAE8 (GTE / hand-scheduled integer code) */
-/* hand-written asm: func_8004BBB0 (GTE / hand-scheduled integer code) */
-/* hand-written asm: func_8004BC34 (GTE / hand-scheduled integer code) */
-/* hand-written asm: func_8004BCC8 (GTE / hand-scheduled integer code) */
-/* hand-written asm: func_8004BD54 (GTE / hand-scheduled integer code) */
-/* hand-written asm: func_8004BDD4 (GTE / hand-scheduled integer code) */
-/* hand-written asm: func_8004BE50 (GTE / hand-scheduled integer code) */
+/* hand-written asm: fx_init_gte (GTE / hand-scheduled integer code) */
+/* hand-written asm: fx_vec32_weighted_sum (GTE / hand-scheduled integer code) */
+/* hand-written asm: fx_vec32_weighted_sum_raw (GTE / hand-scheduled integer code) */
+/* hand-written asm: fx_vec16_weighted_sum (GTE / hand-scheduled integer code) */
+/* hand-written asm: fx_vec16_weighted_sum_raw (GTE / hand-scheduled integer code) */
+/* hand-written asm: fx_vec2_u8_weighted_sum (GTE / hand-scheduled integer code) */
+/* hand-written asm: fx_vec3_u8_weighted_sum (GTE / hand-scheduled integer code) */
+/* hand-written asm: fx_vec32_normalize (GTE / hand-scheduled integer code) */
+/* hand-written asm: fx_vec16_normalize (GTE / hand-scheduled integer code) */
+/* hand-written asm: fx_sqrt_int (GTE / hand-scheduled integer code) */
+/* hand-written asm: fx_sqrt_fixed (GTE / hand-scheduled integer code) */
+/* hand-written asm: fx_rsqrt_setup (GTE / hand-scheduled integer code) */
+/* hand-written asm: fx_vec16_add_scaled_array (GTE / hand-scheduled integer code) */
+/* hand-written asm: fx_vec16_lerp (GTE / hand-scheduled integer code) */
+/* hand-written asm: fx_vec2_u8_lerp (GTE / hand-scheduled integer code) */

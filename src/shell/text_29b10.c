@@ -1,6 +1,6 @@
 /*
- * shell: 3D start-up scene (the spinning logo model). func_80041B10 runs the scene for 0x5B
- * frames, func_80042018 unpacks the model's faces into D_80138F28, func_8004234C initialises
+ * shell: 3D start-up scene (the spinning logo model). intro_run_scene runs the scene for 0x5B
+ * frames, intro_unpack_model unpacks the model's faces into D_80138F28, intro_init_buffer_bg initialises
  * the background polygons of one display buffer.
  */
 #include "common.h"
@@ -52,10 +52,10 @@ extern BUF D_800EA8A8;
 extern void func_80051A1C();
 extern void func_8005197C();
 
-extern void func_80040318();
-extern void func_800403A0();
-extern void func_80047AA8();
-extern void func_8004B720();
+extern void audio_tone_set_c_on();
+extern void audio_tone_set_c_off();
+extern void disp_fade_out();
+extern void fx_init_gte();
 extern void func_8004BF30(), func_8004BF50(), func_8004BFE4(), func_8004BFFC();
 extern void func_8004C190();
 extern void func_8004CB20();
@@ -69,8 +69,8 @@ extern void func_8005157C();    /* SetDefDrawEnv */
 extern void func_8005161C();    /* SetDefDispEnv */
 extern void func_80051834();    /* AddPrim-like */
 extern void VSync();
-extern int func_80042018();
-extern void func_8004234C();
+extern int intro_unpack_model();
+extern void intro_init_buffer_bg();
 extern BUF *D_8005AE5C;
 extern BUF D_800EBCC8, D_800EA8A8;
 extern char D_800EA904[], D_800EBD24[];
@@ -83,17 +83,17 @@ extern short D_800EA90C, D_800EA90E, D_800EA910, D_800EA912;
 extern short D_800EBD2C, D_800EBD2E, D_800EBD30, D_800EBD32;
 extern char D_800EA916, D_800EBD36, D_800EA8BF, D_800EBCDF;
 
-void func_80041B10(flag)
+void intro_run_scene(flag)
     int flag;
 {
     int i, nfaces, buf;
     int sa0, s9c, s98, cnt;
 
     D_800780C0 = 0;
-    func_8004B720();
-    nfaces = func_80042018(D_80079F18);
+    fx_init_gte();
+    nfaces = intro_unpack_model(D_80079F18);
     if (flag)
-        func_80047AA8(0xC);
+        disp_fade_out(0xC);
     func_8005157C(&D_800EA8A8, 0, 0, 0x280, 0x1E0);
     func_8005157C(&D_800EBCC8, 0, 0, 0x280, 0x1E0);
     func_8005161C(D_800EA904, 0, 2, 0x280, 0x1DE);
@@ -117,13 +117,13 @@ void func_80041B10(flag)
     func_8004BF30(0x64, 0x64, 0x64);
     func_8004BF50(0, 0, 0);
     func_8004CB20(0x2710, 0x400);
-    func_8004234C(&D_800EA8A8);
-    func_8004234C(&D_800EBCC8);
+    intro_init_buffer_bg(&D_800EA8A8);
+    intro_init_buffer_bg(&D_800EBCC8);
     func_8004DB68(D_80078090);
     func_8004DB38(D_80078070);
     func_8004D9E4(D_8013E3C8, D_800780B0);
     D_800780C0 = 0x3C;
-    func_80040318();
+    audio_tone_set_c_on();
     func_8004C190(D_800780C4, D_8013E3C8);
     func_8004D89C(D_8013E3C8, D_800780CC);
     do {
@@ -152,14 +152,14 @@ void func_80041B10(flag)
         }
         D_800780C0++;
     } while (D_800780C0 < 0x5B);
-    func_800403A0();
+    audio_tone_set_c_off();
 }
 
 /* NON_MATCHING: 197/205 (size 0x318 vs 0x334). Behaviour is identical to the ROM (the face table is
  * walked with `base` itself, as the ROM does with $a0). Only register allocation differs: the ROM keeps
  * vert/norm/i/table/the two switch constants in $t0-$t5 and all single-use index/pointer temps in
  * $s2-$s7/$fp/$ra (10 saves, frame 0x68); we put the vars in $v0-$a3 and the temps in $t1-$t5. */
-int func_80042018(base)
+int intro_unpack_model(base)
     u_long *base;
 {
     u_long *vert, *norm;
@@ -230,7 +230,7 @@ int func_80042018(base)
     return n;
 }
 
-void func_8004234C(buf)
+void intro_init_buffer_bg(buf)
     BUF *buf;
 {
     int i;

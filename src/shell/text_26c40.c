@@ -5,7 +5,7 @@
  */
 #include "common.h"
 
-extern void func_80030798();
+extern void shell_set_post_code();
 extern int func_800571E8();     /* CdControl-style: send command, nonzero when accepted */
 extern int func_80057608();     /* CdRead-style: read sector */
 extern int func_80058290();
@@ -23,11 +23,11 @@ extern unsigned char D_80079F1D, D_80079F1E, D_80079F1F;
 extern char D_800ED0E8[], D_800ED130[];
 extern char D_80066F50[], D_80066F70[], D_80066F80[];
 
-extern int func_8003EE94();
-extern int func_8003EF28();
+extern int disc_poll_status();
+extern int disc_read_sector();
 
 /* NON_MATCHING: 131/149; right frame/locals, ROM keeps the loop counter in $s2 across the copy loops and uses different pointer regs */
-int func_8003EC40(arg0)
+int disc_check_license(arg0)
     int arg0;
 {
     unsigned char info[8];
@@ -37,9 +37,9 @@ int func_8003EC40(arg0)
     int i, r;
     char c;
 
-    func_80030798(0);
+    shell_set_post_code(0);
     D_80079F18 = (char *)0xA0010000;
-    if (func_8003EF28(1, D_80079E24, D_80079F18) <= 0)
+    if (disc_read_sector(1, D_80079E24, D_80079F18) <= 0)
         return -1;
     src = D_80079F18;
     dst = D_800ED0E8;
@@ -51,7 +51,7 @@ int func_8003EC40(arg0)
         src++;
     } while (dst != D_800ED130);
     *dst = '\0';
-    if (func_8003EF28(7, 5, D_80079F18) <= 0)
+    if (disc_read_sector(7, 5, D_80079F18) <= 0)
         return -1;
     i = 0;
     if (D_80079E2C != 0) {
@@ -60,7 +60,7 @@ int func_8003EC40(arg0)
         do {
             c = *ref++;
             if (*src++ != c) {
-                func_80030798(7);
+                shell_set_post_code(7);
                 func_8005ABA0(0x42, 0x38D);
             }
             i++;
@@ -68,7 +68,7 @@ int func_8003EC40(arg0)
     }
     for (i = 0; i < 8; i++)
         info[i] = 0;
-    r = func_8003EE94(&info[0], &sp44);
+    r = disc_poll_status(&info[0], &sp44);
     if (r < 0) {
         if ((info[0] & 0x80) && (sp44 & 0x80))
             func_8005A950(D_80066F50);
@@ -91,7 +91,7 @@ int func_8003EC40(arg0)
 }
 
 /* NON_MATCHING: second loop is exact (test at top: if/break, falls off the end). The ROM lays the empty poll loop as `jal; beqz body; b exit; body: jal; beqz body` where we emit `bnez exit; nop` (size 0x8c vs 0x94); tried do/while, if+do/while, for(;;)+break, goto, assignments */
-int func_8003EE94(a, b)
+int disc_poll_status(a, b)
     unsigned char *a, *b;
 {
     int r;
@@ -108,7 +108,7 @@ int func_8003EE94(a, b)
 }
 
 /* NON_MATCHING: 150/166; BCD conversion is identical, ROM shrink-wraps the $s1/$s3 saves and holds constant 1 in $s2 */
-int func_8003EF28(mode, lba, buf)
+int disc_read_sector(mode, lba, buf)
     int mode, lba;
     char *buf;
 {

@@ -1,7 +1,7 @@
 /*
  * shell: small packed-bitmap library (bits-per-pixel image with 32-bit row words): clear,
- * invert, copy, AND, get/set pixel, init, rectangle search (func_8004A480 looks for a free
- * rectangle by scanning with func_8004A58C) and a 4-connected flood fill (func_8004A754)
+ * invert, copy, AND, get/set pixel, init, rectangle search (bmp_find_free_rect looks for a free
+ * rectangle by scanning with bmp_test_rect) and a 4-connected flood fill (bmp_flood_fill)
  * using an explicit point stack at D_80079F30 (capacity D_80079F34).
  */
 #include "common.h"
@@ -30,17 +30,17 @@ struct rect {
 extern struct point *D_80079F30;
 extern int D_80079F34;
 
-extern unsigned func_8004A130();
-extern void func_8004A220();
-extern int func_8004A398();
-extern int func_8004A440();
-extern int func_8004A58C();
-extern int func_8004A850();
-extern unsigned func_8004A924();
-extern void func_8004A974();
+extern unsigned bmp_get_pixel();
+extern void bmp_set_pixel();
+extern int bmp_words_per_row();
+extern int bmp_size_words();
+extern int bmp_test_rect();
+extern int bmp_push_neighbors();
+extern unsigned bmp_get_neighbor();
+extern void bmp_neighbor_pos();
 
 /* clear */
-void func_8004A040(b)
+void bmp_clear(b)
     struct bitmap *b;
 {
     unsigned *p = b->data;
@@ -52,7 +52,7 @@ void func_8004A040(b)
 }
 
 /* invert */
-void func_8004A070(b)
+void bmp_invert(b)
     struct bitmap *b;
 {
     unsigned *p = b->data;
@@ -65,7 +65,7 @@ void func_8004A070(b)
 }
 
 /* copy */
-void func_8004A0A8(src, dst)
+void bmp_copy(src, dst)
     struct bitmap *src;
     struct bitmap *dst;
 {
@@ -79,7 +79,7 @@ void func_8004A0A8(src, dst)
 }
 
 /* and */
-void func_8004A0E4(a, b, dst)
+void bmp_and(a, b, dst)
     struct bitmap *a;
     struct bitmap *b;
     struct bitmap *dst;
@@ -96,7 +96,7 @@ void func_8004A0E4(a, b, dst)
 
 /* get pixel (-1 when outside) */
 /* NON_MATCHING: 27/60 (was 32); the three divides and checks match. `if (mask == 0) ;` / `if (bits == 0) ;` compiled-out checks keep mask and shift-mod from being sunk to their use (as in the ROM); remaining: register numbering (ROM bpp in $t0, per $t1, mod $v1) and the subu placement. All 720 declaration orders tried */
-unsigned func_8004A130(b, x, y)
+unsigned bmp_get_pixel(b, x, y)
     struct bitmap *b;
     short x;
     short y;
@@ -124,8 +124,8 @@ unsigned func_8004A130(b, x, y)
 }
 
 /* set pixel */
-/* NON_MATCHING: 26/61 (was 42): same as func_8004A130; v is shifted in place (`v <<= shift - mod`, the ROM copies it to $t3 at entry). Remaining: register numbering (ROM bpp in $a3, x copy in $v1). All 720 declaration orders tried */
-void func_8004A220(b, x, y, v)
+/* NON_MATCHING: 26/61 (was 42): same as bmp_get_pixel; v is shifted in place (`v <<= shift - mod`, the ROM copies it to $t3 at entry). Remaining: register numbering (ROM bpp in $a3, x copy in $v1). All 720 declaration orders tried */
+void bmp_set_pixel(b, x, y, v)
     struct bitmap *b;
     short x;
     short y;
@@ -152,7 +152,7 @@ void func_8004A220(b, x, y, v)
     }
 }
 
-int func_8004A314(b, w, h, data, bpp)
+int bmp_init(b, w, h, data, bpp)
     struct bitmap *b;
     short w;
     short h;
@@ -162,15 +162,15 @@ int func_8004A314(b, w, h, data, bpp)
     b->w = w;
     b->h = h;
     b->bpp = bpp;
-    b->stride = func_8004A398(w, bpp);
+    b->stride = bmp_words_per_row(w, bpp);
     b->data = data;
-    b->nwords = func_8004A440(w, h, bpp);
-    func_8004A040(b);
+    b->nwords = bmp_size_words(w, h, bpp);
+    bmp_clear(b);
     return b->nwords;
 }
 
 /* words per row */
-int func_8004A398(w, bpp)
+int bmp_words_per_row(w, bpp)
     short w;
     short bpp;
 {
@@ -180,16 +180,16 @@ int func_8004A398(w, bpp)
     return w / per + extra;
 }
 
-int func_8004A440(w, h, bpp)
+int bmp_size_words(w, h, bpp)
     short w;
     short h;
     short bpp;
 {
-    return func_8004A398(w, bpp) * h;
+    return bmp_words_per_row(w, bpp) * h;
 }
 
 /* find the first position where a rectangle fits */
-int func_8004A480(img, mask, rw, rh, out_x, out_y, val)
+int bmp_find_free_rect(img, mask, rw, rh, out_x, out_y, val)
     struct bitmap *img;
     struct bitmap *mask;
     short rw;
@@ -209,7 +209,7 @@ int func_8004A480(img, mask, rw, rh, out_x, out_y, val)
         for (x = 0; x < img->w; x++) {
             r.x = x;
             r.y = y;
-            if (func_8004A58C(img, &r, mask, val) == 0) {
+            if (bmp_test_rect(img, &r, mask, val) == 0) {
                 *out_x = x;
                 *out_y = y;
                 return 1;
@@ -220,7 +220,7 @@ int func_8004A480(img, mask, rw, rh, out_x, out_y, val)
 }
 
 /* test whether rectangle r of img is entirely `val` and fits inside area; 0 = ok */
-int func_8004A58C(img, r, area, val)
+int bmp_test_rect(img, r, area, val)
     struct bitmap *img;
     struct rect *r;
     struct rect *area;
@@ -243,7 +243,7 @@ int func_8004A58C(img, r, area, val)
     }
     for (y = r->y; y < r->y + r->h; y++) {
         for (x = r->x; x < r->x + r->w; x++) {
-            if (func_8004A130(img, x, y) != val) {
+            if (bmp_get_pixel(img, x, y) != val) {
                 if (y == 0) {
                     return 1;
                 }
@@ -254,7 +254,7 @@ int func_8004A58C(img, r, area, val)
     return 0;
 }
 
-void func_8004A740(stack, size)
+void bmp_set_fill_stack(stack, size)
     struct point *stack;
     int size;
 {
@@ -263,7 +263,7 @@ void func_8004A740(stack, size)
 }
 
 /* flood fill from (x, y) with value v */
-void func_8004A754(b, x, y, v)
+void bmp_flood_fill(b, x, y, v)
     struct bitmap *b;
     short x;
     short y;
@@ -273,7 +273,7 @@ void func_8004A754(b, x, y, v)
     int sp;
     struct point p;
 
-    old = func_8004A130(b, x, y);
+    old = bmp_get_pixel(b, x, y);
     if (old != -1) {
         D_80079F30[0].x = x;
         sp = 1;
@@ -282,16 +282,16 @@ void func_8004A754(b, x, y, v)
             sp--;
             p.x = D_80079F30[sp].x;
             p.y = D_80079F30[sp].y;
-            if (func_8004A130(b, p.x, p.y) == old) {
-                func_8004A220(b, p.x, p.y, v);
-                sp = func_8004A850(b, &p, old, sp);
+            if (bmp_get_pixel(b, p.x, p.y) == old) {
+                bmp_set_pixel(b, p.x, p.y, v);
+                sp = bmp_push_neighbors(b, &p, old, sp);
             }
         } while (sp > 0);
     }
 }
 
 /* push the 4 neighbours of *p that hold `old` */
-int func_8004A850(b, p, old, sp)
+int bmp_push_neighbors(b, p, old, sp)
     struct bitmap *b;
     struct point *p;
     unsigned old;
@@ -301,7 +301,7 @@ int func_8004A850(b, p, old, sp)
     int dir;
 
     for (dir = 0; dir < 4; dir++) {
-        if (func_8004A924(b, p, &q, dir) == old) {
+        if (bmp_get_neighbor(b, p, &q, dir) == old) {
             D_80079F30[sp].x = q.x;
             D_80079F30[sp].y = q.y;
             sp++;
@@ -313,18 +313,18 @@ int func_8004A850(b, p, old, sp)
     return sp;
 }
 
-unsigned func_8004A924(b, p, q, dir)
+unsigned bmp_get_neighbor(b, p, q, dir)
     struct bitmap *b;
     struct point *p;
     struct point *q;
     int dir;
 {
-    func_8004A974(p, q, dir);
-    return func_8004A130(b, q->x, q->y);
+    bmp_neighbor_pos(p, q, dir);
+    return bmp_get_pixel(b, q->x, q->y);
 }
 
 /* q = neighbour of p in direction dir (0 up, 1 right, 2 down, else left) */
-void func_8004A974(p, q, dir)
+void bmp_neighbor_pos(p, q, dir)
     struct point *p;
     struct point *q;
     int dir;

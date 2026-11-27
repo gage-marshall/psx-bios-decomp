@@ -20,13 +20,13 @@ extern SjisRun D_800781D4[];
 
 extern void func_8005A950();    /* printf */
 
-extern int func_80042D00();
-extern int func_800430D8();
-extern void func_8004322C();
-extern void func_8004325C();
+extern int font_sjis_to_glyph_index();
+extern int font_ascii_to_sjis();
+extern void util_copy_bytes();
+extern void util_clear_bytes();
 
 /* returns the size in bytes of the TIM needed to draw string str */
-int func_80042460(u8 *str)
+int font_get_tim_size(u8 *str)
 {
     int n;
     int v;
@@ -70,7 +70,7 @@ int func_80042460(u8 *str)
  * neighbour. Returns 0, or -1 on an invalid character.
  */
 /* NON_MATCHING: 360/468 differ positionally. ROM keeps idx in $ra and a copy in $s3 (slt s3,n at the loop exit), spills x and y (ours keeps y in $fp), hoists 0x8140/0x84BF/10 only; frame is 0x120B8 as in the ROM but its saves sit 8 higher (two more temp homes). See build/exp/nearmiss_brief.md notes */
-int func_80042510(str, out, x, y, cx, cy, c1, c0, bold)
+int font_render_string(str, out, x, y, cx, cy, c1, c0, bold)
     u8 *str;
     u32 *out;
     int x, y, cx, cy, c1, c0, bold;
@@ -88,8 +88,8 @@ int func_80042510(str, out, x, y, cx, cy, c1, c0, bold)
 
     n = 0;
     j = 0;
-    func_8004325C(raw, 0x2000);
-    func_8004325C(buf, 0x10000);
+    util_clear_bytes(raw, 0x2000);
+    util_clear_bytes(buf, 0x10000);
     if (*str != 0) {
         do {
             if (*str == '\n') {
@@ -100,7 +100,7 @@ int func_80042510(str, out, x, y, cx, cy, c1, c0, bold)
                     code = (*str << 8) | str[1];
                     str += 2;
                 } else {
-                    code = func_800430D8(*str);
+                    code = font_ascii_to_sjis(*str);
                     if (code == 0)
                         return -1;
                     str++;
@@ -115,7 +115,7 @@ int func_80042510(str, out, x, y, cx, cy, c1, c0, bold)
                     func_8005A950(D_800780E0, code);
                     return -1;
                 }
-                func_8004322C(rom + func_80042D00(code) * 0x1E, dst, 0x1E);
+                util_copy_bytes(rom + font_sjis_to_glyph_index(code) * 0x1E, dst, 0x1E);
                 n++;
             }
         } while (*str != 0 && n < 0x100);
@@ -152,7 +152,7 @@ int func_80042510(str, out, x, y, cx, cy, c1, c0, bold)
         words = nblk * 0x200 + 0x200;
         size = words * 4;
     }
-    func_8004325C(out, size + 0x40);
+    util_clear_bytes(out, size + 0x40);
     out[1] = 8;
     out[0] = 0x10;
     out[2] = 0x2C;
@@ -181,7 +181,7 @@ int func_80042510(str, out, x, y, cx, cy, c1, c0, bold)
 }
 
 /* address of the ROM font glyph for a Shift-JIS code, or -1 */
-int func_80042C60(int code)
+int font_get_glyph_addr(int code)
 {
     u32 c;
     int base;
@@ -195,17 +195,17 @@ int func_80042C60(int code)
         func_8005A950(D_800780F4, c);
         return -1;
     }
-    return base + func_80042D00(c) * 0x1E;
+    return base + font_sjis_to_glyph_index(c) * 0x1E;
 }
 
 /* map a Shift-JIS code to its glyph index in the ROM font */
-int func_80042D00(u16 code)
+int font_sjis_to_glyph_index(u16 code)
 {
     int t;
     u8 buf[2];
     u8 r;
 
-    func_8004322C(&code, buf, 2);
+    util_copy_bytes(&code, buf, 2);
     switch (buf[1]) {
     case 0x81:
         if (buf[0] >= 0x40 && buf[0] < 0x7F)
@@ -266,7 +266,7 @@ int func_80042D00(u16 code)
 }
 
 /* map an ASCII character to its (Shift-JIS) glyph code; 0 on failure */
-int func_800430D8(u8 c)
+int font_ascii_to_sjis(u8 c)
 {
     int off;
     u8 ch;
@@ -298,7 +298,7 @@ int func_800430D8(u8 c)
     return t;
 }
 
-void func_8004322C(src, dst, n)
+void util_copy_bytes(src, dst, n)
     char *src, *dst;
     int n;
 {
@@ -309,7 +309,7 @@ void func_8004322C(src, dst, n)
     }
 }
 
-void func_8004325C(dst, n)
+void util_clear_bytes(dst, n)
     char *dst;
     int n;
 {

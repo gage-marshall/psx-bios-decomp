@@ -1,8 +1,8 @@
 /*
- * shell: entry and main loop. func_80030000 initialises the shell (heap, display, sound,
+ * shell: entry and main loop. shell_main initialises the shell (heap, display, sound,
  * CD, memory card checks), picks the starting screen and falls into the per-frame loop in
- * func_80030264 (flip display-list buffers, run the current screen, draw sprites).
- * func_800307A8 formats the BIOS version/date strings read from ROM (0xBFC7FF32).
+ * shell_run_frame_loop (flip display-list buffers, run the current screen, draw sprites).
+ * shell_format_bios_version formats the BIOS version/date strings read from ROM (0xBFC7FF32).
  */
 #include "common.h"
 
@@ -15,22 +15,22 @@ typedef struct {
     SPRITE spr[2][0x80];
 } SPRLIST;
 
-extern void func_8005A900(), func_8005A910(), func_80040420(), func_8004EFC0();
-extern void func_8003FDE0(), func_8003FEB8(), func_8003F940(), func_800404C0();
-extern void VSync(), func_8004ED4C(), func_80035C04(), func_80035DFC();
-extern int func_80035F74(), func_800359D4();
-extern void func_80057020(), func_8003FB54(), func_800360E8(), func_8003D574();
-extern void func_8003DEBC(), func_80059E60(), func_80059F40(), func_8004B720();
-extern void func_8005A920(), func_80043F4C(), func_8005A930(), func_80059F84();
+extern void func_8005A900(), func_8005A910(), jingle_scale_timing_for_pal(), func_8004EFC0();
+extern void audio_init_mixer(), audio_open_sound_bank(), jingle_catch_up_script1(), logo_run_until_done();
+extern void VSync(), func_8004ED4C(), cdp_install_event_handlers(), cdp_init_state();
+extern int cdp_check_controller_firmware(), cdp_check_disc_status();
+extern void func_80057020(), audio_send_startup_notes(), cdp_remove_event_handlers(), gfx_stop_frame_queue();
+extern void ptr_init(), func_80059E60(), func_80059F40(), fx_init_gte();
+extern void func_8005A920(), gfx_reset_vram_pages(), func_8005A930(), func_80059F84();
 extern int func_80059F08();
-extern void func_80030D20(), func_8003FE98(), func_8004F058(), func_8003D4C0();
-extern int func_80030900(), func_800377D8(), func_8003E690();
-extern void func_800313D0(), func_8003153C(), func_80031A68(), func_80040094();
-extern void func_8003E6E0(), func_80036400(), func_80039510(), func_8003C2E8();
-extern void func_80045110(), func_80044BB0(), func_8003E91C();
-extern int func_8003EC40(), func_8005A940(), func_8003FC0C(), func_8005A960();
-extern void func_8003F414(), func_80041B10(), func_8003F1C0(), func_8005A950();
-extern void func_8004325C();
+extern void menu_init_display_buffers(), audio_mute_all(), func_8004F058(), gfx_start_frame_queue();
+extern int menu_poll_frame(), cdp_read_toc(), ptr_get_press_anim_timer();
+extern void gfx_flip_display_buffer(), gfx_submit_buffer(), menu_setup_screen(), audio_set_master_volume();
+extern void ptr_poll_pad(), cdp_poll_events(), mc_update_screen(), mc_continue_copy();
+extern void obj_update_and_draw_all(), spr_add_to_ot_by_depth(), ptr_update_press_anim_and_draw();
+extern int disc_check_license(), func_8005A940(), jingle_step_script2(), func_8005A960();
+extern void notps_build_text_sprites(), intro_run_scene(), notps_fade_in(), func_8005A950();
+extern void util_clear_bytes();
 
 extern int D_8005AE50, D_8005AE58;
 extern char *D_8005AE5C;
@@ -42,89 +42,89 @@ extern SPRLIST D_800DFFB0;
 extern int D_800E6FB4, D_800EA7C0;
 extern char D_800EA8A8[], D_800ED0E8[];
 
-void func_80030264();
-int func_80030694();
-void func_80030798();
-int func_800307A8();
+void shell_run_frame_loop();
+int shell_check_disc_and_show_logo();
+void shell_set_post_code();
+int shell_format_bios_version();
 
-void func_80030000()
+void shell_main()
 {
     func_8005A900();
     D_80079E68 = 0;
     D_8005AE58 = 0;
     func_8005A910(0x80140000, 0x20000);
-    D_80079E20 = func_800307A8();
+    D_80079E20 = shell_format_bios_version();
     D_80079E24 = 4;
     D_80079E28 = 0;
     D_80079E2C = 0;
-    func_80040420(D_80079E20);
+    jingle_scale_timing_for_pal(D_80079E20);
     func_8004EFC0(0);
-    func_8003FDE0(1);
-    func_8003FEB8();
-    func_8003F940(D_80079E20);
-    func_800404C0(0);
-    func_80030798(0);
+    audio_init_mixer(1);
+    audio_open_sound_bank();
+    jingle_catch_up_script1(D_80079E20);
+    logo_run_until_done(0);
+    shell_set_post_code(0);
     VSync(0);
     func_8004ED4C(3);
-    func_80035C04();
-    func_80030798(1);
-    func_80035DFC();
+    cdp_install_event_handlers();
+    shell_set_post_code(1);
+    cdp_init_state();
     D_80079E34 = 1;
     D_80079E38 = 1;
     D_80079E3C = 0;
     D_80079E40 = 0;
     D_80079E68 = 0;
     D_80079E58 = 0;
-    if (func_80035F74() < 0) {
+    if (cdp_check_controller_firmware() < 0) {
         D_80079E30 = 0;
     } else {
         D_80079E30 = 1;
     }
-    func_80030798(2);
-    if (func_800359D4(1) >= 0 && D_80079E3C != 0) {
+    shell_set_post_code(2);
+    if (cdp_check_disc_status(1) >= 0 && D_80079E3C != 0) {
         if (D_80079E30 != 0) {
             func_80057020();
         }
-        if (func_800359D4(1) >= 0 && D_80079E3C != 0) {
-            func_8003FB54();
-            if (func_80030694(1) < 0) {
+        if (cdp_check_disc_status(1) >= 0 && D_80079E3C != 0) {
+            audio_send_startup_notes();
+            if (shell_check_disc_and_show_logo(1) < 0) {
                 D_80079E3C = 0;
                 D_80079E38 = 1;
                 D_80079E34 = 1;
                 D_80079E40 = 0;
             } else {
-                func_800360E8();
-                func_80030798(5);
-                func_8003D574();
+                cdp_remove_event_handlers();
+                shell_set_post_code(5);
+                gfx_stop_frame_queue();
                 return;
             }
         }
     }
     D_80079E5C = 0x02000200;
     D_8005AE50 = 0x04000400;
-    func_8003DEBC();
+    ptr_init();
     func_80059E60(0xF2000002, 0x1000, 0x1000);
     func_80059F40(0xF2000002);
-    func_8004B720();
+    fx_init_gte();
     D_80079E50 = 0;
     D_80079E54 = 0;
-    func_80030264();
+    shell_run_frame_loop();
     func_8005A920(0x20000001, 0);
 }
 
-void func_80030264()
+void shell_run_frame_loop()
 {
     int unused;
     int n, i;
 
-    func_80043F4C();
+    gfx_reset_vram_pages();
     n = func_80059F08(0xF2000002);
     while (n-- != 0) {
         func_8005A930();
     }
     func_80059E60(0xF2000002, 0, 0x2000);
     func_80059F84(0xF2000002);
-    func_80030D20(D_800EA8A8);
+    menu_init_display_buffers(D_800EA8A8);
     if (D_80079E34 != 0 || D_80079E38 != 0) {
         if (D_80079E38 != 0) {
             D_80079E44 = 0;
@@ -137,7 +137,7 @@ void func_80030264()
         D_800E6FB4 = 0;
         D_800EA7C0 = 4;
     } else if (D_80079E40 != 0) {
-        if (func_800377D8() != 0) {
+        if (cdp_read_toc() != 0) {
             D_800DFFB0.count = 0;
             D_800E6FB4 = 0;
             D_800EA7C0 = 3;
@@ -151,66 +151,66 @@ void func_80030264()
         D_800E6FB4 = 0;
         D_800EA7C0 = 0;
     }
-    func_8003FB54();
-    func_8003FE98();
+    audio_send_startup_notes();
+    audio_mute_all();
     func_8004F058(1);
-    func_8003D4C0();
-    while (func_80030900() == 0 && D_80079E68 == 0) {
-        if (D_800EA7C0 >= 0 && func_8003E690() == 0) {
-            func_800313D0(D_800EA8A8, &D_8005AE5C, 0);
-            func_8003153C(D_8005AE5C);
-            func_800313D0(D_800EA8A8, &D_8005AE5C, 0);
-            func_8003153C(D_8005AE5C);
-            func_80031A68(D_800EA7C0);
+    gfx_start_frame_queue();
+    while (menu_poll_frame() == 0 && D_80079E68 == 0) {
+        if (D_800EA7C0 >= 0 && ptr_get_press_anim_timer() == 0) {
+            gfx_flip_display_buffer(D_800EA8A8, &D_8005AE5C, 0);
+            gfx_submit_buffer(D_8005AE5C);
+            gfx_flip_display_buffer(D_800EA8A8, &D_8005AE5C, 0);
+            gfx_submit_buffer(D_8005AE5C);
+            menu_setup_screen(D_800EA7C0);
             D_800EA7C0 = -1;
-            func_80040094(0);
-        } else if (D_800EA7C0 == -2 && func_8003E690() == 0) {
-            func_80031A68(1);
+            audio_set_master_volume(0);
+        } else if (D_800EA7C0 == -2 && ptr_get_press_anim_timer() == 0) {
+            menu_setup_screen(1);
             D_800EA7C0 = -1;
         } else {
-            func_8003E6E0(D_8005AE5C);
-            func_800313D0(D_800EA8A8, &D_8005AE5C, 1);
-            func_80036400();
+            ptr_poll_pad(D_8005AE5C);
+            gfx_flip_display_buffer(D_800EA8A8, &D_8005AE5C, 1);
+            cdp_poll_events();
             if (D_80079E6C == 1) {
-                func_80039510(D_80079E5C, D_8005AE5C);
-                func_8003C2E8();
+                mc_update_screen(D_80079E5C, D_8005AE5C);
+                mc_continue_copy();
             }
-            func_80045110(D_8005AE5C);
+            obj_update_and_draw_all(D_8005AE5C);
             for (i = 0; i < D_800DFFB0.count; i++) {
                 if (D_800DFFB0.spr[D_80079E64][i].w[0x1B] != 0x3FE) {
-                    func_80044BB0(D_8005AE5C, &D_800DFFB0.spr[D_80079E64][i]);
+                    spr_add_to_ot_by_depth(D_8005AE5C, &D_800DFFB0.spr[D_80079E64][i]);
                 }
             }
-            func_8003E91C(D_8005AE5C);
-            func_8003153C(D_8005AE5C);
+            ptr_update_press_anim_and_draw(D_8005AE5C);
+            gfx_submit_buffer(D_8005AE5C);
         }
     }
 }
 
-int func_80030694(arg0)
+int shell_check_disc_and_show_logo(arg0)
     int arg0;
 {
-    if (func_8003EC40(&D_8005AE58) < 0) {
+    if (disc_check_license(&D_8005AE58) < 0) {
         return -1;
     }
     if (D_80079E2C != 0) {
         if (func_8005A940(D_800ED0E8, D_8005AE60) == 0) {
-            func_8003F414(1);
+            notps_build_text_sprites(1);
         } else {
             return -1;
         }
     } else {
-        func_8003F414(1);
+        notps_build_text_sprites(1);
     }
-    func_8003D574();
+    gfx_stop_frame_queue();
     func_8004EFC0(1);
     if (arg0 == 0) {
-        func_8003FDE0(0);
-        func_80040094(0x5E);
+        audio_init_mixer(0);
+        audio_set_master_volume(0x5E);
     }
-    func_80041B10(arg0);
-    func_8003F1C0();
-    while (func_8003FC0C() == 1) {
+    intro_run_scene(arg0);
+    notps_fade_in();
+    while (jingle_step_script2() == 1) {
         VSync(0);
     }
     VSync(0);
@@ -218,21 +218,21 @@ int func_80030694(arg0)
     return 1;
 }
 
-void func_80030798(arg0)
+void shell_set_post_code(arg0)
     unsigned char arg0;
 {
     *(volatile unsigned char *)0x1F802041 = arg0;
 }
 
-int func_800307A8()
+int shell_format_bios_version()
 {
     unsigned char *p;
     unsigned char a[0x40], b[0x40];
     int i;
 
     p = (unsigned char *)0xBFC7FF32;
-    func_8004325C(a, 0x40);
-    func_8004325C(b, 0x40);
+    util_clear_bytes(a, 0x40);
+    util_clear_bytes(b, 0x40);
     i = 0;
     for (;;) {
         if (*p == 0) {
@@ -263,7 +263,7 @@ int func_800307A8()
     return 0;
 }
 
-void func_800308C4(dst, src, n)
+void util_copy_bytes_b(dst, src, n)
     char *dst, *src;
     int n;
 {

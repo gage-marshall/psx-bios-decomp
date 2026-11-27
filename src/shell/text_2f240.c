@@ -1,9 +1,9 @@
 /*
  * shell: screen/display management. Double-buffered draw/display environments (D_800EA8A8 /
  * D_800EBCC8, the "current" one is D_8005AE5C), NTSC/PAL-style interlace (640x480) vs
- * 640x240 setup in func_80047240, fade helpers that interpolate the three brightness
+ * 640x240 setup in disp_set_video_mode, fade helpers that interpolate the three brightness
  * values D_80078394/98/9C over N frames, and builders for TIM-like image packets
- * (func_80047CF4: 4bpp / 8bpp / 16bpp, clut + pixels).
+ * (tim_build_image_packet: 4bpp / 8bpp / 16bpp, clut + pixels).
  */
 #include "common.h"
 
@@ -45,10 +45,10 @@ struct words28 {
     int w[7];
 };
 
-extern void func_80047C40(short, short, short);
-extern void func_80047F64();
-extern int func_80043F30();
-extern void func_80043F40();
+extern void disp_set_fade_color(short, short, short);
+extern void util_copy_bytes_c();
+extern int gfx_get_hires_flag();
+extern void gfx_set_hires_flag();
 extern void func_8004ED4C();
 extern void func_8004F0A0();
 extern void func_8004F124();
@@ -62,7 +62,7 @@ extern void func_80051834();
 extern void func_80051A1C();
 extern int VSync();
 extern int func_8005A044();
-extern void func_800308C4();
+extern void util_copy_bytes_b();
 
 extern char *D_8005AE5C;
 extern int D_80078390;
@@ -104,12 +104,12 @@ extern short D_800EBD32;
 extern char D_800EBD36;
 
 /* set up both buffers for interlaced (arg != 0) or non-interlaced video */
-void func_80047240(arg)
+void disp_set_video_mode(arg)
     short arg;
 {
-    if (D_800783B4 == 0 || func_80043F30() != arg) {
+    if (D_800783B4 == 0 || gfx_get_hires_flag() != arg) {
         func_8004ED4C(0);
-        func_80043F40(arg);
+        gfx_set_hires_flag(arg);
         if (arg != 0) {
             D_80089E24 = 640;
             D_80089E28 = 480;
@@ -147,7 +147,7 @@ void func_80047240(arg)
     }
 }
 
-void func_80047648()
+void disp_release_video()
 {
     if (D_800783B4 != 0) {
         D_800783B4--;
@@ -158,7 +158,7 @@ void func_80047648()
     }
 }
 
-void func_8004768C()
+void disp_release_video_sync()
 {
     if (D_800783B4 != 0) {
         D_800783B4--;
@@ -170,7 +170,7 @@ void func_8004768C()
 }
 
 /* swap the current buffer; returns 1 if the new current buffer is the second one */
-short func_800476D0()
+short disp_swap_buffer()
 {
     int v;
 
@@ -188,7 +188,7 @@ short func_800476D0()
     return v;
 }
 
-void func_80047748()
+void disp_end_frame()
 {
     func_8004F0A0(0);
     VSync(0);
@@ -202,7 +202,7 @@ void func_80047748()
     }
 }
 
-void func_800477CC()
+void disp_apply_fade_color()
 {
     D_8005AE5C[0x1074] = D_80078394;
     D_8005AE5C[0x1075] = D_80078398;
@@ -210,7 +210,7 @@ void func_800477CC()
     func_80051834(D_8005AE5C + 0x106C, D_8005AE5C + 0x1070);
 }
 
-int func_80047838(arg)
+int pad_read_filtered(arg)
     short arg;
 {
     int v = func_8005A044(arg);
@@ -222,19 +222,19 @@ int func_80047838(arg)
     return v;
 }
 
-void func_8004788C()
+void disp_flush_frames()
 {
     int i;
 
     for (i = 0; i != 4; i++) {
-        func_800476D0();
-        func_800477CC();
-        func_80047748();
+        disp_swap_buffer();
+        disp_apply_fade_color();
+        disp_end_frame();
     }
 }
 
 /* fade from the current brightness to the target over n frames */
-void func_800478DC(n)
+void disp_fade_in(n)
     short n;
 {
     short r, g, b;
@@ -253,14 +253,14 @@ void func_800478DC(n)
             g = sg * i;
             b = sb * i;
         }
-        func_800476D0();
-        func_80047C40(r, g, b);
-        func_800477CC();
-        func_80047748();
+        disp_swap_buffer();
+        disp_set_fade_color(r, g, b);
+        disp_apply_fade_color();
+        disp_end_frame();
     }
 }
 
-void func_80047AA8(n)
+void disp_fade_out(n)
     short n;
 {
     short sr = D_80078394 / n;
@@ -273,15 +273,15 @@ void func_80047AA8(n)
         r = sr * i;
         g = sg * i;
         b = sb * i;
-        func_800476D0();
-        func_80047C40(r, g, b);
-        func_800477CC();
-        func_80047748();
+        disp_swap_buffer();
+        disp_set_fade_color(r, g, b);
+        disp_apply_fade_color();
+        disp_end_frame();
     }
-    func_8004788C();
+    disp_flush_frames();
 }
 
-void func_80047C40(r, g, b)
+void disp_set_fade_color(r, g, b)
     short r;
     short g;
     short b;
@@ -291,7 +291,7 @@ void func_80047C40(r, g, b)
     D_8007839C = b;
 }
 
-void func_80047C74(a, b)
+void disp_enable_overlay_prims(a, b)
     struct bytes8 *a;
     struct words28 *b;
 {
@@ -300,13 +300,13 @@ void func_80047C74(a, b)
     D_80078390 = 1;
 }
 
-void func_80047CE8()
+void disp_disable_overlay_prims()
 {
     D_80078390 = 0;
 }
 
 /* fill in a TIM-style image packet (header, clut, pixels): 4bpp (0), 8bpp (1) or 16bpp (2) */
-void func_80047CF4(tim, w, h, mode, pix, clut)
+void tim_build_image_packet(tim, w, h, mode, pix, clut)
     struct Tim4 *tim;
     int w;
     int h;
@@ -326,13 +326,13 @@ void func_80047CF4(tim, w, h, mode, pix, clut)
         tim->h = 1;
         tim->flag = mode | 8;
         tim->bnum = 0x2C;
-        func_800308C4(tim->clut, clut, 0x20);
+        util_copy_bytes_b(tim->clut, clut, 0x20);
         tim->px = 0;
         tim->py = 0;
         tim->pw = w;
         tim->ph = h;
         tim->pbnum = w * h * 2 + 0xC;
-        func_800308C4(tim->pix, pix, w * h * 2);
+        util_copy_bytes_b(tim->pix, pix, w * h * 2);
         break;
     case 1:
         t8->x = 0;
@@ -342,13 +342,13 @@ void func_80047CF4(tim, w, h, mode, pix, clut)
         t8->flag = mode | 8;
         t8->w = 0x100;
         t8->bnum = 0x10C;
-        func_80047F64(t8->clut, clut, 0x100);
+        util_copy_bytes_c(t8->clut, clut, 0x100);
         t8->px = 0;
         t8->py = 0;
         t8->pw = w;
         t8->ph = h;
         t8->pbnum = w * h * 2 + 0xC;
-        func_80047F64(t8->pix, pix, w * h * 2);
+        util_copy_bytes_c(t8->pix, pix, w * h * 2);
         break;
     case 2:
         t16->flag = mode;
@@ -358,13 +358,13 @@ void func_80047CF4(tim, w, h, mode, pix, clut)
         t16->w = w;
         t16->h = h;
         t16->bnum = w * h + 0xC;
-        func_80047F64(t16->pix, pix, w * h * 2);
+        util_copy_bytes_c(t16->pix, pix, w * h * 2);
         break;
     }
 }
 
 /* upload an image row-pair by row-pair (every other line, for the interlaced field) */
-void func_80047E9C(r, buf)
+void gfx_load_image_interlaced(r, buf)
     short *r;
     char *buf;
 {
@@ -385,7 +385,7 @@ void func_80047E9C(r, buf)
 }
 
 /* byte copy (src, dst, n) */
-void func_80047F64(src, dst, n)
+void util_copy_bytes_c(src, dst, n)
     char *src;
     char *dst;
     int n;

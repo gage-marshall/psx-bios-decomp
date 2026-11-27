@@ -25,54 +25,54 @@ struct Shape {
     struct PolyG4 master;       /* 0x30 */
 };
 
-extern void func_800308C4();
+extern void util_copy_bytes_b();
 extern void func_800519CC();
 extern void func_80051A6C();
-extern void func_8004813C();
-extern void func_8004818C();
-extern void func_800481DC();
-extern void func_8004825C();
-extern void func_800482EC();
-extern void func_8004834C();
-extern void func_800483D4();
-extern void func_8004844C();
-extern void func_800484E4();
-extern void func_80048544();
-extern void func_800485BC();
-extern void func_800486A0();
-extern void func_800487CC();
-extern void func_80048898();
+extern void shape_init_quad();
+extern void shape_init_tri();
+extern void shape_set_vertex_color();
+extern void shape_set_vertex_pos();
+extern void shape_update_work();
+extern void shape_set_position();
+extern void shape_tri_set_vertex_color();
+extern void shape_quad_set_vertex_color();
+extern void shape_tri_set_vertex_pos();
+extern void shape_quad_set_vertex_pos();
+extern void shape_tri_scale_vertices();
+extern void shape_quad_scale_vertices();
+extern void shape_tri_transform();
+extern void shape_quad_transform();
 
-void func_80047FA0(s, w, h)
+void shape_init_diamond(s, w, h)
     struct Shape *s;
     short w;
     short h;
 {
     w /= 2;
     h /= 2;
-    func_8004813C(s);
-    func_8004825C(s, 0, -w, 0);
-    func_8004825C(s, 1, 0, -h);
-    func_8004825C(s, 2, 0, h);
-    func_8004825C(s, 3, w, 0);
-    func_8004834C(s, 0, 0);
+    shape_init_quad(s);
+    shape_set_vertex_pos(s, 0, -w, 0);
+    shape_set_vertex_pos(s, 1, 0, -h);
+    shape_set_vertex_pos(s, 2, 0, h);
+    shape_set_vertex_pos(s, 3, w, 0);
+    shape_set_position(s, 0, 0);
 }
 
-void func_80048078(s, w, h)
+void shape_init_triangle(s, w, h)
     struct Shape *s;
     short w;
     short h;
 {
     w /= 2;
     h /= 2;
-    func_8004818C(s);
-    func_8004825C(s, 0, 0, -h);
-    func_8004825C(s, 1, -w, h);
-    func_8004825C(s, 2, w, h);
-    func_8004834C(s, 0, 0);
+    shape_init_tri(s);
+    shape_set_vertex_pos(s, 0, 0, -h);
+    shape_set_vertex_pos(s, 1, -w, h);
+    shape_set_vertex_pos(s, 2, w, h);
+    shape_set_position(s, 0, 0);
 }
 
-void func_8004813C(s)
+void shape_init_quad(s)
     struct Shape *s;
 {
     s->type = 14;
@@ -83,7 +83,7 @@ void func_8004813C(s)
     s->scale = 0x1000;
 }
 
-void func_8004818C(s)
+void shape_init_tri(s)
     struct Shape *s;
 {
     s->type = 13;
@@ -94,74 +94,74 @@ void func_8004818C(s)
     s->scale = 0x1000;
 }
 
-void func_800481DC(s, i, r, g, b)
+void shape_set_vertex_color(s, i, r, g, b)
     struct Shape *s;
     short i, r, g, b;
 {
     switch (s->type) {
     case 13:
-        func_800483D4(&s->master, i, r, g, b);
+        shape_tri_set_vertex_color(&s->master, i, r, g, b);
         break;
     case 14:
-        func_8004844C(&s->master, i, r, g, b);
+        shape_quad_set_vertex_color(&s->master, i, r, g, b);
         break;
     }
 }
 
-void func_8004825C(s, i, x, y)
+void shape_set_vertex_pos(s, i, x, y)
     struct Shape *s;
     short i, x, y;
 {
     switch (s->type) {
     case 13:
-        func_800484E4(&s->master, i, x, y);
+        shape_tri_set_vertex_pos(&s->master, i, x, y);
         break;
     case 14:
-        func_80048544(&s->master, i, x, y);
+        shape_quad_set_vertex_pos(&s->master, i, x, y);
         break;
     }
 }
 
-void func_800482CC(s, scale)
+void shape_set_scale(s, scale)
     struct Shape *s;
     int scale;
 {
     s->scale = scale;
-    func_800482EC(s);
+    shape_update_work(s);
 }
 
-void func_800482EC(s)
+void shape_update_work(s)
     struct Shape *s;
 {
     switch (s->type) {
     case 13:
-        func_800487CC(s, &s->master, &s->work);
+        shape_tri_transform(s, &s->master, &s->work);
         break;
     case 14:
-        func_80048898(s, &s->master, &s->work);
+        shape_quad_transform(s, &s->master, &s->work);
         break;
     }
 }
 
-void func_8004834C(s, x, y)
+void shape_set_position(s, x, y)
     struct Shape *s;
     short x, y;
 {
     s->x = x;
     s->y = y;
-    func_800482EC(s);
+    shape_update_work(s);
 }
 
-void func_80048380(s, dx, dy)
+void shape_move(s, dx, dy)
     struct Shape *s;
     short dx, dy;
 {
     s->x += dx;
     s->y += dy;
-    func_800482EC(s);
+    shape_update_work(s);
 }
 
-void func_800483C4(s, pad)
+void shape_set_aux(s, pad)
     struct Shape *s;
     short pad;
 {
@@ -169,7 +169,7 @@ void func_800483C4(s, pad)
 }
 
 /* set vertex colour (triangle) */
-void func_800483D4(p, i, r, g, b)
+void shape_tri_set_vertex_color(p, i, r, g, b)
     struct PolyG4 *p;
     short i, r, g, b;
 {
@@ -193,7 +193,7 @@ void func_800483D4(p, i, r, g, b)
 }
 
 /* set vertex colour (quad) */
-void func_8004844C(p, i, r, g, b)
+void shape_quad_set_vertex_color(p, i, r, g, b)
     struct PolyG4 *p;
     short i, r, g, b;
 {
@@ -222,7 +222,7 @@ void func_8004844C(p, i, r, g, b)
 }
 
 /* set vertex position (triangle) */
-void func_800484E4(p, i, x, y)
+void shape_tri_set_vertex_pos(p, i, x, y)
     struct PolyG4 *p;
     short i, x, y;
 {
@@ -243,7 +243,7 @@ void func_800484E4(p, i, x, y)
 }
 
 /* set vertex position (quad) */
-void func_80048544(p, i, x, y)
+void shape_quad_set_vertex_pos(p, i, x, y)
     struct PolyG4 *p;
     short i, x, y;
 {
@@ -267,7 +267,7 @@ void func_80048544(p, i, x, y)
     }
 }
 
-void func_800485BC(p, s)
+void shape_tri_scale_vertices(p, s)
     struct PolyG4 *p;
     int s;
 {
@@ -279,7 +279,7 @@ void func_800485BC(p, s)
     p->v[2].y = p->v[2].y * s / 0x1000;
 }
 
-void func_800486A0(p, s)
+void shape_quad_scale_vertices(p, s)
     struct PolyG4 *p;
     int s;
 {
@@ -293,13 +293,13 @@ void func_800486A0(p, s)
     p->v[3].y = p->v[3].y * s / 0x1000;
 }
 
-void func_800487CC(s, master, work)
+void shape_tri_transform(s, master, work)
     struct Shape *s;
     struct PolyG4 *master;
     struct PolyG4 *work;
 {
-    func_800308C4(work, master, 0x1C);
-    func_800485BC(work, s->scale);
+    util_copy_bytes_b(work, master, 0x1C);
+    shape_tri_scale_vertices(work, s->scale);
     work->v[0].x = work->v[0].x + s->x + 0x140;
     work->v[0].y = work->v[0].y + s->y + 0xF0;
     work->v[1].x = work->v[1].x + s->x + 0x140;
@@ -308,13 +308,13 @@ void func_800487CC(s, master, work)
     work->v[2].y = work->v[2].y + s->y + 0xF0;
 }
 
-void func_80048898(s, master, work)
+void shape_quad_transform(s, master, work)
     struct Shape *s;
     struct PolyG4 *master;
     struct PolyG4 *work;
 {
-    func_800308C4(work, master, 0x24);
-    func_800486A0(work, s->scale);
+    util_copy_bytes_b(work, master, 0x24);
+    shape_quad_scale_vertices(work, s->scale);
     work->v[0].x = work->v[0].x + s->x + 0x140;
     work->v[0].y = work->v[0].y + s->y + 0xF0;
     work->v[1].x = work->v[1].x + s->x + 0x140;

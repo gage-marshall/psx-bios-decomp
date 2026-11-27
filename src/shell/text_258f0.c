@@ -1,7 +1,7 @@
 /*
  * shell: pointer/pad input for the main menu. Reads the pad (or mouse, pad type 0x12) from the
  * raw pad buffers at D_80083E70, keeps a cursor position clamped to a rectangle
- * (func_8003DE90 sets the rectangle, func_8003D95C moves the cursor), hit-tests the cursor
+ * (ptr_set_bounds sets the rectangle, ptr_set_position moves the cursor), hit-tests the cursor
  * against the on-screen buttons (array of 0x688-byte records at D_80110F08 holding two
  * sprites each) and produces a pad-like button word in D_80079E5C (0xF000F0 = "cancel").
  * Many of the small functions are empty stubs (debug hooks compiled out of the retail build).
@@ -58,41 +58,41 @@ struct Pad {
     char pad[0x1A];
 };
 
-extern void func_80031640();
-extern void func_8003B560();
-extern void func_8003B584();
-extern void func_80044320();
-extern void func_80044824();
-extern void func_80044A80();
-extern void func_80044A88();
-extern void func_80044ACC();
-extern void func_80044B10();
-extern void func_80044BB0();
-extern void func_8004647C();
-extern int func_80046500();
-extern struct Button *func_8004668C();
+extern void menu_draw_pointer_sprite();
+extern void mc_refresh_cursor();
+extern void mc_select_entry();
+extern void spr_init_from_tim();
+extern void spr_set_position();
+extern void spr_set_depth();
+extern void spr_set_color();
+extern void spr_set_semi_trans();
+extern void spr_set_shade_tex();
+extern void spr_add_to_ot_by_depth();
+extern void obj_select();
+extern int obj_get_selected_id();
+extern struct Button *obj_get_sprite();
 extern void func_8005A9C0();
 extern void func_8005AB80();
 extern void func_8005AB90();
-extern void func_8003E6A0();
-extern void func_8003EB28();
-extern void func_8003DE90();
-extern void func_8003D95C();
-extern void func_8003DCE0();
-extern void func_8003DCBC();
-extern void func_8003DCB4();
-extern void func_8003DCAC();
-extern void func_8003DCC4();
-extern void func_8003DCA4();
-extern void func_8003DCE8();
-extern void func_8003DCF0();
-extern int func_8003DA08();
-extern int func_8003DBA4();
-extern int func_8003DF28();
-extern int func_8003E35C();
-extern int func_800348FC();
-extern int func_8003992C();
-extern int func_8003ABE0();
+extern void ptr_start_press_anim();
+extern void ptr_reset_state();
+extern void ptr_set_bounds();
+extern void ptr_set_position();
+extern void ptr_debug_stub_14();
+extern void ptr_debug_stub_10();
+extern void ptr_debug_stub_9();
+extern void ptr_debug_stub_8();
+extern void ptr_debug_stub_11();
+extern void ptr_debug_stub_7();
+extern void ptr_debug_stub_15();
+extern void ptr_draw_cursor();
+extern int ptr_read_pad();
+extern int ptr_poll_input();
+extern int ptr_hit_test_buttons();
+extern int ptr_check_hot_buttons();
+extern int cdp_exit_to_main_menu();
+extern int mc_handle_pad_no_card();
+extern int mc_handle_pad_cursor();
 
 extern int D_80066BF0;
 /* this file's .data (ROM 0x4EC90) */
@@ -183,7 +183,7 @@ struct SpritePair { struct Sprite spr[2]; char pad[0x688 - 0xE0]; };
 extern struct SpritePair D_80110F44[];   /* the object table's sprites (D_80110F08 + 0x3C), indexed separately */
 
 /* swap the button-assignment bytes of two entries (e.g. cross <-> circle) */
-void func_8003D8F0(p)
+void obj_flip_sprite_horizontal(p)
     unsigned char *p;
 {
     unsigned char a, b, c, d, e, f, g, h;
@@ -194,24 +194,24 @@ void func_8003D8F0(p)
     p[0x2D] = e; p[0x25] = f; p[0x3D] = g; p[0x35] = h;
 }
 
-void func_8003D934(n)
+void ptr_set_cursor_sprite(n)
     int n;
 {
     D_80066F20 = n;
 }
 
-void func_8003D940()
+void ptr_show_cursor()
 {
     D_80066F1C = 1;
 }
 
-void func_8003D950()
+void ptr_hide_cursor()
 {
     D_80066F1C = 0;
 }
 
 /* move the cursor, clamped to the rectangle */
-void func_8003D95C(x, y)
+void ptr_set_position(x, y)
     int x;
     int y;
 {
@@ -229,18 +229,18 @@ void func_8003D95C(x, y)
     D_80066F38 = y;
 }
 
-int func_8003D9E8()
+int ptr_get_x()
 {
     return D_80066F34;
 }
 
-int func_8003D9F8()
+int ptr_get_y()
 {
     return D_80066F38;
 }
 
 /* decode raw pad `port`: dx/dy (mouse), button word (active-high); returns pad type or -1 */
-int func_8003DA08(port, dx, dy, buttons)
+int ptr_read_pad(port, dx, dy, buttons)
     int port;
     int *dx;
     int *dy;
@@ -300,7 +300,7 @@ int func_8003DA08(port, dx, dy, buttons)
     return ret;
 }
 
-int func_8003DBA4(px, py, pbuttons)
+int ptr_poll_input(px, py, pbuttons)
     int *px;
     int *py;
     int *pbuttons;
@@ -314,13 +314,13 @@ int func_8003DBA4(px, py, pbuttons)
     int ret;
     int unused;
 
-    ret = func_8003DA08(0, &dx, &dy, &buttons);
+    ret = ptr_read_pad(0, &dx, &dy, &buttons);
     if (ret == -1) {
-        ret = func_8003DA08(1, &dx, &dy, &buttons);
+        ret = ptr_read_pad(1, &dx, &dy, &buttons);
     }
     if (D_80079F08 == 0) {
         unused = ret;
-        func_8003D95C(D_80066F34 + dx, D_80066F38 + dy);
+        ptr_set_position(D_80066F34 + dx, D_80066F38 + dy);
         *px = D_80066F34;
         *py = D_80066F38;
         *pbuttons = buttons;
@@ -328,106 +328,106 @@ int func_8003DBA4(px, py, pbuttons)
     return ret;
 }
 
-void func_8003DC74()
+void ptr_debug_stub_1()
 {
 }
 
 /* second empty stub (no symbol of its own in the ROM split) */
-void func_8003DC7C()
+void ptr_debug_stub_2()
 {
 }
 
-void func_8003DC84(a)
+void ptr_debug_stub_3(a)
     int a;
 {
 }
 
-void func_8003DC8C(a)
+void ptr_debug_stub_4(a)
     int a;
 {
 }
 
-void func_8003DC94()
+void ptr_debug_stub_5()
 {
 }
 
-void func_8003DC9C(a)
+void ptr_debug_stub_6(a)
     int a;
 {
 }
 
-void func_8003DCA4()
+void ptr_debug_stub_7()
 {
 }
 
-void func_8003DCAC()
+void ptr_debug_stub_8()
 {
 }
 
-void func_8003DCB4()
+void ptr_debug_stub_9()
 {
 }
 
-void func_8003DCBC(a)
+void ptr_debug_stub_10(a)
     int a;
 {
 }
 
-void func_8003DCC4()
+void ptr_debug_stub_11()
 {
 }
 
-void func_8003DCCC(a, b)
+void ptr_debug_stub_12(a, b)
     int a;
     int b;
 {
 }
 
-void func_8003DCD8(a)
+void ptr_debug_stub_13(a)
     int a;
 {
 }
 
-void func_8003DCE0(a)
+void ptr_debug_stub_14(a)
     int a;
 {
 }
 
-void func_8003DCE8()
+void ptr_debug_stub_15()
 {
 }
 
-void func_8003DCF0(mode, arg)
+void ptr_draw_cursor(mode, arg)
     int mode;
     int arg;
 {
     struct Sprite *s;
     int x, y;
 
-    func_8003D95C(D_80066F34, D_80066F38);
+    ptr_set_position(D_80066F34, D_80066F38);
     x = D_80066F34;
     y = D_80066F38;
     if ((mode == 0 && D_80066F1C == 1) || mode == 1) {
         s = &D_80083E00[D_80066F20];
-        func_80044824(s, x + s->offx, y + s->offy);
-        func_80044BB0(arg, &D_80083E00[D_80066F20]);
+        spr_set_position(s, x + s->offx, y + s->offy);
+        spr_add_to_ot_by_depth(arg, &D_80083E00[D_80066F20]);
     }
 }
 
-/* NON_MATCHING: 8/53. Loop is `for (i = 0; i < 1; i++)` (the ROM's end pointer is D_80066F1C = D_80066F18 + 4: one iteration; the dead `move $2,$0` is the strength-reduced i = 0). Remaining: the ROM shares neither the constant 1 with the func_80044B10 argument/compare (only the s->flag store uses the hoisted register, so it and the end pointer swap saved registers) */
-int func_8003DDBC()
+/* NON_MATCHING: 8/53. Loop is `for (i = 0; i < 1; i++)` (the ROM's end pointer is D_80066F1C = D_80066F18 + 4: one iteration; the dead `move $2,$0` is the strength-reduced i = 0). Remaining: the ROM shares neither the constant 1 with the spr_set_shade_tex argument/compare (only the s->flag store uses the hoisted register, so it and the end pointer swap saved registers) */
+int ptr_init_cursor_sprites()
 {
     int i;
 
-    func_8003DCB4();
-    func_8003DCAC();
-    func_8003DCC4();
-    func_8003DCA4();
+    ptr_debug_stub_9();
+    ptr_debug_stub_8();
+    ptr_debug_stub_11();
+    ptr_debug_stub_7();
     for (i = 0; i < 1; i++) {
-        func_80044320(&D_80083E00[i], D_80066F18[i], 0);
-        func_80044824(&D_80083E00[i], 200, 100);
-        func_80044ACC(&D_80083E00[i], 0);
-        func_80044B10(&D_80083E00[i], 1);
+        spr_init_from_tim(&D_80083E00[i], D_80066F18[i], 0);
+        spr_set_position(&D_80083E00[i], 200, 100);
+        spr_set_semi_trans(&D_80083E00[i], 0);
+        spr_set_shade_tex(&D_80083E00[i], 1);
         D_80083E00[i].flag = 1;
     }
     if (D_80079E6C != 1) {
@@ -437,7 +437,7 @@ int func_8003DDBC()
 }
 
 /* set the cursor rectangle */
-void func_8003DE90(x, y, w, h)
+void ptr_set_bounds(x, y, w, h)
     int x;
     int y;
     int w;
@@ -449,12 +449,12 @@ void func_8003DE90(x, y, w, h)
     D_80066F30 = y + h;
 }
 
-int func_8003DEBC()
+int ptr_init()
 {
-    func_8003EB28();
+    ptr_reset_state();
     func_8005AB80(D_80083E70, 2, D_80083E90, 2);
-    func_8003DE90(0, 8, 0x260, 0x1B0);
-    func_8003D95C(0x50, 0x64);
+    ptr_set_bounds(0, 8, 0x260, 0x1B0);
+    ptr_set_position(0x50, 0x64);
     func_8005AB90();
     func_8005A9C0(0);
     return 0;
@@ -466,7 +466,7 @@ int func_8003DEBC()
  * nothing, -1 when a button handler was hit.
  */
 /* NON_MATCHING: 61/269 (was 156): the handler calls pass only the first argument (bx, h, by already sit in $a1..$a3), and a dead `int unused[2]` gives the 0x58 frame. Remaining: register naming (ROM: walker $9, i $10, bx $5, 0x60/0x3FE in $12/$13, table in $31; ours i $5, bx $10, table $13, 0x60 in $31) */
-int func_8003DF28(x, y, hit, pad, result)
+int ptr_hit_test_buttons(x, y, hit, pad, result)
     int x;
     int y;
     struct Sprite **hit;
@@ -484,9 +484,9 @@ int func_8003DF28(x, y, hit, pad, result)
 
     if (D_80066F14 != 0) {
         D_80066F14 = 0;
-        func_8003DCE0(0);
+        ptr_debug_stub_14(0);
     }
-    id = func_80046500();
+    id = obj_get_selected_id();
     for (i = 0;; i++) {
         if (D_80110F08[i].id != 0 && id == D_80110F08[i].id) {
             type = D_80110F08[i].type;
@@ -514,24 +514,24 @@ int func_8003DF28(x, y, hit, pad, result)
             if (bx < x && x < bx + D_80110F08[i].w && by < y && y < by + D_80110F08[i].h) {
                 if (id != D_80110F08[i].id && !(D_80110F08[i].flags & 0x20)) {
                     if (D_80079E6C == 3 && D_80110F08[i].id == 0x16) {
-                        func_8004647C(10);
+                        obj_select(10);
                     } else {
-                        func_8004647C(D_80110F08[i].id);
+                        obj_select(D_80110F08[i].id);
                     }
                 }
                 *hit = spr;
-                if (D_80110F08[i].func == func_8003ABE0) {
+                if (D_80110F08[i].func == mc_handle_pad_cursor) {
                     if (!(D_80110F08[i].flags & 0x20)) {
-                        func_8003B560(1);
-                        func_8003B584(D_80110F08[i].id);
+                        mc_refresh_cursor(1);
+                        mc_select_entry(D_80110F08[i].id);
                     }
                 } else if (D_80066F40 != 0) {
-                    if (D_80110F08[i].func == func_8003992C && (pad & 0xF000F0)) {
-                        func_8003E6A0();
+                    if (D_80110F08[i].func == mc_handle_pad_no_card && (pad & 0xF000F0)) {
+                        ptr_start_press_anim();
                         return -2;
                     }
-                    if (D_80110F08[i].func == func_800348FC && (pad & 0xF000F0)) {
-                        func_8003E6A0();
+                    if (D_80110F08[i].func == cdp_exit_to_main_menu && (pad & 0xF000F0)) {
+                        ptr_start_press_anim();
                         return -2;
                     }
                 }
@@ -542,9 +542,9 @@ int func_8003DF28(x, y, hit, pad, result)
     if (D_80079E6C == 1) {
         if (D_80066EFC == 0 && y >= 0x72 && y < 0x16B) {
             if (x >= 0x15 && x < 0xB3) {
-                func_8003B584(0);
+                mc_select_entry(0);
             } else if (x >= 0x1A7 && x < 0x245) {
-                func_8003B584(1);
+                mc_select_entry(1);
             }
         }
     }
@@ -553,7 +553,7 @@ int func_8003DF28(x, y, hit, pad, result)
 
 /* pad-only version of the hit test: returns -2 when a "hot" handler was triggered by a press */
 /* NON_MATCHING: 56/72 (was 54). `t = b->id` copy in both loops gets the size right (0x120); the ROM's first (dead) search loop ends each exit with `move $3,$0` and reloads the table address for the second loop, which we do not reproduce */
-int func_8003E35C(pad)
+int ptr_check_hot_buttons(pad)
     int pad;
 {
     int id;
@@ -563,20 +563,20 @@ int func_8003E35C(pad)
 
     if (D_80066F14 != 0) {
         D_80066F14 = 0;
-        func_8003DCE0(0);
+        ptr_debug_stub_14(0);
     }
-    id = func_80046500();
+    id = obj_get_selected_id();
     for (b = D_80110F08, i = 0; (t = b->id) != 0 && id != t; b++) {
     }
     for (b = D_80110F08, i = 0; (t = b->id) != 0; b++) {
         if (id == t) {
             t = (int)b->func;
-            if (t == (int)func_8003992C && (pad & 0xF000F0)) {
-                func_8003E6A0();
+            if (t == (int)mc_handle_pad_no_card && (pad & 0xF000F0)) {
+                ptr_start_press_anim();
                 return -2;
             }
-            if (t == (int)func_800348FC && (pad & 0xF000F0)) {
-                func_8003E6A0();
+            if (t == (int)cdp_exit_to_main_menu && (pad & 0xF000F0)) {
+                ptr_start_press_anim();
                 return -2;
             }
         }
@@ -584,81 +584,81 @@ int func_8003E35C(pad)
     return 0;
 }
 
-void func_8003E47C()
+void ptr_reset_bounds_full_screen()
 {
-    func_8003DE90(0, 8, 0x260, 0x1B0);
-    func_8003D95C(0x64, 0x64);
+    ptr_set_bounds(0, 8, 0x260, 0x1B0);
+    ptr_set_position(0x64, 0x64);
     D_80066F00 = 2;
     D_80066EF8 = 1;
     D_80066EFC = 0;
 }
 
-void func_8003E4D0()
+void ptr_set_bounds_center_panel()
 {
     struct Button *b;
 
     if (D_80066CA4 == 1) {
         D_80066CA4 = 0;
-        func_80044A80(D_80083CA0, 0x3FE);
-        func_80044824(D_80083CA0, D_80083D52, D_80083D54);
+        spr_set_depth(D_80083CA0, 0x3FE);
+        spr_set_position(D_80083CA0, D_80083D52, D_80083D54);
     }
-    func_8003DCE8();
-    func_8003DE90(0xDE, 0x65, 0xAC, 0x107);
-    b = func_8004668C(func_80046500());
-    func_8003D95C(((struct Sprite *)b)->cx - 0xC, ((struct Sprite *)b)->cy - 0xC);
+    ptr_debug_stub_15();
+    ptr_set_bounds(0xDE, 0x65, 0xAC, 0x107);
+    b = obj_get_sprite(obj_get_selected_id());
+    ptr_set_position(((struct Sprite *)b)->cx - 0xC, ((struct Sprite *)b)->cy - 0xC);
     D_80066EF8 = 1;
     D_80066EFC = 1;
 }
 
-void func_8003E580()
+void ptr_set_bounds_confirm_dialog()
 {
-    func_8003DE90(0xB2, 0xA8, 0x104, 0x78);
+    ptr_set_bounds(0xB2, 0xA8, 0x104, 0x78);
     if (D_80066BF0 == 6) {
-        func_8003D95C(0x164, 0xE4);
+        ptr_set_position(0x164, 0xE4);
     } else {
-        func_8003D95C(0x104, 0xE4);
+        ptr_set_position(0x104, 0xE4);
     }
     D_80066EF8 = 1;
     D_80066EFC = 0;
 }
 
-void func_8003E5F0()
+void ptr_set_bounds_card1_list()
 {
-    func_8003DCE0(0);
-    func_8003DE90(0x14, 0x71, 0xAE, 0xFA);
-    func_8003D95C(0x6B, 0xEE);
+    ptr_debug_stub_14(0);
+    ptr_set_bounds(0x14, 0x71, 0xAE, 0xFA);
+    ptr_set_position(0x6B, 0xEE);
     D_80066EF8 = 1;
     D_80066EFC = 0;
 }
 
-void func_8003E640()
+void ptr_set_bounds_card2_list()
 {
-    func_8003DCE0(1);
-    func_8003DE90(0x1A6, 0x71, 0xAE, 0xFA);
-    func_8003D95C(0x1FD, 0xEE);
+    ptr_debug_stub_14(1);
+    ptr_set_bounds(0x1A6, 0x71, 0xAE, 0xFA);
+    ptr_set_position(0x1FD, 0xEE);
     D_80066EF8 = 1;
     D_80066EFC = 0;
 }
 
-int func_8003E690()
+int ptr_get_press_anim_timer()
 {
     return D_80066CA8;
 }
 
-void func_8003E6A0()
+void ptr_start_press_anim()
 {
-    func_80046500();
+    obj_get_selected_id();
     D_80083D80 = (struct Sprite *)D_80083D90;
     D_80066CA8 = 0x50;
 }
 
-void func_8003E6D8()
+void ptr_debug_stub_16()
 {
 }
 
 /* poll the pad/mouse and compute the pad word D_80079E5C */
 /* NON_MATCHING: 142/143, size 0x260 vs 0x23c. `hit` and `buttons` are one variable (the ROM keeps both in $a3); remaining: ROM hoists the load of buttons above the type test and has 8 more frame bytes (dead locals did not move it) */
-void func_8003E6E0(arg)
+void ptr_poll_pad(arg)
     int arg;
 {
     int dx, dy;
@@ -669,11 +669,11 @@ void func_8003E6E0(arg)
 
     if (D_80066CA8 <= 0) {
         if (D_80066CAC == 0) {
-            type = func_8003DBA4(&dx, &dy, &buttons);
+            type = ptr_poll_input(&dx, &dy, &buttons);
             D_80083D88 = type;
             if (type == 0x10) {
                 D_80079E5C = buttons;
-                res = func_8003DF28(dx, dy, &D_80083D84, buttons, &pad);
+                res = ptr_hit_test_buttons(dx, dy, &D_80083D84, buttons, &pad);
                 buttons = D_80079E5C;
                 if (buttons == 0) {
                     D_80066F40 = 1;
@@ -707,16 +707,16 @@ void func_8003E6E0(arg)
                 D_80079E5C = buttons;
             } else {
                 D_80079E5C = buttons;
-                if (func_8003E35C(buttons) == -2) {
+                if (ptr_check_hot_buttons(buttons) == -2) {
                     D_80066CA8 = 0;
                     D_80066CAC = 0x40;
                     D_80079E5C = 0;
-                    D_80083D84 = (struct Sprite *)func_8004668C(func_80046500());
+                    D_80083D84 = (struct Sprite *)obj_get_sprite(obj_get_selected_id());
                 }
                 if (D_80079E6C == 0 && (D_80079E5C & 0xF000F0)) {
                     D_80066CAC = 0x40;
                     D_80079E5C = 0;
-                    D_80083D84 = (struct Sprite *)func_8004668C(func_80046500());
+                    D_80083D84 = (struct Sprite *)obj_get_sprite(obj_get_selected_id());
                 }
             }
         }
@@ -724,7 +724,7 @@ void func_8003E6E0(arg)
 }
 
 /* NON_MATCHING: ROM keeps x28/y2A as short temporaries and sign-extends them for the call (102/131) */
-void func_8003E91C(arg)
+void ptr_update_press_anim_and_draw(arg)
     int arg;
 {
     int n;
@@ -746,31 +746,31 @@ void func_8003E91C(arg)
                 s->x28--;
                 s->y2A++;
                 s->x38--;
-                func_8003DCBC(arg, s->x28, s->y2A, s->x30);
+                ptr_debug_stub_10(arg, s->x28, s->y2A, s->x30);
             } else {
-                func_8003DCBC(arg);
+                ptr_debug_stub_10(arg);
             }
         } else if (D_80066CAC != 0) {
             D_80066CAC -= 2;
             v = (D_80066CAC * 2 - 8) & 0x7F;
-            func_80044A88(D_80083D84, v, v, v);
+            spr_set_color(D_80083D84, v, v, v);
             if (D_80066CAC <= 0) {
                 D_80079E5C = 0xF000F0;
-                func_80044A88(D_80083D84, 0x80, 0x80, 0x80);
+                spr_set_color(D_80083D84, 0x80, 0x80, 0x80);
             }
         } else {
-            func_8003DCBC(arg);
+            ptr_debug_stub_10(arg);
             if (D_80083D88 == 0x10) {
-                func_8003DCF0(0, arg);
+                ptr_draw_cursor(0, arg);
             } else if (D_80083D88 != -1) {
-                func_80031640(arg, &D_800EA7C4[D_80079E64]);
+                menu_draw_pointer_sprite(arg, &D_800EA7C4[D_80079E64]);
             }
         }
     }
 }
 
 /* D_80066F04..F0C: one initialised array in the original (shared lui) */
-void func_8003EB28()
+void ptr_reset_state()
 {
     D_80066EF8 = 0;
     D_80066EFC = 1;

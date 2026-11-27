@@ -1,16 +1,16 @@
 /*
- * shell: double-buffered GPU packet list upload. func_8003D784 copies a GPU ordering-table
+ * shell: double-buffered GPU packet list upload. gfx_copy_packet_chain copies a GPU ordering-table
  * packet chain (tag word = length << 24 | next address) into a buffer, relocating the links;
- * func_8003D5D0 queues a frame (draw env, display env, chain) into the buffer not on screen
- * and func_8003D3A0 (a root-counter/event callback) sends it once the counter has passed.
+ * gfx_queue_frame queues a frame (draw env, display env, chain) into the buffer not on screen
+ * and gfx_send_queued_frame (a root-counter/event callback) sends it once the counter has passed.
  */
 #include "common.h"
 
 struct Env1 { int w[23]; };     /* 0x5C bytes */
 struct Env2 { char b[0x14]; };  /* 0x14 bytes, byte-aligned */
 
-extern void func_8003D784();
-extern void func_8003D8B4();
+extern void gfx_copy_packet_chain();
+extern void gfx_copy_words();
 extern void func_8004F410();
 extern void func_8004F464();
 extern void func_8004F51C();
@@ -35,7 +35,7 @@ extern volatile int D_80083C94;
 extern int D_80083C98;
 extern char D_800F0F08[2][0x10000];
 
-void func_8003D3A0() {
+void gfx_send_queued_frame() {
     int n;
 
     if (D_80083C94 != 0) {
@@ -53,9 +53,9 @@ void func_8003D3A0() {
     }
 }
 
-void func_8003D4C0() {
+void gfx_start_frame_queue() {
     func_8005AAD0();
-    D_80066C80 = func_8005AA10(0xF2000003, 2, 0x1000, func_8003D3A0);
+    D_80066C80 = func_8005AA10(0xF2000003, 2, 0x1000, gfx_send_queued_frame);
     func_8005AA20(D_80066C80);
     func_80059E60(0xF2000003, 1, 0x1000);
     func_80059F40(0xF2000003);
@@ -68,7 +68,7 @@ void func_8003D4C0() {
     D_80066C84 = 1;
 }
 
-void func_8003D574() {
+void gfx_stop_frame_queue() {
     if (D_80066C84 != 0) {
         func_8005AB70(D_80066C80);
         func_80059E60(0xF2000002, 0, 0x2000);
@@ -77,7 +77,7 @@ void func_8003D574() {
     }
 }
 
-void func_8003D5D0(list, env1, env2)
+void gfx_queue_frame(list, env1, env2)
     unsigned *list;
     struct Env1 env1;
     struct Env2 env2;
@@ -85,14 +85,14 @@ void func_8003D5D0(list, env1, env2)
     int i;
 
     i = D_80083C90 ^ 1;
-    func_8003D784(list, D_800F0F08[i]);
+    gfx_copy_packet_chain(list, D_800F0F08[i]);
     D_80083BB0[i] = env1;
     D_80083C68[i] = env2;
     D_80083C90 = i;
     D_80083C94 = 2;
 }
 
-int func_8003D708(mode) int mode; {
+int gfx_wait_frame_queue(mode) int mode; {
     if (mode == 1)
         while (D_80083C94 >= 2)
             ;
@@ -108,7 +108,7 @@ struct Tag {
 };
 
 /* NON_MATCHING: 58/76; $4 = &dst[n] now matches (arg 0 written as &dst[n] after n++); the ROM keeps the length temp in $3 and copies it to $6 for the call, we compute it into $6 directly (one instruction short) */
-void func_8003D784(src, dst)
+void gfx_copy_packet_chain(src, dst)
     struct Tag *src;
     struct Tag *dst;
 {
@@ -124,7 +124,7 @@ void func_8003D784(src, dst)
         p->len = src->len;
         n++;
         if (src->len != 0) {
-            func_8003D8B4(&dst[n], src + 1, src->len);
+            gfx_copy_words(&dst[n], src + 1, src->len);
             n += src->len;
         }
         if (src->addr == 0xFFFFFF)
@@ -136,7 +136,7 @@ void func_8003D784(src, dst)
     p->addr = 0xFFFFFF;
 }
 
-void func_8003D8B4(dst, src, n)
+void gfx_copy_words(dst, src, n)
     int *dst;
     int *src;
     int n;

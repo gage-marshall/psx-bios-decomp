@@ -21,7 +21,7 @@ it to a fresh agent with minimal context; record what it finds here.
 - **Found:** cnf_get_boot (pattern card 7). Was wrongly filed as compiler-side.
 - **All or nothing:** mixing a fresh load at one site with a local `c` elsewhere adds an `andi`
   copy and shuffles registers. Drop the local entirely and write `*p` at every use (the loads
-  are CSE'd into one per iteration). Found: text_2a460 func_80042460 (card nm-42460).
+  are CSE'd into one per iteration). Found: text_2a460 font_get_tim_size (card nm-42460).
 - **cnf_get_hex (card cnf-hex):** fresh `*p` in all five compares, `x = *++p` as the only copy (the
   ctype index), and a compiled-out `if (x) ;` before the printf, which keeps `x` live so `v`
   ranks into `$s1` as in the ROM. startup.c is now fully C.
@@ -68,7 +68,7 @@ it to a fresh agent with minimal context; record what it finds here.
   struct A { long w[0x5C / 4]; };  struct B { char c[0x14]; };
   draw(p, s->a, s->b);
   ```
-- **Found:** shell func_8003153C (pattern card 8).
+- **Found:** shell gfx_submit_buffer (pattern card 8).
 
 ### Only the first argument homed in the prologue (varargs)
 - **Symptom:** a printf-style wrapper stores only `$a0` in the prologue; `$a1`/`$a2` go through
@@ -109,7 +109,7 @@ it to a fresh agent with minimal context; record what it finds here.
 - **Symptom:** a local read from its stack slot (`lbu $v1, 0x1C($sp)`) on some paths, never stored.
 - **Cause:** a missing `else` in the original: the variable is unset on that path (invalid
   input), so it lives in memory. Keep it.
-- **Found:** shell kanji renderer (func_80042D00).
+- **Found:** shell kanji renderer (font_sjis_to_glyph_index).
 
 ### Missing return
 - **Symptom:** a function returns whatever is in `$v0` on one path.
@@ -146,7 +146,7 @@ it to a fresh agent with minimal context; record what it finds here.
 - **Symptom:** the multiply-by-stride chain (`sll`/`subu`/`addu`) repeated before each access,
   and a frame 8 bytes smaller than with a pointer local.
 - **Cause:** the source writes `TABLE[n].field` at each use; there's no `OBJ *o = &TABLE[n]`.
-- **Found:** text_2cc40 func_80044CF4 and neighbours.
+- **Found:** text_2cc40 obj_create_from_tim and neighbours.
 
 ### Stride multiply that implies a 2-D array
 - **Symptom:** `card * 0x5C0` built as `((card*3)*8 - card) * 64`.
@@ -156,7 +156,7 @@ it to a fresh agent with minimal context; record what it finds here.
 ### Wrong call arity
 - **Symptom:** an extra constant register and a `move $a3` before a call.
 - **Cause:** our call passes one argument too many. Count the argument registers the ROM sets
-  before each `jal`. Found: text_21510 func_8003C2E8.
+  before each `jal`. Found: text_21510 mc_continue_copy.
 
 ### Stores on one line come out in a different order
 - `d->x = x, d->y = y;` on one line lets as1 emit the y store first (as the ROM does); on
@@ -194,15 +194,15 @@ it to a fresh agent with minimal context; record what it finds here.
 
 ### Repeated expression not held in a local
 - **Cause:** an expression used several times (`j * w / 2`) was written out at each use; a
-  local adds spills. Found: text_32a20 func_8004AA20.
+  local adds spills. Found: text_32a20 bg_draw_random_gradient_quads.
 
 ### Inverted if/else changes block layout
 - `if (a == 0 && !b) {...} else if (a != 0) {...}` and `if (a != 0 || b) {...} else {...}`
-  lay out blocks (and which path loads a global) differently. Found: text_19640 func_800359D4.
+  lay out blocks (and which path loads a global) differently. Found: text_19640 cdp_check_disc_status.
 
 ### Count-down loop with a strength-reduced multiply
 - `r -= sr` in the ROM comes from `for (i = n; i > 0; i--) r = sr * i;`; don't hand-write the
-  subtraction. Found: text_2f240 func_80047AA8.
+  subtraction. Found: text_2f240 disp_fade_out.
 
 ### Function matches alone but not in its file: position-dependent CSE
 - **Symptom:** a function matches when compiled alone or after only some of its neighbours.
@@ -210,10 +210,10 @@ it to a fresh agent with minimal context; record what it finds here.
   so either the original file boundary is elsewhere or an earlier function's source differs
   from the original. Bisect the preceding functions, then check the candidate boundary is
   16-byte aligned: the linker pads each object's .text to 16, so every real boundary is.
-- **Found:** func_80035C04 matches only when its unit starts at func_80034DE8. That address is
+- **Found:** cdp_install_event_handlers matches only when its unit starts at cdp_build_time_display. That address is
   not 16-aligned (the only such boundary in the ROM), and every aligned start before it
-  (func_80034DA0, ...D90, ...D80, ...D50, ...B00) breaks the match: so it is NOT a file
-  boundary. Suspect our func_80034DA0 (D_80079FF0 index, /10 and %10) differs from the
+  (cdp_get_track_start_time, ...D90, ...D80, ...D50, ...B00) breaks the match: so it is NOT a file
+  boundary. Suspect our cdp_get_track_start_time (D_80079FF0 index, /10 and %10) differs from the
   original in a way that changes uopt's treatment of a later function. Unresolved.
 
 ### Locals in odd slots below the others: declared in a block
@@ -223,7 +223,7 @@ it to a fresh agent with minimal context; record what it finds here.
 - **Cause:** they're declared inside blocks (`case 2: { int i; ... }`); block-scoped locals are
   allocated below the function-scope ones without growing the frame. (So block scope DOES
   matter for slot layout.)
-- **Found:** func_80034DE8 (CD player time display; 683 -> 0 differing instructions).
+- **Found:** cdp_build_time_display (CD player time display; 683 -> 0 differing instructions).
 
 ### Loop keeps a counter where the ROM compares pointers: empty `else ;`
 - **Symptom:** a loop over a global table with a global bound reloaded after a call: the ROM
@@ -235,12 +235,12 @@ it to a fresh agent with minimal context; record what it finds here.
   ```c
   for (i = first; i < last + 1; i++) if (T[i] >= 0x15) ; else draw(T[i], 0x28);
   ```
-- **Found:** func_80032E78 (CD player key handler; 505 -> 0 differing instructions).
+- **Found:** cdp_handle_number_key (CD player key handler; 505 -> 0 differing instructions).
 
 ### Nested early return instead of one combined condition
 - The ROM's `if (a) { if ((b && c == 99) || v >= 11) return; ... }` is not the draft's single
   `if (!a || (...))`: the nested form also gives uopt shared loads of the globals involved.
-  Found: func_80032E78 (504 -> 279 from this alone).
+  Found: cdp_handle_number_key (504 -> 279 from this alone).
 
 ### Load scheduled above stores and register saves: `volatile`
 - **Symptom:** a global's load sits above an unrelated store and the prologue saves in the ROM;
@@ -263,32 +263,32 @@ it to a fresh agent with minimal context; record what it finds here.
 
 ### Loop bound written in the condition, not a local
 - `while (f() < n * 0x108)` lets uopt hoist the multiply into a saved register; a `limit` local
-  costs a frame slot and moves the saved registers. Found: text_253a0 func_8003D3A0.
+  costs a frame slot and moves the saved registers. Found: text_253a0 gfx_send_queued_frame.
 
 ### Parameter as the loop counter
 - A K&R function that counts with its own (otherwise dead) parameter has no slot for `i`;
-  our extra local made the frame 8 bytes too big. Found: text_19640 func_80033F54.
+  our extra local made the frame 8 bytes too big. Found: text_19640 cdp_reset_play_mode.
 - Generally: when the frame is too big, look for a local the original didn't have (unused
-  `j`: text_27940 func_8003FEE4) before adding dead ones.
+  `j`: text_27940 audio_set_reverb_mode) before adding dead ones.
 
 ### Condition split across lines
 - `D_80079EB0 < D_80079E9C` with the operands on two lines keeps the ROM's load order
-  (line layout again). Found: text_19640 func_80038398.
+  (line layout again). Found: text_19640 cdp_prev_track.
 
 ### Assignment in an else, not hoisted
 - `if (w > 0 && h > 0) {...} else { ok = 1; }` and a hoisted `ok = 1` before a nested if get
-  different delay-slot fills. Found: text_31800 func_80049A1C.
+  different delay-slot fills. Found: text_31800 vram_alloc_rects.
 
 ### Dead-local slots: arrays always, scalars sometimes
 - A dead `int unused[k]` always gets a slot; a dead scalar `int unused;` is sometimes dropped
   (text_32a20) and sometimes kept (func_8005A73C). First declared = highest in the frame, so to
   move a live local down, declare the dead array before it. A brute-force search over
   permutations with 1-3 dead arrays solved four functions in minutes (near-miss group B:
-  func_8004A480, func_8004ACFC, func_800520C4, func_8004CEF0).
+  bmp_find_free_rect, bg_make_blob_mask, func_800520C4, func_8004CEF0).
 
 ### Store order of narrowed K&R short parameters
 - The order of `b->w = w; b->h = h; b->bpp = bpp;` decides where as1 puts the spill and the
-  delay-slot fill: permute the statements rather than joining lines. Found: func_8004A314.
+  delay-slot fill: permute the statements rather than joining lines. Found: bmp_init.
 
 ### `while` instead of `for` for a narrow counter
 - `i = 0; while (i < N) { ...; i++; }` schedules an `unsigned char` counter's `andi` where the
@@ -296,7 +296,7 @@ it to a fresh agent with minimal context; record what it finds here.
 
 ### Trailing `jr $ra; nop` after a function = an empty function
 - A function that seems to have an extra unreachable return is followed by an empty stub:
-  declare it in symbol_addrs.txt. Found: func_8003DC7C, func_8005142C.
+  declare it in symbol_addrs.txt. Found: ptr_debug_stub_2, func_8005142C.
 
 ### Global used directly as the loop bound, no local copy
 - **Symptom:** a register copy of a just-stored value is emitted after a store's `lui` in our
@@ -308,18 +308,18 @@ it to a fresh agent with minimal context; record what it finds here.
 ### Loop unrolled by 4 (andi n,3 remainder prologue): static bound in the condition
 - The ROM unrolls `for (j = 0; j < cnt; j++) Q[j] = Q[j+1];` when `cnt` is a static global
   used directly in the condition; a local copy or an extern bound gives a plain pointer loop.
-  Found: CD event poller func_80036400 (queue shifts).
+  Found: CD event poller cdp_poll_events (queue shifts).
 
 ### `i = 1` kept in a register across a call: initialised in the for header
 - `for (i = 1, n = f(); i <= n; i++)` puts `i = 1` before the call (`li` in the jal delay slot,
-  bound and end pointer spilled); `n = f(); for (i = 1; ...)` folds it. Found: func_80036400.
+  bound and end pointer spilled); `n = f(); for (i = 1; ...)` folds it. Found: cdp_poll_events.
 
 ### `andi 0xFF` before a byte store: explicit mask in the source
 - `Q[k] = x & 0xFF;` emits the `andi`; a `(unsigned char)` cast or plain store doesn't.
 
 ### Initialisation inside the loop body, hoisted by uopt
 - A `found = 0` store placed after the first loop test (skip path reads it uninitialised)
-  comes from `found = 0` written inside the loop body. Found: func_80036400.
+  comes from `found = 0` written inside the loop body. Found: cdp_poll_events.
 
 ### Separate-looking globals are fields of one struct (as1 scheduling)
 - **Symptom:** a store's `lui $at` hoisted above a load in our build but not the ROM's, around
@@ -327,7 +327,7 @@ it to a fresh agent with minimal context; record what it finds here.
 - **Cause:** both are fields of the same object (here the per-display-buffer struct: clip rect
   loads, background polygon stores at +0x1070). as1 tracks memory references by base symbol
   plus offset and only keeps the ROM's order when they share the object. Write the struct.
-- **Found:** text_2f240 func_80047240 (card nm-47240), via `setXYWH(&buf.bg, buf.clip.x, ...)`.
+- **Found:** text_2f240 disp_set_video_mode (card nm-47240), via `setXYWH(&buf.bg, buf.clip.x, ...)`.
 
 ### Chained assignment stores the rightmost target first
 - `a = b = 3;` stores `b` then `a`. The ROM's store order tells you which way round the source
@@ -349,7 +349,7 @@ it to a fresh agent with minimal context; record what it finds here.
   ```
   Literal spellings (`/ 1`, `* 1`, `(1 ? 1 : 2)`, sizeof, enums, casts) all fold; `+0`, `|0`,
   `&-1`, `%1` fold even with a variable.
-- **Found:** NotPS func_8003F414 and func_80053F40 (identity-ops agent); the only two places in
+- **Found:** NotPS notps_build_text_sprites and func_80053F40 (identity-ops agent); the only two places in
   the ROM with this fingerprint. text_284c0 uses the same scale with a real flag.
 
 ### Function about twice the ROM's size: the C was unrolled by hand
@@ -371,9 +371,9 @@ it to a fresh agent with minimal context; record what it finds here.
 - **But a 3x unroll without a remainder was written by hand:** the compiler's own unroll is 4x
   with a peeled remainder. Three offset induction registers stepping 3x the stride mean
   `for (k = 1; k < 16; k += 3) { e[k]...; e[k+1]...; e[k+2]...; }` (memory card
-  func_8003A1C4). Read the real trip count from the exit compare (0x120/0x30 = 5, not 6).
+  mc_build_card_labels). Read the real trip count from the exit compare (0x120/0x30 = 5, not 6).
 - `f08 + (k << 4)` stays as written; `f08 + k * 16` gets strength-reduced into extra induction
-  variables (func_8003A1C4).
+  variables (mc_build_card_labels).
 
 ### Function shorter than the ROM: empty case labels
 - Cases that do nothing still shape the compiler's compare tree. Cases branching to the epilogue
@@ -395,7 +395,7 @@ it to a fresh agent with minimal context; record what it finds here.
 ### A pointer local defeats strength reduction of table fields
 - `POLY3 *poly = &T[buf][i];` gives one pointer; the ROM walks `&T[buf][i].x0`, `.x1`, `.x2`,
   `.r0` as separate induction pointers: write `T[buf][i].field` at each use. Found:
-  func_80041B10. (Opposite case: a hoisted base stepped in the for header, func_80039AFC.)
+  intro_run_scene. (Opposite case: a hoisted base stepped in the for header, mc_load_file_headers_step.)
 
 ### ROM spills more and uses more saved registers: no element-pointer temps
 - **Symptom:** the ROM spills the loop counter and long-lived locals, uses more saved
@@ -404,8 +404,8 @@ it to a fresh agent with minimal context; record what it finds here.
 - **Cause:** direct `T[a].field` at each use and the pointer recomputed with `+ k * 4` inside
   the loop, instead of an `an = &T[a]` temp and a hand-stepped `p += 2`; the temps lower
   register pressure and change everything downstream.
-- **Found:** memory card func_8003CA58 (281 -> 0 differing; also fixed a missing early exit and
-  [idx] vs [idx+1] indexing). Its sibling func_8003C650 has the same shape.
+- **Found:** memory card mc_start_copy_all (281 -> 0 differing; also fixed a missing early exit and
+  [idx] vs [idx+1] indexing). Its sibling mc_start_copy_file has the same shape.
 
 ### Extra `andi 0xFFFF` after 16-bit operations: an `unsigned short` local with compound ops
 - `x &= m` / `x |= m` on an `unsigned short` local adds the redundant narrowing `andi 0xFFFF`
@@ -424,11 +424,11 @@ it to a fresh agent with minimal context; record what it finds here.
 ### Global stored before a call and reloaded after: used directly, no local copy
 - uopt promotes a global used directly in the source to a temp register, storing it back
   before calls and reloading after. A local copy (`n = D_x; ...`) instead takes a saved
-  register, more frame and extra saves. Found: func_800417A0 (palette fade; 201 -> 0).
+  register, more frame and extra saves. Found: logo_fade_palettes (palette fade; 201 -> 0).
 
 ### `divu` where the ROM has `div`: an unsigned bitfield operand
 - `px.r * t / n` with an `unsigned short` bitfield divides unsigned; the ROM's signed `div`
-  needs `(int)px.r * t / n`. Found: func_800417A0.
+  needs `(int)px.r * t / n`. Found: logo_fade_palettes.
 
 ### Two values swapped between registers: uopt's priority order (copy the parameter first)
 - **Rule:** uopt ranks register candidates by use count weighted by loop depth, ties broken by
@@ -462,7 +462,7 @@ it to a fresh agent with minimal context; record what it finds here.
 ### Walker pointer and index mixed in one function
 - One loop walks `o` (in `$fp`) and also keeps the index `i` (spilled): the source uses
   `o->field` for field accesses and `T[i].spr[..]` for address arguments. Check the ROM's base
-  register per access before unifying (20 instructions in func_80045110).
+  register per access before unifying (20 instructions in obj_update_and_draw_all).
 - `o->tick > 0x1E / o->nframes` loads tick before the divide checks; `0x1E / n < tick` doesn't.
 
 ### Test after the body: a `switch` with stacked cases, not an `if`
@@ -483,20 +483,20 @@ it to a fresh agent with minimal context; record what it finds here.
   pool, spills into `$s` registers and pushes long-lived variables onto the stack. A code-free
   block boundary (a `do { ... } while (0)` macro per unit of work, `if (1) ;`) lets the next
   block reuse the registers. Where the boundary goes matters: copy the ROM's register-sharing
-  groups. Found: font renderer func_80042510 (bold branch as two `BOLD_BYTE` macro uses: +40 -> 0).
+  groups. Found: font renderer font_render_string (bold branch as two `BOLD_BYTE` macro uses: +40 -> 0).
 
 ### Stores in index order; a short counter local forces a re-extension
 - `col[0] = ..; col[1] = ..; col[2] = ..;` in index order gives the ROM's `li` register order;
-  reversed source order flips the temps (func_80030D20).
+  reversed source order flips the temps (menu_init_display_buffers).
 - A global counter copied into a `short` local, incremented and compared, gets an extra
-  sign-extended copy (+2 instructions): `g++` and compare the global directly (func_800411F4).
+  sign-extended copy (+2 instructions): `g++` and compare the global directly (logo_step_mesh_slide).
 
 ### Comma-chained short stores narrow via sll/sra; a pointer loop temp reorders coloring
 - In a comma chain of short stores (SDK `setXYWH`), ccom narrows each assigned value (`CVTL 16`
   = sll/sra) and uopt keeps the narrowing on all but one use of each CSE'd value; so the
   sll/sra pairs come from the macro itself, not from a cast in the source.
 - Which temp gets `$v0` there can depend on a *loop elsewhere in the function*: an int loop
-  value vs a pointer-typed one changes the order uopt colors temps in. func_8004234C matched
+  value vs a pointer-typed one changes the order uopt colors temps in. intro_init_buffer_bg matched
   with `POLY3 *p = D_80083FD0[k ? ...]; f(&p[i]);` instead of an int `k` (card narrow-sra).
 
 ### A branch the ROM keeps that adds nothing: a zero-valued constant
@@ -521,8 +521,8 @@ it to a fresh agent with minimal context; record what it finds here.
 - check.py's ccom warnings ("illegal combination of pointer and integer") can be real bugs: an
   undefined macro compiles as an implicit function call.
 - A no-op `g = g;` store exists in the ROM where the source used the global directly
-  (func_8003B33C ends `return D_8007A8E8++;`).
-- Found: func_8003A730, func_8003CF10, func_8003ABE0, func_8003B33C, func_8003999C, func_8003C650
+  (mc_render_label_sprite ends `return D_8007A8E8++;`).
+- Found: mc_handle_pad_file_list, mc_poll_card_event, mc_handle_pad_cursor, mc_render_label_sprite, mc_read_directory, mc_start_copy_file
   (memory card 16 -> 22 of 29).
 
 ### A statement copied into a branch delay slot belongs to the target block
@@ -536,14 +536,14 @@ it to a fresh agent with minimal context; record what it finds here.
 - When ours spends an extra register/moves or a frame slot on a local copy, the original
   updated the global in place (`G += x; if (G >= 60) { G -= 60; H += 1; }`, `if (G == 0) G = K;
   ... T[G]`); uopt promotes it to a register over a call-free region and stores it back at the
-  exits. Found: CD player func_80034BBC, func_800379E0, func_80038008 (all matched).
+  exits. Found: CD player cdp_add_track_to_program_time, cdp_toggle_pause, cdp_play_track (all matched).
 - Loop exits: `if (i >= N) break;` (not a guarded body) when the ROM's test jumps out of the
-  loop; `i < G + 1` vs `i <= G` changes register use (func_800337F0).
+  loop; `i < G + 1` vs `i <= G` changes register use (cdp_update_ui).
 
 ### `lhu` where a cast still gives `lh`: unsigned struct fields
 - A short field read with `lhu` and stored into another short comes from the struct declaring
   it `unsigned short` (a `(unsigned short)` cast is dropped when the store narrows); pass it as
-  `(short)` where the ROM reads it signed. Found: func_80043FA4 (URECT w/h).
+  `(short)` where the ROM reads it signed. Found: tim_upload_to_vram (URECT w/h).
 
 ### libcd shapes (13 functions matched by one switch form)
 - "b dispatch; bodies first; dispatch at the end": a `switch` with stacked cases that return
@@ -560,7 +560,7 @@ it to a fresh agent with minimal context; record what it finds here.
 - uopt promotes a global, even a read-only one, over a loop into a callee-saved register
   (reloading it after each call and at joins) only when the loop's accesses are `tab[i].field`
   style; any explicit pointer induction variable (`o++`, `o = &tab[i]`) in the loop disables it.
-  It's also cost-based: few uses per call-free stretch don't promote. Found: func_80045110
+  It's also cost-based: few uses per call-free stretch don't promote. Found: obj_update_and_draw_all
   (card promote: D_80079E64 in a saved register as in the ROM; size gap +11 -> +1). This
   supersedes the earlier "walker pointer and index mixed" note for that function.
 
@@ -570,18 +570,18 @@ it to a fresh agent with minimal context; record what it finds here.
   assignment; a `state = G` copy defeats the promotion and merges the stores (the reverse of
   copy-parameter-first). Found: libcd func_8005905C (107 -> 0).
 - Frame side of "no pointer walker": unused/CSE-temp pointer locals each cost a word; spelling
-  accesses as `T[i].field` cut func_80045110's frame 208 -> 176 (but one temp, `done`, had to
-  stay: which to drop is function-specific). func_80046AC4 matched the same way.
+  accesses as `T[i].field` cut obj_update_and_draw_all's frame 208 -> 176 (but one temp, `done`, had to
+  stay: which to drop is function-specific). obj_add_anim_frame matched the same way.
 
 ### Un-rotated loops and sunk single-use temps
 - `while (1) { if (v == K) break; ... }` gives the ROM's un-rotated loop (test at the top, load
-  in the back-branch delay slot); `while (v != K)` rotates it. Found: func_80040420, func_8003EE94.
+  in the back-branch delay slot); `while (v != K)` rotates it. Found: jingle_scale_timing_for_pal, disc_poll_status.
 - A single-use local is forward-substituted to its use, so as1 can't use it to fill divide
   latency; a compiled-out use (`if (mask == 0) ;`) keeps it where the ROM computes it
-  (func_8004A130/A220). Writing `v <<= s` on a parameter gives the ROM's entry copy of it.
-- A test copy sharing a register with a variable: `while ((rx = n--) != 0)` (func_80048E20).
+  (bmp_get_pixel/A220). Writing `v <<= s` on a parameter gives the ROM's entry copy of it.
+- A test copy sharing a register with a variable: `while ((rx = n--) != 0)` (gen_noise_image).
 - A frame short by 8-12 bytes may be a dead array in the middle of the declarations; scan
-  sizes 1-4 at every position (func_80048E20's `int unused[3]`).
+  sizes 1-4 at every position (gen_noise_image's `int unused[3]`).
 
 ### Frame smaller but save area higher: call-result temps in conditions
 - A call result compared explicitly in an `&&`/`||` chain (`f() != 0`, `f() == 0`) gets a
@@ -620,12 +620,12 @@ it to a fresh agent with minimal context; record what it finds here.
   `?:` result. A bare `x = f()` into a same-typed local and `if (!f())` do not.
 - In a comma expression every store except the last gets a VREG when its value needs a CVTL/CVT
   (short/char fields): SDK-style `setXY4`/`setRGB4` macros of N stores cost N-1 VREGs. Writing
-  some of them as separate statements removes those temps. Found: shell func_8004AA20 (frame
+  some of them as separate statements removes those temps. Found: shell bg_draw_random_gradient_quads (frame
   376 -> 360 by making setRGB's first nine stores plain statements: 91 -> 66 diffs).
 - `w[k++] = f(...)` with an index local `k` (instead of `*p++`) lets uopt strength-reduce to a
   pointer off the frame top, which is what the ROM's `addiu $17,$sp,FRAME` / `sw $2,-64($17)`
-  is. Declaring h/ww before the array puts them above it. Found: func_8004B430 (now matches).
-- Declaration order of address-taken locals vs others moves them: func_80031A68 got its
+  is. Declaring h/ww before the array puts them above it. Found: bmp_median_filter (now matches).
+- Declaration order of address-taken locals vs others moves them: menu_setup_screen got its
   t/spr offsets (0x40/0x64) by declaring `int i; Sprite spr; Item *it; t; Rect6 *r; ...`.
 
 ### Frame right in total, saved-register slots 8 too low
@@ -634,15 +634,15 @@ it to a fresh agent with minimal context; record what it finds here.
   instead and moves the save slots the other way. So a correct total with save slots 8 low means
   the original had a bigger outgoing-argument area (in the kanji/font renderers no visible call
   explains it; compiled-out debug code is a guess). A dead `int[3]` declared first reproduced
-  func_80042510's 12-byte gap above its arrays (4 mod 8).
+  font_render_string's 12-byte gap above its arrays (4 mod 8).
 
 ### Typed array index vs `base + n*size`
 - `&T[idx]` on a struct-typed extern (`E8 T[]`, `Spr T[][99]`) is one index-address op: the
   multiply is redone at each use and not CSE'd or strength-reduced. Two `sll ...,3` for the same
   `mode*8` in the ROM, or a loop that recomputes `i*0x70` each pass, mean the original indexed
-  a typed array where we wrote `(char *)T + i * size` (func_8003A938, func_80039510; also fixed
-  saved-register roles in func_8003B584). Locals that only hold such addresses cost frame slots.
-- Sweep results: typing `D_800EDBE0` as `SaveEnt [2][16]` took func_80045110 1180 -> 1016;
+  a typed array where we wrote `(char *)T + i * size` (mc_init_screen, mc_update_screen; also fixed
+  saved-register roles in mc_select_entry). Locals that only hold such addresses cost frame slots.
+- Sweep results: typing `D_800EDBE0` as `SaveEnt [2][16]` took obj_update_and_draw_all 1180 -> 1016;
   `VagAtr *` for the libsnd tone table took func_80052BA0 43 -> 21. But a *negative* index
   (`*(short *)((char *)T + -2*a)`) must stay byte arithmetic: `T[-a]` compiles differently and
   broke two matching functions (func_8004C92C/C9E8).
@@ -651,7 +651,7 @@ it to a fresh agent with minimal context; record what it finds here.
 - An extra `sw $a0, G` in a `jal` delay slot means we pass a promoted global to a callee that
   takes no arguments: check the callee's real arity.
 - Unsolved: `G = 0` on a promoted global goes through a register (`addu $v1,$zero,$zero; sw $v1`)
-  in the ROM, `sw $zero` in ours (func_8003BD9C).
+  in the ROM, `sw $zero` in ours (mc_copy_file_step).
 
 ### One formula from per-field statements
 - A ROM formula with its loads grouped first and the ALU ops interleaved came from four field
@@ -724,17 +724,17 @@ it to a fresh agent with minimal context; record what it finds here.
 - When the ROM sets only `$a0` before a call, the other arguments may already sit in
   `$a1..$a3` and cost nothing. Each call's arity decides whether uopt keeps values in argument
   registers (spill to homes, rematerialise) or promotes them to saved registers: going from 4
-  args to the real 1 on func_800466E8's handler call took it from 117 to 0 diffs.
-- The choice looks per-function: in func_800468FC only *mixed* arities reproduce the ROM (three
+  args to the real 1 on obj_handle_keys's handler call took it from 117 to 0 diffs.
+- The choice looks per-function: in obj_navigate_keys only *mixed* arities reproduce the ROM (three
   K&R calls with just the key, one with `(key, keys, table)`; brute force over per-site arities).
-  Too many arguments also grows the frame and can hide a real dead-local gap (func_8003DF28).
-- Unsolved: func_80042018 is a leaf but the ROM saves $ra and 8 $s registers as if it had a
+  Too many arguments also grows the frame and can hide a real dead-local gap (ptr_hit_test_buttons).
+- Unsolved: intro_unpack_model is a leaf but the ROM saves $ra and 8 $s registers as if it had a
   call; unreachable calls are dropped before allocation and don't reproduce it.
 - An unreferenced first parameter still gets a home store (`sw $a0,N($sp)`) that shifts what
   follows; a compiled-out `if (unused) ;` keeps it in its register and removes the store
-  (func_80046D4C).
+  (obj_set_sprite).
 - Use the same element expression at every access (`T[cur].h.field`, no `o = &T[cur]` local):
-  it decided the $v0/$v1 split in func_800466E8.
+  it decided the $v0/$v1 split in obj_handle_keys.
 
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
@@ -759,7 +759,7 @@ it to a fresh agent with minimal context; record what it finds here.
 
 ### Statement order feeds as1's load hoisting
 - Storing x, y, w, h in that order let as1 hoist an `lh` into a load delay slot; x, w, y, h
-  left a `nop`. Found: text_31800 func_80049A1C.
+  left a `nop`. Found: text_31800 vram_alloc_rects.
 
 ### Other levers that matter
 - Dead locals (`int unused[2]`) for frame gaps; declaration order for some slot layouts.
@@ -771,7 +771,7 @@ it to a fresh agent with minimal context; record what it finds here.
 Identifier names (local, global, function), commutative operand order, `register`,
 K&R vs ANSI definitions, per-file flags (all alternatives are worse). Usually but not always:
 declaration order (it moves stack slots), compound vs expanded assignment (`x -= e` scheduled
-differently from `x = x - e` in func_80034BBC).
+differently from `x = x - e` in cdp_add_track_to_program_time).
 
 ## Unsolved
 - **libcd func_80056F38/56FAC status spill at 0x1C (ours 0x18), frame 0x28:** card spill-slot,
@@ -785,7 +785,7 @@ differently from `x = x - e` in func_80034BBC).
   starts after the guard), then n (its load is hoisted above the guard). The ROM's order needs n
   to gain weight without emitting code (three real extra uses reproduce it, with extra stores).
   Either a source form not yet found, or one more data point (with the libspu poll-loop store
-  and func_80036400's delay slot, docs/toolchain.md) that the ROM's compiler build differs
+  and cdp_poll_events's delay slot, docs/toolchain.md) that the ROM's compiler build differs
   slightly from ours. Files: build/cards/work-sreg-swap/.
 - **libgpu clamp temps (func_8004FE90/FF7C, 11 each):** the ROM has x and g sharing $v0, lim in
   $v1, the y result in $a2. A `lim` assigned inside the compare and its arm gives the ROM's

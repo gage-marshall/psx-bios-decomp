@@ -31,7 +31,7 @@ extern void func_8004C014();
 extern int func_8004C8C8(int a);
 extern int func_8004C92C(int a);
 extern int func_8004C9E8(int a);
-extern void func_8004BA20();
+extern void fx_vec32_normalize();
 extern void func_8004E300();
 
 /* hand-written asm: func_8004BEA0 (lwc2: load vector V0 (SVECTOR) into GTE data regs 0,1) */
@@ -281,7 +281,7 @@ void func_8004CB20(a, b)
  * Orthonormalise a rotation matrix. d = m - I (the stack MATRIX is used only for its
  * short fields); cof holds the absolute 2x2 cofactors of d. The largest one selects which
  * two rows of d are kept (u, v); w = u x v, and the three columns of out are re-derived
- * with cross products + normalisation (func_8004E300, func_8004BA20).
+ * with cross products + normalisation (func_8004E300, fx_vec32_normalize).
  *
  * NON_MATCHING: size and frame now match (0x368, 0x100); 71/218 instructions differ, all
  * register naming. The ROM narrows d22 (lh/addiu/sll/sra) in one register ($31); ours uses a
@@ -355,16 +355,16 @@ void func_8004CB88(m, out)
         break;
     }
     func_8004E300(&u, &v, &w);
-    func_8004BA20(&w, &r0);
+    fx_vec32_normalize(&w, &r0);
     out->m[0][0] = r0.vx;
     out->m[1][0] = r0.vy;
     out->m[2][0] = r0.vz;
-    func_8004BA20(&u, &r1);
+    fx_vec32_normalize(&u, &r1);
     out->m[0][1] = r1.vx;
     out->m[1][1] = r1.vy;
     out->m[2][1] = r1.vz;
     func_8004E300(&r0, &r1, &w);
-    func_8004BA20(&w, &r2);
+    fx_vec32_normalize(&w, &r2);
     out->m[0][2] = r2.vx;
     out->m[1][2] = r2.vy;
     out->m[2][2] = r2.vz;

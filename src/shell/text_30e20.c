@@ -1,16 +1,16 @@
 /*
  * shell: procedural 16-bit TIM image generators (the shell's animated background/texture).
- * func_80048E20 fills a w*h image with random dots/noise; func_800491C4 and the helpers below
+ * gen_noise_image fills a w*h image with random dots/noise; gen_ring_image and the helpers below
  * draw a 0x1000-step circular fan of 0x1C-byte primitives (a gradient ring) into a buffer.
  */
 #include "common.h"
 
-extern void func_8005157C(), func_8004F464(), func_8004AA20(), func_8004F160();
-extern void func_8004A440(), func_8004A314(), func_8004A740(), func_8004ACFC();
-extern int func_8005A930(), func_8004A130();
-extern void func_8004A220();
+extern void func_8005157C(), func_8004F464(), bg_draw_random_gradient_quads(), func_8004F160();
+extern void bmp_size_words(), bmp_init(), bmp_set_fill_stack(), bg_make_blob_mask();
+extern int func_8005A930(), bmp_get_pixel();
+extern void bmp_set_pixel();
 extern void func_80051BD4(), func_8004F398(), func_80051834(), func_800519CC();
-extern int func_80043F30();
+extern int gfx_get_hires_flag();
 extern int func_8004C8C8();     /* rsin */
 extern int func_8004C9E8();     /* rcos */
 extern char D_80089E30[], D_800C9E30[], D_800CBE30[];
@@ -39,7 +39,7 @@ typedef struct {
 } TIM;      /* simplified 16-bit image: header + pixels at +0x14 */
 
 /* matches; two hints: a dead `int unused[3]` after sp84 (frame +12) and the loop test copy shares rx's register, i.e. `(rx = n--) != 0` (a plain `n-- != 0` puts the copy in $v0 and spills s0) */
-void func_80048E20(tim, w, h, n)
+void gen_noise_image(tim, w, h, n)
     TIM *tim;
     int w, h;
     int n;
@@ -60,23 +60,23 @@ void func_80048E20(tim, w, h, n)
     r.x = 0x280;
     r.w = w;
     r.h = h;
-    func_8004AA20(&r);
+    bg_draw_random_gradient_quads(&r);
     data = tim->data;
     func_8004F160(&r, data);
-    func_8004A440(w, h, 1);
-    func_8004A314(sp94, w, h, D_800C9E30, 1);
-    func_8004A314(sp84, w, h, D_800CBE30, 1);
-    func_8004A740(D_80089E30, 0xFFFF);
+    bmp_size_words(w, h, 1);
+    bmp_init(sp94, w, h, D_800C9E30, 1);
+    bmp_init(sp84, w, h, D_800CBE30, 1);
+    bmp_set_fill_stack(D_80089E30, 0xFFFF);
     size = w * h;
-    func_8004ACFC(sp94, sp84, size * 45 / 100, size * 10 / 100);
+    bg_make_blob_mask(sp94, sp84, size * 45 / 100, size * 10 / 100);
     while ((rx = n--) != 0) {
         rx = ABS(func_8005A930() % (w - 2));
         ry = ABS(func_8005A930() % (h - 2));
-        func_8004A220(sp94, rx + 1, ry + 1, 0);
+        bmp_set_pixel(sp94, rx + 1, ry + 1, 0);
     }
     for (y = 0; y < h; y++) {
         for (x = 0; x < w; x++) {
-            if (func_8004A130(sp94, x, y) != 0) {
+            if (bmp_get_pixel(sp94, x, y) != 0) {
                 data[y * w + x] = 0;
             }
         }
@@ -117,9 +117,9 @@ typedef struct {            /* libgpu TILE */
     short w, h;
 } TILE;
 
-extern void func_8004941C(), func_80049478(), func_80049668();
+extern void ring_draw(), ring_init(), ring_make_slice();
 
-void func_800491C4(tim, step, w, h, cx, cy, r, ox, oy, c1, c2)
+void gen_ring_image(tim, step, w, h, cx, cy, r, ox, oy, c1, c2)
     TIM *tim;
     int step, w, h, cx, cy, r, ox, oy;
     unsigned char *c1, *c2;
@@ -145,12 +145,12 @@ void func_800491C4(tim, step, w, h, cx, cy, r, ox, oy, c1, c2)
     tile.w = rect.w;
     tile.h = rect.h;
     func_8004F398(&tile);
-    if (func_80043F30() != 0) {
-        func_80049478(&ring, step, cx + 0x280, cy, r, r, ox, oy, c1, c2);
+    if (gfx_get_hires_flag() != 0) {
+        ring_init(&ring, step, cx + 0x280, cy, r, r, ox, oy, c1, c2);
     } else {
-        func_80049478(&ring, step, cx + 0x280, cy / 2, r, r / 2, ox, oy / 2, c1, c2);
+        ring_init(&ring, step, cx + 0x280, cy / 2, r, r / 2, ox, oy / 2, c1, c2);
     }
-    func_8004941C(&ring);
+    ring_draw(&ring);
     func_8004F160(&rect, tim->data);
     tim->id = 0x10;
     tim->flag = 2;
@@ -161,7 +161,7 @@ void func_800491C4(tim, step, w, h, cx, cy, r, ox, oy, c1, c2)
     tim->size = w * h * 2 + 0xC;
 }
 
-void func_800493B0(ring, dr)
+void ring_add_to_ot(ring, dr)
     RING *ring;
     char *dr;
 {
@@ -176,7 +176,7 @@ void func_800493B0(ring, dr)
     } while (a < 0x1000);
 }
 
-void func_8004941C(ring)
+void ring_draw(ring)
     RING *ring;
 {
     int i, a;
@@ -190,7 +190,7 @@ void func_8004941C(ring)
     } while (a < 0x1000);
 }
 
-void func_80049478(ring, step, cx, cy, rx, ry, ox, oy, c1, c2)
+void ring_init(ring, step, cx, cy, rx, ry, ox, oy, c1, c2)
     RING *ring;
     int step, cx, cy;
     int rx, ry, ox, oy;
@@ -215,12 +215,12 @@ void func_80049478(ring, step, cx, cy, rx, ry, ox, oy, c1, c2)
     ring->c2[1] = c2[1];
     ring->c2[2] = c2[2];
     do {
-        func_80049668(p++, a, cx, cy, rx, ry, ox, oy, c1, c2, step);
+        ring_make_slice(p++, a, cx, cy, rx, ry, ox, oy, c1, c2, step);
         a += step;
     } while (a < 0x1000);
 }
 
-void func_800495B0(ring)
+void ring_rebuild(ring)
     RING *ring;
 {
     int a;
@@ -229,14 +229,14 @@ void func_800495B0(ring)
     p = ring->prim;
     a = 0;
     do {
-        func_80049668(p++, a, ring->cx, ring->cy, ring->rx, ring->ry, ring->ox, ring->oy,
+        ring_make_slice(p++, a, ring->cx, ring->cy, ring->rx, ring->ry, ring->ox, ring->oy,
                       ring->c1, ring->c2, ring->step);
         a += ring->step;
     } while (a < 0x1000);
 }
 
 /* NON_MATCHING: 62 diffs; frame size matches (dead int unused[2]); remaining: ROM keeps the colour pointers in a1/a2 where mine uses v0/v1, a2 spill slot is 4 bytes off (64 vs 68). Tried: all 720 declaration orders, dead array sizes 1-4, local copies of c1/c2, array-typed params */
-void func_80049668(p, ang, cx, cy, rx, ry, ox, oy, c1, c2, step)
+void ring_make_slice(p, ang, cx, cy, rx, ry, ox, oy, c1, c2, step)
     POLY_G3 *p;
     int ang, cx, cy, rx, ry, ox, oy;
     unsigned char *c1, *c2;

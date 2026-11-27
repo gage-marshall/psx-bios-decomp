@@ -1,8 +1,8 @@
 /*
  * shell: 3x3 binary median filter over a 1-bit-per-pixel image (despeckle).
- * func_8004B430 walks the interior pixels, gathers the 3x3 neighbourhood with
- * func_8004A130 (get pixel) and writes the median back with func_8004A220 (set pixel).
- * func_8004B568 is the classic "median of 9" exchange network.
+ * bmp_median_filter walks the interior pixels, gathers the 3x3 neighbourhood with
+ * bmp_get_pixel (get pixel) and writes the median back with bmp_set_pixel (set pixel).
+ * bmp_median9 is the classic "median of 9" exchange network.
  */
 #include "common.h"
 
@@ -11,16 +11,16 @@ struct image {
     short h;
 };
 
-extern int func_8004A130();     /* get pixel */
-extern void func_8004A220();    /* set pixel */
-extern int func_8004B568();
+extern int bmp_get_pixel();     /* get pixel */
+extern void bmp_set_pixel();    /* set pixel */
+extern int bmp_median9();
 
 /* order the pair so that a <= b */
 #define SORT(a, b) { int d = (b) - (a); if (d < 0) { (a) += d; (b) -= d; } }
 
 /* Matches. w[] is filled through an index k (uopt strength-reduces it to a pointer off the frame top);
  * h and ww are declared before w so they sit above it in the frame. */
-void func_8004B430(img)
+void bmp_median_filter(img)
     struct image *img;
 {
     int x, y, i, j, k;
@@ -33,16 +33,16 @@ void func_8004B430(img)
             k = 0;
             for (j = -1; j < 2; j++) {
                 for (i = -1; i < 2; i++) {
-                    w[k++] = func_8004A130(img, x + i, y + j);
+                    w[k++] = bmp_get_pixel(img, x + i, y + j);
                 }
             }
-            func_8004A220(img, x, y, func_8004B568(&w[0], &w[3], &w[6]) ? 1 : 0);
+            bmp_set_pixel(img, x, y, bmp_median9(&w[0], &w[3], &w[6]) ? 1 : 0);
         }
     }
 }
 
 /* NON_MATCHING: same median-of-9 network, but ROM register allocation differs (86/110 words equal) */
-int func_8004B568(a, b, c)
+int bmp_median9(a, b, c)
     int *a;
     int *b;
     int *c;
