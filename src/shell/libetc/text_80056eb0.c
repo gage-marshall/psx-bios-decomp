@@ -76,7 +76,7 @@ extern volatile int *D_80079CC0;
 extern int D_80079CC4;
 extern int D_80079CC8;
 extern char D_80079CCC[];
-extern int D_80079DDC;
+extern volatile int D_80079DDC;    /* VSync counter, incremented by the vblank interrupt */
 static int D_800DEE90;
 static int D_800DEE94;
 static int D_800DEE98;
