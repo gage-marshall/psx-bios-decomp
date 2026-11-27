@@ -4,7 +4,8 @@
     tools/rename.py MAPFILE [--dry-run]
 
 MAPFILE lines: `old new  [# note]` (blank lines and `#` comments ignored). `old` is a
-`func_<vram>` name or a name already in symbol_addrs.txt.
+`func_<vram>` / `D_<vram>` name or a name already in symbol_addrs.txt. Functions are recorded
+with `type:func`, data without a type.
 
 Each rename is applied, as a whole word, to src/, include/ and docs/ (tracked) and to the
 generated asm/ and linker/*_auto.txt (so the tree stays consistent without a re-split), and
@@ -23,7 +24,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SYMS = os.path.join(ROOT, "symbol_addrs.txt")
-BLOCK = "// ---- shell function names (tools/rename.py) ----"
+BLOCK = "// ---- names given with tools/rename.py ----"
 KEYWORDS = set("auto break case char const continue default do double else enum extern float for goto if "
                "int long register return short signed sizeof static struct switch typedef union unsigned "
                "void volatile while".split())
@@ -56,7 +57,7 @@ def main():
             errors.append(f"{a.mapfile}:{ln}: expected `old new`")
             continue
         old, new = f
-        m = re.fullmatch(r"func_([0-9A-Fa-f]{8})", old)
+        m = re.fullmatch(r"(?:func|D|jtbl)_([0-9A-Fa-f]{8})", old)
         addr = int(m.group(1), 16) if m else addr_of.get(old)
         if addr is None:
             errors.append(f"{ln}: {old}: no address (not func_<vram>, not in symbol_addrs.txt)")
@@ -97,8 +98,11 @@ def main():
     # symbol_addrs.txt: rename existing entries in place, add the rest in the shell block
     s = rx.sub(lambda m: table[m.group(1)], syms_text)
     have = set(re.findall(r"(?m)^\s*([A-Za-z_]\w*)\s*=", s))
-    add = [f"{n} = 0x{addr:08X}; // type:func" + (f"  {notes[n]}" if notes[n] else "")
-           for _, n, addr in sorted(pairs, key=lambda p: p[2]) if n not in have]
+    def entry(old, n, addr):
+        is_func = old.startswith("func_") or re.search(rf"(?m)^\s*{re.escape(old)}\s*=.*type:func", syms_text)
+        tag = "type:func" + (f"  {notes[n]}" if notes[n] else "") if is_func else notes[n]
+        return f"{n} = 0x{addr:08X};" + (f" // {tag}" if tag else "")
+    add = [entry(o, n, addr) for o, n, addr in sorted(pairs, key=lambda p: p[2]) if n not in have]
     if add:
         if BLOCK not in s:
             s = s.rstrip("\n") + f"\n\n{BLOCK}\n"
