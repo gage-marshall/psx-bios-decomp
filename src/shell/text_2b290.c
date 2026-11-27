@@ -13,11 +13,16 @@ typedef struct {
 
 #define setRECT(r, _x, _y, _w, _h) ((r)->x = (_x), (r)->y = (_y), (r)->w = (_w), (r)->h = (_h))
 
+typedef struct {
+    short x, y;
+    unsigned short w, h;
+} URECT;
+
 typedef struct {            /* parsed TIM, like libgpu's TIM_IMAGE with the rects inline */
     unsigned long mode;
-    RECT prect;             /* pixel rectangle */
+    URECT prect;            /* pixel rectangle */
     unsigned long *paddr;
-    RECT crect;             /* palette rectangle */
+    URECT crect;             /* palette rectangle */
     unsigned long *caddr;
 } TIMIMG;
 
@@ -208,7 +213,6 @@ void func_80043F4C()
     func_80049800(&a, &b);
 }
 
-/* NON_MATCHING: 49 diffs; layout, locals and branches match; ROM allocates v0/v1 for the globals read after the helper calls where mine picks t5/t6 (register numbering only) */
 int func_80043FA4(tim, info, out)
     unsigned long *tim;
     TIMIMG *info;
@@ -226,7 +230,7 @@ int func_80043FA4(tim, info, out)
         info->crect.h = 0;
     }
     info->mode &= 3;
-    if (func_80049A1C(info->prect.w, info->prect.h, info->crect.w, info->crect.h, &ra, &rb) != 0) {
+    if (func_80049A1C((short)info->prect.w, (short)info->prect.h, (short)info->crect.w, (short)info->crect.h, &ra, &rb) != 0) {
         D_80078350 = ra.x;
         D_80078354 = ra.y;
         func_80049C94(&ra);
@@ -255,8 +259,10 @@ int func_80043FA4(tim, info, out)
     r.h = (unsigned short)info->prect.h;
     func_8004F124(&r, info->paddr);
     if (info->mode < 2) {
-        info->crect.x = r.x = D_80078358;
-        info->crect.y = r.y = D_8007835C;
+        info->crect.x = D_80078358;
+        r.x = D_80078358;
+        info->crect.y = D_8007835C;
+        r.y = D_8007835C;
         r.w = (unsigned short)info->crect.w;
         r.h = (unsigned short)info->crect.h;
         func_8004F124(&r, info->caddr);
@@ -264,32 +270,45 @@ int func_80043FA4(tim, info, out)
     return 0;
 }
 
-/* NON_MATCHING: 63 diffs; ROM walks the pointer with p+=4 between field reads and emits the palette branch with different scheduling */
+/* NON_MATCHING: 50/75; p++ steps now match the ROM, but the ROM hoists the p[1] length load as a temp ($t0) where mine
+ * allocates a saved-length local to $v0 (q lands in $v1 instead of $v0) and places the first addiu later */
 void func_800441F4(p, t)
     unsigned long *p;
     TIMIMG *t;
 {
-    unsigned long *q;
+    unsigned long *q, len;
 
     t->mode = p[0];
     if ((t->mode >> 3) & 1) {
         /* palette block, then pixel block */
+        len = p[1];
         t->crect.x = p[2] & 0xFFFF;
         t->crect.y = (p[2] >> 16) & 0xFFFF;
         t->crect.w = p[3] & 0xFFFF;
-        q = p + 1 + (p[1] >> 2);
-        t->crect.h = (p[3] >> 16) & 0xFFFF;
-        t->caddr = p + 4;
+        p++;
+        t->crect.h = (p[2] >> 16) & 0xFFFF;
+        q = p + (len >> 2);
+        p++;
+        p++;
+        p++;
+        t->caddr = p;
         t->prect.x = q[1] & 0xFFFF;
-        t->prect.y = (q[1] >> 16) & 0xFFFF;
-        t->prect.w = q[2] & 0xFFFF;
-        t->paddr = q + 3;
-        t->prect.h = (q[2] >> 16) & 0xFFFF;
+        q++;
+        t->prect.y = (q[0] >> 16) & 0xFFFF;
+        q++;
+        t->prect.w = q[0] & 0xFFFF;
+        q++;
+        t->prect.h = (q[-1] >> 16) & 0xFFFF;
+        t->paddr = q;
         return;
     }
     t->prect.x = p[2] & 0xFFFF;
-    t->prect.y = (p[2] >> 16) & 0xFFFF;
-    t->prect.w = p[3] & 0xFFFF;
-    t->prect.h = (p[3] >> 16) & 0xFFFF;
-    t->paddr = p + 4;
+    p++;
+    t->prect.y = (p[1] >> 16) & 0xFFFF;
+    p++;
+    t->prect.w = p[1] & 0xFFFF;
+    p++;
+    t->prect.h = (p[0] >> 16) & 0xFFFF;
+    p++;
+    t->paddr = p;
 }

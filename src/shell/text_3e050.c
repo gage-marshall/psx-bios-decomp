@@ -445,19 +445,21 @@ int func_800569B0(a0, a1)
     return ret;
 }
 
-/* NON_MATCHING: 32/34; ROM loop layout (free-block test first, shared back-edge) differs */
+/* NON_MATCHING: 33/34; layout matches; ROM has b in $v1 and the loaded word in $v0 with the masked value in a separate $a1, mine reuses the word register */
 int func_80056CE8(addr)
     unsigned long addr;
 {
     BLK *b;
     unsigned long a;
+    int r;
 
+    r = 0;
     b = D_800DEE84;
     for (;; b++) {
         a = b->addr;
         if (!(a & BLK_FREE)) {
             if (a & BLK_END)
-                return 0;
+                break;
             a &= BLK_MASK;
             if (a >= addr)
                 return 1;
@@ -465,6 +467,7 @@ int func_80056CE8(addr)
                 return 1;
         }
     }
+    return r;
 }
 
 void func_80056D70(p)

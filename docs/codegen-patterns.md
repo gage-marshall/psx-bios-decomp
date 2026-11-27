@@ -527,6 +527,11 @@ it to a fresh agent with minimal context; record what it finds here.
 - Loop exits: `if (i >= N) break;` (not a guarded body) when the ROM's test jumps out of the
   loop; `i < G + 1` vs `i <= G` changes register use (func_800337F0).
 
+### `lhu` where a cast still gives `lh`: unsigned struct fields
+- A short field read with `lhu` and stored into another short comes from the struct declaring
+  it `unsigned short` (a `(unsigned short)` cast is dropped when the store narrows); pass it as
+  `(short)` where the ROM reads it signed. Found: func_80043FA4 (URECT w/h).
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list
