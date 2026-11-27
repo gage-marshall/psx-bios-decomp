@@ -493,9 +493,15 @@ struct DCB *find_dcb(char *name)
 {
     struct DCB *d;
 
+#ifdef BIOS_DTLH2000
+    post_tty_putc(0x10);
+#endif
     for (d = device_table; d < &device_table[device_slots]; d++)
         if (d->name != NULL && A_strcmp(d->name, name) == 0)
             return d;
+#ifdef BIOS_DTLH2000
+    post_tty_putc(0x11);
+#endif
     tty_ignore_xoff = 0;
     A_printf("%s is not known device\n", name);
     A_printf("Known devices are:\n");
@@ -514,6 +520,9 @@ char *split_path(char *path, struct DCB **dcb, int *unit)
     char *p;
     char name[32];
 
+#ifdef BIOS_DTLH2000
+    post_tty_putc(0x20);
+#endif
     while (*path == ' ')
         path++;
     *unit = 0;
@@ -523,6 +532,9 @@ char *split_path(char *path, struct DCB **dcb, int *unit)
     while (*p != ':' && *p != '\0')
         name[i++] = *p++;
     name[i] = '\0';
+#ifdef BIOS_DTLH2000
+    post_tty_putc(0x21);
+#endif
     if (*p != '\0') {
         *unit = 0;
         p++;
@@ -535,8 +547,14 @@ char *split_path(char *path, struct DCB **dcb, int *unit)
             *unit = *unit * 16 + A_toupper(name[i]) - (isdigit(name[i]) ? '0' : 'A' - 10);
         *q = '\0';
     }
+#ifdef BIOS_DTLH2000
+    post_tty_putc(0x22);
+    *dcb = find_dcb(name);      /* (an unknown device isn't an error here) */
+    post_tty_putc(0x23);
+#else
     if ((*dcb = find_dcb(name)) == NULL)
         return (char *)-1;
+#endif
     return p;
 }
 
@@ -604,6 +622,50 @@ int io_nop()
     return 0;
 }
 
+#ifdef BIOS_DTLH2000
+/* the DTL-H2000's versions return -1/0 and don't check split_path */
+#define PATHOP(fn, op, nofree)                                  \
+int fn(char *path)                                              \
+{                                                               \
+    struct FCB *f;                                              \
+    char *rest;                                                 \
+    struct DCB *dcb;                                            \
+    int unit;                                                   \
+                                                                \
+    if ((f = alloc_fcb()) == NULL)                              \
+        return -1;                                              \
+    rest = split_path(path, &dcb, &unit);                       \
+    f->unit = unit;                                             \
+    f->dcb = dcb;                                               \
+    if ((*dcb->op)(f, rest) != 0) {                             \
+        kerrno = f->errno;                                      \
+        f->status = 0;                                          \
+        return -1;                                              \
+    }                                                           \
+    f->status = 0;                                              \
+    return 0;                                                   \
+}
+/* erase and undelete check split_path, then always return 0 */
+#define PATHOP_CHECKED(fn, op)                                  \
+int fn(char *path)                                              \
+{                                                               \
+    struct FCB *f;                                              \
+    char *rest;                                                 \
+    struct DCB *dcb;                                            \
+    int unit;                                                   \
+                                                                \
+    if ((f = alloc_fcb()) == NULL)                              \
+        return -1;                                              \
+    if ((rest = split_path(path, &dcb, &unit)) == (char *)-1)   \
+        return -1;                                              \
+    f->unit = unit;                                             \
+    f->dcb = dcb;                                               \
+    if ((*dcb->op)(f, rest) != 0)                               \
+        kerrno = f->errno;                                      \
+    f->status = 0;                                              \
+    return 0;                                                   \
+}
+#else
 #define PATHOP(fn, op, nofree)                                  \
 int fn(char *path)                                              \
 {                                                               \
@@ -632,11 +694,19 @@ int fn(char *path)                                              \
     }                                                           \
     return 1;                                                   \
 }
+#endif
 
 PATHOP(cd, chdir, f->status = 0;)
+#ifndef BIOS_DTLH2000   /* no testdevice on the DTL-H2000 */
 PATHOP(testdevice, testdevice, f->status = 0;)
+#endif
+#ifdef BIOS_DTLH2000
+PATHOP_CHECKED(erase, erase)
+PATHOP_CHECKED(undelete, undelete)
+#else
 PATHOP(erase, erase, f->status = 0;)
 PATHOP(undelete, undelete, )
+#endif
 
 /* written like PATHOP: it parses the path the same way and ignores the rest */
 int format(char *path)
@@ -647,6 +717,17 @@ int format(char *path)
     struct DCB *dcb;
     int unit;
 
+#ifdef BIOS_DTLH2000
+    if ((f = alloc_fcb()) == NULL)
+        return -1;
+    rest = split_path(path, &dcb, &unit);
+    f->unit = unit;
+    f->dcb = dcb;
+    if ((*dcb->format)(f) != 0)
+        kerrno = f->errno;
+    f->status = 0;
+    return 0;
+#else
     if ((f = alloc_fcb()) == NULL) {
         kerrno = 24;
         return 0;
@@ -665,6 +746,7 @@ int format(char *path)
         return 0;
     }
     return 1;
+#endif
 }
 
 struct DIRENTRY *firstfile2(char *path, struct DIRENTRY *dir)
