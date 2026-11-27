@@ -76,6 +76,19 @@ compiler and the residue is source not yet reconstructed:
   eager register mask and every other slot agree, and the reserved slot survives every variant of
   atoi's only dead code (14 spellings), all local type changes, block scope, declaration order and
   renaming. Tested 2026-11-26; treated as compiler-side (stack-slot assignment in ugen).
+
+  Per function, from the compiled objects (stack offsets used by any instruction, ROM vs ours):
+
+  | Function | Frame ROM / ours | Slots only the ROM uses | Slots only ours uses |
+  |---|---|---|---|
+  | atoi | 80 / 88 | 48 | 52 |
+  | func_BFC09598 | 96 / 96 | 76 | 72 |
+  | func_BFC08B3C | 168 / 168 | 72 | 64 |
+  | func_BFC0D11C | 72 / 72 | 36 | 32 |
+  | func_00004498 | 104 / 120 | none | none (frame size only) |
+  | dev_card_erase | 136 / 144 | 40, 48 | 44, 52 |
+
+  In every case one or two values sit 4-8 bytes away and nothing else in the frame differs.
 - **malloc / alloc_kernel_memory**: the ROM heap and kernel heap are the same source compiled twice
   and leave identical residue, so they count as one case, not two.
 
