@@ -381,6 +381,10 @@ it to a fresh agent with minimal context; record what it finds here.
   the ROM has in read-modify-write register sequences (`lhu; andi m; andi 0xFFFF; sh`); a plain
   assignment doesn't. Found: libspu func_80054740 (size gap closed: 0x714 -> 0x7B8 = ROM).
 - Beware `unsigned long *` pointers in that function: see the miscompile in docs/toolchain.md.
+- An explicit `field = reg[i] & 0xFFFF;` on each 16-bit register copy gives the ROM's `andi`
+  after every `lhu` (func_8005568C was 13 instructions short without it).
+- `base + (n << 3)` stays per-iteration arithmetic; `base + n * 8` is strength-reduced into a
+  stepped pointer (libspu func_800541CC voice reset; same lever as `f08 + (k << 4)`).
 
 ### Global stored before a call and reloaded after: used directly, no local copy
 - uopt promotes a global used directly in the source to a temp register, storing it back

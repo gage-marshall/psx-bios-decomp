@@ -118,93 +118,82 @@ void func_80054170()
         x = x * 3;
 }
 
-/* NON_MATCHING: 126/159; ROM keeps the 4x-unrolled voice reset as separate address computations, mine strength-reduces it */
+/* Poll-with-timeout on the SPU status, then reset the SPU: common registers, the 24 voices (volume 0,
+ * pitch 0x3FFF, start address 0x200), key-off. The voice loop index is `n << 3`: written `n * 8` it
+ * gets strength-reduced, the ROM computes each voice address from n. D_800797E0 is used directly
+ * (no local copy; uopt keeps it in $s0 and reloads it after calls). */
+/* NON_MATCHING: 158/159; the ROM stores the poll count register (not $zero) on the already-ready path */
 int func_800541CC()
 {
-    volatile unsigned short *spu;
-    volatile SPUVOICE *vc;
+    volatile unsigned short *v;
     int i;
     int n;
 
     D_800DEE68 = 0;
     D_800DEE70 = 0;
     D_800DEE64 = 0;
-    spu = D_800797E0;
     *D_800797F0 |= 0xB0000;
-    spu[0xD5] = 0x8000;
+    D_800797E0[0xD5] = 0x8000;
     func_80054170();
     i = 0;
-    while (spu[0xD7] & 0x7FF) {
-        if (++i >= SPU_POLL_LIMIT) {
-            D_800DEE60 = i;
-            func_8005A950(D_8007980C, D_80079820);
-            spu = D_800797E0;
-            goto done;
+    if ((D_800797E0[0xD7] & 0x7FF) == 0) {
+        D_800DEE60 = i;
+    } else {
+        for (;;) {
+            i++;
+            if (i >= SPU_POLL_LIMIT) {
+                D_800DEE60 = i;
+                func_8005A950(D_8007980C, D_80079820);
+                break;
+            }
+            if ((D_800797E0[0xD7] & 0x7FF) == 0) {
+                D_800DEE60 = i;
+                break;
+            }
         }
     }
-    D_800DEE60 = i;
-done:
-    spu[0xC0] = 0;
-    spu[0xC1] = 0;
-    spu[0xC2] = 0;
-    spu[0xC3] = 0;
-    spu[0xC6] = 0xFFFF;
-    spu[0xC7] = 0xFFFF;
-    spu[0xC8] = 0;
-    spu[0xC9] = 0;
-    spu[0xCA] = 0;
-    spu[0xCB] = 0;
-    spu[0xCC] = 0;
-    spu[0xCD] = 0;
-    spu[0xD8] = 0;
-    spu[0xD9] = 0;
-    spu[0xDA] = 0;
-    spu[0xDB] = 0;
-    spu[0xD6] = 4;
+    D_800797E0[0xC0] = 0;
+    D_800797E0[0xC1] = 0;
+    D_800797E0[0xC2] = 0;
+    D_800797E0[0xC3] = 0;
+    D_800797E0[0xC6] = 0xFFFF;
+    D_800797E0[0xC7] = 0xFFFF;
+    D_800797E0[0xC8] = 0;
+    D_800797E0[0xC9] = 0;
+    D_800797E0[0xCA] = 0;
+    D_800797E0[0xCB] = 0;
+    D_800797E0[0xCC] = 0;
+    D_800797E0[0xCD] = 0;
+    D_800797E0[0xD8] = 0;
+    D_800797E0[0xD9] = 0;
+    D_800797E0[0xDA] = 0;
+    D_800797E0[0xDB] = 0;
+    D_800797E0[0xD6] = 4;
     D_800DEE64 = 0x200;
     func_80054510(D_800797FC, 0x10);
-    spu = D_800797E0;
     D_800DEE70 = 0;
-    vc = (SPUVOICE *)spu;
-    for (n = 0; n < 0x18; n += 4) {
-        vc[n].vl = 0;
-        vc[n].vr = 0;
-        vc[n].pitch = 0x3FFF;
-        vc[n].adsr1 = 0;
-        vc[n].adsr2 = 0;
-        vc[n].addr = 0x200;
-        vc[n + 1].vl = 0;
-        vc[n + 1].vr = 0;
-        vc[n + 1].pitch = 0x3FFF;
-        vc[n + 1].adsr1 = 0;
-        vc[n + 1].adsr2 = 0;
-        vc[n + 1].addr = 0x200;
-        vc[n + 2].vl = 0;
-        vc[n + 2].vr = 0;
-        vc[n + 2].pitch = 0x3FFF;
-        vc[n + 2].adsr1 = 0;
-        vc[n + 2].adsr2 = 0;
-        vc[n + 2].addr = 0x200;
-        vc[n + 3].vl = 0;
-        vc[n + 3].vr = 0;
-        vc[n + 3].pitch = 0x3FFF;
-        vc[n + 3].adsr1 = 0;
-        vc[n + 3].adsr2 = 0;
-        vc[n + 3].addr = 0x200;
+    for (n = 0; n < 0x18; n++) {
+        v = D_800797E0 + (n << 3);
+        v[0] = 0;
+        v[1] = 0;
+        v[2] = 0x3FFF;
+        v[4] = 0;
+        v[5] = 0;
+        v[3] = 0x200;
     }
-    spu[0xC4] |= 0xFFFF;
-    spu[0xC5] |= 0xFF;
+    D_800797E0[0xC4] |= 0xFFFF;
+    D_800797E0[0xC5] |= 0xFF;
     func_80054170();
     func_80054170();
     func_80054170();
     func_80054170();
-    spu[0xC6] |= 0xFFFF;
-    spu[0xC7] |= 0xFF;
+    D_800797E0[0xC6] |= 0xFFFF;
+    D_800797E0[0xC7] |= 0xFF;
     func_80054170();
     func_80054170();
     func_80054170();
     func_80054170();
-    spu[0xD5] = 0xC000;
+    D_800797E0[0xD5] = 0xC000;
     return 0;
 }
 
@@ -663,51 +652,50 @@ int func_80055334(a)
     return 0;
 }
 
-/* NON_MATCHING: 87/109; as func_80055334 */
 int func_8005568C(a)
     long *a;
 {
     short *w;
-    volatile unsigned short *spu;
+    unsigned short *u;
 
     w = (short *)a;
-    spu = D_800797E0;
-    w[2] = spu[0xC0];
-    w[3] = spu[0xC1];
-    w[4] = spu[0xC2];
-    w[5] = spu[0xC3];
-    w[6] = spu[0xD8];
-    w[7] = spu[0xD9];
-    if (spu[0xD5] & 4)
+    u = (unsigned short *)a;
+    w[2] = D_800797E0[0xC0] & 0xFFFF;
+    w[3] = D_800797E0[0xC1] & 0xFFFF;
+    w[4] = D_800797E0[0xC2] & 0xFFFF;
+    w[5] = D_800797E0[0xC3] & 0xFFFF;
+    w[6] = D_800797E0[0xD8] & 0xFFFF;
+    w[7] = D_800797E0[0xD9] & 0xFFFF;
+    if (D_800797E0[0xD5] & 4)
         a[4] = 1;
     else
         a[4] = 0;
-    if (spu[0xD5] & 1)
+    if (D_800797E0[0xD5] & 1)
         a[5] = 1;
     else
         a[5] = 0;
-    w[12] = spu[0xDA];
-    w[13] = spu[0xDB];
-    if (spu[0xD5] & 8)
+    w[12] = D_800797E0[0xDA] & 0xFFFF;
+    w[13] = D_800797E0[0xDB] & 0xFFFF;
+    if (D_800797E0[0xD5] & 8)
         a[7] = 1;
     else
         a[7] = 0;
-    if (spu[0xD5] & 2)
+    if (D_800797E0[0xD5] & 2)
         a[8] = 1;
     else
         a[8] = 0;
-    w[18] = (spu[0xD5] & 0x3F00) >> 8;
-    if (spu[0xD5] & 0x80)
-        w[19] = 1;
+    w[18] = (D_800797E0[0xD5] & 0x3F00) >> 8;
+    if (D_800797E0[0xD5] & 0x80)
+        u[19] = 1;
     else
-        w[19] = 0;
-    w[20] = (spu[0xD6] & 0xE) >> 1;
-    if (spu[0xD6] & 1)
-        w[21] = 1;
+        u[19] = 0;
+    w[20] = (D_800797E0[0xD6] & 0xE) >> 1;
+    if (D_800797E0[0xD6] & 1)
+        u[21] = 1;
     else
-        w[21] = 0;
-    a[11] = (spu[0xCF] << 16) + spu[0xCE];
-    w[24] = spu[0xD7];
+        u[21] = 0;
+    a[11] = ((D_800797E0[0xCF] & 0xFFFF) << 16) + (D_800797E0[0xCE] & 0xFFFF);
+    w[24] = D_800797E0[0xD7] & 0xFFFF;
     return 0;
 }
 
