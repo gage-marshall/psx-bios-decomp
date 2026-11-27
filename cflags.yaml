@@ -71,3 +71,4 @@ shell/cdplayer: -signed
 shell/libgpu/otag: -signed
 shell/libsnd/voice: -signed
 rom/nullcon: -signed
+dtlh2000/rom/atcons: -signed

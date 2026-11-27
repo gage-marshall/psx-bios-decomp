@@ -75,6 +75,8 @@ segments:
       - [0xFEA0, asm, dtlh2000/rom/sndebug]   # enter/halt under the SN debugger, hand-written
       - [0xFF30, c, dtlh2000/rom/mwin]
       - [0xFFB0, asm, dtlh2000/rom/text_ffb0]
+      - [0x116C0, c, dtlh2000/rom/atcons]
+      - [0x11B80, asm, dtlh2000/rom/text_11b80]
       - [0x11BB0, asm, rom/stub/B_putchar]
       - [0x11BC0, asm, rom/stub/B_getchar]
       - [0x11BD0, asm, dtlh2000/rom/text_11bd0]
@@ -138,6 +140,7 @@ segments:
       - [0x15A50, .data, rom/nullcon]
       - [0x15AB0, .data, dtlh2000/rom/mwin]
       - [0x15B20, data, dtlh2000/rom/data_15b20]
+      - [0x15CD0, .data, dtlh2000/rom/atcons]
   - [0x15D50, bin, dtlh2000/fill_15d50]
   - name: sn
     type: code

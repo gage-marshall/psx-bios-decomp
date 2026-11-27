@@ -37,6 +37,19 @@ mwin_close = 0xBFC0FF84; // type:func
 add_mwin_driver = 0xBFC0FF8C; // type:func
 mwin_dcb = 0xBFC15AB0;
 
+// the host-link console "tty" (atcons.c)
+atcons_init = 0xBFC116C0; // type:func
+atcons_open = 0xBFC1174C; // type:func
+atcons_inout = 0xBFC11778; // type:func
+atcons_ioctl = 0xBFC11928; // type:func
+atcons_getc = 0xBFC11A30; // type:func
+atcons_putc = 0xBFC11AA0; // type:func
+add_atcons_driver = 0xBFC11B5C; // type:func
+atcons_dcb = 0xBFC15CEC;
+atcons_port = 0xA000A270;
+atcons_ctl = 0xA000A274;
+atcons_ttybuf = 0xA000BFF0; // size:0x10C
+
 // ---- from tools/xmap.py dtlh2000 --symbols (SCPH-5501 functions found unchanged, and the symbols they use) ----
 SysInitKernelVariables = 0x00000500; // type:func
 AdjustA0Table = 0x00000540; // type:func
