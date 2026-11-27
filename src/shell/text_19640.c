@@ -409,9 +409,9 @@ int func_800316E4(dst, spr, mode)
     return 0;
 }
 
-/* NON_MATCHING: stack layout (t/spr at 0x48/0x68 here vs 0x40/0x64 in ROM: the ROM has 4 free bytes above spr and 4 between spr and t,
- * frame 216 either way; adding dead ints grows the frame instead). Ignoring offsets only 17 insns differ: the ROM stores
- * t.i..t.l/t.a after t.g, ours hoists them above the t.g computation (joining statements on one line did not change it). */
+/* NON_MATCHING: stack layout now matches (t/spr at 0x40/0x64 from the declaration order below: one local above spr,
+ * one between spr and t). Remaining: the ROM stores t.i..t.l/t.a after the t.g division branch, ours hoists them
+ * above it (joining statements on one line, any of 512 join patterns, did not change it). */
 void func_80031A68(n)
     int n;
 {

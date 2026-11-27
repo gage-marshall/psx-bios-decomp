@@ -18,23 +18,22 @@ extern int func_8004B568();
 /* order the pair so that a <= b */
 #define SORT(a, b) { int d = (b) - (a); if (d < 0) { (a) += d; (b) -= d; } }
 
-/* NON_MATCHING: h/w copied into locals (hoists h-1, w-1 as the ROM does), running pointer for w[], `? 1 : 0` arg; remaining 54/78 (was 78/78) is the stack layout: ROM has w at sp+88 with 28 spare bytes above it, h-1 spilled at sp+80 (declaration permutations/dead arrays did not fix it) */
+/* Matches. w[] is filled through an index k (uopt strength-reduces it to a pointer off the frame top);
+ * h and ww are declared before w so they sit above it in the frame. */
 void func_8004B430(img)
     struct image *img;
 {
-    int x, y, i, j;
-    int unused[1];
-    int w[9];
-    int *p;
+    int x, y, i, j, k;
     int h = img->h;
     int ww = img->w;
+    int w[9];
 
     for (y = 1; y < h - 1; y++) {
         for (x = 1; x < ww - 1; x++) {
-            p = w;
+            k = 0;
             for (j = -1; j < 2; j++) {
                 for (i = -1; i < 2; i++) {
-                    *p++ = func_8004A130(img, x + i, y + j);
+                    w[k++] = func_8004A130(img, x + i, y + j);
                 }
             }
             func_8004A220(img, x, y, func_8004B568(&w[0], &w[3], &w[6]) ? 1 : 0);

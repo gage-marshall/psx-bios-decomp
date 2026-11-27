@@ -607,6 +607,23 @@ it to a fresh agent with minimal context; record what it finds here.
   `$t` pool. Only the first flag in func_80051330 went through a local; doing it for both, or
   hoisting both, breaks the numbering (card flag-regs).
 
+### Where the call-result / expression temps (VREGs) come from (frame-parity follow-up)
+- Count them with build/cards/work-frame-parity/uc2.sh (VREG lines of a whole file) or ucfn.sh
+  (ucode between two COMM source lines). A VREG gets a 4-byte home even when uopt keeps it in a
+  register, so every extra one grows the frame (8-byte rounding: effects come in pairs).
+- `call()` stored through a pointer (`*p = f(*p)`, `a[i] = f()`) always makes a VREG; so does
+  an assignment whose type differs from the call's (`unsigned n = int_call()`: CVT L J) and a
+  `?:` result. A bare `x = f()` into a same-typed local and `if (!f())` do not.
+- In a comma expression every store except the last gets a VREG when its value needs a CVTL/CVT
+  (short/char fields): SDK-style `setXY4`/`setRGB4` macros of N stores cost N-1 VREGs. Writing
+  some of them as separate statements removes those temps. Found: shell func_8004AA20 (frame
+  376 -> 360 by making setRGB's first nine stores plain statements: 91 -> 66 diffs).
+- `w[k++] = f(...)` with an index local `k` (instead of `*p++`) lets uopt strength-reduce to a
+  pointer off the frame top, which is what the ROM's `addiu $17,$sp,FRAME` / `sw $2,-64($17)`
+  is. Declaring h/ww before the array puts them above it. Found: func_8004B430 (now matches).
+- Declaration order of address-taken locals vs others moves them: func_80031A68 got its
+  t/spr offsets (0x40/0x64) by declaring `int i; Sprite spr; Item *it; t; Rect6 *r; ...`.
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list
