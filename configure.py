@@ -4,6 +4,13 @@
     ./configure.py            # (re)generate build.ninja from scph5501.yaml
     ./configure.py --split    # re-run splat first (regenerates asm/ and assets/)
     ninja                     # build build/scph5501.bin and verify its SHA1
+    ./configure.py --bios dtlh2000 && ninja -f build/dtlh2000/build.ninja   # another BIOS
+
+One source tree builds every BIOS: TARGETS lists them. SCPH-5501 is the default and keeps its files
+at the top level; each other BIOS has bios/<id>/ (splat.yaml with its layout and SHA1, its
+symbol_addrs.txt, optional bss.yaml and nonmatching.yaml). Pieces only one BIOS has are named
+<id>/...; pieces shared with SCPH-5501 keep its names, so they build from the same src/ file,
+compiled with -DBIOS_<ID> for the differences.
 
 Toolchain: MIPS compilers 2.10 (IDO 4.0, the compiler that built the BIOS), run
 through tools/irix4cc. Each segment is linked with IRIX 4 `ld`:
@@ -34,8 +41,13 @@ except ImportError:  # PyYAML lives in the project venv (installed with splat)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import splicecc  # noqa: E402  (which functions of a C file are spliced from the ROM)
 
-YAML = "scph5501.yaml"
-SHA1 = "0555c6fae8906f3f09baf5988f00e55f88e9f30b"
+TARGETS = {  # id -> splat config, symbol file, bss.yaml, nonmatching.yaml
+    "scph5501": ("scph5501.yaml", "symbol_addrs.txt", "bss.yaml", "nonmatching.yaml"),
+    "dtlh2000": ("bios/dtlh2000/splat.yaml", "bios/dtlh2000/symbol_addrs.txt",
+                 "bios/dtlh2000/bss.yaml", "bios/dtlh2000/nonmatching.yaml"),
+}
+DEFAULT = "scph5501"
+YAML, SYMS, BSS, NONMATCHING = TARGETS[DEFAULT]
 CFLAGS = "-O2 -G 0 -Wo,-do_opt_saved_regs"  # uopt shrink-wraps callee-saved regs, as in the ROM
 ROOTDIR = "ref/irix4-root"  # IRIX 4 sysroot (tools/irix4cc/mksysroot.py)
 # The BIOS compiler: MIPS compilers 2.10 (IDO 4.0) with the code generator (ugen) from IDO 4.0.1,
@@ -61,9 +73,22 @@ MIXLINKS = {  # guest path in MIXDIR -> recompiled binary
 }
 
 
-def run_splat():
-    shutil.rmtree(os.path.join(ROOT, "asm"), ignore_errors=True)
-    shutil.rmtree(os.path.join(ROOT, "assets"), ignore_errors=True)
+def run_splat(bios):
+    """Re-split one BIOS: remove its generated listings and assets first. SCPH-5501's are asm/ and
+    assets/ minus the other targets' <id>/ directories; another target's are its <id>/ ones."""
+    others = [t for t in TARGETS if t != DEFAULT]
+    for top in ("asm", "assets", "asm/data"):
+        d = os.path.join(ROOT, top)
+        if not os.path.isdir(d):
+            continue
+        if bios == DEFAULT:
+            for e in os.listdir(d):
+                if e in others or (top == "asm" and e == "data"):
+                    continue
+                p = os.path.join(d, e)
+                shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+        else:
+            shutil.rmtree(os.path.join(d, bios), ignore_errors=True)
     subprocess.run([VENV_PY, "-m", "splat", "split", YAML], cwd=ROOT, check=True)
 
 
@@ -94,7 +119,7 @@ def asm_path(kind, name):
 def read_symbol_addrs():
     import re
     out = {}
-    for line in open(os.path.join(ROOT, "symbol_addrs.txt")):
+    for line in open(os.path.join(ROOT, SYMS)):
         m = re.match(r"\s*([A-Za-z_]\w*)\s*=\s*(0x[0-9A-Fa-f]+)\s*;", line)
         if m:
             out[m.group(1)] = int(m.group(2), 16)
@@ -104,6 +129,8 @@ def read_symbol_addrs():
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--split", action="store_true", help="re-run splat before generating")
+    ap.add_argument("--bios", choices=sorted(TARGETS), default=DEFAULT,
+                    help=f"which BIOS to build (default {DEFAULT})")
     ap.add_argument("--toolchain", choices=("native", "irix4cc", "news"), default="news",
                     help="news (default): Sony NEWS-OS 4.2.1R MIPS compilers 2.11, the BIOS compiler (tools/news); "
                          "native: statically recompiled 2.10 tools + IDO 4.0.1 ugen + patched uopt/as1 (tools/recomp); "
@@ -119,8 +146,12 @@ def main():
                     help="with --non-matching: comma-separated C files to build from C even if not drop-in "
                          "(for tools/difftest.py; calls from asm into them break)")
     a = ap.parse_args()
-    B = a.builddir or ("build-nonmatching" if a.non_matching else "build")
-    nm_cfg = yaml.safe_load(open(os.path.join(ROOT, "nonmatching.yaml"))) or {}
+    global YAML, SYMS, BSS, NONMATCHING
+    YAML, SYMS, BSS, NONMATCHING = TARGETS[a.bios]
+    sub = "" if a.bios == DEFAULT else f"/{a.bios}"
+    B = a.builddir or (f"build-nonmatching{sub}" if a.non_matching else f"build{sub}")
+    load = lambda f: (yaml.safe_load(open(os.path.join(ROOT, f))) or {}) if os.path.exists(os.path.join(ROOT, f)) else {}
+    nm_cfg = load(NONMATCHING)
     if a.non_matching:
         forced = set(filter(None, a.nm_files.split(",")))
         NM_RENAME.update({v["asm"]: c for c, v in (nm_cfg.get("files") or {}).items() if v.get("dropin") or c in forced})
@@ -140,13 +171,21 @@ def main():
         CC_CMD = f"{env} tools/irix4cc/irix4cc cc"
         LD_CMD = f"{env} tools/irix4cc/irix4cc /usr/bin/ld"
         tool_dep = "tools/irix4cc/irix4cc.py"
-    if a.split or not os.path.isdir(os.path.join(ROOT, "asm")):
-        run_splat()
-
     cfg = yaml.safe_load(open(os.path.join(ROOT, YAML)))
-    segs = [s for s in cfg["segments"] if isinstance(s, dict)]
-    rom_end = next(s[0] for s in cfg["segments"] if isinstance(s, list))
+    opts = cfg["options"]
+    SHA1, base = cfg["sha1"], opts["basename"]
+    first = cfg["segments"][0]
+    first_name = first["name"] if isinstance(first, dict) else first[2]
+    if a.split or not os.path.isdir(os.path.join(ROOT, opts.get("asm_path", "asm"))) or \
+            not any(os.path.exists(os.path.join(ROOT, p)) for p in
+                    (f"asm/{first_name}", f"asm/{a.bios}/{first_name}", f"asm/{a.bios}")):
+        run_splat(a.bios)
+    # segments: dicts, or [start, type, name] lists (bin); a final [end] list gives the ROM size
+    segs = [s if isinstance(s, dict) else {"start": s[0], "type": s[1], "name": s[2]}
+            for s in cfg["segments"] if isinstance(s, dict) or len(s) >= 3]
+    rom_end = next(s[0] for s in cfg["segments"] if isinstance(s, list) and len(s) == 1)
     symaddrs = read_symbol_addrs()
+    defs = f"-DBIOS_{a.bios.upper()}"
 
     n = []
     w = n.append
@@ -193,10 +232,12 @@ def main():
     w(f"rule mas\n  command = {CC_CMD} -c -EL -G 0 -o $out $in\n  description = AS $in\n\n")
     w(f"rule sas\n  command = {CC_CMD} -c -EL -G 0 -Iinclude -o $out $in\n  description = AS $in\n\n")
     cflags = "-O2 -G 0" if a.toolchain == "news" else CFLAGS
-    w(f"rule mcc\n  command = {CC_CMD} -c -EL {cflags} $extra -Iinclude -o $out $in\n  description = CC $in\n\n")
-    rom_file = yaml.safe_load(open(os.path.join(ROOT, YAML)))["options"]["target_path"]
-    w(f"rule scc\n  command = python3 tools/splicecc.py --cc '{CC_CMD}' --rom {rom_file} --base $base --end $end $rodata "
-      f"-o $out -EL {cflags} $extra -Iinclude $in\n  description = CC $in (NON_MATCHING functions from the ROM)\n\n")
+    w(f"rule mcc\n  command = {CC_CMD} -c -EL {cflags} {defs} $extra -Iinclude -o $out $in\n  description = CC $in\n\n")
+    rom_file = opts["target_path"]
+    listings = "" if a.bios == DEFAULT else f" --listings asm/{a.bios}/**/*.s"
+    w(f"rule scc\n  command = python3 tools/splicecc.py --cc '{CC_CMD}' --rom {rom_file} --symbols {SYMS}{listings} "
+      f"--base $base --end $end $rodata "
+      f"-o $out -EL {cflags} {defs} $extra -Iinclude $in\n  description = CC $in (NON_MATCHING functions from the ROM)\n\n")
     w(f"rule externs\n  command = python3 tools/mkexterns.py $seg $out {B}/layout.json $cobjs\n"
       "  description = EXTERNS $seg\n\n")
     w(f"rule mld\n  command = {LD_CMD} -N -T $text -D $data -e $entry -o $out $in\n"
@@ -211,17 +252,17 @@ def main():
     else:
         w(f"rule sha1\n  command = echo '{SHA1}  $in' | shasum -a 1 -c - && touch $out\n"
           "  description = SHA1 $in\n\n")
-    w(f"rule configure\n  command = ./configure.py --toolchain {a.toolchain} --builddir {B}"
+    w(f"rule configure\n  command = ./configure.py --bios {a.bios} --toolchain {a.toolchain} --builddir {B}"
       f"{' --non-matching' if a.non_matching else ''}{' --nm-files ' + a.nm_files if a.nm_files else ''}\n"
       "  generator = 1\n  description = CONFIGURE\n\n")
     ninja_file = "build.ninja" if B == "build" else os.path.join(B, "build.ninja")
-    w(f"build {ninja_file}: configure | configure.py {YAML} symbol_addrs.txt bss.yaml cflags.yaml "
-      "nonmatching.yaml\n\n")
+    w(f"build {ninja_file}: configure | configure.py {YAML} {SYMS} cflags.yaml "
+      f"{' '.join(f for f in (BSS, NONMATCHING) if os.path.exists(os.path.join(ROOT, f)))}\n\n")
 
-    layout = {"segments": [], "extra_symbol_files": ["linker/undefined_syms_auto.txt",
-                                                    "linker/undefined_funcs_auto.txt", "symbol_addrs.txt"]}
+    layout = {"segments": [], "extra_symbol_files": [opts["undefined_syms_auto_path"],
+                                                    opts["undefined_funcs_auto_path"], SYMS]}
     all_syms, rom_parts = [], []
-    bss_cfg = yaml.safe_load(open(os.path.join(ROOT, "bss.yaml"))) or {}
+    bss_cfg = load(BSS)
     file_cflags = yaml.safe_load(open(os.path.join(ROOT, "cflags.yaml"))) or {}
     for i, seg in enumerate(segs):
         start = seg["start"]
@@ -294,7 +335,7 @@ def main():
                 if splicecc.hand_written(ctext) or (splicecc.marked(ctext) and not drafts):
                     ro = rodata_of.get(name)
                     ro = f"--rodata {ro[0]:#x}:{ro[1]:#x}:{ro[2]:#x}" if ro else ""
-                    w(f"build {obj}: scc src/{name}.c | {tool_dep} cflags.yaml tools/splicecc.py symbol_addrs.txt\n"
+                    w(f"build {obj}: scc src/{name}.c | {tool_dep} cflags.yaml tools/splicecc.py {SYMS}\n"
                       f"  extra = {extra}\n  base = {lo:#x}:{sub_start:#x}\n  end = {hi:#x}\n"
                       f"  rodata = {ro}{' --drafts ' + funcs if funcs and a.non_matching else ''}\n")
                 else:
@@ -351,7 +392,7 @@ def main():
         if subs[0][1] != "c":
             entry = open(os.path.join(ROOT, asm_path(subs[0][1], subs[0][2]))).read().split("glabel ")[1].split()[0]
         else:
-            entry = next((l.split("=")[0].strip() for l in open(os.path.join(ROOT, "symbol_addrs.txt"))
+            entry = next((l.split("=")[0].strip() for l in open(os.path.join(ROOT, SYMS))
                           if "=" in l and l.split("=")[1].split(";")[0].strip().lower() == f"{vram:#x}"),
                          f"func_{vram:08X}")
         out, bin_ = f"{B}/{seg['name']}.out", f"{B}/{seg['name']}.bin"
@@ -364,9 +405,9 @@ def main():
                                    "c_syms": c_syms})
 
     w(f"build ALLSYMS: phony {' '.join(all_syms)}\n")
-    w(f"build {B}/scph5501.bin: cat {' '.join(rom_parts)}\n")
-    w(f"build {B}/scph5501.ok: sha1 {B}/scph5501.bin\n")
-    w(f"default {B}/scph5501.ok\n")
+    w(f"build {B}/{base}.bin: cat {' '.join(rom_parts)}\n")
+    w(f"build {B}/{base}.ok: sha1 {B}/{base}.bin\n")
+    w(f"default {B}/{base}.ok\n")
 
     os.makedirs(os.path.join(ROOT, B), exist_ok=True)
     json.dump(layout, open(os.path.join(ROOT, B, "layout.json"), "w"), indent=1)

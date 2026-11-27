@@ -51,9 +51,13 @@ def marked(src_text):
     return out
 
 
+SYMBOLS = "symbol_addrs.txt"  # the target's symbol file (--symbols)
+LISTINGS = None  # globs of the target's splat listings (--listings); default: asm/ minus other targets'
+
+
 def addresses():
     out = {}
-    for line in open(os.path.join(ROOT, "symbol_addrs.txt")):
+    for line in open(os.path.join(ROOT, SYMBOLS)):
         m = re.match(r"\s*([A-Za-z_]\w*)\s*=\s*(0x[0-9A-Fa-f]+)\s*;", line)
         if m:
             out[m.group(1)] = int(m.group(2), 16)
@@ -89,12 +93,19 @@ def function_addresses():
     hand-written assembly (the splat listings under asm/: e.g. the shell's own libapi call
     stubs, whose names - printf, strcmp, ... - symbol_addrs.txt gives the ROM's addresses)."""
     out = {}
-    for line in open(os.path.join(ROOT, "symbol_addrs.txt")):
+    for line in open(os.path.join(ROOT, SYMBOLS)):
         m = re.match(r"\s*([A-Za-z_]\w*)\s*=\s*(0x[0-9A-Fa-f]+)\s*;.*type:func", line)
         if m:
             out.setdefault(int(m.group(2), 16), m.group(1))
     lab = re.compile(r"^glabel (\w+)\n(?:[^\n]*\n)*?\s*/\*\s*[0-9A-Fa-f]+\s+([0-9A-Fa-f]{8})\s", re.M)
-    for f in glob.glob(os.path.join(ROOT, "asm/**/*.s"), recursive=True):
+    if LISTINGS:
+        files = [f for g in LISTINGS for f in glob.glob(os.path.join(ROOT, g), recursive=True)]
+    else:  # the default target (SCPH-5501): asm/, except the other targets' asm/<target>/
+        others = [os.path.join(ROOT, "asm", t) + os.sep for t in os.listdir(os.path.join(ROOT, "bios"))] \
+            if os.path.isdir(os.path.join(ROOT, "bios")) else []
+        files = [f for f in glob.glob(os.path.join(ROOT, "asm/**/*.s"), recursive=True)
+                 if not any(f.startswith(o) for o in others)]
+    for f in files:
         if "/data/" in f:
             continue
         for m in lab.finditer(open(f, errors="replace").read()):
@@ -242,8 +253,13 @@ def main():
     ap.add_argument("--rodata", help="VRAM:ROMOFFSET:ENDVRAM of the file's rodata (its jump tables)")
     ap.add_argument("--drafts", default="", help="NON_MATCHING functions to compile from their C draft "
                     "anyway (comma-separated; for testing a draft in an otherwise exact build)")
+    ap.add_argument("--symbols", default="symbol_addrs.txt", help="the target's symbol file")
+    ap.add_argument("--listings", help="comma-separated globs of the target's splat listings "
+                    "(default: asm/, minus other targets' asm/<target>/)")
     ap.add_argument("-o", dest="out", required=True)
     a, rest = ap.parse_known_args()
+    global SYMBOLS, LISTINGS
+    SYMBOLS, LISTINGS = a.symbols, (a.listings.split(",") if a.listings else None)
     src = os.path.abspath(rest[-1])
     flags = [f"-I{os.path.abspath(x[2:])}" if x.startswith("-I") else x for x in rest[:-1]]
     cc = [os.path.abspath(x) if "/" in x and os.path.exists(x) else x for x in a.cc.split()]

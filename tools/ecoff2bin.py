@@ -36,6 +36,8 @@ def main():
     used = []
     for name, vaddr, data in sections(a.image):
         off = vaddr - a.base
+        if 0 <= off < a.size < off + len(data) and not any(data[a.size - off:]):
+            data = data[:a.size - off]  # only alignment padding past the end: the ROM image was trimmed
         if off < 0 or off + len(data) > a.size:
             sys.exit(f"{a.image}: {name} [{vaddr:#x}, +{len(data):#x}) is outside the segment")
         for lo, hi, other in used:

@@ -1,0 +1,4 @@
+// DTL-H2000 symbols (addresses are this BIOS's). Names follow SCPH-5501's where the code is the same.
+reset = 0xBFC00000; // type:func
+sn_entry = 0x1FA00000; // type:func
+kernel_entry = 0x00000500; // type:func

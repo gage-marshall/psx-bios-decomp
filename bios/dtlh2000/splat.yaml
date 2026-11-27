@@ -1,0 +1,61 @@
+name: DTL-H2000 BIOS (v0.x, 1994-07-28, pre-retail dev board)
+sha1: 1a8d6f9453111b1d317bb7dae300495fbf54600c
+options:
+  basename: dtlh2000
+  target_path: roms/0.xj_DTL-H2000.bin
+  base_path: ../..
+  platform: psx
+  compiler: IDO
+
+  asm_path: asm
+  asset_path: assets
+  src_path: src
+  build_path: build/dtlh2000
+  ld_script_path: linker/dtlh2000/dtlh2000.ld
+  symbol_addrs_path: [bios/dtlh2000/symbol_addrs.txt]
+  undefined_funcs_auto_path: linker/dtlh2000/undefined_funcs_auto.txt
+  undefined_syms_auto_path: linker/dtlh2000/undefined_syms_auto.txt
+
+  find_file_boundaries: true
+  use_legacy_include_asm: false
+  create_asm_dependencies: true
+  generate_asm_macros_files: true
+  ld_legacy_generation: false
+  section_order: [".text", ".data", ".rodata", ".bss"]
+  string_encoding: ASCII
+  rodata_string_guesser_level: 2
+  data_string_guesser_level: 2
+  o_as_suffix: true
+
+# Layout (from the boot code at ROM 0x414-0x474): the ROM code and the ROM monitor run in place;
+# ROM 0x20000 (0x1D00 bytes) is copied to 0x1FA00000 (the dev board's memory: SN Systems' target
+# module); ROM 0x30000 (0x8B00 bytes) is copied to 0x500 (the kernel). Unused ROM is 0xFF.
+segments:
+  - name: rom
+    type: code
+    start: 0x0
+    vram: 0xBFC00000
+    bss_size: 0
+    subsegments:
+      # the header (0x100-0x13C) is followed directly by code, so it's part of the first object
+      - [0x0, asm, dtlh2000/rom/text]
+      - [0x11FD0, rodata, dtlh2000/rom/rodata]
+  - [0x15D50, bin, dtlh2000/fill_15d50]
+  - name: sn
+    type: code
+    start: 0x20000
+    vram: 0x1FA00000
+    bss_size: 0
+    subsegments:
+      - [0x20000, asm, dtlh2000/sn/text]
+  - [0x21C24, bin, dtlh2000/fill_21c24]
+  - name: kernel
+    type: code
+    start: 0x30000
+    vram: 0x00000500
+    bss_size: 0
+    subsegments:
+      - [0x30000, asm, dtlh2000/kernel/text]
+      - [0x34F50, rodata, dtlh2000/kernel/rodata]
+  - [0x356D0, bin, dtlh2000/fill_356d0]
+  - [0x80000]
