@@ -60,6 +60,10 @@ extern int D_80089DAC;
             | BIT(v, (t) - 6) << 8 | BIT(v, (t) - 5) << 8 | BIT(v, (t) - 7) << 12 | BIT(v, (t) - 6) << 12; \
     } while (0)
 
+/* NON_MATCHING: 721/808, size 8 short (frame 0x121D0 matches via a dead int unused[2]; the ROM's extra 8 bytes are really in
+ * the low area below the saved registers, so every saved-register slot is 8 lower in ours). The ROM spills n and blk to memory
+ * and hoists 10, 0xBFC66000 and 15 into registers in the string loop (and 16, 4 in the blit loop); ours keeps n in $fp and
+ * hoists a lui instead, so every register number after the first loop differs. */
 int func_80043290(str, out, a2, a3, x, y, c1, c0, bold)
     unsigned char *str;
     unsigned long *out;
@@ -70,6 +74,7 @@ int func_80043290(str, out, a2, a3, x, y, c1, c0, bold)
     unsigned short glyph[0x1000];   /* raw 16x15 1bpp glyphs, 32 bytes each */
     unsigned short tex[0x8000];     /* expanded 4bpp texture, 64 shorts per row of 16 glyphs */
     int n;
+    int unused[2];
     int k, row, col, g, pad, pos, size, last;
     unsigned char width[0x100];     /* advance of each glyph, in pixels */
     int rows, words;
@@ -176,7 +181,7 @@ int func_80043290(str, out, a2, a3, x, y, c1, c0, bold)
     out[5] = (c1 << 16) | c0;
     out[13] = size + 0xC;
     out[14] = (a3 << 16) | a2;
-    out[15] = ((rows * 16 + 0x10) << 16) | (n < 0x11 ? (last % 16) * 4 + 4 : 0x40);
+    out[15] = ((rows * 16 + 0x10) << 16) | (n > 0x10 ? 0x40 : (last % 16) * 4 + 4);
     if (n < 0x10) {
         col = 0;
         idx = 0;
