@@ -30,3 +30,5 @@ shell/text_3d8a0: -signed
 shell/text_3df50: -signed
 shell/text_3bec0: -signed
 shell/text_3df00: -signed
+shell/libgpu/text_80051440: -signed
+shell/libgpu/text_80051660: -signed

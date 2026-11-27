@@ -214,7 +214,7 @@ int func_80054448(a, b)
     return 3;
 }
 
-/* NON_MATCHING: 37/46; ROM keeps status as a zero-extended u16 and caches the register pointer across the poll */
+/* NON_MATCHING: 37/46; ROM keeps spu in one register ($v1) and emits an extra andi 0xffff after the control-register mask and on status; mine copies spu to a second register */
 int func_80054458(src, len)
     unsigned short *src;
     unsigned long len;

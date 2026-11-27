@@ -234,7 +234,7 @@ int func_80042018(base)
     return n;
 }
 
-/* NON_MATCHING: 38/69; the POLY_F4 corner stores are sign-extended copies in the ROM (setXYWH-like macro), operand temps differ */
+/* NON_MATCHING: 14/69; structure identical (k is a ternary); only the temp registers differ: the ROM's x0/y0 loads start at $3 instead of $2 */
 void func_8004234C(buf)
     BUF *buf;
 {
@@ -246,9 +246,7 @@ void func_8004234C(buf)
     buf->bg.b0 = 0;
     setXYWH(&buf->bg, buf->clip.x, buf->clip.y, 0x280, 0x1E0);
     for (i = 0; i < 0x258; i++) {
-        k = 1;
-        if (buf == &D_800EA8A8)
-            k = 0;
+        k = buf == &D_800EA8A8 ? 0 : 1;
         func_8005197C(&D_80083FD0[k][i]);
     }
 }

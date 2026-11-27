@@ -257,15 +257,13 @@ void func_8003992C(pad)
     }
 }
 
-/* NON_MATCHING: first draft, entry iteration differs (54/88) */
+/* NON_MATCHING: 13/88; the ROM keeps &dirent in a saved register and its locals sit 8 bytes lower (frame 8 bytes smaller) */
 /* read the directory of card `slot` into the file list */
 void func_8003999C(slot)
     int slot;
 {
     char dirent[0x20];
     char pattern[8];
-    SaveEnt *ent;
-    char *name;
     int n;
 
     n = 0;
@@ -274,14 +272,10 @@ void func_8003999C(slot)
     else
         func_8005AA60(pattern, D_80066A38);
     if (func_8005AA70(pattern, dirent) == (int)dirent) {
-        ent = D_800EDBE0[slot];
-        name = ent[1].name;
         do {
-            func_8005AA60(name, dirent);
+            func_8005AA60(D_800EDBE0[slot][n + 1].name, dirent);
+            D_800EDBE0[slot][n + 1].blocks = *(int *)(dirent + 0x18) / 0x2000;
             n++;
-            ent->f10 = *(int *)(dirent + 0x18) / 0x2000;
-            name += 0x5C;
-            ent++;
         } while (func_8005AA80(dirent) == (int)dirent);
     }
     D_8007FFA0[slot] = n;
@@ -515,7 +509,7 @@ void func_8003A730(pad)
     }
 }
 
-/* NON_MATCHING: first draft; init loops are pointer loops in the ROM (59/170) */
+/* NON_MATCHING: 59/170, frame 8 bytes larger: the ROM copies `mode` to $t0 at entry (ours spills $a0 to its home slot at entry) and keeps i out of the frame */
 /* initialise the card screen (full init when mode == 0) */
 void func_8003A938(mode)
     int mode;

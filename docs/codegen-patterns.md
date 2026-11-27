@@ -109,6 +109,38 @@ it to a fresh agent with minimal context; record what it finds here.
 - **Found:** pad_poll (frame 120 vs 104: two locals too many, probably `in`/`inp` and
   `out`/`outp` were one variable each), card_find_file, duart_getc (pass-2 ROM agent).
 
+### Loop over a global table: index loop, no pointer variable
+- **Symptom:** `move $v0,$zero` first (a dead `i = 0`), then an end pointer `&TABLE[N]` built in
+  the same register, a walker in `$v1`, `bne walker,end`.
+- **Cause:** the source is `for (i = 0; i < N; i++) TABLE[i]...` with only indexed access: the
+  compiler strength-reduces it to a pointer walk. A source pointer loop (`o++ ... o != END`)
+  doesn't produce the dead move. Falling off the end leaves the end pointer in `$v0`.
+- **Found:** shell object-table helpers (text_2cc40, pass 2).
+
+### Element address recomputed at every use
+- **Symptom:** the multiply-by-stride chain (`sll`/`subu`/`addu`) repeated before each access,
+  and a frame 8 bytes smaller than with a pointer local.
+- **Cause:** the source writes `TABLE[n].field` at each use; there's no `OBJ *o = &TABLE[n]`.
+- **Found:** text_2cc40 func_80044CF4 and neighbours.
+
+### Stride multiply that implies a 2-D array
+- **Symptom:** `card * 0x5C0` built as `((card*3)*8 - card) * 64`.
+- **Cause:** a 2-D array `T[2][16]` indexed `T[card][i]`; a flat `T[card*16 + i]` gives a
+  different shift/subtract chain. Found: text_21510's save table.
+
+### Wrong call arity
+- **Symptom:** an extra constant register and a `move $a3` before a call.
+- **Cause:** our call passes one argument too many. Count the argument registers the ROM sets
+  before each `jal`. Found: text_21510 func_8003C2E8.
+
+### Stores on one line come out in a different order
+- `d->x = x, d->y = y;` on one line lets as1 emit the y store first (as the ROM does); on
+  separate lines the order is x then y. (A case of the line-layout entry.) Found: libgpu.
+
+### Address-taken local declared first
+- A local whose address is taken gets the lowest slot when it's declared first (sp+0x18 rather
+  than sp+0x1C). Found: libspu func_80054090, func_80055840.
+
 ### Other levers that matter
 - Dead locals (`int unused[2]`) for frame gaps; declaration order for some slot layouts.
 - `static` functions nothing calls are deleted by the optimizer.

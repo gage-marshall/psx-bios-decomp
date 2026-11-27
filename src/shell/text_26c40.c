@@ -90,7 +90,7 @@ int func_8003EC40(arg0)
     return 1;
 }
 
-/* NON_MATCHING: 33/37; ROM hoists constant 1 into $s0 and tests the first poll with beqz/b, mine inverts the branch */
+/* NON_MATCHING: 32/37; the 1 is a variable (r = 1) and there is no final return ($v0 falls through), but the ROM lays out the empty first poll loop as `beqz loop; b exit` and mine inverts it (size 0xa8 vs 0x94) */
 int func_8003EE94(a, b)
     unsigned char *a, *b;
 {
@@ -98,11 +98,11 @@ int func_8003EE94(a, b)
 
     while (func_80058290(a, b) == 0)
         ;
-    while ((r = func_8005AA40(D_80079EC0)) != 1) {
-        if (func_8005AA40(D_80079ECC) == 1)
+    r = 1;
+    while (func_8005AA40(D_80079EC0) != r) {
+        if (func_8005AA40(D_80079ECC) == r)
             return -1;
     }
-    return r;
 }
 
 /* NON_MATCHING: 150/166; BCD conversion is identical, ROM shrink-wraps the $s1/$s3 saves and holds constant 1 in $s2 */

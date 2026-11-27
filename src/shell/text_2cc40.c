@@ -509,7 +509,7 @@ SPRITE *func_8004668C()
     return &D_80110F08[func_800465F0()].spr[D_80079E64];
 }
 
-/* NON_MATCHING: 117/133; handler calls take different spills */
+/* NON_MATCHING: 117/133; the ROM keeps keys/cur/the table base in caller-saved $a1/$v1/$a2 and spills them around each call (no $s regs), mine uses $s0/$s1 */
 void func_800466E8(keys)
     int keys;
 {
@@ -538,7 +538,7 @@ void func_800466E8(keys)
     }
 }
 
-/* NON_MATCHING: 99/114; as func_800466E8 */
+/* NON_MATCHING: 99/114; as func_800466E8 (ROM: keys copied to $a1, no saved regs) */
 void func_800468FC(keys)
     int keys;
 {
@@ -563,7 +563,7 @@ void func_800468FC(keys)
     }
 }
 
-/* NON_MATCHING: 133/127; sprite struct copies are inline loops in the ROM */
+/* NON_MATCHING: 133/127; the ROM moves n/spr to $t0/$t1 up front and indexes D_80110F08[n] directly for the sprite copies (o only for anim/nframes), final call args via n */
 int func_80046AC4(n, spr)
     int n;
     SPRITE *spr;
@@ -600,7 +600,7 @@ SPRITE *func_80046D08(n)
     return &D_80110F08[n].spr[D_80079E64];
 }
 
-/* NON_MATCHING: 26/38; sprite copy expansion */
+/* NON_MATCHING: 2 instrs; the ROM leaves `return 0` (move $2,$0) after the loop, mine fills the loop's delay slot with it */
 int func_80046D4C(unused, spr)
     int unused;
     SPRITE *spr;
