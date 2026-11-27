@@ -401,6 +401,10 @@ it to a fresh agent with minimal context; record what it finds here.
 - Beware `unsigned long *` pointers in that function: see the miscompile in docs/toolchain.md.
 - An explicit `field = reg[i] & 0xFFFF;` on each 16-bit register copy gives the ROM's `andi`
   after every `lhu` (func_8005568C was 13 instructions short without it).
+- `(unsigned short)` on the OR'd operand of a 16-bit read-modify-write (`r = r | (unsigned
+  short)((u & 0x3F) << 8);`) gives the ROM's `andi 0xFFFF` after the shift; spelled `* 2`
+  instead of `<< 1` the mask is folded away. Signed fields read with `lh` are `((short *)a)[n]`
+  (func_80055334).
 - `base + (n << 3)` stays per-iteration arithmetic; `base + n * 8` is strength-reduced into a
   stepped pointer (libspu func_800541CC voice reset; same lever as `f08 + (k << 4)`).
 

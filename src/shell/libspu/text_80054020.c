@@ -574,7 +574,8 @@ int func_80054EF8(a)
     return 0;
 }
 
-/* NON_MATCHING: 49/214, 4 instructions short: probably & 0xFFFF on some 16-bit copies/RMW stores but not others (all-masked copies: 180, all-masked RMW: right size but 130) */
+/* SpuCommonAttr -> common register block (mask bit n writes field n). The 16-bit field inserts are
+ * (unsigned short) casts of the shifted value; a[4], a[5] (the volume copies) are signed shorts. */
 int func_80055334(a)
     long *a;
 {
@@ -591,9 +592,9 @@ int func_80055334(a)
     if (all || (mask & 2))
         D_800797E0[0xC1] = ((unsigned short *)a)[3];
     if (all || (mask & 4))
-        D_800797E0[0xC2] = ((unsigned short *)a)[4];
+        D_800797E0[0xC2] = ((short *)a)[4];
     if (all || (mask & 8))
-        D_800797E0[0xC3] = ((unsigned short *)a)[5];
+        D_800797E0[0xC3] = ((short *)a)[5];
     if (all || (mask & 0x10))
         D_800797E0[0xD8] = ((unsigned short *)a)[6];
     if (all || (mask & 0x20))
@@ -628,19 +629,19 @@ int func_80055334(a)
     }
     if (all || (mask & 0x1000)) {
         D_800797E0[0xD5] = D_800797E0[0xD5] & 0xC0FF;
-        D_800797E0[0xD5] = D_800797E0[0xD5] | ((((unsigned short *)a)[18] & 0x3F) << 8);
+        D_800797E0[0xD5] = D_800797E0[0xD5] | (unsigned short)((((unsigned short *)a)[18] & 0x3F) << 8);
     }
     if (all || (mask & 0x2000)) {
         D_800797E0[0xD5] = D_800797E0[0xD5] & 0xFF7F;
-        D_800797E0[0xD5] = D_800797E0[0xD5] | ((((unsigned short *)a)[19] & 1) << 7);
+        D_800797E0[0xD5] = D_800797E0[0xD5] | (unsigned short)((((unsigned short *)a)[19] & 1) << 7);
     }
     if (all || (mask & 0x4000)) {
         D_800797E0[0xD6] = D_800797E0[0xD6] & 0xFFF1;
-        D_800797E0[0xD6] = D_800797E0[0xD6] | ((((unsigned short *)a)[20] & 7) * 2);
+        D_800797E0[0xD6] = D_800797E0[0xD6] | (unsigned short)((((unsigned short *)a)[20] & 7) << 1);
     }
     if (all || (mask & 0x8000)) {
         D_800797E0[0xD6] = D_800797E0[0xD6] & 0xFFFE;
-        D_800797E0[0xD6] = D_800797E0[0xD6] | (((unsigned short *)a)[21] & 1);
+        D_800797E0[0xD6] = D_800797E0[0xD6] | (unsigned short)(((unsigned short *)a)[21] & 1);
     }
     return 0;
 }
