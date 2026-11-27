@@ -486,6 +486,17 @@ it to a fresh agent with minimal context; record what it finds here.
   value vs a pointer-typed one changes the order uopt colors temps in. func_8004234C matched
   with `POLY3 *p = D_80083FD0[k ? ...]; f(&p[i]);` instead of an int `k` (card narrow-sra).
 
+### A branch the ROM keeps that adds nothing: a zero-valued constant
+- `beqz; nop; b end; nop` around an if/else chain that ours collapses: the kept branch ORs in a
+  mode constant whose value is 0 (`cmd |= GP1_HRES_256;` with `#define GP1_HRES_256 0`). An
+  empty `{}` is deleted by uopt; a real zero OR is kept, and its extra use also re-ranks the
+  variable's register. Found: libgpu func_8004F51C (PutDispEnv-like; 200 -> 22).
+
+### Frame bigger than the visible locals: a local struct used through constant fields
+- uopt scalarises a local aggregate (`MATRIX d`) accessed only as `d.m[i][j]`, keeps stores only
+  for fields it reloads, but the whole struct still counts toward the frame; its field stores
+  narrow through sll/sra by themselves. Found: func_8004CB88 (MATRIX + six VECTORs: ROM frame).
+
 ### Saved registers 4 bytes too high (hole at sp+32): add a dead local
 - **Symptom:** identical code, but our callee-saved register slots sit 4 bytes above the ROM's.
 - **Cause:** the original declared one more (dead) local; `int unused;` anywhere in the list

@@ -258,20 +258,24 @@ DRAWENV *func_8004F4EC(env)
     return env;
 }
 
-/* NON_MATCHING: 200 diffs; PutDispEnv recovered from asm, clamp/limit code not reproduced exactly (size 0x334 vs 0x34c) */
+#define GP1_HRES_256 0
+#define GP1_VRES_240 0
+#define GP1_VRES_480 0x04
+#define GP1_INTERLACE_V 0x20
+
+/* NON_MATCHING: 22 instructions differ, all register choice ($v1 vs $v0 for the clamp/lim temps, y2 spill slot 0x1c vs 0x18) */
 DISPENV *func_8004F51C(env)
     DISPENV *env;
 {
     int cmd, c;
     int x1, y1, x2, y2, w, h, lim;
 
+    cmd = 0x08000000;
     if (D_80079294 != 0) {
-        cmd = 0x08000000;
         c = ((env->disp.y & 0xFFF) << 12) | (func_80050138(env) & 0xFFF);
     } else {
         c = ((env->disp.y & 0x1FF) << 10) | (env->disp.x & 0x3FF);
     }
-    cmd = 0x08000000;
     D_8007928C->f4(c | 0x05000000);
     x1 = env->screen.x * 10 + 0x260;
     y1 = env->screen.y + 0x10;
@@ -297,7 +301,8 @@ DISPENV *func_8004F51C(env)
     if (D_80079298) {
         cmd |= 0x80;
     }
-    if (env->disp.w <= 0x118) {
+    if (env->disp.w < 0x119) {
+        cmd |= GP1_HRES_256;
     } else if (env->disp.w < 0x161) {
         cmd |= 1;
     } else if (env->disp.w < 0x191) {
@@ -308,10 +313,7 @@ DISPENV *func_8004F51C(env)
         cmd |= 3;
     }
     lim = env->pad0 ? 0x120 : 0x100;
-    if (lim >= env->disp.h) {
-    } else {
-        cmd |= 0x24;
-    }
+    if (lim >= env->disp.h) cmd |= GP1_VRES_240; else cmd |= GP1_VRES_480 | GP1_INTERLACE_V;
     D_8007928C->f4(cmd);
     func_800513FC(D_800DDEC0, env, 0x14);
     return env;
