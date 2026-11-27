@@ -1,0 +1,143 @@
+/*
+ * SYSTEM.CNF parsing (-signed): owns .data (SCPH-5501 0xDD10..0xDD60). The formatter after it
+ * is a separate object. All three functions match (cnf_get_boot/cnf_get_hex: fresh *p
+ * compares, see docs/codegen-patterns.md; the ROM keeps `x = c` register copies that 2.10
+ * copy-propagates away). Split from startup.c: on the DTL-H2000 parse_system_cnf starts
+ * 16-byte aligned after padding.
+ */
+#include "common.h"
+
+extern int printf();
+extern int strlen(char *s);
+extern int strncmp(char *a, char *b, int n);
+extern char *strcpy(char *dst, char *src);
+extern char *strncpy(char *dst, char *src, int n);
+extern int toupper(int c);
+extern char ctype[];           /* ctype */
+
+#define isspace(c) ((ctype + 1)[(unsigned char)(c)] & 8)
+#define isdigit(c) ((ctype + 1)[(unsigned char)(c)] & 4)
+#define isxdigit(c) ((ctype + 1)[(unsigned char)(c)] & 0x44)
+
+void cnf_get_hex(char *p, long *val, char *key);
+void cnf_get_boot(char *p, char *boot, char *arg, char *key);
+
+/* parse SYSTEM.CNF: TCB, EVENT, STACK (hex) and BOOT */
+void parse_system_cnf(char *cnf, long *conf, char *boot)
+{
+    int i;
+
+    for (i = 0; i < 3; i++)
+        conf[i] = 0;
+    *boot = '\0';
+    *(char *)0x180 = '\0';
+    cnf_get_hex(cnf, &conf[0], "TCB");
+    cnf_get_hex(cnf, &conf[1], "EVENT");
+    cnf_get_hex(cnf, &conf[2], "STACK");
+    cnf_get_boot(cnf, boot, (char *)0x180, "BOOT");
+}
+
+void cnf_get_hex(char *cnf, long *val, char *key)
+{
+    char *p;
+    long v;
+    unsigned x;
+    int t;
+
+    p = cnf;
+    if (*cnf != '\0' && strncmp(cnf, key, strlen(key)) != 0) {
+        for (;;) {
+            while (*p != '\n') {
+                if (*p == '\0')
+                    return;
+                p++;
+            }
+            if (*++p == '\0' || strncmp(p, key, strlen(key)) == 0)
+                break;
+        }
+    }
+    p += strlen(key);
+    while (isspace(*p)) {
+        if (*p == '\n' || *p == '\0')
+            return;
+        p++;
+    }
+    if (*p == '=' && *p != '\n' && *p != '\0') {
+        x = *++p;
+        t = (ctype + 1)[(unsigned char)x];
+        while (t & 8) {
+            if (*p == '\n' || *p == '\0')
+                return;
+            x = *++p;
+            t = (ctype + 1)[(unsigned char)x];
+        }
+        v = 0;
+        while (t & 0x44) {
+            if (t & 4)
+                v = v * 16 + x - '0';
+            else
+                v = v * 16 + toupper(*p) - 'A' + 10;
+            x = *++p;
+            t = (ctype + 1)[(unsigned char)x];
+        }
+        *val = v;
+        if (x)
+            ;
+        printf("%s\t%08x\n", key, v);
+    }
+}
+
+/* key = file argument */
+void cnf_get_boot(char *cnf, char *boot, char *arg, char *key)
+{
+    int unused;                 /* dead local (frame layout) */
+    char c;                     /* dead: the tests read *p directly */
+    int n;
+    char *p;
+    char *q;
+    char *r;
+
+    p = cnf;
+    n = strlen(key);
+    if (*cnf == '\0')
+        return;
+    for (;;) {
+        if (strncmp(p, key, n) == 0) {
+            p += n;
+            while (isspace(*p)) {
+                if (*p == '\n' || *p == '\0')
+                    return;
+                p++;
+            }
+            if (*p == '=' && *p != '\n' && *p != '\0') {
+                p++;
+                while (isspace(*p)) {
+                    if (*p == '\n' || *p == '\0')
+                        return;
+                    p++;
+                }
+                q = p;
+                if (*p != '\n')
+                    do
+                        ;
+                    while (*++p != '\n');
+                *p = '\0';
+                for (r = q; !isspace(*r); r++)
+                    ;
+                *r = '\0';
+                strcpy(boot, q);
+                strncpy(arg, r + 1, 128);
+                printf("BOOT =\t%s\n", boot);
+                printf("argument =\t%s\n", arg);
+            }
+            return;
+        }
+        while (*p != '\n') {
+            if (*p == '\0')
+                return;
+            p++;
+        }
+        if (*++p == '\0')
+            return;
+    }
+}

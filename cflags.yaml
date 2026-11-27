@@ -14,6 +14,7 @@ kernel/io: -signed
 kernel/devtab: -signed
 kernel/kmem: -signed
 rom/startup: -signed
+rom/cnf: -signed
 rom/heap: -signed
 rom/printf: -signed
 rom/qsort: -signed

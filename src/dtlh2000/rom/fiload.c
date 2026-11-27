@@ -22,7 +22,7 @@ extern void set_sr(int sr);
 extern void FlushCache(void);
 extern void delay4_rom();
 extern int B_read(int fd, char *buf, int n);
-extern void func_BFC00DD0(char *line);         /* the monitor: run a command line */
+extern void mon_exec(char *line);              /* the monitor: run a command line (monloop.c) */
 extern unsigned long func_BFC06AAC(char *s, int n);     /* n hex digits to a number */
 extern unsigned long func_BFC06A4C(unsigned long x);    /* swap the bytes of a word */
 extern long mon_jmpbuf[];                       /* the monitor's command jmp_buf */
@@ -87,7 +87,7 @@ void ccs_run_line(void)
             printf("%s\n", line);
         }
         sr = get_sr();
-        func_BFC00DD0(line);
+        mon_exec(line);
         if (ccs_verbose)
             printf("RC>Done.\n");
         ccs_done = 1;

@@ -246,7 +246,7 @@ LBFC003B8:
 	bnez	$at, LBFC003B8		/* zero the BIOS data/bss words */
 	nop
 #ifdef BIOS_DTLH2000
-	lw	sp, D_BFC12370		/* initial stack: from a ROM word (0xA000B280) */
+	lw	sp, boot_stack		/* initial stack: from the ROM word below (0xA000B280) */
 #else
 	lui	sp, (0x801FFF00 >> 16)		/* initial stack: top of 2MB RAM minus 0x100 */
 	ori	sp, sp, (0x801FFF00 & 0xFFFF)
@@ -331,4 +331,10 @@ LBFC00434:
 	.set	noat
 	.set	noreorder
 	.end	copy_kernel
+
+#ifdef BIOS_DTLH2000
+	.data
+boot_stack:			/* boot_init's initial stack pointer */
+	.word	0xA000B280, 0, 0, 0
+#endif
 

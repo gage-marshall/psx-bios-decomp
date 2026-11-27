@@ -42,7 +42,9 @@ segments:
       - [0x0, asm, rom/reset]
       - [0x80, textbin, rom/header]
       - [0x140, asm, rom/boot]
-      - [0x480, asm, dtlh2000/rom/text]
+      - [0x480, c, rom/startup]
+      - [0x760, c, rom/cnf]
+      - [0xC60, c, dtlh2000/rom/monloop]
       - [0xE20, c, dtlh2000/rom/monitor]      # ROM monitor: command parser, line editor, commands
       - [0x23C0, c, dtlh2000/rom/memreg]      # ROM monitor: register and memory commands
       - [0x39F0, asm, dtlh2000/rom/moncall]   # ROM monitor: call/resume with stored registers (hand-written)
@@ -139,7 +141,9 @@ segments:
       - [0x12340, .rodata, rom/cdrom]
       # .data of the objects in 0x0-0x5980 (string literals and tables), in object order
       - [0x12360, .rodata, rom/main]
-      - [0x12370, data, dtlh2000/rom/text]
+      - [0x12370, .data, rom/boot]
+      - [0x12380, .data, rom/startup]
+      - [0x12390, .data, rom/cnf]
       - [0x123E0, .data, dtlh2000/rom/monitor]
       - [0x12F90, .data, dtlh2000/rom/memreg]
       - [0x137A0, data, dtlh2000/rom/data_137a0]   # the monitor's command table (names, handlers)

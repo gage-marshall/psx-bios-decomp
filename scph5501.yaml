@@ -38,6 +38,7 @@ segments:
       - [0x80, textbin, rom/header]
       - [0x150, asm, rom/boot]
       - [0x460, c, rom/startup]
+      - [0x8A0, c, rom/cnf]
       - [0xDA0, c, rom/doprnt]
       - [0x18E0, c, rom/printf]
       - [0x1920, asm, rom/flushcache]
@@ -132,7 +133,7 @@ segments:
       - [0xDCB0, .rodata, rom/duart]
       - [0xDCF0, rodata, rom/data_dcf0]   # not duart's: data of an earlier (asm) object, last in .rdata order
       # .data of each object, in link order (string literals and initialised data)
-      - [0xDD10, .data, rom/startup]
+      - [0xDD10, .data, rom/cnf]
       - [0xDD60, .data, rom/doprnt]
       - [0xDDB0, data, rom/ctype]
       - [0xDE40, .data, rom/vsync]

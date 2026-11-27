@@ -1,12 +1,8 @@
 /*
- * Boot helpers (-signed): owns .data
- * 0xDD10..0xDD60. The formatter at 0xDA0 is a separate object (its data starts at 0xDD60).
- * All nine functions match (cnf_get_boot/cnf_get_hex: fresh *p compares, see docs/codegen-patterns.md).
- * (the ROM keeps `x = c` register copies that 2.10 copy-propagates away).
+ * Boot screens (-signed): GPU setup, colour bars and fills. The SYSTEM.CNF parser after it is
+ * an object of its own (cnf.c): on the DTL-H2000 it starts 16-byte aligned after padding.
  */
 #include "common.h"
-
-/* Boot helpers: GPU setup and colour bars (DTL-H boot screens), SYSTEM.CNF parsing. */
 
 extern int printf();
 extern int strlen(char *s);
@@ -25,13 +21,44 @@ extern char ctype[];           /* ctype */
 #define isdigit(c) ((ctype + 1)[(unsigned char)(c)] & 4)
 #define isxdigit(c) ((ctype + 1)[(unsigned char)(c)] & 0x44)
 
+#ifdef BIOS_DTLH2000
+/* GPU GP0/GP1 registers: unreferenced, the first data of this file */
+static volatile unsigned long *gpu_regs[4] = {
+    (unsigned long *)0x1F801810, (unsigned long *)0x1F801814,
+};
+#endif
+
 void fill_screen(int r, int g, int b);
 void clear_vram(void);
 void fill_rect(int x, int y, int w, int h, int r, int g, int b);
-void cnf_get_hex(char *p, long *val, char *key);
-void cnf_get_boot(char *p, char *boot, char *arg, char *key);
 
 /* colour bars */
+#ifdef BIOS_DTLH2000
+int color_bars(void)
+{
+    SendGP1Command(0x00000000);
+    SendGP1Command(0x03000000);
+    SendGP1Command(0x06C40240);
+    GPU_cw(0xE1000400);
+    GPU_cw(0xE3000000);
+    GPU_cw(0xE407FFFF);
+    GPU_cw(0xE5000000);
+    SendGP1Command(0x08000000);
+    SendGP1Command(0x08000000);
+    clear_vram();
+    SendGP1Command(0x08000000);
+    clear_vram();
+    fill_rect(0x00, 0, 0x20, 0xF1, 0xFF, 0xFF, 0xFF);
+    fill_rect(0x20, 0, 0x20, 0xF1, 0xFF, 0xFF, 0x00);
+    fill_rect(0x40, 0, 0x20, 0xF1, 0x00, 0xFF, 0xFF);
+    fill_rect(0x60, 0, 0x20, 0xF1, 0x00, 0xFF, 0x00);
+    fill_rect(0x80, 0, 0x20, 0xF1, 0xFF, 0x00, 0xFF);
+    fill_rect(0xA0, 0, 0x20, 0xF1, 0xFF, 0x00, 0x00);
+    fill_rect(0xC0, 0, 0x20, 0xF1, 0x00, 0x00, 0xFF);
+    fill_rect(0xE0, 0, 0x20, 0xF1, 0x00, 0x00, 0x00);
+    return 0;
+}
+#else
 int color_bars(void)
 {
     SendGP1Command(0x00000000);
@@ -68,7 +95,9 @@ int color_bars(void)
     fill_rect(0xE0, 0, 0x20, 0xF1, 0x00, 0x00, 0x00);
     return 0;
 }
+#endif
 
+#ifndef BIOS_DTLH2000   /* not on the DTL-H2000 */
 void fill_blue(void)
 {
     wait_vblank();
@@ -95,6 +124,8 @@ void fill_screen(int r, int g, int b)
     fill_rect(0, 0, 0x280, 0xF0, r, g, b);
 }
 
+#endif
+
 /* clear VRAM */
 void clear_vram(void)
 {
@@ -115,124 +146,4 @@ void fill_rect(int x, int y, int w, int h, int r, int g, int b)
     p[3] = ((y + h) << 16) | x;
     p[4] = ((y + h) << 16) | (x + w);
     GPU_cwp(p, 5);
-}
-
-/* parse SYSTEM.CNF: TCB, EVENT, STACK (hex) and BOOT */
-void parse_system_cnf(char *cnf, long *conf, char *boot)
-{
-    int i;
-
-    for (i = 0; i < 3; i++)
-        conf[i] = 0;
-    *boot = '\0';
-    *(char *)0x180 = '\0';
-    cnf_get_hex(cnf, &conf[0], "TCB");
-    cnf_get_hex(cnf, &conf[1], "EVENT");
-    cnf_get_hex(cnf, &conf[2], "STACK");
-    cnf_get_boot(cnf, boot, (char *)0x180, "BOOT");
-}
-
-void cnf_get_hex(char *cnf, long *val, char *key)
-{
-    char *p;
-    long v;
-    unsigned x;
-    int t;
-
-    p = cnf;
-    if (*cnf != '\0' && strncmp(cnf, key, strlen(key)) != 0) {
-        for (;;) {
-            while (*p != '\n') {
-                if (*p == '\0')
-                    return;
-                p++;
-            }
-            if (*++p == '\0' || strncmp(p, key, strlen(key)) == 0)
-                break;
-        }
-    }
-    p += strlen(key);
-    while (isspace(*p)) {
-        if (*p == '\n' || *p == '\0')
-            return;
-        p++;
-    }
-    if (*p == '=' && *p != '\n' && *p != '\0') {
-        x = *++p;
-        t = (ctype + 1)[(unsigned char)x];
-        while (t & 8) {
-            if (*p == '\n' || *p == '\0')
-                return;
-            x = *++p;
-            t = (ctype + 1)[(unsigned char)x];
-        }
-        v = 0;
-        while (t & 0x44) {
-            if (t & 4)
-                v = v * 16 + x - '0';
-            else
-                v = v * 16 + toupper(*p) - 'A' + 10;
-            x = *++p;
-            t = (ctype + 1)[(unsigned char)x];
-        }
-        *val = v;
-        if (x)
-            ;
-        printf("%s\t%08x\n", key, v);
-    }
-}
-
-/* key = file argument */
-void cnf_get_boot(char *cnf, char *boot, char *arg, char *key)
-{
-    int unused;                 /* dead local (frame layout) */
-    char c;                     /* dead: the tests read *p directly */
-    int n;
-    char *p;
-    char *q;
-    char *r;
-
-    p = cnf;
-    n = strlen(key);
-    if (*cnf == '\0')
-        return;
-    for (;;) {
-        if (strncmp(p, key, n) == 0) {
-            p += n;
-            while (isspace(*p)) {
-                if (*p == '\n' || *p == '\0')
-                    return;
-                p++;
-            }
-            if (*p == '=' && *p != '\n' && *p != '\0') {
-                p++;
-                while (isspace(*p)) {
-                    if (*p == '\n' || *p == '\0')
-                        return;
-                    p++;
-                }
-                q = p;
-                if (*p != '\n')
-                    do
-                        ;
-                    while (*++p != '\n');
-                *p = '\0';
-                for (r = q; !isspace(*r); r++)
-                    ;
-                *r = '\0';
-                strcpy(boot, q);
-                strncpy(arg, r + 1, 128);
-                printf("BOOT =\t%s\n", boot);
-                printf("argument =\t%s\n", arg);
-            }
-            return;
-        }
-        while (*p != '\n') {
-            if (*p == '\0')
-                return;
-            p++;
-        }
-        if (*++p == '\0')
-            return;
-    }
 }
