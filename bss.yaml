@@ -13,8 +13,10 @@ rom:
   vram: 0xA0009000   # cleared by the boot code up to `end`
   end: 0xA000C160
   owners:
+    - [0xA0009000, 0x10, rom/heap]    # heap top/size/end/initialised
     - [0xA0009010, 0x4, rom/rand]     # next (rand seed)
     - [0xA0009030, 0x104, rom/string] # strtok buffer + next pointer
+    - [0xA0009F20, 0x8, rom/card]     # async operation state per port
 
 kernel:
   vram: 0x00007460   # the kernel image's zero-filled tail (ROM 0x16F60..0x18000)
