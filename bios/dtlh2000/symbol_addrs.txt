@@ -27,6 +27,12 @@ rfe_return = 0xBFC08BB8; // type:func
 get_dip_switch = 0xBFC08BC0; // type:func
 print_dip_switch = 0xBFC08BD0; // type:func
 
+// kernel fast SIO transfer (sio_fast.s, shared)
+sio_fast_xfer_install = 0x0000506C; // type:func
+sio_fast_xfer_active = 0x000050A4; // type:func
+sio_fast_active = 0x00005CA0;
+exc_patch_slot = 0x00000870;
+
 // ---- from tools/xmap.py dtlh2000 --symbols (SCPH-5501 functions found unchanged, and the symbols they use) ----
 SysInitKernelVariables = 0x00000500; // type:func
 AdjustA0Table = 0x00000540; // type:func
@@ -38,13 +44,11 @@ k_get_sr = 0x00000630; // type:func
 k_set_sr = 0x00000640; // type:func
 k_syscall0 = 0x00000650; // type:func
 ExceptionHandler = 0x00000800;
-D_00000CF0 = 0x00000870; // type:func
 InstallExceptionHandlers = 0x00000a20; // type:func
 exception_vector = 0x00000a7c; // type:func
 HookEntryInt = 0x00000a90; // type:func
 ResetEntryInt = 0x00000a9c; // type:func
 ReturnFromException = 0x00000ab0; // type:func
-sio_fast_xfer_active = 0x00000b88; // type:func
 kmem_grow = 0x00000ba0; // type:func
 SysInitMemory = 0x00000cac; // type:func
 alloc_kernel_memory = 0x00000ce4; // type:func
@@ -162,7 +166,6 @@ pads_enabled = 0x00005c68;
 pad_result = 0x00005c70;
 pad_buf = 0x00005c80;
 pad_buflen = 0x00005c90;
-sio_new_card = 0x00005ca0;
 sio_fast_buf = 0x00005ca4;
 sio_fast_status = 0x00005ca8;
 sio_fast_sum = 0x00005cac;

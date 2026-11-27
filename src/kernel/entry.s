@@ -681,13 +681,13 @@ ExceptionHandler:
 	addi	v1, v1, 0x4		/* interrupted a GTE command: skip it (assumed GTE quirk) */
 L00000CEC:
 	sw	v1, 0x80(k0)		/* save EPC (maybe +4) in tcb->epc */
-	.globl	D_00000CF0
+	.globl	exc_patch_slot
 /*
  * 16 reserved nops at 0xCF0..0xD2F.  sio_fast_xfer_install (kernel/sio_fast.s)
  * overwrites the first four with `la v0, handler; jal v0; nop` so the memory-card
  * fast path can run before the full register save.  Without it they do nothing.
  */
-D_00000CF0:
+exc_patch_slot:
 	nop
 	nop
 	nop

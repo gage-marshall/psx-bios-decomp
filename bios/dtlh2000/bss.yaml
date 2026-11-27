@@ -12,4 +12,4 @@ kernel:
   end: 0x000070F0    # the linker puts commons (pad.c's PAD reply buffers) after this
   owners:
     - [0x00005BD0, 0xc, kernel/kmem]
-    - [0x00005C50, 0x54, kernel/pad]
+    - [0x00005C50, 0x50, kernel/pad]

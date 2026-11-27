@@ -4,10 +4,10 @@
  * The card protocol (kernel/pad.c) normally moves one byte per SIO interrupt
  * through the C interrupt queue, which is too slow for the 128-byte data part of
  * a sector read/write.  To speed it up pad.c calls sio_fast_xfer_install once;
- * this copies a 4-instruction stub (sio_fast_xfer_hook .. D_00006418) over the
+ * this copies a 4-instruction stub (sio_fast_xfer_hook .. sio_fast_hook_end) over the
  * 16 reserved nops at 0xCF0 inside ExceptionHandler (kernel/entry.s):
  *         la   v0, <handler>;  jal v0;  nop
- * so every exception first calls the handler at D_0000641C, with
+ * so every exception first calls the handler at sio_fast_handler, with
  *   k0 = &tcb->reg[0] of the interrupted thread (state already partly saved:
  *        $at, v0, v1, ra and EPC), v1 = EPC.
  * If a fast transfer is active and the exception is the SIO interrupt, the
@@ -24,6 +24,18 @@
  * XOR checksum).
  */
 #include "regdef.h"
+
+/*
+ * Split %hi/%lo pairs are spelled out as words (the assembler has no %lo): their low halves
+ * are this BIOS's addresses of sio_fast_buf and sio_fast_count.
+ */
+#ifdef BIOS_DTLH2000
+#define SW_K0_SIO_FAST_BUF	0xAC3A5CA4	/* sw k0, %lo(sio_fast_buf)($at) */
+#define SH_K0_SIO_FAST_COUNT	0xA43A5B30	/* sh k0, %lo(sio_fast_count)($at) */
+#else
+#define SW_K0_SIO_FAST_BUF	0xAC3A75C4
+#define SH_K0_SIO_FAST_COUNT	0xA43A72F0
+#endif
 
 	.set	noreorder
 	.set	noat
@@ -69,7 +81,7 @@ sio_fast_xfer_setup:
 
 /*
  * int sio_fast_xfer_install(void): patch the exception handler.  Clears
- * active, copies the 4 words from sio_fast_xfer_hook up to D_00006418 into
+ * active, copies the 4 words from sio_fast_xfer_hook up to sio_fast_hook_end into
  * 0xCF0 (the nop slot in ExceptionHandler) and tail-calls A_FlushCache so the
  * patched instructions are fetched.  Clobbers v0, v1, k0, k1.
  */
@@ -79,9 +91,13 @@ sio_fast_xfer_setup:
 	.globl	sio_fast_xfer_install
 sio_fast_xfer_install:
 	sw	zero, sio_fast_active
-	la	v0, D_00000CF0		/* destination: nop slot in ExceptionHandler */
+#ifdef BIOS_DTLH2000
+	li	v0, 0x870		/* exc_patch_slot: a fixed address in the DTL-H2000 source */
+#else
+	la	v0, exc_patch_slot		/* destination: nop slot in ExceptionHandler */
+#endif
 	la	k0, sio_fast_xfer_hook		/* source: the 4-word stub */
-	la	k1, D_00006418		/* end of the stub */
+	la	k1, sio_fast_hook_end		/* end of the stub */
 L000063DC:
 	lw	v1, 0x0(k0)
 	addiu	k0, k0, 0x4
@@ -100,15 +116,19 @@ L000063DC:
 	.ent	sio_fast_xfer_active
 	.globl	sio_fast_xfer_active
 sio_fast_xfer_active:
+#ifdef BIOS_DTLH2000
+	lh	v0, sio_fast_active	/* a halfword on the DTL-H2000 */
+#else
 	lw	v0, sio_fast_active
+#endif
 	j	ra
 	nop
 	.end	sio_fast_xfer_active
 
 /*
  * sio_fast_xfer_hook: this label is the template copied to 0xCF0 (the first 4
- * instructions, up to D_00006418; they run in place at 0xCF0 after copying and
- * `jal` here to D_0000641C) - what follows is the real handler.
+ * instructions, up to sio_fast_hook_end; they run in place at 0xCF0 after copying and
+ * `jal` here to sio_fast_handler) - what follows is the real handler.
  *
  * Handler contract (called with jal from the exception handler):
  *   k0 = TCB register area, v1 = EPC; may clobber v0, v1, k0, $at, ra
@@ -118,15 +138,19 @@ sio_fast_xfer_active:
 	.ent	sio_fast_xfer_hook
 	.globl	sio_fast_xfer_hook
 sio_fast_xfer_hook:
-	la	v0, D_0000641C		/* address of the handler body in kernel RAM */
+	la	v0, sio_fast_handler		/* address of the handler body in kernel RAM */
 	jal	v0		/* call it; ra = the instruction after the patched stub */
 	nop
-	.globl	D_00006418
-D_00006418:
+	.globl	sio_fast_hook_end
+sio_fast_hook_end:
 	nop
-	.globl	D_0000641C
-D_0000641C:
+	.globl	sio_fast_handler
+sio_fast_handler:
+#ifdef BIOS_DTLH2000
+	lhu	v0, sio_fast_active		/* transfer armed? */
+#else
 	lw	v0, sio_fast_active		/* transfer armed? */
+#endif
 	.word	0x3C031F80		/* lui v1, %hi(D_1F801070); split pair */
 	beqz	v0, L00006594		/* no: not ours, back to ExceptionHandler */
 	nop
@@ -157,7 +181,7 @@ D_0000641C:
 	.word	0x3C010000		/* lui $at, %hi(sio_fast_buf); split pair */
 	addiu	k0, k0, 0x1
 	.word	0xA0621040		/* sb v0, %lo(D_1F801040)(v1) */
-	.word	0xAC3A75C4		/* sw k0, %lo(sio_fast_buf)($at); split pair */
+	.word	SW_K0_SIO_FAST_BUF	/* split pair */
 	.word	0x947A104A		/* lhu k0, %lo(D_1F80104A)(v1) */
 	.word	0x3C010000		/* lui $at, %hi(sio_fast_count); split pair */
 	ori	k0, k0, 0x10		/* SIO_CTRL |= 0x10: acknowledge */
@@ -173,7 +197,7 @@ D_0000641C:
 	lhu	k0, sio_fast_count
 	nop
 	addiu	k0, k0, 0x1		/* count++ */
-	.word	0xA43A72F0		/* sh k0, %lo(sio_fast_count)($at); split pair */
+	.word	SH_K0_SIO_FAST_COUNT	/* split pair */
 	sltiu	$at, k0, 0x80		/* fewer than 128 bytes done? */
 	bnez	$at, L000064EC		/* NB: target is the next instruction */
 	sh	zero, sio_fast_active		/* (delay slot) always executes, see note */
@@ -205,7 +229,7 @@ L0000650C:
 	sb	v0, 0x0(k0)		/* *buf = received byte */
 	.word	0xA0601040		/* sb zero, %lo(D_1F801040)(v1) */
 	addiu	k0, k0, 0x1
-	.word	0xAC3A75C4		/* sw k0, %lo(sio_fast_buf)($at); split pair */
+	.word	SW_K0_SIO_FAST_BUF	/* split pair */
 	.word	0x947A104A		/* lhu k0, %lo(D_1F80104A)(v1) */
 	nop
 	ori	k0, k0, 0x10		/* SIO_CTRL |= 0x10: acknowledge */
@@ -221,7 +245,7 @@ L0000650C:
 	lhu	k0, sio_fast_count
 	nop
 	addiu	k0, k0, 0x1
-	.word	0xA43A72F0		/* sh k0, %lo(sio_fast_count)($at); split pair */
+	.word	SH_K0_SIO_FAST_COUNT	/* split pair */
 	/* read path stops at 127 bytes (the rest is left to the C code) */
 	sltiu	$at, k0, 0x7F
 	bnez	$at, L0000658C		/* NB: target is the next instruction */
@@ -259,8 +283,10 @@ sio_fast_xfer_return:
 	nop
 	j	k0		/* resume interrupted code */
 	rfe		/* (delay slot) restore SR mode bits */
+#ifndef BIOS_DTLH2000
 	nop
 	nop
 	nop
+#endif
 	.end	sio_fast_xfer_return
 

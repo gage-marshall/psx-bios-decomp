@@ -70,7 +70,6 @@ static long pad_buflen[2];
 /* the DTL-H2000 kernel has no memory card driver: no card statics; the PAD replies are
  * plain globals there (common, at the end of the kernel bss) */
 static unsigned long pad_status[2];
-static long sio_new_card;
 unsigned char pad1_reply[34];           /* pad 1 reply */
 unsigned char pad2_reply[34];           /* pad 2 reply */
 #else

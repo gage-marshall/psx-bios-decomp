@@ -2021,3 +2021,6 @@ delay_scratch = 0xA000B068; // uncached RAM word delay4_rom writes to
 tty_ignore_xoff = 0x0000890C; // absolute:True  nonzero - ^S does not stop console output
 kdelay_scratch = 0x0000863C; // absolute:True  word the kernel delay4 writes to
 tty_column = 0x00008910; // absolute:True  console output column (tab expansion)
+exc_patch_slot = 0x00000CF0; // reserved nops in ExceptionHandler that sio_fast_xfer_install patches
+sio_fast_hook_end = 0x00006418; // end of the hook stub template copied into exc_patch_slot
+sio_fast_handler = 0x0000641C; // the exception-path card transfer handler body
