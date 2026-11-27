@@ -33,13 +33,55 @@ sio_fast_xfer_active = 0x000050A4; // type:func
 sio_fast_active = 0x00005CA0;
 exc_patch_slot = 0x00000870;
 
+// kernel entry.s (shared): tables, dispatchers, variables
+b_table_dispatch = 0x000005E0; // type:func
+c_table_dispatch = 0x00000600; // type:func
+c0_table = 0x0000065C;
+b0_table = 0x000006D4;
+b0_io_funcs = 0x0000079C;
+b0_tty_funcs = 0x000007C4;
+b0_fs_funcs = 0x000007D4;
+exception_vector_end = 0x00000A8C;
+exc_stack_top = 0x00005460;
+default_entry_int = 0x00005464;
+// the functions those tables point to
+dev_sio_init = 0x00002320; // type:func  C(0Eh)
+dev_sio_open = 0x0000252C; // type:func  C(0Fh)
+dev_sio_in_out = 0x000025B8; // type:func  C(10h)
+dev_sio_ioctl = 0x000027D4; // type:func  C(11h)
+InstallDevices = 0x00002C20; // type:func
+KernelRedirect = 0x00002CC4; // type:func
+FlushStdInOutPut = 0x00002D3C; // type:func
+open = 0x00002DC0; // type:func
+lseek = 0x00002EF0; // type:func
+close = 0x000032B4; // type:func
+exit = 0x00003454; // type:func
+cd = 0x00003A14; // type:func
+erase = 0x00003AB8; // type:func
+undelete = 0x00003B64; // type:func
+format = 0x00003C10; // type:func
+firstfile2 = 0x00003CA8; // type:func
+rename = 0x00003D78; // type:func
+PAD_dr = 0x00004FA0; // type:func
+b_1a_stub = 0x00005280; // type:func
+b_1b_stub = 0x00005290; // type:func
+b_1c_stub = 0x000052A0; // type:func
+b_1d_stub = 0x000052B0; // type:func
+b_1e_stub = 0x000052C0; // type:func
+b_1f_stub = 0x000052D0; // type:func
+b_21_stub = 0x000052E0; // type:func
+b_22_stub = 0x000052F0; // type:func
+b_23_stub = 0x00005300; // type:func
+b_2a_stub = 0x00005310; // type:func
+b_2b_stub = 0x00005320; // type:func
+C_0B = 0x00005420; // type:func
+c_14_stub = 0x00005430; // type:func
+
 // ---- from tools/xmap.py dtlh2000 --symbols (SCPH-5501 functions found unchanged, and the symbols they use) ----
 SysInitKernelVariables = 0x00000500; // type:func
 AdjustA0Table = 0x00000540; // type:func
 clear_kernel_bss = 0x00000598; // type:func
 table_dispatch = 0x000005c4; // type:func
-D_000005E0 = 0x000005e0; // type:func
-D_00000600 = 0x00000600; // type:func
 k_get_sr = 0x00000630; // type:func
 k_set_sr = 0x00000640; // type:func
 k_syscall0 = 0x00000650; // type:func

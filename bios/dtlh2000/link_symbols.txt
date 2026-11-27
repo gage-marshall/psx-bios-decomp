@@ -1,3 +1,4 @@
 // Link-only symbols: addresses other code refers to that splat must not use as labels (e.g. the end
 // of a table that is also the next function's start). Read by tools/mkexterns.py, not by splat.
 a_table_rom_end = 0xBFC0A6A0; // read from copy_a_table: the A table is 0x280 bytes here, 0x304 on SCPH-5501
+kernel_bss_end = 0x00007140; // end of the kernel bss clear_kernel_bss zeroes

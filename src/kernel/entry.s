@@ -20,6 +20,26 @@
  */
 #include "regdef.h"
 
+/*
+ * Per-BIOS values. Split %hi/%lo pairs are spelled out as words (the assembler has no %lo), so
+ * their low halves are this BIOS's addresses; KERNEL_GP_LO is the low half of the kernel gp.
+ */
+#ifdef BIOS_DTLH2000
+#define LW_SP_EXC_STACK_TOP		0x8FBD5460	/* lw sp, %lo(exc_stack_top)(sp) */
+#define ADDIU_A0_ENTRY_INT_HOOK		0x24845CB0	/* addiu a0, a0, %lo(entry_int_hook) */
+#define SW_A0_ENTRY_INT_HOOK		0xAC245CB0	/* sw a0, %lo(entry_int_hook)($at) */
+#define ADDIU_K0_EXCEPTION_VECTOR	0x275A0A7C	/* addiu k0, k0, %lo(exception_vector) */
+#define ADDIU_K1_EXCEPTION_VECTOR_END	0x277B0A8C	/* addiu k1, k1, %lo(exception_vector_end) */
+#define KERNEL_GP_LO			-0x2440		/* kernel gp = 0xDBC0 */
+#else
+#define LW_SP_EXC_STACK_TOP		0x8FBD6CF0
+#define ADDIU_A0_ENTRY_INT_HOOK		0x248475D0
+#define SW_A0_ENTRY_INT_HOOK		0xAC2475D0
+#define ADDIU_K0_EXCEPTION_VECTOR	0x275A0F0C
+#define ADDIU_K1_EXCEPTION_VECTOR_END	0x277B0F1C
+#define KERNEL_GP_LO			-0xBB0		/* kernel gp = 0xF450 */
+#endif
+
 	.set	noreorder
 	.set	noat
 	.text
@@ -194,6 +214,7 @@ k_syscall0:
 	nop
 	.end	k_syscall0
 
+#ifndef BIOS_DTLH2000	/* GetC0Table/GetB0Table came after the DTL-H2000 */
 /*
  * A(56h)/B(56h): GetC0Table(): return the C function table, 0x674 in v0.
  */
@@ -221,6 +242,7 @@ GetB0Table:
 	.word	0x3C020000		/* lui v0, %hi(b0_table); split pair */
 	j	ra
 	.word	0x24420874		/* addiu v0, v0, %lo(b0_table); split pair */
+#endif
 	.globl	c0_table
 /*
  * C function table, C(00h) onwards.
@@ -240,13 +262,24 @@ c0_table:
 	.word	C_0B		/* C(0Bh) */
 	.word	InitDefInt		/* C(0Ch) */
 	.word	SetIrqAutoAck		/* C(0Dh) */
+#ifdef BIOS_DTLH2000
+	.word	dev_sio_init		/* C(0Eh)..C(11h): the DTL-H2000's serial console device */
+	.word	dev_sio_open
+	.word	dev_sio_in_out
+	.word	dev_sio_ioctl
+#else
 	.word	io_nop
 	.word	io_nop
 	.word	io_nop
 	.word	io_nop
+#endif
 	.word	InstallDevices
 	.word	FlushStdInOutPut
+#ifdef BIOS_DTLH2000
+	.word	c_14_stub		/* C(14h): a stub calling C(14h) itself (unused) */
+#else
 	.word	io_nop
+#endif
 	.word	_cdevinput		/* C(15h)  (C(0Eh)-C(11h), C(14h): io_nop) */
 	.word	_cdevscan
 	.word	_circgetc
@@ -256,6 +289,7 @@ c0_table:
 	.word	KernelRedirect		/* C(1Bh) */
 	.word	AdjustA0Table		/* C(1Ch) */
 	.word	get_card_find_mode		/* C(1Dh); the remaining C slots are unused */
+#ifndef BIOS_DTLH2000	/* the DTL-H2000's C table ends here: the B table follows */
 	.word	0x00000000
 	.word	0x00000000
 	.word	0x00000000
@@ -354,6 +388,7 @@ c0_table:
 	.word	0x00000000
 	.word	0x00000000
 	.word	0x00000000
+#endif
 	.globl	b0_table
 /*
  * B function table, B(00h) onwards.
@@ -442,6 +477,7 @@ b0_fs_funcs:
 	.word	AddDrv
 	.word	DelDrv
 	.word	PrintInstalledDevices
+#ifndef BIOS_DTLH2000	/* card, Kanji ROM and later B functions (not on the DTL-H2000) */
 	.word	InitCARD2
 	.word	StartCARD2
 	.word	StopCARD2
@@ -627,7 +663,12 @@ b0_fs_funcs:
 	.word	0x00000000
 	.word	0x00000000
 	.word	0x00000000
+#else
+	.word	0x00000000		/* the DTL-H2000's B table ends with one unused slot */
+#endif
+#ifndef BIOS_DTLH2000
 	.end	GetB0Table
+#endif
 
 /*
  * ExceptionHandler (C(06h)): the general exception handler for everything,
@@ -666,7 +707,11 @@ ExceptionHandler:
 	sw	v0, 0x8(k0)
 	sw	v1, 0xC(k0)
 	sw	ra, 0x7C(k0)		/* ra (jal below clobbers it) */
+#ifdef BIOS_DTLH2000
+	mfc0	v1, $14		/* EPC only: v0 still holds the interrupted code's v0 here (fixed later) */
+#else
 	jal	k_get_cause_epc		/* v0 = Cause, v1 = EPC */
+#endif
 	nop
 	andi	v0, v0, 0x3C		/* ExcCode field (bits 2..6); 0 = external interrupt */
 	bnez	v0, L00000CEC		/* not an interrupt (syscall etc.): EPC as is */
@@ -744,10 +789,10 @@ exc_patch_slot:
 	sw	a0, 0x88(k0)		/* tcb->lo */
 	.word	0x3C1D0000		/* lui sp, %hi(exc_stack_top); split pair */
 	li	s3, 0x100
-	.word	0x8FBD6CF0		/* lw sp, %lo(exc_stack_top)(sp); split pair */
+	.word	LW_SP_EXC_STACK_TOP	/* split pair */
 	lw	s3, 0x0(s3)		/* s3 = ExCB table: 4 priority slots of 8 bytes */
-	lui	gp, (0x10000 >> 16)		/* kernel gp = 0xF450 */
-	addiu	gp, gp, -0xBB0
+	lui	gp, (0x10000 >> 16)		/* kernel gp */
+	addiu	gp, gp, KERNEL_GP_LO
 	move	fp, sp		/* sp = exception stack, from the word at exc_stack_top */
 	addi	s4, s3, 0x20		/* end of the 4 priority slots */
 /*
@@ -784,7 +829,7 @@ L00000E38:
 	lw	k0, 0x8(k0)
 	.word	0x3C040000		/* lui a0, %hi(entry_int_hook); split pair */
 	lw	k0, 0x0(k0)
-	.word	0x248475D0		/* addiu a0, a0, %lo(entry_int_hook); split pair */
+	.word	ADDIU_A0_ENTRY_INT_HOOK	/* split pair */
 /*
  * All handlers declined or returned: "return" through entry_int_hook.  This is a
  * longjmp (jmp_buf layout of rom/setjmp.s) with a1 = 1.  HookEntryInt installs a
@@ -811,6 +856,7 @@ L00000E38:
 	nop
 	.end	ExceptionHandler
 
+#ifndef BIOS_DTLH2000
 /*
  * k_get_cause_epc(): v0 = cop0 Cause ($13), v1 = cop0 EPC ($14).
  */
@@ -822,6 +868,7 @@ k_get_cause_epc:
 	j	ra
 	nop
 	.end	k_get_cause_epc
+#endif
 
 /*
  * InstallExceptionHandlers (C(07h)): copy the 4-instruction stub exception_vector
@@ -838,8 +885,8 @@ InstallExceptionHandlers:
 	.word	0x3C1A0000		/* lui k0, %hi(exception_vector); split pair */
 	.word	0x3C1B0000		/* lui k1, %hi(exception_vector_end); split pair */
 	ori	v0, v0, (0x80000080 & 0xFFFF)
-	.word	0x275A0F0C		/* addiu k0, k0, %lo(exception_vector); split pair */
-	.word	0x277B0F1C		/* addiu k1, k1, %lo(exception_vector_end); split pair */
+	.word	ADDIU_K0_EXCEPTION_VECTOR	/* split pair */
+	.word	ADDIU_K1_EXCEPTION_VECTOR_END	/* split pair */
 L00000EC8:
 	lw	v1, 0x0(k0)
 	addiu	k0, k0, 0x4
@@ -849,8 +896,8 @@ L00000EC8:
 	.word	0x3C1A0000		/* lui k0, %hi(exception_vector); split pair */
 	.word	0x3C1B0000		/* lui k1, %hi(exception_vector_end); split pair */
 	.word	0x3C028000		/* lui v0, %hi(D_80000004); split pair */
-	.word	0x275A0F0C		/* addiu k0, k0, %lo(exception_vector); split pair */
-	.word	0x277B0F1C		/* addiu k1, k1, %lo(exception_vector_end); split pair */
+	.word	ADDIU_K0_EXCEPTION_VECTOR	/* split pair */
+	.word	ADDIU_K1_EXCEPTION_VECTOR_END	/* split pair */
 L00000EF0:
 	lw	v1, 0x0(k0)
 	addiu	k0, k0, 0x4
@@ -886,7 +933,7 @@ exception_vector_end:
 HookEntryInt:
 	.word	0x3C010000		/* lui $at, %hi(entry_int_hook); split pair */
 	j	ra
-	.word	0xAC2475D0		/* sw a0, %lo(entry_int_hook)($at); split pair */
+	.word	SW_A0_ENTRY_INT_HOOK	/* split pair */
 	.end	HookEntryInt
 
 /*

@@ -150,7 +150,7 @@ segments:
     vram: 0x00000500
     bss_size: 0
     subsegments:
-      - [0x30000, asm, dtlh2000/kernel/text_30000]
+      - [0x30000, asm, kernel/entry]
       - [0x306A0, c, kernel/kmem]
       - [0x30A90, c, kernel/event]
       - [0x31E00, asm, dtlh2000/kernel/text_31e00]
@@ -174,7 +174,7 @@ segments:
       - [0x34EF0, asm, kernel/stub/A_memcpy]
       - [0x34F00, asm, dtlh2000/kernel/text_34f00]
       - [0x34F50, .rodata, kernel/event]
-      - [0x34F60, rodata, dtlh2000/kernel/rodata_34f60]
+      - [0x34F60, data, kernel/entry]
       - [0x34FA0, .data, kernel/kmem]
       - [0x35020, .data, kernel/event]
       - [0x350A0, data, dtlh2000/kernel/data_350a0]
