@@ -1,0 +1,396 @@
+/*
+ * shell: Sony libgte (geometry transformation engine library), first part. The first
+ * 35 functions are one- to few-instruction wrappers around GTE (cop2) register moves and
+ * are hand-written assembly; the rest is plain C: matrix transpose, rotation matrices
+ * built from SVECTOR angles (4096 = 360 degrees), rsin/rcos from a lookup table,
+ * and a few fog/depth-cue helpers.
+ */
+#include "common.h"
+
+typedef struct {
+    short m[3][3];
+    long t[3];
+} MATRIX;
+
+typedef struct {
+    short vx, vy, vz, pad;
+} SVECTOR;
+
+extern short D_80078710[];      /* quarter-wave sine table */
+extern short D_8007970E[];      /* the same table, read backwards */
+extern short D_80077710[];
+extern short D_8007A70E[];
+extern short D_80078F0E[];
+extern short D_80077F10[];
+extern short D_80079F0E[];
+extern short D_80076F10[];
+
+extern void func_8004C008();
+extern void func_8004C014();
+extern int func_8004C8C8(int a);
+extern int func_8004C92C(int a);
+extern int func_8004C9E8(int a);
+extern void func_8004BA20();
+extern void func_8004E300();
+
+/* hand-written asm: func_8004BEA0 (lwc2: load vector V0 (SVECTOR) into GTE data regs 0,1) */
+/* hand-written asm: func_8004BEB0 (lwc2: load vector V1 into GTE data regs 2,3) */
+/* hand-written asm: func_8004BEC0 (lwc2: load vector V2 into GTE data regs 4,5) */
+/* hand-written asm: func_8004BED0 (lwc2: load vectors V0,V1,V2 into GTE data regs 0-5) */
+/* hand-written asm: func_8004BEF0 (lwc2: load GTE data reg 6 (RGBC)) */
+/* hand-written asm: func_8004BEFC (lwc2: load GTE screen Z FIFO regs 20-22) */
+/* hand-written asm: func_8004BF10 (mtc2: write GTE IR1-IR3) */
+/* hand-written asm: func_8004BF24 (mtc2: write GTE IR0) */
+/* hand-written asm: func_8004BF30 (ctc2: write GTE rotation-translation TR regs 13-15 (shifted)) */
+/* hand-written asm: func_8004BF50 (ctc2: write GTE control regs 21-23 (shifted)) */
+/* hand-written asm: func_8004BF70 (mtc2: write GTE MAC1-MAC3) */
+/* hand-written asm: func_8004BF84 (mtc2: write GTE data regs 16-19 (SZ FIFO)) */
+/* hand-written asm: func_8004BF9C (mtc2: write GTE RGB FIFO regs 12-14) */
+/* hand-written asm: func_8004BFB0 (ctc2: write GTE control regs 0,2,4) */
+/* hand-written asm: func_8004BFC4 (mtc2: write GTE IR/MAC regs 25-27) */
+/* hand-written asm: func_8004BFD8 (mtc2: write GTE LZCS (reg 30)) */
+/* hand-written asm: func_8004BFE4 (ctc2: write GTE OFX/OFY (control 24,25)) */
+/* hand-written asm: func_8004BFFC (ctc2: write GTE H (control 26)) */
+/* hand-written asm: func_8004C008 (ctc2: write GTE DQA (control 27)) */
+/* hand-written asm: func_8004C014 (ctc2: write GTE DQB (control 28)) */
+/* hand-written asm: func_8004C020 (mfc2: read GTE SZ (data reg 7)) */
+/* hand-written asm: func_8004C02C (mfc2: read GTE IR0 (data reg 8)) */
+/* hand-written asm: func_8004C038 (swc2: store GTE IR1-IR3) */
+/* hand-written asm: func_8004C04C (swc2: store GTE data reg 19) */
+/* hand-written asm: func_8004C058 (swc2: store GTE MAC regs 17-19) */
+/* hand-written asm: func_8004C06C (swc2: store GTE data regs 16-19) */
+/* hand-written asm: func_8004C084 (swc2: store GTE RGB FIFO regs 12-14) */
+/* hand-written asm: func_8004C098 (swc2: store GTE regs 20-22) */
+/* hand-written asm: func_8004C0AC (mfc2: read GTE control/data reg 24) */
+/* hand-written asm: func_8004C0B8 (swc2: store GTE regs 25-27) */
+/* hand-written asm: func_8004C0CC (mfc2: read GTE color reg, split 5:5:5 into three words) */
+/* hand-written asm: func_8004C0FC (mfc2: read GTE data reg 31 (LZCR)) */
+/* hand-written asm: func_8004C108 (cfc2: read GTE FLAG (control 31)) */
+/* hand-written asm: func_8004C114 (cfc2: read GTE OFX/OFY (control 24,25)) */
+/* hand-written asm: func_8004C134 (cfc2: read GTE control reg) */
+
+/* TransposeMatrix */
+MATRIX *func_8004C140(m0, m1)
+    MATRIX *m0;
+    MATRIX *m1;
+{
+    int i, j;
+
+    for (i = 0; i < 3; i++)
+        for (j = 0; j < 3; j++)
+            m1->m[i][j] = m0->m[j][i];
+    return m1;
+}
+
+/* RotMatrix: rotation matrix from angles r (Z * Y * X) */
+/* NON_MATCHING: 54/105; one extra negu scheduled earlier, size differs by 1 instruction */
+MATRIX *func_8004C190(r, m)
+    SVECTOR *r;
+    MATRIX *m;
+{
+    int cx, cy, cz, sx, sy, sz;
+    int t, u;
+
+    cx = func_8004C9E8(r->vx);
+    cy = func_8004C9E8(r->vy);
+    cz = func_8004C9E8(r->vz);
+    sx = func_8004C8C8(r->vx);
+    sy = -func_8004C8C8(r->vy);
+    sz = func_8004C8C8(r->vz);
+    m->m[0][0] = cz * cy >> 12;
+    t = cz * sy >> 12;
+    m->m[1][0] = (sz * cx >> 12) - (t * sx >> 12);
+    m->m[2][0] = (sz * sx >> 12) + (t * cx >> 12);
+    m->m[0][1] = -(sz * cy) >> 12;
+    u = sz * sy >> 12;
+    m->m[0][2] = -sy;
+    m->m[1][1] = (cz * cx >> 12) + (u * sx >> 12);
+    m->m[2][1] = (cz * sx >> 12) - (u * cx >> 12);
+    m->m[1][2] = -(cy * sx) >> 12;
+    m->m[2][2] = cy * cx >> 12;
+    return m;
+}
+
+/* RotMatrixYXZ: rotation matrix from angles r (Y * X * Z) */
+/* NON_MATCHING: 44/104; same scheduling difference as func_8004C190 */
+MATRIX *func_8004C334(r, m)
+    SVECTOR *r;
+    MATRIX *m;
+{
+    int cx, cy, cz, sx, sy, sz;
+    int t, u;
+
+    cx = func_8004C9E8(r->vx);
+    cy = func_8004C9E8(r->vy);
+    cz = func_8004C9E8(r->vz);
+    sx = func_8004C8C8(r->vx);
+    sy = func_8004C8C8(r->vy);
+    sz = func_8004C8C8(r->vz);
+    t = sy * sx >> 12;
+    m->m[0][0] = (cy * cz >> 12) + (t * sz >> 12);
+    m->m[1][0] = sz * cx >> 12;
+    u = cy * sx >> 12;
+    m->m[2][0] = (u * sz >> 12) - (sy * cz >> 12);
+    m->m[0][1] = (t * cz >> 12) - (cy * sz >> 12);
+    m->m[1][2] = -sx;
+    m->m[1][1] = cz * cx >> 12;
+    m->m[2][1] = (sy * sz >> 12) + (u * cz >> 12);
+    m->m[0][2] = sy * cx >> 12;
+    m->m[2][2] = cy * cx >> 12;
+    return m;
+}
+
+/* RotMatrixX: rotate m about the X axis by angle r */
+/* NON_MATCHING: the ROM sign-normalises (sll/sra) the three subtraction results before storing; no source spelling found */
+MATRIX *func_8004C4D4(r, m)
+    short r;
+    MATRIX *m;
+{
+    int c, s;
+    short a, b, d, e, f, g;
+
+    c = func_8004C9E8(r);
+    s = func_8004C8C8(r);
+    a = m->m[1][0];
+    b = m->m[2][0];
+    d = m->m[1][1];
+    e = m->m[2][1];
+    f = m->m[1][2];
+    g = m->m[2][2];
+    m->m[1][0] = (c * a - s * b) >> 12;
+    m->m[1][1] = (c * d - s * e) >> 12;
+    m->m[1][2] = (c * f - s * g) >> 12;
+    m->m[2][0] = (s * a + c * b) >> 12;
+    m->m[2][1] = (s * d + c * e) >> 12;
+    m->m[2][2] = (s * f + c * g) >> 12;
+    return m;
+}
+
+/* RotMatrixY: rotate m about the Y axis by angle r */
+/* NON_MATCHING: the ROM sign-normalises (sll/sra) the three subtraction results before storing; no source spelling found */
+MATRIX *func_8004C624(r, m)
+    short r;
+    MATRIX *m;
+{
+    int c, s;
+    short a, b, d, e, f, g;
+
+    c = func_8004C9E8(r);
+    a = m->m[0][0];
+    b = m->m[2][0];
+    s = -func_8004C8C8(r);
+    d = m->m[0][1];
+    e = m->m[2][1];
+    f = m->m[0][2];
+    g = m->m[2][2];
+    m->m[0][0] = (c * a - s * b) >> 12;
+    m->m[0][1] = (c * d - s * e) >> 12;
+    m->m[0][2] = (c * f - s * g) >> 12;
+    m->m[2][0] = (s * a + c * b) >> 12;
+    m->m[2][1] = (s * d + c * e) >> 12;
+    m->m[2][2] = (s * f + c * g) >> 12;
+    return m;
+}
+
+/* RotMatrixZ: rotate m about the Z axis by angle r */
+/* NON_MATCHING: the ROM sign-normalises (sll/sra) the three subtraction results before storing; no source spelling found */
+MATRIX *func_8004C778(r, m)
+    short r;
+    MATRIX *m;
+{
+    int c, s;
+    short a, b, d, e, f, g;
+
+    c = func_8004C9E8(r);
+    s = func_8004C8C8(r);
+    a = m->m[0][0];
+    b = m->m[1][0];
+    d = m->m[0][1];
+    e = m->m[1][1];
+    f = m->m[0][2];
+    g = m->m[1][2];
+    m->m[0][0] = (c * a - s * b) >> 12;
+    m->m[0][1] = (c * d - s * e) >> 12;
+    m->m[0][2] = (c * f - s * g) >> 12;
+    m->m[1][0] = (s * a + c * b) >> 12;
+    m->m[1][1] = (s * d + c * e) >> 12;
+    m->m[1][2] = (s * f + c * g) >> 12;
+    return m;
+}
+
+/* rsin: sine of a 4096-unit angle, result scaled by 4096 */
+/* NON_MATCHING: register allocation ($v1 vs $a0 for the reduced angle), 10 instructions */
+int func_8004C8C8(int a)
+{
+    int x;
+
+    x = a;
+    if (x < 0)
+        return -func_8004C92C(-x % 4096);
+    return func_8004C92C(x % 4096);
+}
+
+/* sine table lookup for an angle already reduced to one turn */
+/* NON_MATCHING: 7 instructions, temp register numbering of the table index */
+int func_8004C92C(int a)
+{
+    if (a >= 0 && a < 0x400)
+        return D_80078710[a];
+    if (a >= 0x400 && a < 0x800)
+        return *(short *)((char *)D_8007970E - 2 * a);
+    if (a >= 0x800 && a < 0xC00)
+        return -D_80077710[a];
+    if (a >= 0xC00 && a < 0x1000)
+        return -*(short *)((char *)D_8007A70E - 2 * a);
+}
+
+/* rcos: cosine of a 4096-unit angle, result scaled by 4096 */
+/* NON_MATCHING: 9 instructions, temp register numbering of the table index */
+int func_8004C9E8(int a)
+{
+    if (a < 0)
+        a = -a;
+    a %= 4096;
+    if (a >= 0 && a < 0x400)
+        return *(short *)((char *)D_80078F0E - 2 * a);
+    if (a >= 0x400 && a < 0x800)
+        return -D_80077F10[a];
+    if (a >= 0x800 && a < 0xC00)
+        return -*(short *)((char *)D_80079F0E - 2 * a);
+    if (a >= 0xC00 && a < 0x1000)
+        return D_80076F10[a];
+}
+
+/* SetFogNear-style depth cue setup (DQA = -a * 64 / b, DQB = 0x01400000) */
+void func_8004CAC0(a, b)
+    int a;
+    int b;
+{
+    func_8004C008(-a * 64 / b);
+    func_8004C014(0x01400000);
+}
+
+/* SetFogNear: DQA = -a * 320 / b, DQB = 0x01400000 */
+/* NON_MATCHING: 3 instructions, temp register numbering */
+void func_8004CB20(a, b)
+    int a;
+    int b;
+{
+    func_8004C008(-(a * 320) / b);
+    func_8004C014(0x01400000);
+}
+
+/*
+ * NON_MATCHING (draft): orthonormalise a rotation matrix. Builds the cofactors of (m - I),
+ * picks the largest, builds two rows from the matching rows of (m - I), and re-derives the
+ * three columns with cross products + normalisation (func_8004E300, func_8004BA20).
+ */
+void func_8004CB88(m, out)
+    MATRIX *m;
+    MATRIX *out;
+{
+    short d00, d01, d02, d10, d11, d12, d20, d21, d22;
+    int cof[9];
+    int u[3], v[3], w[3], r0[3], r1[3], r2[3];
+    int i, j, max, idx;
+
+    d00 = m->m[0][0] - 0x1000;
+    d01 = m->m[0][1];
+    d02 = m->m[0][2];
+    d10 = m->m[1][0];
+    d11 = m->m[1][1] - 0x1000;
+    d12 = m->m[1][2];
+    d20 = m->m[2][0];
+    d21 = m->m[2][1];
+    d22 = m->m[2][2] - 0x1000;
+    cof[0] = d11 * d22 - d12 * d21;
+    cof[1] = d10 * d22 - d02 * d20;
+    cof[2] = d10 * d21 - d11 * d20;
+    cof[3] = d01 * d22 - d02 * d21;
+    cof[4] = d00 * d22 - d02 * d20;
+    cof[5] = d00 * d21 - d01 * d20;
+    cof[6] = cof[3];
+    cof[7] = d00 * d12 - d02 * d10;
+    cof[8] = d00 * d11 - d01 * d10;
+    for (i = 0; i < 3; i++) {
+        for (j = 0; j < 3; j++) {
+            if (cof[i * 3 + j] < 0)
+                cof[i * 3 + j] = -cof[i * 3 + j];
+        }
+    }
+    max = cof[0];
+    idx = 0;
+    for (i = 0; i < 3; i++) {
+        for (j = 0; j < 3; j++) {
+            if (max < cof[i * 3 + j]) {
+                max = cof[i * 3 + j];
+                idx = i * 3 + j;
+            }
+        }
+    }
+    switch (idx) {
+    case 0:
+    case 1:
+    case 2:
+        u[0] = d10; u[1] = d11; u[2] = d12;
+        v[0] = d20; v[1] = d21; v[2] = d22;
+        break;
+    case 3:
+    case 4:
+    case 5:
+        u[0] = d00; u[1] = d01; u[2] = d02;
+        v[0] = d20; v[1] = d21; v[2] = d22;
+        break;
+    case 6:
+    case 7:
+    case 8:
+        u[0] = d00; u[1] = d01; u[2] = d02;
+        v[0] = d10; v[1] = d11; v[2] = d12;
+        break;
+    }
+    func_8004E300(u, v, w);
+    func_8004BA20(w, r0);
+    out->m[0][0] = r0[0];
+    out->m[1][0] = r0[1];
+    out->m[2][0] = r0[2];
+    func_8004BA20(u, r1);
+    out->m[0][1] = r1[0];
+    out->m[1][1] = r1[1];
+    out->m[2][1] = r1[2];
+    func_8004E300(r0, r1, w);
+    func_8004BA20(w, r2);
+    out->m[0][2] = r2[0];
+    out->m[1][2] = r2[1];
+    out->m[2][2] = r2[2];
+}
+
+/* NON_MATCHING: 12 instructions; d[] sits 8 bytes lower in the ROM's frame */
+/* true if m is within a small distance of the identity matrix (0x1000 = 1.0) */
+int func_8004CEF0(m)
+    MATRIX *m;
+{
+    int d[3][3];
+    int i, j;
+    int sum;
+
+    d[0][0] = m->m[0][0] - 0x1000;
+    d[0][1] = m->m[0][1];
+    d[0][2] = m->m[0][2];
+    d[1][0] = m->m[1][0];
+    d[1][1] = m->m[1][1] - 0x1000;
+    d[1][2] = m->m[1][2];
+    d[2][0] = m->m[2][0];
+    d[2][1] = m->m[2][1];
+    d[2][2] = m->m[2][2] - 0x1000;
+    sum = 0;
+    for (i = 0; i < 3; i++) {
+        for (j = 0; j < 3; j++) {
+            if (d[i][j] < 0)
+                d[i][j] = -d[i][j];
+            sum += d[i][j];
+        }
+    }
+    if (sum < 20)
+        return 1;
+    return 0;
+}

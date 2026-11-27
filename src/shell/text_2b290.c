@@ -1,0 +1,294 @@
+/*
+ * shell: Shift-JIS text rendering and TIM loading.
+ * func_80043290 renders a string ("bad sjis code" is its error message) from the 16x15 kanji
+ * and kana fonts stored in the BIOS ROM (0xBFC66000 kana/symbols, 0xBFC69D68 level-1 kanji,
+ * 0x1E bytes per glyph) into a 4bpp TIM image with a 2-entry palette; func_80043FA4 uploads a
+ * TIM to VRAM using the page allocator in text_31800.c, func_800441F4 is its TIM header parser.
+ */
+#include "common.h"
+
+typedef struct {
+    short x, y, w, h;
+} RECT;
+
+typedef struct {            /* parsed TIM, like libgpu's TIM_IMAGE with the rects inline */
+    unsigned long mode;
+    RECT prect;             /* pixel rectangle */
+    unsigned long *paddr;
+    RECT crect;             /* palette rectangle */
+    unsigned long *caddr;
+} TIMIMG;
+
+typedef struct {
+    short shift;
+    short width;
+} FONTADJ;
+
+#define SWAP16(x) ((unsigned short)((((x) & 0xFF) << 8) | (((x) >> 8) & 0xFF)))
+#define BIT(v, n) (((v) >> (n)) & 1)
+
+extern int func_80042D00();         /* Shift-JIS code -> glyph index */
+extern int func_800430D8();         /* ASCII char -> Shift-JIS code */
+extern void func_8004322C();        /* copy */
+extern void func_8004325C();        /* clear */
+extern void func_8005A950();        /* printf */
+extern void func_80049800(), func_80049C94(), func_80049D44();
+extern int func_80049A1C();
+extern void func_8004F124();
+extern short func_80051660();
+extern void func_800441F4();
+
+extern FONTADJ D_80078240[];            /* adjust for glyph indices 0x93..0xD0 */
+extern unsigned short D_80078338, D_8007833A;
+extern char D_8007833C[];               /* "bad sjis code" */
+extern int D_80078350, D_80078354, D_80078358, D_8007835C;
+extern int D_80089DAC;
+
+/* NON_MATCHING: 763 diffs (same size as the ROM function); structure recovered from the asm but the code shape/registers differ (ROM has hand-looking unrolled shift loops and its own stack layout: widths at sp+0xA0, tex at sp+0x1C4, glyphs at sp+0x101C4) */
+int func_80043290(str, out, x, y, w, h, c0, c1, bold)
+    unsigned char *str;
+    unsigned long *out;
+    int x, y, w, h, c0, c1, bold;
+{
+    unsigned short tex[0x8000];     /* expanded 4bpp texture, 64 shorts per row of 16 glyphs */
+    unsigned short glyph[0x1000];   /* raw 16x15 1bpp glyphs, 32 bytes each */
+    int n;
+    unsigned char width[0x100];
+    int blk;
+    int code, idx, k, row, g, col;
+    int pad, pos;
+    unsigned char *font;
+    unsigned short *gp;
+    unsigned short v, a, b;
+    int size, last, rows, words;
+
+    n = 0;
+    pos = 0;
+    func_8004325C(glyph, 0x2000);
+    func_8004325C(tex, 0x10000);
+    while (*str != 0 && n < 0x100) {
+        if (*str == '\n') {
+            str++;
+            n = (n / 16) * 16 + 16;
+            continue;
+        }
+        if (*str >= 0x81 && *str < 0x99) {
+            code = (*str << 8) | str[1];
+            str += 2;
+        } else {
+            code = func_800430D8(*str) & 0xFFFF;
+            if (code == 0) {
+                return -1;
+            }
+            str++;
+        }
+        if (code >= 0x8140 && code < 0x84BF) {
+            font = (unsigned char *)0xBFC66000;
+        } else if (code >= 0x889F && code < 0x9873) {
+            font = (unsigned char *)0xBFC69D68;
+        } else {
+            func_8005A950(D_8007833C, code);
+            return -1;
+        }
+        idx = func_80042D00(code, code);
+        gp = glyph + n * 16;
+        if (font == (unsigned char *)0xBFC66000 && idx >= 0x93 && idx < 0xD1) {
+            width[n] = D_80078240[idx - 0x93].width;
+            func_8004322C(font + idx * 0x1E, gp, 0x1E);
+            for (k = 0; k < 15; k++) {
+                gp[k] = SWAP16(SWAP16(gp[k]) << D_80078240[idx - 0x93].shift);
+            }
+        } else if (font == (unsigned char *)0xBFC66000 && idx == 0) {
+            width[n] = D_8007833A;
+            func_8004322C(font + idx * 0x1E, gp, 0x1E);
+            for (k = 0; k < 15; k++) {
+                gp[k] = SWAP16(SWAP16(gp[k]) << D_80078338);
+            }
+        } else {
+            width[n] = 0x10;
+            func_8004322C(font + idx * 0x1E, gp, 0x1E);
+        }
+        n++;
+    }
+    blk = 0;
+    do {
+        for (row = 0; row < 16; row++) {
+            pad = 0;
+            for (col = 0; col < 16; col++) {
+                g = blk + col;
+                if (g >= n) {
+                    pos += 4;
+                } else {
+                    v = glyph[g * 16 + row];
+                    if (bold) {
+                        tex[pos] = BIT(v, 7) | BIT(v, 8) | BIT(v, 6) * 0x10 | BIT(v, 7) * 0x10
+                            | BIT(v, 5) << 8 | BIT(v, 6) << 8 | BIT(v, 4) << 12 | BIT(v, 5) << 12;
+                        tex[pos + 1] = BIT(v, 3) | BIT(v, 4) | BIT(v, 2) * 0x10 | BIT(v, 3) * 0x10
+                            | BIT(v, 1) << 8 | BIT(v, 2) << 8 | BIT(v, 0) << 12 | BIT(v, 1) << 12;
+                        tex[pos + 2] = BIT(v, 15) | BIT(v, 0) | BIT(v, 14) * 0x10 | BIT(v, 15) * 0x10
+                            | BIT(v, 13) << 8 | BIT(v, 14) << 8 | BIT(v, 12) << 12 | BIT(v, 13) << 12;
+                        tex[pos + 3] = BIT(v, 11) | BIT(v, 12) | BIT(v, 10) * 0x10 | BIT(v, 11) * 0x10
+                            | BIT(v, 9) << 8 | BIT(v, 10) << 8 | BIT(v, 8) << 12 | BIT(v, 9) << 12;
+                    } else {
+                        tex[pos] = BIT(v, 7) | BIT(v, 6) * 0x10 | BIT(v, 5) << 8 | BIT(v, 4) << 12;
+                        tex[pos + 1] = BIT(v, 3) | BIT(v, 2) * 0x10 | BIT(v, 1) << 8 | BIT(v, 0) << 12;
+                        tex[pos + 2] = BIT(v, 15) | BIT(v, 14) * 0x10 | BIT(v, 13) << 8 | BIT(v, 12) << 12;
+                        tex[pos + 3] = BIT(v, 11) | BIT(v, 10) * 0x10 | BIT(v, 9) << 8 | BIT(v, 8) << 12;
+                    }
+                    pad += 4 - (width[g] >> 2);
+                    pos += width[g] >> 2;
+                }
+            }
+            pos += pad;
+        }
+        blk += 16;
+    } while (g < n && blk < 0x100);
+    last = n - 1;
+    if (n < 0x10) {
+        words = n << 5;
+        rows = last / 16;
+    } else {
+        rows = last / 16;
+        words = (rows << 9) + 0x200;
+    }
+    size = words * 4;
+    func_8004325C(out, size + 0x40);
+    out[1] = 8;
+    out[0] = 0x10;
+    out[2] = 0x2C;
+    out[3] = (y << 16) | x;
+    out[4] = 0x10010;
+    out[5] = (c1 << 16) | c0;
+    out[13] = size + 0xC;
+    out[14] = (w << 16) | h;
+    out[15] = ((rows * 16 + 0x10) << 16) | (n > 0x10 ? 0x40 : (last % 16) * 4 + 4);
+    if (n < 0x10) {
+        a = 0;
+        for (k = 0, pos = 0; k < words; k++) {
+            if (pos % 64 >= n * 4) {
+                a++;
+                pos = a << 6;
+            }
+            out[16 + k] = tex[pos] | (tex[pos + 1] << 16);
+            pos += 2;
+        }
+    } else {
+        for (k = 0; k < words * 2; k += 2) {
+            out[16 + k / 2] = tex[k] | (tex[k + 1] << 16);
+        }
+    }
+    return 0;
+}
+
+int func_80043F30()
+{
+    return D_80089DAC;
+}
+
+void func_80043F40(arg0)
+    int arg0;
+{
+    D_80089DAC = arg0;
+}
+
+/* NON_MATCHING: 2 diffs; the three RECT stores b.y/b.w/b.h come out in forward order, the ROM stores them h,w,y (constants loaded y,w,h in both) */
+void func_80043F4C()
+{
+    RECT a, b;
+
+    a.x = 0;
+    a.y = 0;
+    b.x = 0;
+    a.w = 0x280;
+    a.h = 0x1E0;
+    b.y = 0x1E0;
+    b.w = 0x280;
+    b.h = 0x20;
+    func_80049800(&a, &b);
+}
+
+/* NON_MATCHING: 118 diffs; same calls/stores, ROM evaluates the Rect copies and mode mask in a different order (size 0x25c vs 0x250) */
+int func_80043FA4(tim, info, out)
+    unsigned long *tim;
+    TIMIMG *info;
+    short *out;
+{
+    RECT ra, rb, r;
+
+    if (*tim != 0x10) {
+        return -1;
+    }
+    func_800441F4(tim + 1, info);
+    if ((info->mode & 8) == 0) {
+        info->crect.w = 0;
+        info->crect.h = 0;
+    }
+    info->mode &= 3;
+    if (func_80049A1C(info->prect.w, info->prect.h, info->crect.w, info->crect.h, &ra, &rb) == 0) {
+        return -1;
+    }
+    D_80078350 = ra.x;
+    D_80078354 = ra.y;
+    func_80049C94(&ra);
+    if ((unsigned short)info->crect.w != 0 && (unsigned short)info->crect.h != 0) {
+        D_80078358 = rb.x;
+        D_8007835C = rb.y;
+        func_80049D44(&rb);
+    }
+    out[0] = func_80051660(info->mode & 7, 0, D_80078350, D_80078354);
+    out[1] = D_80078350 % 64;
+    out[2] = D_80078354 % 256;
+    if (info->mode >= 2) {
+        info->crect.x = 0;
+        info->crect.y = 0;
+        info->crect.h = 0;
+        info->crect.w = 0;
+    }
+    info->prect.x = D_80078350;
+    info->prect.y = D_80078354;
+    r.x = info->prect.x;
+    r.y = info->prect.y;
+    r.w = info->prect.w;
+    r.h = info->prect.h;
+    func_8004F124(&r, info->paddr);
+    if (info->mode < 2) {
+        info->crect.x = D_80078358;
+        r.x = D_80078358;
+        info->crect.y = D_8007835C;
+        r.y = D_8007835C;
+        r.w = info->crect.w;
+        r.h = info->crect.h;
+        func_8004F124(&r, info->caddr);
+    }
+    return 0;
+}
+
+/* NON_MATCHING: 63 diffs; ROM walks the pointer with p+=4 between field reads and emits the palette branch with different scheduling */
+void func_800441F4(p, t)
+    unsigned long *p;
+    TIMIMG *t;
+{
+    unsigned long *q;
+
+    t->mode = p[0];
+    if ((t->mode >> 3) & 1) {
+        /* palette block, then pixel block */
+        t->crect.x = p[2] & 0xFFFF;
+        t->crect.y = (p[2] >> 16) & 0xFFFF;
+        t->crect.w = p[3] & 0xFFFF;
+        q = p + 1 + (p[1] >> 2);
+        t->crect.h = (p[3] >> 16) & 0xFFFF;
+        t->caddr = p + 4;
+        t->prect.x = q[1] & 0xFFFF;
+        t->prect.y = (q[1] >> 16) & 0xFFFF;
+        t->prect.w = q[2] & 0xFFFF;
+        t->paddr = q + 3;
+        t->prect.h = (q[2] >> 16) & 0xFFFF;
+        return;
+    }
+    t->prect.x = p[2] & 0xFFFF;
+    t->prect.y = (p[2] >> 16) & 0xFFFF;
+    t->prect.w = p[3] & 0xFFFF;
+    t->prect.h = (p[3] >> 16) & 0xFFFF;
+    t->paddr = p + 4;
+}

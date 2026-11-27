@@ -1,0 +1,267 @@
+/*
+ * shell: procedural 16-bit TIM image generators (the shell's animated background/texture).
+ * func_80048E20 fills a w*h image with random dots/noise; func_800491C4 and the helpers below
+ * draw a 0x1000-step circular fan of 0x1C-byte primitives (a gradient ring) into a buffer.
+ */
+#include "common.h"
+
+extern void func_8005157C(), func_8004F464(), func_8004AA20(), func_8004F160();
+extern void func_8004A440(), func_8004A314(), func_8004A740(), func_8004ACFC();
+extern int func_8005A930(), func_8004A130();
+extern void func_8004A220();
+extern void func_80051BD4(), func_8004F398(), func_80051834(), func_800519CC();
+extern int func_80043F30();
+extern int func_8004C8C8();     /* rsin */
+extern int func_8004C9E8();     /* rcos */
+extern char D_80089E30[], D_800C9E30[], D_800CBE30[];
+
+#define ABS(a) ((a) < 0 ? -(a) : (a))
+
+typedef struct {
+    short x, y, w, h;
+} RECT;
+
+typedef struct {            /* libgpu DRAWENV */
+    RECT clip;
+    short ofs[2];
+    RECT tw;
+    unsigned short tpage;
+    unsigned char dtd, dfe, isbg, r0, g0, b0;
+    char dr_env[0x40];
+} DRAWENV;
+
+typedef struct {
+    int id;
+    int flag;
+    int size;
+    short x, y, w, h;
+    short data[1];
+} TIM;      /* simplified 16-bit image: header + pixels at +0x14 */
+
+/* NON_MATCHING: 137 diffs; ROM keeps the noise-dot count test in s0 (move s0,s5 / bnez s0) with s0 saved in the prologue, mine uses $v0 and spills s0 around the second loop; size 0x3b0 vs 0x3a4 */
+void func_80048E20(tim, w, h, n)
+    TIM *tim;
+    int w, h;
+    int n;
+{
+    DRAWENV env;
+    RECT r;
+    char sp94[16], sp84[16];
+    int size;
+    int x, y;
+    int rx, ry;
+    short *data;
+
+    func_8005157C(&env, 0, 0, 0x348, 0x1E0);
+    env.dfe = 1;
+    func_8004F464(&env);
+    r.y = 0;
+    r.x = 0x280;
+    r.w = w;
+    r.h = h;
+    func_8004AA20(&r);
+    data = tim->data;
+    func_8004F160(&r, data);
+    func_8004A440(w, h, 1);
+    func_8004A314(sp94, w, h, D_800C9E30, 1);
+    func_8004A314(sp84, w, h, D_800CBE30, 1);
+    func_8004A740(D_80089E30, 0xFFFF);
+    size = w * h;
+    func_8004ACFC(sp94, sp84, size * 45 / 100, size * 10 / 100);
+    while (n-- != 0) {
+        rx = ABS(func_8005A930() % (w - 2));
+        ry = ABS(func_8005A930() % (h - 2));
+        func_8004A220(sp94, rx + 1, ry + 1, 0);
+    }
+    for (y = 0; y < h; y++) {
+        for (x = 0; x < w; x++) {
+            if (func_8004A130(sp94, x, y) != 0) {
+                data[y * w + x] = 0;
+            }
+        }
+    }
+    tim->id = 0x10;
+    tim->flag = 2;
+    tim->x = 0;
+    tim->y = 0;
+    tim->w = w;
+    tim->h = h;
+    tim->size = size * 2 + 0xC;
+}
+
+typedef struct {            /* libgpu POLY_G3 */
+    unsigned int tag;
+    unsigned char r0, g0, b0, code;
+    short x0, y0;
+    unsigned char r1, g1, b1, pad1;
+    short x1, y1;
+    unsigned char r2, g2, b2, pad2;
+    short x2, y2;
+} POLY_G3;
+
+typedef struct {            /* circular fan of 32 triangles */
+    POLY_G3 prim[32];
+    short cx, cy;
+    short ox, oy;
+    short rx, ry;
+    short step;
+    unsigned char c1[4];
+    unsigned char c2[3];
+} RING;
+
+typedef struct {            /* libgpu TILE */
+    unsigned int tag;
+    unsigned char r0, g0, b0, code;
+    short x0, y0;
+    short w, h;
+} TILE;
+
+extern void func_8004941C(), func_80049478(), func_80049668();
+
+void func_800491C4(tim, step, w, h, cx, cy, r, ox, oy, c1, c2)
+    TIM *tim;
+    int step, w, h, cx, cy, r, ox, oy;
+    unsigned char *c1, *c2;
+{
+    DRAWENV env;
+    TILE tile;
+    RECT rect;
+    RING ring;
+
+    func_8005157C(&env, 0, 0, 0x348, 0x1E0);
+    env.dfe = 1;
+    func_8004F464(&env);
+    rect.y = 0;
+    rect.x = 0x280;
+    rect.w = w;
+    rect.h = h;
+    func_80051BD4(&tile);
+    tile.r0 = 0;
+    tile.g0 = 0;
+    tile.b0 = 0;
+    tile.x0 = rect.x;
+    tile.y0 = rect.y;
+    tile.w = rect.w;
+    tile.h = rect.h;
+    func_8004F398(&tile);
+    if (func_80043F30() != 0) {
+        func_80049478(&ring, step, cx + 0x280, cy, r, r, ox, oy, c1, c2);
+    } else {
+        func_80049478(&ring, step, cx + 0x280, cy / 2, r, r / 2, ox, oy / 2, c1, c2);
+    }
+    func_8004941C(&ring);
+    func_8004F160(&rect, tim->data);
+    tim->id = 0x10;
+    tim->flag = 2;
+    tim->x = 0;
+    tim->y = 0;
+    tim->w = w;
+    tim->h = h;
+    tim->size = w * h * 2 + 0xC;
+}
+
+void func_800493B0(ring, dr)
+    RING *ring;
+    char *dr;
+{
+    int i, a;
+    POLY_G3 *p;
+
+    p = ring->prim;
+    a = 0;
+    do {
+        func_80051834(dr, p++);
+        a += ring->step;
+    } while (a < 0x1000);
+}
+
+void func_8004941C(ring)
+    RING *ring;
+{
+    int i, a;
+    POLY_G3 *p;
+
+    p = ring->prim;
+    a = 0;
+    do {
+        func_8004F398(p++);
+        a += ring->step;
+    } while (a < 0x1000);
+}
+
+void func_80049478(ring, step, cx, cy, rx, ry, ox, oy, c1, c2)
+    RING *ring;
+    int step, cx, cy;
+    int rx, ry, ox, oy;
+    unsigned char *c1, *c2;
+{
+    int a;
+    POLY_G3 *p;
+
+    ring->ox = ox;
+    ring->step = step;
+    ring->cx = cx;
+    ring->cy = cy;
+    ring->oy = oy;
+    ring->rx = rx;
+    ring->ry = ry;
+    p = ring->prim;
+    ring->c1[0] = c1[0];
+    a = 0;
+    ring->c1[1] = c1[1];
+    ring->c1[2] = c1[2];
+    ring->c2[0] = c2[0];
+    ring->c2[1] = c2[1];
+    ring->c2[2] = c2[2];
+    do {
+        func_80049668(p++, a, cx, cy, rx, ry, ox, oy, c1, c2, step);
+        a += step;
+    } while (a < 0x1000);
+}
+
+void func_800495B0(ring)
+    RING *ring;
+{
+    int a;
+    POLY_G3 *p;
+
+    p = ring->prim;
+    a = 0;
+    do {
+        func_80049668(p++, a, ring->cx, ring->cy, ring->rx, ring->ry, ring->ox, ring->oy,
+                      ring->c1, ring->c2, ring->step);
+        a += ring->step;
+    } while (a < 0x1000);
+}
+
+/* NON_MATCHING: 71 diffs; same calls/order and size, but ROM frame is 104 bytes (a 24-byte hole between its locals at sp+0x40 and sp+0x5C..0x64) and its colour pointers live in a1/a2 instead of v0/v1 */
+void func_80049668(p, ang, cx, cy, rx, ry, ox, oy, c1, c2, step)
+    POLY_G3 *p;
+    int ang, cx, cy, rx, ry, ox, oy;
+    unsigned char *c1, *c2;
+    int step;
+{
+    int x1, y1, x2, y2, a2;
+
+    func_800519CC(p);
+    p->r0 = c2[0];
+    p->g0 = c2[1];
+    p->b0 = c2[2];
+    p->r1 = c1[0];
+    p->g1 = c1[1];
+    p->b1 = c1[2];
+    p->r2 = c1[0];
+    p->g2 = c1[1];
+    p->b2 = c1[2];
+    x1 = (rx * func_8004C9E8(ang)) >> 12;
+    a2 = ang + step;
+    x2 = (rx * func_8004C9E8(a2)) >> 12;
+    y1 = (ry * -func_8004C8C8(ang)) >> 12;
+    y2 = (ry * -func_8004C8C8(a2)) >> 12;
+    p->x0 = cx + ox;
+    p->y0 = cy + oy;
+    p->x1 = x1 + cx;
+    p->y1 = y1 + cy;
+    p->x2 = x2 + cx;
+    p->y2 = y2 + cy;
+}

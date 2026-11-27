@@ -8,26 +8,14 @@
  * divides constants at run time (li $v1,1; li $t7,0x122; div) with 2.10-order checks; no
  * spelling tried (literal, variables, casts, enums, if/else, switch, prototypes, -O0..-O2, -g)
  * stops NEWS 2.11, IRIX 2.10, NEWS cc 2.0 or RISC/os 4.52's uopt from folding them. Open.
- * func_8003F1C0: not written yet.
+ * func_8003F1C0: sets up the two draw/display environments and fades the screen in.
  */
 extern void func_80043290();    /* render a string into a buffer (kanji) */
 extern void func_80044320();    /* sprite from TIM */
 extern void func_80044824();    /* sprite position */
 extern void func_8005A980();    /* free */
 
-void func_8003F898(sprite, str, x, y, size)
-    char *sprite;
-    char *str;
-    int x, y, size;
-{
-    if (*str != '\0') {
-        func_80043290(str, 0x801E0000, 0x280, 0, 0x280, 0x1E0, 0xDAD6, 0, 1);
-        func_80044320(sprite, 0x801E0000, 1);
-        func_80044824(sprite, x, y);
-        func_8005A980(0x801E0000);
-    }
-}
-
+extern void func_8003F898();
 extern void func_80044A88();    /* sprite colour */
 extern void func_800449B8();    /* sprite size/offset */
 extern int func_8005A960();     /* strlen */
@@ -37,6 +25,61 @@ extern char D_800ED0E8[];       /* message */
 extern char D_80068FF0[], D_80068FF4[], D_80079F1C[];
 extern char D_80138208[2][12][0x70];    /* sprites, double-buffered */
 
+extern void func_8004ED4C();
+extern void func_80043F40();
+extern void func_8005157C();    /* SetDefDrawEnv */
+extern void func_8005161C();    /* SetDefDispEnv */
+extern int func_800476D0();     /* current buffer index */
+extern void func_80047748();    /* end of frame */
+extern void func_8003FC0C();
+extern void func_80044B54();    /* play SPU sound on sprite */
+extern int D_80079E20, D_80079E64;
+extern int D_8005AE5C;
+extern char D_800EA8A8[], D_800EBCC8[], D_800EA904[], D_800EBD24[];
+extern short D_800EA90C, D_800EA90E, D_800EA910, D_800EA912;
+extern short D_800EBD2C, D_800EBD2E, D_800EBD30, D_800EBD32;
+extern char D_800EA916, D_800EBD36;
+
+/* NON_MATCHING: 2 instrs; ROM computes the &D_80138208 low half before the fade/frame zeroing */
+void func_8003F1C0()
+{
+    int fade, frame, i, buf;
+
+    func_8004ED4C(3);
+    func_80043F40(1);
+    func_8005157C(D_800EA8A8, 0, 2, 0x280, 0x1DE);
+    func_8005157C(D_800EBCC8, 0, 2, 0x280, 0x1DE);
+    func_8005161C(D_800EA904, 0, 2, 0x280, 0x1DE);
+    func_8005161C(D_800EBD24, 0, 2, 0x280, 0x1DE);
+    if (D_80079E20) {
+        D_800EBD2C = 3;
+        D_800EA90C = 3;
+        D_800EBD2E = 0x1B;
+        D_800EA90E = 0x1B;
+        D_800EBD30 = 0;
+        D_800EA910 = 0;
+        D_800EBD36 = 1;
+        D_800EA916 = 1;
+    }
+    D_800EBD32 = 0xEF;
+    D_800EA912 = 0xEF;
+    fade = 0;
+    for (frame = 0; frame < 0x1E; frame++) {
+        buf = func_800476D0();
+        D_80079E64 = buf;
+        func_80044A88(D_80138208[buf][0], fade, fade, fade);
+        for (i = 0; i < 8; i++) {
+            if ((i == 1 || i == 2) && *D_80079F1C == 0x20)
+                continue;
+            func_80044B54(D_8005AE5C + 0x84, D_80138208[D_80079E64][i]);
+        }
+        func_80047748();
+        func_8003FC0C();
+        fade += 5;
+    }
+}
+
+/* NON_MATCHING: the four run-time constant divides (see header); 234/289 instrs differ */
 void func_8003F414(int show)
 {
     char str[80];
@@ -83,5 +126,18 @@ void func_8003F414(int show)
         a += 12 * 0x70;
         b += 12 * 0x70;
         c += 12 * 0x70;
+    }
+}
+
+void func_8003F898(sprite, str, x, y, size)
+    char *sprite;
+    char *str;
+    int x, y, size;
+{
+    if (*str != '\0') {
+        func_80043290(str, 0x801E0000, 0x280, 0, 0x280, 0x1E0, 0xDAD6, 0, 1);
+        func_80044320(sprite, 0x801E0000, 1);
+        func_80044824(sprite, x, y);
+        func_8005A980(0x801E0000);
     }
 }

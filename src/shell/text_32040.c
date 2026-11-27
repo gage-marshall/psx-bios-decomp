@@ -1,0 +1,346 @@
+/*
+ * shell: small packed-bitmap library (bits-per-pixel image with 32-bit row words): clear,
+ * invert, copy, AND, get/set pixel, init, rectangle search (func_8004A480 looks for a free
+ * rectangle by scanning with func_8004A58C) and a 4-connected flood fill (func_8004A754)
+ * using an explicit point stack at D_80079F30 (capacity D_80079F34).
+ */
+#include "common.h"
+
+struct bitmap {
+    short w;
+    short h;
+    short stride;       /* words per row */
+    short bpp;
+    int nwords;
+    unsigned *data;
+};
+
+struct point {
+    short x;
+    short y;
+};
+
+struct rect {
+    short x;
+    short y;
+    short w;
+    short h;
+};
+
+extern struct point *D_80079F30;
+extern int D_80079F34;
+
+extern unsigned func_8004A130();
+extern void func_8004A220();
+extern int func_8004A398();
+extern int func_8004A440();
+extern int func_8004A58C();
+extern int func_8004A850();
+extern unsigned func_8004A924();
+extern void func_8004A974();
+
+/* clear */
+void func_8004A040(b)
+    struct bitmap *b;
+{
+    unsigned *p = b->data;
+    int n = b->nwords;
+
+    while (n--) {
+        *p++ = 0;
+    }
+}
+
+/* invert */
+void func_8004A070(b)
+    struct bitmap *b;
+{
+    unsigned *p = b->data;
+    int n = b->nwords;
+
+    while (n--) {
+        *p = ~*p;
+        p++;
+    }
+}
+
+/* copy */
+void func_8004A0A8(src, dst)
+    struct bitmap *src;
+    struct bitmap *dst;
+{
+    unsigned *s = src->data;
+    unsigned *d = dst->data;
+    int n = src->nwords;
+
+    while (n--) {
+        *d++ = *s++;
+    }
+}
+
+/* and */
+void func_8004A0E4(a, b, dst)
+    struct bitmap *a;
+    struct bitmap *b;
+    struct bitmap *dst;
+{
+    unsigned *pa = a->data;
+    unsigned *pb = b->data;
+    unsigned *pd = dst->data;
+    int n = a->nwords;
+
+    while (n--) {
+        *pd++ = *pa++ & *pb++;
+    }
+}
+
+/* get pixel (-1 when outside) */
+/* NON_MATCHING: ROM schedules the divides/shifts differently (32/60 words differ; ROM keeps mflo->divu hazard nops, i.e. different line layout) */
+unsigned func_8004A130(b, x, y)
+    struct bitmap *b;
+    short x;
+    short y;
+{
+    short bpp;
+    unsigned per;
+    int shift;
+    unsigned mod;
+    unsigned mask;
+
+    if (x < 0 || y < 0 || x >= b->w || y >= b->h) {
+        return -1;
+    }
+    bpp = b->bpp;
+    per = 32U / bpp;
+    shift = 32 - bpp;
+    mod = x % per;
+    mask = (-1U << shift) >> mod;
+    return (b->data[b->stride * y + x / per] & mask) >> (shift - mod);
+}
+
+/* set pixel */
+/* NON_MATCHING: same as func_8004A130 (ROM is 5 instructions larger: hazard nops between mflo and divu) */
+void func_8004A220(b, x, y, v)
+    struct bitmap *b;
+    short x;
+    short y;
+    int v;
+{
+    short bpp;
+    unsigned per;
+    int shift;
+    unsigned mod;
+    unsigned mask;
+    unsigned bits;
+    unsigned *p;
+
+    if (x >= 0 && y >= 0 && x < b->w && y < b->h) {
+        bpp = b->bpp;
+        per = 32U / bpp;
+        shift = 32 - bpp;
+        mod = x % per;
+        mask = (-1U << shift) >> mod;
+        bits = v << (shift - mod);
+        p = &b->data[b->stride * y + x / per];
+        *p = (*p & ~mask) | bits;
+    }
+}
+
+/* NON_MATCHING: store/spill order of the short args differs (9/33 words), ROM spills w across the func_8004A398 call before storing bpp */
+int func_8004A314(b, w, h, data, bpp)
+    struct bitmap *b;
+    short w;
+    short h;
+    unsigned *data;
+    int bpp;
+{
+    b->w = w;
+    b->bpp = bpp;
+    b->h = h;
+    b->stride = func_8004A398(w, bpp);
+    b->data = data;
+    b->nwords = func_8004A440(w, h, bpp);
+    func_8004A040(b);
+    return b->nwords;
+}
+
+/* words per row */
+int func_8004A398(w, bpp)
+    short w;
+    short bpp;
+{
+    int per = 32U / bpp;
+    int extra = w % per != 0 ? 1 : 0;
+
+    return w / per + extra;
+}
+
+int func_8004A440(w, h, bpp)
+    short w;
+    short h;
+    short bpp;
+{
+    return func_8004A398(w, bpp) * h;
+}
+
+/* find the first position where a rectangle fits */
+/* NON_MATCHING: only the callee-saved register save slots are 4 bytes off (compiler stack layout residue); rest identical */
+int func_8004A480(img, mask, rw, rh, out_x, out_y, val)
+    struct bitmap *img;
+    struct bitmap *mask;
+    short rw;
+    short rh;
+    short *out_x;
+    short *out_y;
+    int val;
+{
+    short y;
+    short x;
+    struct rect r;
+    int unused[2];
+
+    r.w = rw;
+    r.h = rh;
+    for (y = 0; y < img->h; y++) {
+        for (x = 0; x < img->w; x++) {
+            r.x = x;
+            r.y = y;
+            if (func_8004A58C(img, &r, mask, val) == 0) {
+                *out_x = x;
+                *out_y = y;
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+/* test whether rectangle r of img is entirely `val` and fits inside area; 0 = ok */
+int func_8004A58C(img, r, area, val)
+    struct bitmap *img;
+    struct rect *r;
+    struct rect *area;
+    int val;
+{
+    short y;
+    short x;
+
+    if (r->x < area->x || area->x + area->w < r->x + r->w) {
+        return 1;
+    }
+    if (r->y < area->y || area->y + area->h < r->y + r->h) {
+        return -1;
+    }
+    if (img->w - r->x < r->w) {
+        return 1;
+    }
+    if (img->h - r->y < r->h) {
+        return -1;
+    }
+    for (y = r->y; y < r->y + r->h; y++) {
+        for (x = r->x; x < r->x + r->w; x++) {
+            if (func_8004A130(img, x, y) != val) {
+                if (y == 0) {
+                    return 1;
+                }
+                return -1;
+            }
+        }
+    }
+    return 0;
+}
+
+void func_8004A740(stack, size)
+    struct point *stack;
+    int size;
+{
+    D_80079F30 = stack;
+    D_80079F34 = size;
+}
+
+/* flood fill from (x, y) with value v */
+void func_8004A754(b, x, y, v)
+    struct bitmap *b;
+    short x;
+    short y;
+    int v;
+{
+    unsigned old;
+    int sp;
+    struct point p;
+
+    old = func_8004A130(b, x, y);
+    if (old != -1) {
+        D_80079F30[0].x = x;
+        sp = 1;
+        D_80079F30[0].y = y;
+        do {
+            sp--;
+            p.x = D_80079F30[sp].x;
+            p.y = D_80079F30[sp].y;
+            if (func_8004A130(b, p.x, p.y) == old) {
+                func_8004A220(b, p.x, p.y, v);
+                sp = func_8004A850(b, &p, old, sp);
+            }
+        } while (sp > 0);
+    }
+}
+
+/* push the 4 neighbours of *p that hold `old` */
+int func_8004A850(b, p, old, sp)
+    struct bitmap *b;
+    struct point *p;
+    unsigned old;
+    int sp;
+{
+    struct point q;
+    int dir;
+
+    for (dir = 0; dir < 4; dir++) {
+        if (func_8004A924(b, p, &q, dir) == old) {
+            D_80079F30[sp].x = q.x;
+            D_80079F30[sp].y = q.y;
+            sp++;
+            if (sp >= D_80079F34) {
+                sp--;
+            }
+        }
+    }
+    return sp;
+}
+
+unsigned func_8004A924(b, p, q, dir)
+    struct bitmap *b;
+    struct point *p;
+    struct point *q;
+    int dir;
+{
+    func_8004A974(p, q, dir);
+    return func_8004A130(b, q->x, q->y);
+}
+
+/* q = neighbour of p in direction dir (0 up, 1 right, 2 down, else left) */
+void func_8004A974(p, q, dir)
+    struct point *p;
+    struct point *q;
+    int dir;
+{
+    switch (dir) {
+    case 0:
+        q->x = p->x;
+        q->y = p->y - 1;
+        break;
+    case 1:
+        q->x = p->x + 1;
+        q->y = p->y;
+        break;
+    case 2:
+        q->x = p->x;
+        q->y = p->y + 1;
+        break;
+    default:
+        q->x = p->x - 1;
+        q->y = p->y;
+        break;
+    }
+}
