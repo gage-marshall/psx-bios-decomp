@@ -1,4 +1,5 @@
 #include "common.h"
+#include "devboard.h"
 
 /* ROM boot: kernel setup, SYSTEM.CNF parsing, boot-file load and Exec. */
 
@@ -74,7 +75,19 @@ int default_conf[3] = { 4, 16, 0x801FFF00 };   /* TCBs, EvCBs, stack top */
 
 void boot_system(char *cnf, char *exe);
 void kernel_setup(void);
+#ifdef BIOS_DTLH2000
+void boot_error();
+void mon_boot();
+extern void mon_loop(char *prompt, int flag);   /* the ROM monitor's command loop */
+extern void color_bars(void);
+extern void cdfs_init(void);
+extern void sn_debug_init(void), sn_debug_halt(void);
+extern int B_close(int fd);
+extern int Exec(struct EXEC *exec, int argc, char **argv);
+extern int mon_jmpbuf[];                /* the monitor's jmp_buf */
+#else
 void boot_error(int code);
+#endif
 void run_shell();     /* called without an argument */
 int exp_preboot_present(void);
 int exp_shell_present(void);
@@ -86,6 +99,14 @@ void SetMem(int mbytes)
     volatile unsigned long *ram = (unsigned long *)0x1F801060;
     unsigned long v;
 
+#ifdef BIOS_DTLH2000
+    switch (mbytes) {
+    case 2:
+        *ram = 0x880;
+        goto ok;
+    case 8:
+        *ram = 0xB80;
+#else
     v = *ram & ~0x700;
     switch (mbytes) {
     case 2:
@@ -93,6 +114,7 @@ void SetMem(int mbytes)
         goto ok;
     case 8:
         *ram = v | 0x300;
+#endif
     ok:
         *(int *)0x60 = mbytes;
         printf("Change effective memory : %d MBytes\n", mbytes);
@@ -103,11 +125,13 @@ void SetMem(int mbytes)
     }
 }
 
+#ifndef BIOS_DTLH2000
 void ioabort_raw(int code)
 {
     longjmp(ioabort_jmpbuf, code);
 }
 
+#endif
 void GetConf(int *evcb, int *tcb, unsigned long *stack)
 {
     *stack = conf_stack;
@@ -144,6 +168,73 @@ void boot_cdrom(void)
         spu[0xC0] = 0;                                  \
     }
 
+#ifdef BIOS_DTLH2000
+void boot_system(char *cnf, char *exe)
+{
+    int fd, n;
+    int unused[2];
+    volatile int i;
+
+    post_code(1);
+    set_sr(get_sr() & ~0x401);
+    post_code(2);
+    copy_kernel();
+    post_code(9);
+    copy_a_table();
+    init_a0_b0_c0_vectors();
+    C_AdjustA0Table();
+    C_InstallExceptionHandlers();
+    B_ResetEntryInt();
+    post_code(0xA);
+    IRQ_CLEAR();
+    C_InstallDevices(tty_flag);
+    printf(kernel_banner);
+    post_code(0xB);
+    printf(kernel_setup_msg);
+    C_SysInitMemory(0xA000E000, 0x2000);
+    alloc_excb(4);
+    C_EnqueueSyscallHandler(0);
+    C_InitDefInt(3);
+    alloc_evcb(16);
+    alloc_pcb_tcb(1, 4);
+    C_EnqueueTimerAndVblankIrqs(1);
+    if (setjmp(mon_jmpbuf))
+        boot_error();
+    post_code(0xC);
+    printf(bootstrap_banner);
+    _96_init();
+    if ((fd = B_open(cnf, 1)) >= 0) {
+        printf(setup_file_msg, cnf);
+        if ((n = B_read(fd, cd_sector_buf, 0x800)) == 0) {
+            memcpy(&conf_tcbs, default_conf, 12);
+            strcpy(boot_file, exe);
+        } else {
+            cd_sector_buf[n] = '\0';
+            B_close(fd);
+            parse_system_cnf(cd_sector_buf, &conf_tcbs, boot_file);
+        }
+    } else {
+        *(char *)0x180 = '\0';
+        memcpy(&conf_tcbs, default_conf, 12);
+        strcpy(boot_file, exe);
+    }
+    kernel_setup();
+    printf(boot_file_msg, boot_file);
+    if (Load(boot_file, &exec_record) == 0)
+        boot_error();
+    printf("EXEC:PC0(%08x)  T_ADDR(%08x)  T_SIZE(%08x)\n", exec_record.pc0, exec_record.t_addr, exec_record.t_size);
+    printf(boot_addr_msg, exec_record.pc0, conf_stack);
+    exec_record.s_addr = conf_stack;
+    exec_record.s_size = 0;
+    EnterCriticalSection();
+    for (i = 0; i < 200000; i++)
+        i = i;
+    Exec(&exec_record, 1, 0);
+    printf("End of Main\n");
+    for (;;)
+        ;
+}
+#else
 void boot_system(char *cnf, char *exe)
 {
     int fd, n;
@@ -236,7 +327,9 @@ void boot_system(char *cnf, char *exe)
     printf("End of Main\n");
     boot_error(0x38C);
 }
+#endif
 
+#ifndef BIOS_DTLH2000
 void _boot(void)
 {
     SPU_MUTE();
@@ -278,7 +371,40 @@ void _boot(void)
     printf("End of Main\n");
     boot_error(0x38C);
 }
+#endif
 
+#ifdef BIOS_DTLH2000
+/* boot by the DIP switch: 0 the CD, 1 the SN debugger, 2 the ROM monitor */
+/* NON_MATCHING: the ROM re-reads the DIP switch into the switch register at the end of each
+   case, and case 3 jumps straight to the final loop; the logic is the same. */
+void boot_main(void)
+{
+    int mode;
+
+    color_bars();
+    switch (mode = DIP_SWITCH) {
+    case 0:
+        tty_flag = 0;
+        boot_cdrom();
+        break;
+    case 1:
+        mon_boot(1);
+        break;
+    case 2:
+        mon_boot(0);
+        break;
+    default:
+        post_code(mode);
+        break;
+    case 3:
+        for (;;)
+            ;
+    }
+    mode = DIP_SWITCH;
+    for (;;)
+        ;
+}
+#else
 void boot_main(void)
 {
     post_code(0xF);
@@ -289,6 +415,7 @@ void boot_main(void)
     tty_flag = 0;
     boot_cdrom();
 }
+#endif
 
 void kernel_setup(void)
 {
@@ -303,11 +430,71 @@ void kernel_setup(void)
     cd_open_events();
 }
 
+#ifdef BIOS_DTLH2000
+void boot_error()
+{
+    post_code(0xF);
+    printf("Error\n");
+    mon_boot();
+}
+
+/* start the ROM monitor (sn: under the SN debugger, with the message window as console) */
+void mon_boot(sn)
+    int sn;
+{
+    post_code(1);
+    set_sr(get_sr() & ~0x401);
+    copy_kernel();
+    copy_a_table();
+    init_a0_b0_c0_vectors();
+    C_AdjustA0Table();
+    C_InstallExceptionHandlers();
+    B_ResetEntryInt();
+    post_code(2);
+    IRQ_CLEAR();
+    if (sn == 1) {
+        tty_flag = 0;
+        C_InstallDevices(0);
+    } else {
+        tty_flag = 1;
+        C_InstallDevices(1);
+    }
+    post_code(0xC);
+    printf(kernel_banner);
+    post_code(0xB);
+    *(char *)0x180 = '\0';
+    memcpy(&conf_tcbs, default_conf, 12);
+    strcpy(boot_file, "cdrom:");
+    strcat(boot_file, exe_name);
+    printf(kernel_setup_msg);
+    C_SysInitMemory(0xA000E000, 0x2000);
+    alloc_excb(4);
+    C_EnqueueSyscallHandler(0);
+    C_InitDefInt(3);
+    alloc_evcb(conf_evcbs);
+    alloc_pcb_tcb(1, conf_tcbs);
+    C_EnqueueTimerAndVblankIrqs(1);
+    if (setjmp(mon_jmpbuf))
+        boot_error();
+    post_code(0xC);
+    cdfs_init();
+    post_code(0xD);
+    printf(monitor_banner);
+    if (sn == 1) {
+        sn_debug_init();
+        B_close(1);
+        B_open("mwin00:", 2);
+        sn_debug_halt();
+    } else
+        mon_loop("PSX>", 1);
+}
+#else
 void boot_error(int code)
 {
     post_code(0xF);
     SystemError('B', code);
 }
+#endif
 
 int dev_err(void)
 {
@@ -324,6 +511,7 @@ void set_tty_flag(int flag)
     tty_flag = flag;
 }
 
+#ifndef BIOS_DTLH2000   /* no shell or expansion ROM on the DTL-H2000 */
 /* copy the shell from ROM to RAM and run it */
 void run_shell(int arg)
 {
@@ -384,3 +572,4 @@ void exp_shell(void)
     f = *(void (**)(void))0x1F000000;
     (*f)();
 }
+#endif

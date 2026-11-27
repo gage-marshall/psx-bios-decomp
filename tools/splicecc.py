@@ -264,7 +264,11 @@ def main():
     flags = [f"-I{os.path.abspath(x[2:])}" if x.startswith("-I") else x for x in rest[:-1]]
     cc = [os.path.abspath(x) if "/" in x and os.path.exists(x) else x for x in a.cc.split()]
     bv, br = (int(x, 0) for x in a.base.split(":"))
-    text = open(src).read()
+    # markers are read from the preprocessed source (comments kept), so a NON_MATCHING or
+    # hand-written comment inside an #ifdef only counts for the BIOS that compiles that code
+    cppflags = [x for x in flags if x.startswith(("-I", "-D", "-U"))]
+    text = subprocess.run(cc + ["-E", "-C"] + cppflags + [src], check=True,
+                          capture_output=True, text=True).stdout
     funcs, hand = marked(text), hand_written(text)
     funcs = [f for f in funcs if f not in a.drafts.split(",")]
     os.makedirs(os.path.join(ROOT, "build/tmp"), exist_ok=True)
