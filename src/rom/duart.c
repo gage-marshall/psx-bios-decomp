@@ -55,13 +55,13 @@ extern int C__ioabort(char *msg);
 extern void post_code(int step);
 extern void func_BFC03990();            /* bus settle delay after a DUART access */
 extern int dev_ok();
-extern long D_BFC00100[];               /* ROM header: date, version */
-extern char D_BFC0012C[];               /* "CEX-3000/1001/1002 by K.S." */
+extern long rom_header[];               /* ROM header: date, version */
+extern char rom_banner[];               /* "CEX-3000/1001/1002 by K.S." */
 
-extern long D_A000A020[2];              /* baud rate per channel */
-extern volatile struct duart *D_A000A028[2];
+extern long duart_baud[2];              /* baud rate per channel */
+extern volatile struct duart *duart_regs[2];
 extern int D_A000A030;
-extern struct ttybuf D_A000BF48[2];
+extern struct ttybuf duart_ttybuf[2];
 
 volatile struct duart *D_BFC0E530 = (struct duart *)0x1F802020;
 
@@ -82,7 +82,7 @@ int dev_tty_init(void)
     func_BFC03990();
     D_BFC0E530->imr = 0;
     func_BFC03990();
-    D_A000A028[0] = u = D_BFC0E530;
+    duart_regs[0] = u = D_BFC0E530;
     u->cr = 0x0A;
     func_BFC03990();
     u->cr = 0x20;
@@ -93,8 +93,8 @@ int dev_tty_init(void)
     func_BFC03990();
     u->cr = 0x50;
     func_BFC03990();
-    D_A000A028[1] = D_BFC0E530 + 1;
-    u = D_A000A028[1];
+    duart_regs[1] = D_BFC0E530 + 1;
+    u = duart_regs[1];
     u->cr = 0x0A;
     func_BFC03990();
     u->cr = 0x20;
@@ -105,12 +105,12 @@ int dev_tty_init(void)
     func_BFC03990();
     u->cr = 0x50;
     func_BFC03990();
-    D_A000BF48[0].tail = 0;
-    D_A000BF48[0].head = 0;
-    bzero(D_A000BF48[0].buf, 256);
-    D_A000BF48[1].tail = 0;
-    D_A000BF48[1].head = 0;
-    bzero(D_A000BF48[1].buf, 256);
+    duart_ttybuf[0].tail = 0;
+    duart_ttybuf[0].head = 0;
+    bzero(duart_ttybuf[0].buf, 256);
+    duart_ttybuf[1].tail = 0;
+    duart_ttybuf[1].head = 0;
+    bzero(duart_ttybuf[1].buf, 256);
     D_A000A030 = 0;
 }
 
@@ -127,7 +127,7 @@ int dev_tty_open(struct FCB *fcb)
         return -1;
     }
     fcb->status |= 0x1000;
-    u = D_A000A028[ch];
+    u = duart_regs[ch];
     u->cr = 0x0A;
     func_BFC03990();
     u->cr = 0x20;
@@ -140,7 +140,7 @@ int dev_tty_open(struct FCB *fcb)
     func_BFC03990();
     u->cr = 0x05;
     func_BFC03990();
-    D_A000A020[ch] = 9600;
+    duart_baud[ch] = 9600;
     duart_set_baud(ch);
     D_A000A030 = 1;
     return 0;
@@ -153,7 +153,7 @@ int dev_tty_in_out(struct FCB *fcb, int cmd)
 
     n = fcb->tlen;
     if (cmd == 1) {
-        q = &D_A000BF48[fcb->unit];
+        q = &duart_ttybuf[fcb->unit];
         while (fcb->tlen != 0) {
             while ((c = duart_getc(fcb->unit)) != 0)
                 C__cdevinput(q, c);
@@ -183,7 +183,7 @@ int dev_tty_ioctl(struct FCB *fcb, int cmd, int arg)
     int r;
     char x[4];      /* stands in for an unidentified temp: the ROM frame has room for one */
 
-    q = &D_A000BF48[fcb->unit];
+    q = &duart_ttybuf[fcb->unit];
     r = 0;
     switch (cmd) {
     case 0x6602:            /* FIONREAD-ish: poll input */
@@ -223,10 +223,10 @@ int duart_set_baud(unsigned int ch)
     unsigned char stat;         /* status register sample */
     int n, sr;
 
-    baud = &D_A000A020[ch];
+    baud = &duart_baud[ch];
     if ((code = duart_baud_code(*baud)) < 0)
         return;
-    u = D_A000A028[ch];
+    u = duart_regs[ch];
     sr = code | (code << 4);
     if (*baud == 110)
         mr2 = 0x0F;
@@ -258,7 +258,7 @@ int duart_set_baud(unsigned int ch)
     func_BFC03990();
     u->cr = 0x40;
     func_BFC03990();
-    D_A000BF48[ch].tail = D_A000BF48[ch].head = D_A000BF48[ch].buf;
+    duart_ttybuf[ch].tail = duart_ttybuf[ch].head = duart_ttybuf[ch].buf;
     post_code(0xB);
 }
 
@@ -312,7 +312,7 @@ int duart_baud_code(long baud)
     return code;
 }
 
-static long D_BFC0E54C[7] = { 110, 300, 1200, 2400, 4800, 9600, 19200 };
+static long duart_baud_table[7] = { 110, 300, 1200, 2400, 4800, 9600, 19200 };
 
 /* previous baud rate in the table (a BREAK on the line steps down); 19200 if unknown */
 long duart_prev_baud(long baud)
@@ -320,9 +320,9 @@ long duart_prev_baud(long baud)
     int i;
 
     for (i = 1; i < 7; i++)
-        if (baud == D_BFC0E54C[i])
-            return D_BFC0E54C[i - 1];
-    return D_BFC0E54C[6];
+        if (baud == duart_baud_table[i])
+            return duart_baud_table[i - 1];
+    return duart_baud_table[6];
 }
 
 /* read a character from channel ch: 0x100 | c, or 0 */
@@ -337,7 +337,7 @@ int duart_getc(unsigned int ch)
     int n;
     volatile int d3;
 
-    u = D_A000A028[ch];
+    u = duart_regs[ch];
     sr = u->sr;
     if (!(sr & 1))
         return 0;
@@ -361,12 +361,12 @@ int duart_getc(unsigned int ch)
         func_BFC03990();
         u->cr = 0x40;
         func_BFC03990();
-        baud = &D_A000A020[ch];
+        baud = &duart_baud[ch];
         *baud = duart_prev_baud(*baud);
         func_BFC03990();
         D_A000A030 = 1;
         duart_set_baud(ch);
-        printf(" \n\n%s baud rate set to %d\n\n", baud != D_A000A020 ? "s2681(1)" : "s2681(0)", *baud);
+        printf(" \n\n%s baud rate set to %d\n\n", baud != duart_baud ? "s2681(1)" : "s2681(0)", *baud);
         return 0;
     }
     c = u->data;
@@ -382,11 +382,11 @@ void duart_putc(char c, unsigned int ch)
     int n;
     volatile int d1, d2;
 
-    q = &D_A000BF48[ch];
+    q = &duart_ttybuf[ch];
     n = 1000;
     while (q->flags & 2)
         C__cdevscan();
-    u = D_A000A028[ch];
+    u = duart_regs[ch];
     while (--n > 0 && !(u->sr & 4))
         C__cdevscan();
     if (n > 0) {
@@ -412,7 +412,7 @@ void AddDuartTtyDevice(void)
     B_AddDrv(&D_BFC0E59C);
 }
 
-static short D_BFC0E600[16] = { 0, 0, 0, 0, 0, 0, 0, 0x400, 0, 0x200, 0, 0, 1, 1, 1, 0 };
+static short duart_csr_table[16] = { 0, 0, 0, 0, 0, 0, 0, 0x400, 0, 0x200, 0, 0, 1, 1, 1, 0 };
 
 long GetSystemInfo(unsigned int index)
 {
@@ -422,16 +422,16 @@ long GetSystemInfo(unsigned int index)
     switch (index) {
     case 0:
     case 1:
-        r = D_BFC00100[index];
+        r = rom_header[index];
         break;
     case 2:
-        r = (long)D_BFC0012C;
+        r = (long)rom_banner;
         break;
     case 5:
         r = *(long *)0x60 << 10;
         break;
     case 3: case 4: case 6: case 7: case 8: case 9: case 10: case 11: case 12: case 13: case 14:
-        r = D_BFC0E600[index];
+        r = duart_csr_table[index];
         break;
     }
     return r;

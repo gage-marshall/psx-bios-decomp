@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def addr_of(name):
-    m = re.fullmatch(r"(?:func|D|jtbl)_([0-9A-F]{8})", name)
+    m = re.fullmatch(r"(?:func|D|jtbl)_([0-9A-F]{4,8})", name)
     return int(m.group(1), 16) if m else None
 
 
@@ -63,8 +63,18 @@ def main():
             if not a.dry_run:
                 open(f, "w").write(t)
 
+    # data defined (not just declared) in a C file: mkexterns already leaves those out of the
+    # equates only for functions, so a symbol_addrs entry would duplicate the definition
+    defined_in_c = set()
+    for f in files:
+        if f.endswith(".c") and os.path.exists(f):
+            for m in re.finditer(r"^(?!static|extern)[A-Za-z_][\w \t\*]*?\b(\w+)\s*(?:\[[^\]]*\])*\s*(?:=[^;]*)?;",
+                                 open(f).read(), re.M):
+                defined_in_c.add(m.group(1))
     added = []
     for old, new in pairs:
+        if new in defined_in_c and not old.startswith("func_"):
+            continue
         if re.search(rf"^{re.escape(old)} = ", syms, re.M):
             syms = re.sub(rf"^{re.escape(old)} = ", f"{new} = ", syms, flags=re.M)
         else:

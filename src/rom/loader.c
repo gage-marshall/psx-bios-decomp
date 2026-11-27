@@ -11,11 +11,11 @@ struct EXEC {
     unsigned long sp, fp, gp, ret, base;
 };
 
-extern char D_A000B070[0x800];     /* header sector buffer */
-extern struct EXEC D_A000B870;     /* exec record used by LoadExec */
-extern char *D_A000B8B0;           /* boot file name */
-extern unsigned long D_A0009144;   /* saved s_addr */
-extern unsigned long D_A0009148;   /* saved s_size */
+extern char cd_sector_buf[0x800];     /* header sector buffer */
+extern struct EXEC exec_record;     /* exec record used by LoadExec */
+extern char *boot_file;           /* boot file name */
+extern unsigned long saved_s_addr;   /* saved s_addr */
+extern unsigned long saved_s_size;   /* saved s_size */
 
 extern int B_open(char *name, int mode);
 extern int B_read(int fd, void *buf, int n);
@@ -82,22 +82,22 @@ void LoadExec(char *file, unsigned long s_addr, unsigned long s_size)
             break;
     if (*p == '\0')
         strcat(name, ";1");
-    D_A0009144 = D_A000B870.s_addr;
-    D_A0009148 = D_A000B870.s_size;
+    saved_s_addr = exec_record.s_addr;
+    saved_s_size = exec_record.s_size;
     ExitCriticalSection();
-    if (Load(name, &D_A000B870) == 1) {
-        D_A000B870.s_addr = s_addr;
-        D_A000B870.s_size = s_size;
-        Exec(&D_A000B870, 1, 0);
+    if (Load(name, &exec_record) == 1) {
+        exec_record.s_addr = s_addr;
+        exec_record.s_size = s_size;
+        Exec(&exec_record, 1, 0);
     } else {
         printf("No EXE-file !\n");
     }
-    printf("Execute the boot file %s.\n", D_A000B8B0);
+    printf("Execute the boot file %s.\n", boot_file);
     ExitCriticalSection();
-    if (Load(D_A000B8B0, &D_A000B870) == 1) {
-        D_A000B870.s_addr = D_A0009144;
-        D_A000B870.s_size = D_A0009148;
-        Exec(&D_A000B870, 1, 0);
+    if (Load(boot_file, &exec_record) == 1) {
+        exec_record.s_addr = saved_s_addr;
+        exec_record.s_size = saved_s_size;
+        Exec(&exec_record, 1, 0);
     }
     printf("No boot file !\n");
     for (;;)
@@ -106,8 +106,8 @@ void LoadExec(char *file, unsigned long s_addr, unsigned long s_size)
 
 int read_exe_header(int fd, struct EXEC *exec)
 {
-    if (B_read(fd, D_A000B070, 0x800) < 0x800)
+    if (B_read(fd, cd_sector_buf, 0x800) < 0x800)
         return 0;
-    memcpy((char *)exec, D_A000B070 + 0x10, sizeof(struct EXEC));
+    memcpy((char *)exec, cd_sector_buf + 0x10, sizeof(struct EXEC));
     return 1;
 }

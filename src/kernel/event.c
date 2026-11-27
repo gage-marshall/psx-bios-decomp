@@ -52,15 +52,15 @@ extern void ReturnFromException(void);
 extern void A_SystemErrorUnresolvedException(void);
 extern void func_00000650(int n, struct TCB *tcb);
 
-extern struct INTRQ **D_A0000100;   /* ExCB: queue heads, 8 bytes per priority */
-extern struct PCB *D_A0000108;
-extern struct TCB *D_A0000110;
-extern unsigned long D_A0000114;
-extern struct EvCB *D_A0000120;
-extern unsigned long D_A0000124;
+extern struct INTRQ **excb_table;   /* ExCB: queue heads, 8 bytes per priority */
+extern struct PCB *pcb_table;
+extern struct TCB *tcb_table;
+extern unsigned long tcb_size;
+extern struct EvCB *evcb_table;
+extern unsigned long evcb_size;
 
-extern long D_8600[4];          /* root counter auto-ack */
-extern long D_8610[11];         /* IRQ auto-ack */
+extern long rcnt_autoack[4];          /* root counter auto-ack */
+extern long irq_autoack[11];         /* IRQ auto-ack */
 extern volatile long D_863C;
 
 void DeliverEvent(unsigned long class, long spec);
@@ -76,9 +76,9 @@ void rcnt3_ack(void);
 int syscall_handler(void);
 int deliver_irq_events(void);
 
-static volatile long *D_00006D40 = (long *)0x1F801070;            /* I_STAT, I_MASK */
-static volatile struct rcnt *D_00006D44 = (struct rcnt *)0x1F801100;
-static long D_00006D48[4] = { 0x10, 0x20, 0x40, 0x01 };           /* IRQ bit per counter */
+static volatile long *irq_regs = (long *)0x1F801070;            /* I_STAT, I_MASK */
+static volatile struct rcnt *rcnt_regs = (struct rcnt *)0x1F801100;
+static long rcnt_irq_bits[4] = { 0x10, 0x20, 0x40, 0x01 };           /* IRQ bit per counter */
 struct INTRQ D_00006D58[4] = {
     { 0, (int (*)())rcnt0_ack, rcnt0_handler, 0 },
     { 0, (int (*)())rcnt1_ack, rcnt1_handler, 0 },
@@ -93,7 +93,7 @@ int SysEnqIntRP(int prio, struct INTRQ *q)
     struct INTRQ **head;
     struct INTRQ *old;
 
-    head = (struct INTRQ **)((char *)D_A0000100 + prio * 8);
+    head = (struct INTRQ **)((char *)excb_table + prio * 8);
     old = *head;
     *head = q;
     q->next = old;
@@ -105,7 +105,7 @@ struct INTRQ *SysDeqIntRP(int prio, struct INTRQ *q)
     struct INTRQ **head;
     struct INTRQ *prev, *p;
 
-    head = (struct INTRQ **)((char *)D_A0000100 + prio * 8);
+    head = (struct INTRQ **)((char *)excb_table + prio * 8);
     if ((p = *head) == NULL)
         return NULL;
     if (p == q) {
@@ -130,11 +130,11 @@ void EnqueueTimerAndVblankIrqs(int prio)
     volatile struct rcnt *t;
     int i;
 
-    t = D_00006D44;
-    D_00006D40[1] &= ~0x71;
+    t = rcnt_regs;
+    irq_regs[1] &= ~0x71;
     delay4();
     for (i = 0; i < 4; i++) {
-        D_8600[i] = 1;
+        rcnt_autoack[i] = 1;
         SysEnqIntRP(prio, &D_00006D58[i]);
     }
     for (i = 0; i != 3; i++, t++) {
@@ -150,8 +150,8 @@ long ChangeClearRCnt(int n, long flag)
 {
     long old;
 
-    old = D_8600[n];
-    D_8600[n] = flag;
+    old = rcnt_autoack[n];
+    rcnt_autoack[n] = flag;
     return old;
 }
 
@@ -169,7 +169,7 @@ int init_timer(unsigned short n, unsigned short target, long flags)
 
     if ((int)n >= 3)            /* unsigned short promotes to unsigned here: the ROM compares signed */
         return 0;
-    t = &D_00006D44[n];
+    t = &rcnt_regs[n];
     t->mode = 0;
     t->target = target;
     mode = 0x48;
@@ -193,16 +193,16 @@ unsigned short get_timer(int n)
     n &= 0xFFFF;
     if (n >= 3)
         return 0;
-    return D_00006D44[n].count;
+    return rcnt_regs[n].count;
 }
 
 int enable_timer_irq(int n)
 {
     volatile long *I;
 
-    I = D_00006D40;
+    I = irq_regs;
     n &= 0xFFFF;
-    I[1] |= D_00006D48[n];
+    I[1] |= rcnt_irq_bits[n];
     if (n >= 3)
         return 0;
     return 1;
@@ -212,9 +212,9 @@ int disable_timer_irq(int n)
 {
     volatile long *I;
 
-    I = D_00006D40;
+    I = irq_regs;
     n &= 0xFFFF;
-    I[1] &= ~D_00006D48[n];
+    I[1] &= ~rcnt_irq_bits[n];
     return 1;
 }
 
@@ -223,7 +223,7 @@ int restart_timer(int n)
     n &= 0xFFFF;
     if (n >= 3)
         return 0;
-    D_00006D44[n].count = 0;
+    rcnt_regs[n].count = 0;
     return 1;
 }
 
@@ -231,7 +231,7 @@ int rcnt0_handler(void)
 {
     volatile long *I;
 
-    I = D_00006D40;
+    I = irq_regs;
     if (!(I[1] & 0x10) || !(I[0] & 0x10))
         return 0;
     DeliverEvent(0xF2000000, 2);
@@ -242,7 +242,7 @@ int rcnt1_handler(void)
 {
     volatile long *I;
 
-    I = D_00006D40;
+    I = irq_regs;
     if (!(I[1] & 0x20) || !(I[0] & 0x20))
         return 0;
     DeliverEvent(0xF2000001, 2);
@@ -253,7 +253,7 @@ int rcnt2_handler(void)
 {
     volatile long *I;
 
-    I = D_00006D40;
+    I = irq_regs;
     if (!(I[1] & 0x40) || !(I[0] & 0x40))
         return 0;
     DeliverEvent(0xF2000002, 2);
@@ -264,7 +264,7 @@ int rcnt3_handler(void)
 {
     volatile long *I;
 
-    I = D_00006D40;
+    I = irq_regs;
     if (!(I[1] & 1) || !(I[0] & 1))
         return 0;
     DeliverEvent(0xF2000003, 2);
@@ -273,32 +273,32 @@ int rcnt3_handler(void)
 
 void rcnt0_ack(void)
 {
-    if (D_8600[0]) {
-        D_00006D40[0] = ~0x10;
+    if (rcnt_autoack[0]) {
+        irq_regs[0] = ~0x10;
         ReturnFromException();
     }
 }
 
 void rcnt1_ack(void)
 {
-    if (D_8600[1]) {
-        D_00006D40[0] = ~0x20;
+    if (rcnt_autoack[1]) {
+        irq_regs[0] = ~0x20;
         ReturnFromException();
     }
 }
 
 void rcnt2_ack(void)
 {
-    if (D_8600[2]) {
-        D_00006D40[0] = ~0x40;
+    if (rcnt_autoack[2]) {
+        irq_regs[0] = ~0x40;
         ReturnFromException();
     }
 }
 
 void rcnt3_ack(void)
 {
-    if (D_8600[3]) {
-        D_00006D40[0] = ~1;
+    if (rcnt_autoack[3]) {
+        irq_regs[0] = ~1;
         ReturnFromException();
     }
 }
@@ -309,7 +309,7 @@ int syscall_handler(void)
     struct PCB *pcb;
     struct TCB *tcb;
 
-    pcb = D_A0000108;
+    pcb = pcb_table;
     tcb = pcb->current;
     switch (tcb->cause & 0x3C) {
     case 0:                     /* interrupt: not ours */
@@ -352,8 +352,8 @@ void DeliverEvent(unsigned long class, long spec)
 {
     struct EvCB *e, *end;
 
-    end = D_A0000120 + D_A0000124 / sizeof(struct EvCB);
-    for (e = D_A0000120; e < end; e++) {
+    end = evcb_table + evcb_size / sizeof(struct EvCB);
+    for (e = evcb_table; e < end; e++) {
         if (e->status == EvStACTIVE && class == e->class && spec == e->spec) {
             if (e->mode == EvMdNOINTR)
                 e->status = EvStALREADY;
@@ -367,8 +367,8 @@ void UnDeliverEvent(unsigned long class, long spec)
 {
     struct EvCB *e, *end;
 
-    e = D_A0000120;
-    end = e + D_A0000124 / sizeof(struct EvCB);
+    e = evcb_table;
+    end = e + evcb_size / sizeof(struct EvCB);
     for (; e < end; e++)
         if (e->status == EvStALREADY && class == e->class && spec == e->spec && e->mode == EvMdNOINTR)
             e->status = EvStACTIVE;
@@ -378,10 +378,10 @@ int get_free_EvCB_slot(void)
 {
     struct EvCB *e, *end;
 
-    end = D_A0000120 + D_A0000124 / sizeof(struct EvCB);
-    for (e = D_A0000120; e < end; e++)
+    end = evcb_table + evcb_size / sizeof(struct EvCB);
+    for (e = evcb_table; e < end; e++)
         if (e->status == EvStUNUSED)
-            return e - D_A0000120;
+            return e - evcb_table;
     return -1;
 }
 
@@ -390,7 +390,7 @@ long OpenEvent(unsigned long class, long spec, long mode, int (*func)())
     struct EvCB *e;
     int i;
 
-    e = D_A0000120;
+    e = evcb_table;
     if ((i = get_free_EvCB_slot()) == -1)
         return -1;
     e += i;
@@ -405,7 +405,7 @@ long OpenEvent(unsigned long class, long spec, long mode, int (*func)())
 int CloseEvent(unsigned long ev)
 {
     ev &= 0xFFFF;
-    D_A0000120[ev].status = EvStUNUSED;
+    evcb_table[ev].status = EvStUNUSED;
     return 1;
 }
 
@@ -414,7 +414,7 @@ int WaitEvent(unsigned long ev)
     volatile struct EvCB *e;
 
     ev &= 0xFFFF;
-    e = &D_A0000120[ev];
+    e = &evcb_table[ev];
     if (e->status == EvStALREADY) {
         e->status = EvStACTIVE;
         return 1;
@@ -432,7 +432,7 @@ int TestEvent(unsigned long ev)
     struct EvCB *e;
 
     ev &= 0xFFFF;
-    e = &D_A0000120[ev];
+    e = &evcb_table[ev];
     if (e->status == EvStALREADY) {
         e->status = EvStACTIVE;
         return 1;
@@ -445,7 +445,7 @@ int EnableEvent(unsigned long ev)
     struct EvCB *e;
 
     ev &= 0xFFFF;
-    e = &D_A0000120[ev];
+    e = &evcb_table[ev];
     if (e->status != EvStUNUSED)
         e->status = EvStACTIVE;
     return 1;
@@ -456,7 +456,7 @@ int DisableEvent(unsigned long ev)
     struct EvCB *e;
 
     ev &= 0xFFFF;
-    e = &D_A0000120[ev];
+    e = &evcb_table[ev];
     if (e->status != EvStUNUSED)
         e->status = EvStWAIT;
     return 1;
@@ -466,10 +466,10 @@ int get_free_TCB_slot(void)
 {
     struct TCB *t, *end;
 
-    end = D_A0000110 + D_A0000114 / sizeof(struct TCB);
-    for (t = D_A0000110; t < end; t++)
+    end = tcb_table + tcb_size / sizeof(struct TCB);
+    for (t = tcb_table; t < end; t++)
         if (t->status == 0x1000)
-            return t - D_A0000110;
+            return t - tcb_table;
     return -1;
 }
 
@@ -478,7 +478,7 @@ long OpenTh(unsigned long pc, unsigned long sp, unsigned long gp)
     int i;
     struct TCB *t;
 
-    t = D_A0000110;
+    t = tcb_table;
     if ((i = get_free_TCB_slot()) == -1)
         return -1;
     t += i;
@@ -494,14 +494,14 @@ long OpenTh(unsigned long pc, unsigned long sp, unsigned long gp)
 int CloseTh(unsigned long th)
 {
     th &= 0xFFFF;
-    D_A0000110[th].status = 0x1000;
+    tcb_table[th].status = 0x1000;
     return 1;
 }
 
 void ChangeTh(unsigned long th)
 {
     th &= 0xFFFF;
-    func_00000650(3, &D_A0000110[th]);
+    func_00000650(3, &tcb_table[th]);
 }
 
 /* kernel-private memcpy / bzero */
@@ -534,7 +534,7 @@ char *kbzero(char *p, int n)
 }
 
 #define IRQ_EVENT(bit, class) \
-    if (D_00006D40[1] & D_00006D40[0] & (bit)) \
+    if (irq_regs[1] & irq_regs[0] & (bit)) \
         DeliverEvent((class), 0x1000)
 
 /* default interrupt handler (unused copy) */
@@ -555,10 +555,10 @@ int default_irq_handler_copy(void)
     IRQ_EVENT(0x080, 0xF0000008);
     IRQ_EVENT(0x008, 0xF0000004);
     mask = 0;
-    for (i = 0, p = D_8610; i != 11; i++, p++)
+    for (i = 0, p = irq_autoack; i != 11; i++, p++)
         if (*p)
             mask |= 1 << i;
-    D_00006D40[0] = ~mask;
+    irq_regs[0] = ~mask;
     return 0;
 }
 
@@ -579,10 +579,10 @@ int deliver_irq_events(void)
     IRQ_EVENT(0x080, 0xF0000008);
     IRQ_EVENT(0x008, 0xF0000004);
     mask = 0;
-    for (i = 0, p = D_8610; i != 11; i++, p++)
+    for (i = 0, p = irq_autoack; i != 11; i++, p++)
         if (*p)
             mask |= 1 << i;
-    D_00006D40[0] = ~mask;
+    irq_regs[0] = ~mask;
     return 0;
 }
 
@@ -591,13 +591,13 @@ void InitDefInt(int prio)
     int i;
 
     for (i = 0; i < 11; i++)
-        D_8610[i] = 0;
+        irq_autoack[i] = 0;
     SysEnqIntRP(prio, &D_00006D98);
 }
 
 void SetIrqAutoAck(int irq, long flag)
 {
-    D_8610[irq] = flag;
+    irq_autoack[irq] = flag;
 }
 
 /* short delay: four writes */

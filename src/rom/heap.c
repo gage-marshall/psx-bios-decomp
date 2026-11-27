@@ -11,10 +11,10 @@
  * Every block starts with a header word: size in bytes | 1 while free.
  * A header of -2 marks the end of the arena.
  */
-static unsigned long *D_A0009000; /* heap_top: current end-of-arena sentinel */
-static unsigned long D_A0009004;  /* heap_size */
-static unsigned long *D_A0009008; /* heap_end */
-static int D_A000900C;            /* heap_initialized */
+static unsigned long *heap_top; /* heap_top: current end-of-arena sentinel */
+static unsigned long heap_size;  /* heap_size */
+static unsigned long *heap_end; /* heap_end */
+static int heap_initialized;            /* heap_initialized */
 unsigned long *D_A000B060; /* heap_first */
 unsigned long *D_A000B064; /* heap_rover */
 
@@ -31,19 +31,19 @@ int heap_grow(unsigned long size)
     unsigned long n, big, small, avail;
 
     if (size != 0) {
-        if (D_A0009004 >= size) { big = D_A0009004; small = size; }
-        else { big = size; small = D_A0009004; }
-        avail = (D_A0009008 - D_A0009000) * 4 - 4;
+        if (heap_size >= size) { big = heap_size; small = size; }
+        else { big = size; small = heap_size; }
+        avail = (heap_end - heap_top) * 4 - 4;
         if (avail >= big) n = big;
         else if (avail >= small) n = small;
         else return -1;
     } else {
-        if (D_A0009000 >= D_A0009008) return -1;
+        if (heap_top >= heap_end) return -1;
         n = 0;
     }
-    D_A0009000[(int)n / 4] = -2;
-    D_A0009000[-1] = n | 1;
-    D_A0009000 += (int)(n + 4) / 4;
+    heap_top[(int)n / 4] = -2;
+    heap_top[-1] = n | 1;
+    heap_top += (int)(n + 4) / 4;
     return 0;
 }
 
@@ -80,7 +80,7 @@ void *heap_resize(void *ptr, unsigned long size)
             if (*p == (unsigned long)-2) {
                 /* ROM bug: compares a word count with a byte count */
                 need = size - total;
-                if ((D_A0009008 - p) - 4 < need) {
+                if ((heap_end - p) - 4 < need) {
                     total = *hdr;
                     have = total & ~1;
                     goto done;
@@ -107,11 +107,11 @@ done:   /* every exit above re-reads the header (the ROM duplicates this tail) *
 
 void InitHeap(unsigned long *head, unsigned long size)
 {
-    D_A0009000 = head;
+    heap_top = head;
     *head = 0;
-    D_A0009008 = head + (size >> 2) + 1;
-    D_A0009004 = size;
-    D_A000900C = 0;
+    heap_end = head + (size >> 2) + 1;
+    heap_size = size;
+    heap_initialized = 0;
 }
 
 /* NON_MATCHING: register numbering only (h&1 / size|1 temps in $2/$3 in the ROM) */
@@ -122,16 +122,16 @@ void *malloc(unsigned long size)
     unsigned long *p;
 
     WORDALIGN(size);
-    if (D_A000900C == 0) {
-        if (D_A0009000 >= D_A0009008)
+    if (heap_initialized == 0) {
+        if (heap_top >= heap_end)
             return 0;
-        *D_A0009000 = -2;
-        D_A000B064 = D_A0009000;
-        D_A0009000++;
+        *heap_top = -2;
+        D_A000B064 = heap_top;
+        heap_top++;
         if (heap_grow(size) != 0)
             return 0;
         D_A000B060 = D_A000B064;
-        D_A000900C = 1;
+        heap_initialized = 1;
     }
     for (;;) {
         h = *D_A000B064;

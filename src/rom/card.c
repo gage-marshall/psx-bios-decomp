@@ -59,26 +59,26 @@ extern int rand(void);
 extern int setjmp(void *buf);
 extern int dev_ok();
 
-extern volatile long D_A000B9D0[5];          /* card event flags */
+extern volatile long card_events[5];          /* card event flags */
 extern long D_A0009F28[2];
-extern long D_A0009F30[2];
+extern long card_mount_index[2];
 extern void B_DeliverEvent(unsigned long class, long spec);
-extern long D_A0009F50[2];         /* async: next sector */
-extern long D_A0009F58[2];         /* async: sectors left */
-extern struct FCB *D_A0009F70[2];  /* async: file */
-extern unsigned char *D_A0009F78[2];   /* async: buffer */
-extern short D_A0009F88[2];        /* async: sector being written */
-extern long D_A0009F60[2];         /* async: replacement slot */
-extern long D_A0009F68[2];         /* async: sector being replaced */
+extern long card_async_next[2];         /* async: next sector */
+extern long card_async_left[2];         /* async: sectors left */
+extern struct FCB *card_async_fcb[2];  /* async: file */
+extern unsigned char *card_async_buf[2];   /* async: buffer */
+extern short card_async_sector[2];        /* async: sector being written */
+extern long card_async_repl_slot[2];         /* async: replacement slot */
+extern long card_async_repl_sector[2];         /* async: sector being replaced */
 extern long D_A0009F80[2];
-extern struct cardent D_A000BA88[2][15];
-extern struct cardent D_A000BC68[2][15];
-extern unsigned char D_A000BE48[2][128];   /* sector buffers */
-extern long D_A000B9E8[2][20];      /* broken-sector list */
+extern struct cardent card_dir[2][15];
+extern struct cardent card_dir_backup[2][15];
+extern unsigned char card_sector_buf[2][128];   /* sector buffers */
+extern long card_broken_list[2][20];      /* broken-sector list */
 /* file-local in the original: as1 only shares the `lui $at` of adjacent stores for a symbol defined in
    its own unit (_bu_init, card_init_state). Needs bss.yaml ownership when this file is linked. */
-static long D_A0009F20[2];         /* async operation state, per port */
-extern long D_A0009F90;
+static long card_async_state[2];         /* async operation state, per port */
+extern long card_auto_format;
 
 void card_undeliver_events(void);
 int card_file_sector(int port, int first, int n);
@@ -93,8 +93,8 @@ extern char *strncpy(char *dst, char *src, int n);
 extern char *strcpy(char *dst, char *src);
 extern int strlen(char *s);
 extern int C_get_card_find_mode(void);
-extern long D_A0009F8C;             /* last directory index found */
-extern char D_A0009F98[20];         /* firstfile pattern */
+extern long card_last_found;             /* last directory index found */
+extern char card_ff_pattern[20];         /* firstfile pattern */
 int card_match_name(char *name, char *pat);
 
 struct FCB {
@@ -155,7 +155,7 @@ void card_reset_events(void)
     int i;
 
     for (i = 0; i < 5; i++)
-        D_A000B9D0[i] = 0;
+        card_events[i] = 0;
     card_undeliver_events();
 }
 
@@ -163,19 +163,19 @@ void card_init_state(void)
 {
     int i;
 
-    D_A0009F20[1] = 0;
-    D_A0009F20[0] = 0;
-    D_A0009F90 = 0;
+    card_async_state[1] = 0;
+    card_async_state[0] = 0;
+    card_auto_format = 0;
     card_reset_events();
     for (i = 0; i < 15; i++) {
-        bzero(&D_A000BA88[0][i], 0x20);
-        bzero(&D_A000BC68[0][i], 0x20);
-        D_A000BA88[0][i].attr = 0xA0;
-        D_A000BA88[1][i].attr = 0xA0;
-        D_A000BA88[0][i].next = 0xFFFF;
-        D_A000BA88[1][i].next = 0xFFFF;
-        D_A000BA88[0][i].size = 0;
-        D_A000BA88[1][i].size = 0;
+        bzero(&card_dir[0][i], 0x20);
+        bzero(&card_dir_backup[0][i], 0x20);
+        card_dir[0][i].attr = 0xA0;
+        card_dir[1][i].attr = 0xA0;
+        card_dir[0][i].next = 0xFFFF;
+        card_dir[1][i].next = 0xFFFF;
+        card_dir[0][i].size = 0;
+        card_dir[1][i].size = 0;
     }
 }
 
@@ -190,7 +190,7 @@ int card_wait_event(void)
 
     for (;;) {
         for (i = 0; i < 5; i++) {
-            if (D_A000B9D0[i] == 1) {
+            if (card_events[i] == 1) {
                 card_reset_events();
                 return i;
             }
@@ -203,11 +203,11 @@ int card_check_header(int chan)
     unsigned char *buf;
     int i, r;
 
-    buf = D_A000BE48[chan / 16];
+    buf = card_sector_buf[chan / 16];
     if (B__card_read(chan, 0, buf) == 1) {
         if ((r = card_wait_event()) == 0) {
             if (buf[0] != 'M' || buf[1] != 'C') {
-                if (D_A0009F90 == 1)
+                if (card_auto_format == 1)
                     return card_format(chan);
             } else
                 return 1;
@@ -218,9 +218,9 @@ int card_check_header(int chan)
         }
     }
     for (i = 0; i < 15; i++)
-        bzero(&D_A000BA88[chan / 16][i], 0x20);
+        bzero(&card_dir[chan / 16][i], 0x20);
     for (i = 0; i < 20; i++)
-        D_A000B9E8[chan / 16][i] = -1;
+        card_broken_list[chan / 16][i] = -1;
     return 0;
 }
 
@@ -235,16 +235,16 @@ int card_mount(int chan)
 
     B__new_card();
     port = chan / 16;
-    dir = D_A000BA88[port];
-    if (B__card_read(chan, 0, D_A000BE48[port]) != 1 || card_wait_done() == 0)
+    dir = card_dir[port];
+    if (B__card_read(chan, 0, card_sector_buf[port]) != 1 || card_wait_done() == 0)
         goto clear;
-    if (D_A000BE48[port][0] != 'M' || D_A000BE48[port][1] != 'C') {
-        if (D_A0009F90 == 1)
+    if (card_sector_buf[port][0] != 'M' || card_sector_buf[port][1] != 'C') {
+        if (card_auto_format == 1)
             return card_format(chan);
         goto clear;
     }
     B__new_card();
-    B__card_write(chan, 0x3F, D_A000BE48[port]);
+    B__card_write(chan, 0x3F, card_sector_buf[port]);
     card_wait_done();
     for (i = 0; i != 15; i++) {
         bzero(&dir[i], 0x20);
@@ -252,11 +252,11 @@ int card_mount(int chan)
         dir[i].size = 0;
     }
     for (i = 0; i != 15; i++) {
-        if (B__card_read(chan, i + 1, D_A000BE48[port]) != 1 || card_wait_done() == 0)
+        if (B__card_read(chan, i + 1, card_sector_buf[port]) != 1 || card_wait_done() == 0)
             goto clear;
-        if (card_check_frame(D_A000BE48[port]) == 0)
+        if (card_check_frame(card_sector_buf[port]) == 0)
             goto clear;
-        memcpy(&D_A000BA88[port][i], D_A000BE48[port], 0x20);
+        memcpy(&card_dir[port][i], card_sector_buf[port], 0x20);
     }
     for (i = 0; i != 15; i++) {
         refs[i] = 0;
@@ -283,18 +283,18 @@ int card_mount(int chan)
         }
     }
     for (i = 0; i != 20; i++) {
-        if (B__card_read(chan, i + 0x10, D_A000BE48[port]) != 1 || card_wait_done() == 0)
+        if (B__card_read(chan, i + 0x10, card_sector_buf[port]) != 1 || card_wait_done() == 0)
             goto clear;
-        if (card_check_frame(D_A000BE48[port]) == 0)
+        if (card_check_frame(card_sector_buf[port]) == 0)
             goto clear;
-        memcpy(&D_A000B9E8[port][i], D_A000BE48[port], 4);
+        memcpy(&card_broken_list[port][i], card_sector_buf[port], 4);
     }
     return 1;
 clear:
     for (i = 0; i != 15; i++)
         bzero(&dir[i], 0x20);
     for (i = 0; i < 20; i++)
-        D_A000B9E8[port][i] = -1;
+        card_broken_list[port][i] = -1;
     return 0;
 }
 
@@ -307,7 +307,7 @@ int card_check_chain(int port, int n)
     int want, ok, blocks, k;
     int first, next;
 
-    dir = D_A000BA88[port];
+    dir = card_dir[port];
     e = &dir[n];
     if ((unsigned char)e->attr == 0x51)
         want = 0xA0;
@@ -351,12 +351,12 @@ int card_wait_done(void)
     int i;
 
     for (;;) {
-        if (D_A000B9D0[0] == 1) {
+        if (card_events[0] == 1) {
             card_reset_events();
             return 1;
         }
         for (i = 1; i < 5; i++) {
-            if (D_A000B9D0[i] == 1) {
+            if (card_events[i] == 1) {
                 card_reset_events();
                 return 0;
             }
@@ -449,7 +449,7 @@ int card_remap_sector(int port, int sector)
     int i;
 
     sector = (short)sector;
-    p = D_A000B9E8[port];
+    p = card_broken_list[port];
     for (i = 0; i < 20; i++, p++)
         if (sector == *p)
             return i + 0x24;
@@ -467,18 +467,18 @@ int card_replace_sector(int chan, int sector, unsigned char *buf)
     port = chan / 16;
     for (;;) {
         for (i = 0; i < 20; i++)
-            if (D_A000B9E8[chan / 16][i] == -1)
+            if (card_broken_list[chan / 16][i] == -1)
                 break;
         if (i >= 20)
             return 0;
-        D_A000B9E8[port][i] = -2;
+        card_broken_list[port][i] = -2;
         if (B__card_write(chan, i + 0x24, buf) == 1 && card_wait_done() != 0)
             break;
     }
-    D_A000B9E8[chan / 16][i] = sector;
-    tmp = D_A000BE48[chan / 16];
+    card_broken_list[chan / 16][i] = sector;
+    tmp = card_sector_buf[chan / 16];
     bzero(tmp, 128);
-    memcpy(tmp, &D_A000B9E8[chan / 16][i], 4);
+    memcpy(tmp, &card_broken_list[chan / 16][i], 4);
     card_set_checksum(tmp);
     if (B__card_write(chan, i + 0x10, tmp) != 1)
         return 0;
@@ -495,8 +495,8 @@ int card_write_dir_frames(int chan, void *jb, int (*skip)(), long *attr)
         if (skip != NULL && (*skip)(attr[i]) != 0)
             continue;
         port = chan / 16;
-        buf = D_A000BE48[port];
-        memcpy(buf, &D_A000BA88[port][i], 0x20);
+        buf = card_sector_buf[port];
+        memcpy(buf, &card_dir[port][i], 0x20);
         card_set_checksum(buf);
         if (B__card_write(chan, i + 1, buf) != 1 || card_wait_done() == 0)
             longjmp(jb, 1);
@@ -529,8 +529,8 @@ int card_flush_dir(int chan, long *arg)
 
 int _bu_init(void)
 {
-    D_A0009F20[1] = 0;
-    D_A0009F20[0] = 0;
+    card_async_state[1] = 0;
+    card_async_state[0] = 0;
     card_init_state();
     card_mount(0);
     card_mount(0x10);
@@ -552,7 +552,7 @@ int dev_card_open(struct FCB *f, char *name, int mode)
 
     port = f->unit / 16;
     f->errno = 16;
-    if (D_A0009F20[port] != 0)
+    if (card_async_state[port] != 0)
         return 1;
     card_reset_events();
     if ((mode & 0x8000) != 0x8000 && card_check_header(f->unit) == 0)
@@ -563,7 +563,7 @@ int dev_card_open(struct FCB *f, char *name, int mode)
             f->errno = 17;
             return 1;
         }
-        for (i = 0, e = D_A000BA88[port], nfree = 0; i < 15; i++, e++) {
+        for (i = 0, e = card_dir[port], nfree = 0; i < 15; i++, e++) {
             attr[i] = 0;
             if ((e->attr & 0xF0) == 0xA0)
                 nfree++;
@@ -574,7 +574,7 @@ int dev_card_open(struct FCB *f, char *name, int mode)
             if (f->size & 0x1FFF)
                 blocks++;
             used = 0;
-            for (i = 0, e = D_A000BA88[port]; i != 15; i++, e++) {
+            for (i = 0, e = card_dir[port]; i != 15; i++, e++) {
                 if ((e->attr & 0xF0) == 0xA0) {
                     if (used == 0) {
                         e->attr = 0x51;
@@ -585,7 +585,7 @@ int dev_card_open(struct FCB *f, char *name, int mode)
                         n = i;
                         attr[i] = 0x51;
                     } else {
-                        D_A000BA88[port][prev].next = i;
+                        card_dir[port][prev].next = i;
                         prev = i;
                         e->attr = 0x52;
                         if (attr[i] != 0x51)
@@ -598,7 +598,7 @@ int dev_card_open(struct FCB *f, char *name, int mode)
                             e->attr = 0x53;
                         if (card_flush_dir(f->unit, attr) != 0) {
                             do {                /* sic: reads back the 0xFFFF it just wrote */
-                                p = &D_A000BA88[port][first];
+                                p = &card_dir[port][first];
                                 p->next = 0xFFFF;
                                 first = p->next;
                                 p->attr = 0xA0;
@@ -625,13 +625,13 @@ int dev_card_open(struct FCB *f, char *name, int mode)
     f->lba = n;
     f->pos = 0;
     f->errno = 0;
-    f->size = D_A000BA88[port][n].size;
+    f->size = card_dir[port][n].size;
     return 0;
 }
 
 int dev_card_close(struct FCB *f)
 {
-    if (D_A0009F20[f->unit / 16] != 0)
+    if (card_async_state[f->unit / 16] != 0)
         return 1;
     card_reset_events();
     return 0;
@@ -649,7 +649,7 @@ int dev_card_read(struct FCB *f, unsigned char *buf, int n)
 
     f->errno = 16;
     port = f->unit / 16;
-        if (D_A0009F20[port] != 0)
+        if (card_async_state[port] != 0)
         return -1;
     card_reset_events();
     if (f->pos & 0x7F) {
@@ -665,21 +665,21 @@ int dev_card_read(struct FCB *f, unsigned char *buf, int n)
     sector = f->pos >> 7;
     n = n / 128;
     if ((f->status & 0x8000) == 0x8000) {   /* asynchronous */
-        if (D_A0009F20[port] != 0)
+        if (card_async_state[port] != 0)
             return -1;
-        D_A0009F20[port] = 2;
-        D_A0009F50[port] = sector;
-        D_A0009F58[port] = n;
-        D_A0009F78[port] = buf;
-        D_A0009F70[port] = f;
+        card_async_state[port] = 2;
+        card_async_next[port] = sector;
+        card_async_left[port] = n;
+        card_async_buf[port] = buf;
+        card_async_fcb[port] = f;
         card_reset_events();
         if (n == 0) {
             f->errno = 0;
-            D_A000B9D0[0] = 1;
+            card_events[0] = 1;
             card_async_end(port, 4);
             return 0;
         }
-        s = card_file_sector(port, D_A0009F70[port]->lba, D_A0009F50[port]);
+        s = card_file_sector(port, card_async_fcb[port]->lba, card_async_next[port]);
         if ((r = card_remap_sector(port, s)) == -1)
             r = s;
         f->errno = 16;
@@ -704,7 +704,7 @@ int dev_card_read(struct FCB *f, unsigned char *buf, int n)
     }
     f->pos += done << 7;
     f->errno = 0;
-    D_A0009F20[port] = 0;
+    card_async_state[port] = 0;
     if (total == done << 7)
         return total;
     return -D_A0009F80[port];
@@ -722,7 +722,7 @@ int dev_card_write(struct FCB *f, unsigned char *buf, int n)
 
     f->errno = 16;
     port = f->unit / 16;
-    if (D_A0009F20[port] != 0)
+    if (card_async_state[port] != 0)
         return -1;
     card_reset_events();
     if (f->pos & 0x7F) {
@@ -738,24 +738,24 @@ int dev_card_write(struct FCB *f, unsigned char *buf, int n)
     sector = f->pos >> 7;
     n = n / 128;
     if ((f->status & 0x8000) == 0x8000) {   /* asynchronous */
-        if (D_A0009F20[port] != 0)
+        if (card_async_state[port] != 0)
             return -1;
-        D_A0009F20[port] = 3;
-        D_A0009F50[port] = sector;
-        D_A0009F58[port] = n;
-        D_A0009F78[port] = buf;
-        D_A0009F70[port] = f;
+        card_async_state[port] = 3;
+        card_async_next[port] = sector;
+        card_async_left[port] = n;
+        card_async_buf[port] = buf;
+        card_async_fcb[port] = f;
         card_reset_events();
         if (n == 0) {
             f->errno = 0;
-            D_A000B9D0[0] = 1;
+            card_events[0] = 1;
             card_async_end(port, 4);
             return 0;
         }
-        s = card_file_sector(port, D_A0009F70[port]->lba, D_A0009F50[port]);
+        s = card_file_sector(port, card_async_fcb[port]->lba, card_async_next[port]);
         if ((r = card_remap_sector(port, s)) == -1)
             r = s;
-        D_A0009F88[port] = r;
+        card_async_sector[port] = r;
         f->errno = 16;
         if (B__card_write(f->unit, r, buf) != 1)
             return -1;
@@ -778,7 +778,7 @@ int dev_card_write(struct FCB *f, unsigned char *buf, int n)
     }
     f->pos += done << 7;
     f->errno = 0;
-    D_A0009F20[port] = 0;
+    card_async_state[port] = 0;
     if (total == done << 7)
         return total;
     return -D_A0009F80[port];
@@ -788,7 +788,7 @@ int dev_card_write(struct FCB *f, unsigned char *buf, int n)
 int card_file_sector(int port, int block, int sector)
 {
     while (sector >= 64) {
-        block = D_A000BA88[port][block].next;
+        block = card_dir[port][block].next;
         sector -= 64;
         if (block == 0xFFFF)
             return -1;
@@ -817,19 +817,19 @@ struct DIRENTRY *dev_card_nextfile(struct FCB *f, struct DIRENTRY *d)
     int i;
 
     chan = f->unit;
-    if (D_A0009F20[chan / 16] != 0) {
+    if (card_async_state[chan / 16] != 0) {
         f->errno = 16;
         return NULL;
     }
     card_reset_events();
-    if ((i = card_find_file(chan, D_A0009F8C + 1, D_A0009F98)) == -1) {
+    if ((i = card_find_file(chan, card_last_found + 1, card_ff_pattern)) == -1) {
         f->errno = 2;
         return NULL;
     }
-    d->attr = D_A000BA88[chan / 16][i].attr & 0xF0;
-    d->size = D_A000BA88[chan / 16][i].size;
+    d->attr = card_dir[chan / 16][i].attr & 0xF0;
+    d->size = card_dir[chan / 16][i].size;
     d->head = (i << 6) + 64;
-    strcpy(d->name, D_A000BA88[chan / 16][i].name);
+    strcpy(d->name, card_dir[chan / 16][i].name);
     f->errno = 0;
     return d;
 }
@@ -841,15 +841,15 @@ struct DIRENTRY *dev_card_firstfile(struct FCB *f, char *pattern, struct DIRENTR
 
     chan = f->unit;
     f->errno = 16;
-    if (D_A0009F20[chan / 16] != 0)
+    if (card_async_state[chan / 16] != 0)
         return NULL;
     card_reset_events();
     if (card_check_header(chan) == 0)
         return NULL;
     p = pattern;
-    q = D_A0009F98;
+    q = card_ff_pattern;
     if (strlen(pattern) == 0) {
-        while (q < D_A0009F98 + 20)
+        while (q < card_ff_pattern + 20)
             *q++ = '?';
     } else {
         while (*p != '\0') {
@@ -858,11 +858,11 @@ struct DIRENTRY *dev_card_firstfile(struct FCB *f, char *pattern, struct DIRENTR
             *q++ = *p++;
         }
         if (*p == '*')
-            while (q < D_A0009F98 + 20)
+            while (q < card_ff_pattern + 20)
                 *q++ = '?';
     }
     *q = '\0';
-    D_A0009F8C = -1;
+    card_last_found = -1;
     return dev_card_nextfile(f, d);
 }
 
@@ -871,19 +871,19 @@ int card_find_file(int chan, int start, char *name)
 {
     struct cardent *dir, *e;
 
-    dir = D_A000BA88[chan / 16];
+    dir = card_dir[chan / 16];
     for (; start < 15; start++) {
         e = &dir[start];
         if (C_get_card_find_mode() == 0) {
             if (e->attr == 0x51) {
                 if (strlen(e->name) != 0 && card_match_name(e->name, name) != 0) {
-                    D_A0009F8C = start;
+                    card_last_found = start;
                     return start;
                 }
             }
         } else if (e->attr == 0xA1) {
             if (strlen(e->name) != 0 && card_match_name(e->name, name) != 0) {
-                D_A0009F8C = start;
+                card_last_found = start;
                 return start;
             }
         }
@@ -905,7 +905,7 @@ int dev_card_erase(struct FCB *f, char *name)
     chan = f->unit;
     f->errno = 16;
     port = chan / 16;
-    if (D_A0009F20[port] != 0)
+    if (card_async_state[port] != 0)
         return 1;
     card_reset_events();
     if (card_check_header(chan) == 0)
@@ -917,26 +917,26 @@ int dev_card_erase(struct FCB *f, char *name)
     }
     for (i = 0; i < 15; i++)
         attr[i] = 0;
-    D_A000BA88[port][n].attr = 0xA1;
+    card_dir[port][n].attr = 0xA1;
     attr[n] = 0x51;
-    k = D_A000BA88[port][n].size / 0x2000 - 1;
-    b = D_A000BA88[port][n].next;
-    while (k > 0 && (n = D_A000BA88[port][b].next) != 0xFFFF && D_A000BA88[port][b].attr == 0x52) {
-        D_A000BA88[port][b].attr = 0xA2;
+    k = card_dir[port][n].size / 0x2000 - 1;
+    b = card_dir[port][n].next;
+    while (k > 0 && (n = card_dir[port][b].next) != 0xFFFF && card_dir[port][b].attr == 0x52) {
+        card_dir[port][b].attr = 0xA2;
         attr[b] = 0x52;
         k--;
         b = n;
     }
-    if (k > 0 && D_A000BA88[port][b].next == 0xFFFF && D_A000BA88[port][b].attr == 0x53) {
-        D_A000BA88[port][b].attr = 0xA3;
+    if (k > 0 && card_dir[port][b].next == 0xFFFF && card_dir[port][b].attr == 0x53) {
+        card_dir[port][b].attr = 0xA3;
         attr[b] = 0x52;
     }
     if (card_flush_dir(chan, attr) != 0) {
         for (i = 0; i != 15; i++) {
             if (attr[i] != 0) {
-                D_A000BA88[port][i].size = 0;
-                D_A000BA88[port][i].next = 0xFFFF;
-                D_A000BA88[port][i].attr = 0xA0;
+                card_dir[port][i].size = 0;
+                card_dir[port][i].next = 0xFFFF;
+                card_dir[port][i].attr = 0xA0;
             }
         }
         f->errno = 16;
@@ -957,7 +957,7 @@ int dev_card_rename(struct FCB *f, char *old, struct FCB *f2, char *new)
     chan = f->unit;
     f->errno = 16;
     port = chan / 16;
-    if (D_A0009F20[port] != 0)
+    if (card_async_state[port] != 0)
         return 1;
     card_reset_events();
     if (card_check_header(chan) == 0)
@@ -973,10 +973,10 @@ int dev_card_rename(struct FCB *f, char *old, struct FCB *f2, char *new)
     }
     for (i = 0; i < 15; i++)
         attr[i] = 0;
-    strcpy(D_A000BA88[port][n].name, new);
+    strcpy(card_dir[port][n].name, new);
     attr[n] = 0x51;
     if (card_flush_dir(chan, attr) != 0) {
-        strcpy(D_A000BA88[port][n].name, old);
+        strcpy(card_dir[port][n].name, old);
         f->errno = 16;
         return 1;
     }
@@ -998,7 +998,7 @@ int dev_card_undelete(struct FCB *f, char *name)
     chan = f->unit;
     f->errno = 16;
     port = chan / 16;
-    if (D_A0009F20[port] != 0)
+    if (card_async_state[port] != 0)
         return 1;
     card_reset_events();
     if (card_check_header(chan) == 0)
@@ -1012,42 +1012,42 @@ int dev_card_undelete(struct FCB *f, char *name)
     n = card_find_file(chan, 0, name);
     C_set_card_find_mode(0);
     if (n != -1) {
-        if (D_A000BA88[port][n].attr == 0xA1) {
+        if (card_dir[port][n].attr == 0xA1) {
             /* walk to the end of the deleted chain */
             blk = n;
-            if (D_A000BA88[port][n].next != 0xFFFF) {
-                blk = D_A000BA88[port][n].next;
-                k = D_A000BA88[port][n].size / 0x2000 - 1;
-                while (k > 0 && (next = D_A000BA88[port][blk].next) != 0xFFFF && D_A000BA88[port][blk].attr == 0xA2) {
+            if (card_dir[port][n].next != 0xFFFF) {
+                blk = card_dir[port][n].next;
+                k = card_dir[port][n].size / 0x2000 - 1;
+                while (k > 0 && (next = card_dir[port][blk].next) != 0xFFFF && card_dir[port][blk].attr == 0xA2) {
                     k--;
                     blk = next;
                 }
             }
-            if (D_A000BA88[port][blk].attr == 0xA1 || D_A000BA88[port][blk].attr == 0xA3) {
-                k = D_A000BA88[port][n].size / 0x2000 - 1;
+            if (card_dir[port][blk].attr == 0xA1 || card_dir[port][blk].attr == 0xA3) {
+                k = card_dir[port][n].size / 0x2000 - 1;
                 for (blk = 0; blk < 15; blk++)
                     attr[blk] = 0;
-                D_A000BA88[port][n].attr = 0x51;
+                card_dir[port][n].attr = 0x51;
                 attr[n] = 0x51;
-                blk = D_A000BA88[port][n].next;
-                while (k > 0 && blk != 0xFFFF && D_A000BA88[port][blk].attr == 0xA2) {
-                    D_A000BA88[port][blk].attr = 0x52;
+                blk = card_dir[port][n].next;
+                while (k > 0 && blk != 0xFFFF && card_dir[port][blk].attr == 0xA2) {
+                    card_dir[port][blk].attr = 0x52;
                     attr[blk] = 0x52;
-                    blk = D_A000BA88[port][blk].next;
+                    blk = card_dir[port][blk].next;
                     k--;
                 }
                 if (k > 0 && blk != 0xFFFF) {
-                    if (D_A000BA88[port][blk].attr == 0xA3) {
-                        D_A000BA88[port][blk].attr = 0x53;
+                    if (card_dir[port][blk].attr == 0xA3) {
+                        card_dir[port][blk].attr = 0x53;
                         attr[blk] = 0x52;
                     }
                 }
                 if (card_flush_dir(chan, attr) != 0) {
                     for (blk = 0; blk != 15; blk++) {
                         if (attr[blk] != 0) {
-                            D_A000BA88[port][blk].size = 0;
-                            D_A000BA88[port][blk].next = 0xFFFF;
-                            D_A000BA88[port][blk].attr = 0xA0;
+                            card_dir[port][blk].size = 0;
+                            card_dir[port][blk].next = 0xFFFF;
+                            card_dir[port][blk].attr = 0xA0;
                         }
                     }
                     f->errno = 16;
@@ -1070,7 +1070,7 @@ int dev_card_ok(struct FCB *f)
 
 int dev_card_format(struct FCB *f)
 {
-    if (D_A0009F20[f->unit / 16] != 0) {
+    if (card_async_state[f->unit / 16] != 0) {
         f->errno = 16;
         return 1;
     }
@@ -1090,7 +1090,7 @@ int card_format(int chan)
     struct cardent *e;
     int i;
 
-    buf = D_A000BE48[chan / 16];
+    buf = card_sector_buf[chan / 16];
     bzero(buf, 128);
     buf[0] = 'M';
     buf[1] = 'C';
@@ -1101,7 +1101,7 @@ int card_format(int chan)
     if (card_wait_done() == 0)
         ;   /* failure handling compiled out */
     for (i = 0; i != 15; i++) {
-        e = &D_A000BA88[chan / 16][i];
+        e = &card_dir[chan / 16][i];
         bzero(e, 0x20);
         e->attr = 0xA0;
         e->size = 0;
@@ -1113,8 +1113,8 @@ int card_format(int chan)
         card_wait_event();
     }
     for (i = 0; i != 20; i++) {
-        D_A000B9E8[chan / 16][i] = -1;
-        memcpy(D_A000BE48[chan / 16], &D_A000B9E8[chan / 16][i], 4);
+        card_broken_list[chan / 16][i] = -1;
+        memcpy(card_sector_buf[chan / 16], &card_broken_list[chan / 16][i], 4);
         card_set_checksum(buf);
         if (B__card_write(chan, i + 0x10, buf) != 1)
             return 0;
@@ -1136,14 +1136,14 @@ void card_ev_write_error(void)
 
     chan = B__card_chan();
     port = chan / 16;
-    if ((state = D_A0009F20[port]) == 0)
+    if ((state = card_async_state[port]) == 0)
         return;
     if (state == 3 || state == 5 || state == 6) {
-        D_A0009F20[port] = 5;
-        i = card_file_sector(port, D_A0009F70[port]->lba, D_A0009F50[port] - 1);
+        card_async_state[port] = 5;
+        i = card_file_sector(port, card_async_fcb[port]->lba, card_async_next[port] - 1);
         if ((r = card_remap_sector(port, i)) == -1)
             r = i;
-        list = D_A000B9E8[port];
+        list = card_broken_list[port];
         i = 0;
         for (;;) {
             if (*list == -1)
@@ -1152,11 +1152,11 @@ void card_ev_write_error(void)
             if (++i == 20)
                 break;
         }
-        if (i < 20 && B__card_write(chan, i + 0x24, D_A0009F78[port] - 128) == 1) {
+        if (i < 20 && B__card_write(chan, i + 0x24, card_async_buf[port] - 128) == 1) {
             *list = -2;
-            D_A0009F60[port] = i;
-            D_A0009F68[port] = r;
-            D_A000B9D0[4] = 0;
+            card_async_repl_slot[port] = i;
+            card_async_repl_sector[port] = r;
+            card_events[4] = 0;
             return;
         }
     }
@@ -1168,7 +1168,7 @@ void card_ev_error(void)
     int port;
 
     port = B__card_chan() / 16;
-    if (D_A0009F20[port] != 0)
+    if (card_async_state[port] != 0)
         card_async_end(port, 0x100);
 }
 
@@ -1177,7 +1177,7 @@ void card_ev_new(void)
     int port;
 
     port = B__card_chan() / 16;
-    if (D_A0009F20[port] != 0)
+    if (card_async_state[port] != 0)
         card_async_end(port, 0x8000);
 }
 
@@ -1186,14 +1186,14 @@ void card_ev_timeout(void)
     int port;
 
     port = B__card_chan() / 16;
-    if (D_A0009F20[port] != 0)
+    if (card_async_state[port] != 0)
         card_async_end(port, 0x2000);
 }
 
 #define CARD_ERROR(port)                        \
     {                                           \
-        D_A000B9D0[0] = 0;                      \
-        D_A000B9D0[1] = 1;                      \
+        card_events[0] = 0;                      \
+        card_events[1] = 1;                      \
         card_async_end(port, 0x8000);            \
     }
 
@@ -1210,62 +1210,62 @@ void card_ev_done(void)
 
     chan = B__card_chan();
     port = chan / 16;
-    state = &D_A0009F20[port];
+    state = &card_async_state[port];
     if (*state == 0)
         return;
     switch (*state) {
     case 2:                     /* async read: next sector */
-        if (--D_A0009F58[port] == 0) {
+        if (--card_async_left[port] == 0) {
             card_async_end(port, 4);
-            B_DeliverEvent(D_A0009F70[port]->fileid, 4);
+            B_DeliverEvent(card_async_fcb[port]->fileid, 4);
             return;
         }
-        D_A0009F70[port]->pos += 128;
-        D_A0009F78[port] += 128;
-        D_A0009F50[port]++;
-        i = card_file_sector(port, D_A0009F70[port]->lba, D_A0009F50[port]);
+        card_async_fcb[port]->pos += 128;
+        card_async_buf[port] += 128;
+        card_async_next[port]++;
+        i = card_file_sector(port, card_async_fcb[port]->lba, card_async_next[port]);
         if ((r = card_remap_sector(port, i)) == -1)
             r = i;
-        if (B__card_read(chan, r, D_A0009F78[port]) != 1)
+        if (B__card_read(chan, r, card_async_buf[port]) != 1)
             CARD_ERROR(port);
         return;
     case 3:                     /* async write: next sector */
 write_next:
-        if (--D_A0009F58[port] == 0) {
-            D_A000B9D0[0] = 0;
+        if (--card_async_left[port] == 0) {
+            card_events[0] = 0;
             if (_card_info(chan) != 1) {
-                D_A000B9D0[1] = 1;
+                card_events[1] = 1;
                 card_async_end(port, 0x8000);
             }
-            D_A0009F20[port] = 7;
+            card_async_state[port] = 7;
             return;
         }
-        D_A0009F70[port]->pos += 128;
-        D_A0009F78[port] += 128;
-        D_A0009F50[port]++;
-        i = card_file_sector(port, D_A0009F70[port]->lba, D_A0009F50[port]);
+        card_async_fcb[port]->pos += 128;
+        card_async_buf[port] += 128;
+        card_async_next[port]++;
+        i = card_file_sector(port, card_async_fcb[port]->lba, card_async_next[port]);
         if ((r = card_remap_sector(port, i)) == -1)
             r = i;
-        D_A0009F88[port] = r;
-        if (B__card_write(chan, r, D_A0009F78[port]) != 1)
+        card_async_sector[port] = r;
+        if (B__card_write(chan, r, card_async_buf[port]) != 1)
             CARD_ERROR(port);
         return;
     case 5:                     /* replacement sector written: record it */
-        D_A0009F20[port] = 6;
-        D_A000B9E8[port][D_A0009F60[port]] = D_A0009F68[port];
-        buf = D_A000BE48[port];
+        card_async_state[port] = 6;
+        card_broken_list[port][card_async_repl_slot[port]] = card_async_repl_sector[port];
+        buf = card_sector_buf[port];
         bzero(buf, 128);
-        memcpy(buf, &D_A0009F68[port], 4);
+        memcpy(buf, &card_async_repl_sector[port], 4);
         card_set_checksum(buf);
-        if (B__card_write(chan, D_A0009F60[port] + 0x10, buf) != 1)
+        if (B__card_write(chan, card_async_repl_slot[port] + 0x10, buf) != 1)
             CARD_ERROR(port);
         return;
     case 6:                     /* broken sector replaced: carry on writing */
         *state = 3;
         goto write_next;
     case 7:                     /* write finished */
-        B_DeliverEvent(D_A0009F70[port]->fileid, 4);
-        D_A0009F70[port]->pos += 128;
+        B_DeliverEvent(card_async_fcb[port]->fileid, 4);
+        card_async_fcb[port]->pos += 128;
     case 1:
     case 8:
         card_async_end(port, 4);
@@ -1283,34 +1283,34 @@ write_next:
         }
 mount_header:                   /* header */
         {
-            buf = D_A000BE48[port];
+            buf = card_sector_buf[port];
             if (buf[0] != 'M' || buf[1] != 'C') {
-                D_A000B9D0[0] = 0;
-                D_A000B9D0[3] = 1;
+                card_events[0] = 0;
+                card_events[3] = 1;
                 card_async_end(port, 0x2000);
                 return;
             }
-            for (i = 0, e = D_A000BA88[port]; i != 15; i++, e++) {
+            for (i = 0, e = card_dir[port]; i != 15; i++, e++) {
                 bzero(e, 0x20);
                 e->size = 0;
                 e->next = 0xFFFF;
                 e->attr = 0xA0;
             }
-            if (B__card_read(chan, 1, D_A000BE48[port]) != 1) {
+            if (B__card_read(chan, 1, card_sector_buf[port]) != 1) {
                 CARD_ERROR(port);
                 return;
             }
-            D_A0009F30[port] = 0;
+            card_mount_index[port] = 0;
             D_A0009F28[port] = 2;
             return;
         }
 mount_dir:                      /* directory frames */
         {
-            buf = D_A000BE48[port];
+            buf = card_sector_buf[port];
             if (card_check_frame(buf))
-                memcpy(&D_A000BA88[port][D_A0009F30[port]], buf, 0x20);
-            if (++D_A0009F30[port] < 15) {
-                if (B__card_read(chan, D_A0009F30[port] + 1, buf) != 1)
+                memcpy(&card_dir[port][card_mount_index[port]], buf, 0x20);
+            if (++card_mount_index[port] < 15) {
+                if (B__card_read(chan, card_mount_index[port] + 1, buf) != 1)
                     CARD_ERROR(port);
                 return;
             }
@@ -1321,34 +1321,34 @@ mount_dir:                      /* directory frames */
             }
             for (i = 0; i < 15; i++)
                 refs[i] = 0;
-            for (i = 0, e = D_A000BA88[port]; i < 15; i++, e++) {
+            for (i = 0, e = card_dir[port]; i < 15; i++, e++) {
                 if (e->attr == 0x51) {
                     refs[i] = 1;
                     next = e->next;
                     for (k = e->size / 0x2000 - 1; k > 0 && next != 0xFFFF; k--) {
                         refs[next]++;
-                        next = D_A000BA88[port][next].next;
+                        next = card_dir[port][next].next;
                     }
                 }
             }
             for (i = 0; i != 15; i++)
                 if (refs[i] == 0)
-                    D_A000BA88[port][i].attr = 0xA0;
+                    card_dir[port][i].attr = 0xA0;
             for (i = 0; i < 20; i++)
-                D_A000B9E8[port][i] = -1;
+                card_broken_list[port][i] = -1;
             if (B__card_read(chan, 0x10, buf) != 1)
                 card_async_end(port, 0x8000);
-            D_A0009F30[port] = 0;
+            card_mount_index[port] = 0;
             D_A0009F28[port] = 3;
             return;
         }
 mount_bad:                      /* broken-sector list */
         {
-            buf = D_A000BE48[port];
+            buf = card_sector_buf[port];
             if (card_check_frame(buf))
-                memcpy(&D_A000B9E8[port][D_A0009F30[port]], buf, 4);
-            if (++D_A0009F30[port] < 20) {
-                if (B__card_read(chan, D_A0009F30[port] + 0x10, buf) != 1)
+                memcpy(&card_broken_list[port][card_mount_index[port]], buf, 4);
+            if (++card_mount_index[port] < 20) {
+                if (B__card_read(chan, card_mount_index[port] + 0x10, buf) != 1)
                     CARD_ERROR(port);
                 return;
             }
@@ -1365,9 +1365,9 @@ error:
 /* end of an async card operation: clear the port state and deliver the event */
 void card_async_end(int port, long spec)
 {
-    D_A0009F20[port] = 0;
+    card_async_state[port] = 0;
     D_A0009F28[port] = 0;
-    D_A0009F30[port] = 0;
+    card_mount_index[port] = 0;
     B_DeliverEvent(0xF4000001, spec);
 }
 
@@ -1376,10 +1376,10 @@ int card_write_test(int chan)
     int port;
 
     port = chan / 16;
-    D_A0009F20[port] = 8;
+    card_async_state[port] = 8;
     B__new_card();
-    if (B__card_write(chan, 0x3F, D_A000BE48[port]) == 0) {
-        D_A0009F20[port] = 0;
+    if (B__card_write(chan, 0x3F, card_sector_buf[port]) == 0) {
+        card_async_state[port] = 0;
         return 0;
     }
     return 1;
@@ -1387,9 +1387,9 @@ int card_write_test(int chan)
 
 int _card_info(int chan)
 {
-    D_A0009F20[chan / 16] = 1;
+    card_async_state[chan / 16] = 1;
     if (B__card_info_subfunc(chan) == 0) {
-        D_A0009F20[chan / 16] = 0;
+        card_async_state[chan / 16] = 0;
         return 0;
     }
     return 1;
@@ -1397,12 +1397,12 @@ int _card_info(int chan)
 
 int _card_load(int chan)
 {
-    D_A0009F20[chan / 16] = 4;
-    if (B__card_read(chan, 0, D_A000BE48[chan / 16]) == 0) {
-        D_A0009F20[chan / 16] = 0;
+    card_async_state[chan / 16] = 4;
+    if (B__card_read(chan, 0, card_sector_buf[chan / 16]) == 0) {
+        card_async_state[chan / 16] = 0;
         return 0;
     }
-    D_A0009F20[chan / 16] = 4;
+    card_async_state[chan / 16] = 4;
     D_A0009F28[chan / 16] = 1;
     return 1;
 }
@@ -1411,8 +1411,8 @@ long _card_auto(long flag)
 {
     long old;
 
-    old = D_A0009F90;
-    D_A0009F90 = flag;
+    old = card_auto_format;
+    card_auto_format = flag;
     return old;
 }
 
@@ -1420,7 +1420,7 @@ void card_dummy(void)
 {
 }
 
-static long D_BFC0E3D0[5] = { 0, -2, -1, 1, -2 };     /* unreferenced */
+static long card_unused_table[5] = { 0, -2, -1, 1, -2 };     /* unreferenced */
 
 struct DCB D_BFC0E3E4 = {
     "bu", 0x14, 0x80, "MEMORY CARD",
@@ -1437,31 +1437,31 @@ void AddMemCardDevice(void)
 
 void bufs_cb_0(void)
 {
-    D_A000B9D0[0] = 1;
+    card_events[0] = 1;
     card_ev_done();
 }
 
 void bufs_cb_1(void)
 {
-    D_A000B9D0[1] = 1;
+    card_events[1] = 1;
     card_ev_new();
 }
 
 void bufs_cb_2(void)
 {
-    D_A000B9D0[2] = 1;
+    card_events[2] = 1;
     card_ev_error();
 }
 
 void bufs_cb_3(void)
 {
-    D_A000B9D0[3] = 1;
+    card_events[3] = 1;
     card_ev_timeout();
 }
 
 void bufs_cb_4(void)
 {
-    D_A000B9D0[4] = 1;
+    card_events[4] = 1;
     card_ev_write_error();
 }
 

@@ -35,54 +35,54 @@ extern void func_00006B90(void);                /* exit critical */
 long PAD_dr(void);
 int sio_card_vblank(void);
 
-static volatile long *D_00007220 = (long *)0x1F801070;
+static volatile long *pad_irq_regs = (long *)0x1F801070;
 
 void pad_wait_vblank(void)
 {
-    while (!(*D_00007220 & 1))
+    while (!(*pad_irq_regs & 1))
         ;
-    *D_00007220 = ~1;
+    *pad_irq_regs = ~1;
 }
 
-static char *D_00007230 = "PS-X Control PAD Driver  Ver 3.0";
-static volatile struct sio *D_00007258 = (struct sio *)0x1F801040;
-static volatile long *D_0000725C = (long *)0x1F801070;
+static char *pad_version = "PS-X Control PAD Driver  Ver 3.0";
+static volatile struct sio *sio_regs = (struct sio *)0x1F801040;
+static volatile long *sio_irq_regs = (long *)0x1F801070;
 
-extern long D_8914;                 /* auto-clear PAD irq */
-static struct INTRQ D_000074A8;
+extern long pad_autoclear;                 /* auto-clear PAD irq */
+static struct INTRQ pad_intrq;
 extern long D_000074A0;
-static long D_000074B8;             /* pads enabled */
-static long D_000074BC;             /* cards enabled */
+static long pads_enabled;             /* pads enabled */
+static long cards_enabled;             /* cards enabled */
 static long D_000074C0;
-static unsigned short *D_000074C4;   /* PAD_dr result: buttons of pad 1, pad 2 */
+static unsigned short *pad_result;   /* PAD_dr result: buttons of pad 1, pad 2 */
 static unsigned char *D_000074C8[2];
-static char *D_000074D0[2];
+static char *pad_buf[2];
 static long D_000074D8[2];
-static long D_000074E0[2];
+static long pad_buflen[2];
 extern long D_000074A4;
-static long D_00007500[2];          /* card: channel per port */
-static long D_00007508[2];          /* card: sector */
+static long sio_card_chan[2];          /* card: channel per port */
+static long sio_card_sector[2];          /* card: sector */
 extern long D_00007514;
 extern long D_00007520;
-static long D_00007560[2];         /* card: checksum */
+static long sio_card_sum[2];         /* card: checksum */
 static unsigned long D_000074F8[2];
-static unsigned char D_00007558[2];      /* card read: byte to send */         /* card: status byte from the card */
+static unsigned char sio_card_sendbyte[2];      /* card read: byte to send */         /* card: status byte from the card */
 extern void A_bufs_cb_4(void);
 extern void func_00006380(void);
 extern void A_bufs_cb_0(void), A_bufs_cb_1(void), A_bufs_cb_2(void), A_bufs_cb_3(void);
 extern void DeliverEvent(long class, long spec);
 extern void UnDeliverEvent(unsigned long class, long spec);
 extern void func_00006390(unsigned char *buf, volatile unsigned char *st, long *chk);
-extern long D_0000751C;             /* card: current port */
-static int (*D_00007528[2])();      /* card: transfer state function */
-static struct INTRQ D_00007540;
-static unsigned char *D_00007550[2];    /* card: buffer */
+extern long sio_card_port;             /* card: current port */
+static int (*sio_card_state_fn[2])();      /* card: transfer state function */
+static struct INTRQ sio_card_intrq;
+static unsigned char *sio_card_buf[2];    /* card: buffer */
 extern unsigned char D_0000755A;
 extern volatile unsigned char D_00007264;
-static volatile unsigned char D_00007568[2]; /* (updated by the SIO interrupt) card: status (1 idle, 2 read, 4 write, 8 info) */
+static volatile unsigned char sio_card_status[2]; /* (updated by the SIO interrupt) card: status (1 idle, 2 read, 4 write, 8 info) */
 static long D_0000756C;
-static unsigned char D_00007570[34];    /* pad 1 reply */
-static unsigned char D_00007598[34];    /* pad 2 reply */
+static unsigned char pad1_reply[34];    /* pad 1 reply */
+static unsigned char pad2_reply[34];    /* pad 2 reply */
 extern int func_000063BC(void);
 extern int func_000063F8(void);
 int sio_card_handler(void);
@@ -102,8 +102,8 @@ long ChangeClearPAD(long flag)
 {
     long old;
 
-    old = D_8914;
-    D_8914 = flag;
+    old = pad_autoclear;
+    pad_autoclear = flag;
     return old;
 }
 
@@ -111,7 +111,7 @@ void pad_sio_init(void)
 {
     volatile struct sio *s;
 
-    s = D_00007258;
+    s = sio_regs;
     s->ctrl = 0x40;
     s->baud = 0x88;
     s->mode = 0x0D;
@@ -170,8 +170,8 @@ int pad_poll(int port)
         sel = 0;
     else
         sel = 0x2000;
-    s = D_00007258;
-    outp = &D_000074D0[port];
+    s = sio_regs;
+    outp = &pad_buf[port];
     s->ctrl = sel | 2;
     out = *outp;
     in = *inp + 1;
@@ -186,7 +186,7 @@ int pad_poll(int port)
         ;
     s->data = 0x01;
     pad_delay(20);
-    I = D_0000725C;
+    I = sio_irq_regs;
     SEND();
     while (!(s->stat & 2))
         ;
@@ -241,7 +241,7 @@ int pad_poll(int port)
     }
 fail:
     **inp = 0xFF;
-    if (outp != &D_000074D0[0])
+    if (outp != &pad_buf[0])
         s->ctrl = 2;
     else
         s->ctrl = 0x2002;
@@ -252,38 +252,38 @@ fail:
 
 int pad_vblank_handler(void)
 {
-    if (D_000074B8) {
+    if (pads_enabled) {
         pad_poll(0);
         pad_poll(1);
-        if (D_000074C4 != NULL)
+        if (pad_result != NULL)
             PAD_dr();
     }
-    if (D_8914)
-        *D_0000725C = ~1;
-    if (D_000074BC)
+    if (pad_autoclear)
+        *sio_irq_regs = ~1;
+    if (cards_enabled)
         sio_card_vblank();
     return 0;
 }
 
 int pad_vblank_verifier(void)
 {
-    if (!(D_0000725C[1] & 1) || !(D_0000725C[0] & 1))
+    if (!(sio_irq_regs[1] & 1) || !(sio_irq_regs[0] & 1))
         return 0;
     return 1;
 }
 
 void pad_setup_intrq(void)
 {
-    D_000074A8.func2 = pad_vblank_handler;
-    D_000074A8.func1 = pad_vblank_verifier;
-    D_000074A8.next = NULL;
-    D_000074A8.pad = 0;
+    pad_intrq.func2 = pad_vblank_handler;
+    pad_intrq.func1 = pad_vblank_verifier;
+    pad_intrq.next = NULL;
+    pad_intrq.pad = 0;
 }
 
 int InitPAD2(unsigned char *buf0, int n0, unsigned char *buf1, int n1)
 {
-    A_printf("%s\n", D_00007230);
-    D_000074C4 = NULL;
+    A_printf("%s\n", pad_version);
+    pad_result = NULL;
     pad_disable();
     pad_set_buffers(NULL, 0, NULL, 0);
     D_000074C8[0] = buf0;
@@ -299,10 +299,10 @@ int InitPAD2(unsigned char *buf0, int n0, unsigned char *buf1, int n1)
 
 int pad_set_buffers(char *b0, int n0, char *b1, int n1)
 {
-    D_000074D0[0] = b0;
-    D_000074D0[1] = b1;
-    D_000074E0[0] = n0;
-    D_000074E0[1] = n1;
+    pad_buf[0] = b0;
+    pad_buf[1] = b1;
+    pad_buflen[0] = n0;
+    pad_buflen[1] = n1;
     return 1;
 }
 
@@ -310,10 +310,10 @@ int StartPAD2(void)
 {
     pad_sio_init();
     func_00006B80();
-    SysDeqIntRP(2, &D_000074A8);
-    SysEnqIntRP(2, &D_000074A8);
-    D_0000725C[0] = ~1;
-    D_0000725C[1] |= 1;
+    SysDeqIntRP(2, &pad_intrq);
+    SysEnqIntRP(2, &pad_intrq);
+    sio_irq_regs[0] = ~1;
+    sio_irq_regs[1] |= 1;
     ChangeClearPAD(1);
     ChangeClearRCnt(3, 0);
     func_00006B90();
@@ -324,30 +324,30 @@ void StopPAD2(void)
 {
     func_00006B80();
     ChangeClearRCnt(3, 1);
-    SysDeqIntRP(2, &D_000074A8);
+    SysDeqIntRP(2, &pad_intrq);
     func_00006B90();
 }
 
 void pad_enable(void)
 {
-    D_000074B8 = 1;
+    pads_enabled = 1;
 }
 
 void pad_disable(void)
 {
-    D_000074B8 = 0;
+    pads_enabled = 0;
 }
 
 int StartCARD2(void)
 {
     pad_sio_init();
     func_00006B80();
-    SysDeqIntRP(2, &D_000074A8);
-    SysEnqIntRP(2, &D_000074A8);
-    D_0000725C[1] |= 1;
+    SysDeqIntRP(2, &pad_intrq);
+    SysEnqIntRP(2, &pad_intrq);
+    sio_irq_regs[1] |= 1;
     ChangeClearPAD(1);
     ChangeClearRCnt(3, 0);
-    D_000074BC = 1;
+    cards_enabled = 1;
     func_00006B90();
     return 1;
 }
@@ -356,8 +356,8 @@ int StopCARD2(void)
 {
     func_00006B80();
     ChangeClearRCnt(3, 1);
-    SysDeqIntRP(2, &D_000074A8);
-    D_000074BC = 0;
+    SysDeqIntRP(2, &pad_intrq);
+    cards_enabled = 0;
     func_00006B90();
     return 1;
 }
@@ -389,10 +389,10 @@ int sio_card_handler(void)
         sel = 0;
     else
         sel = 0x2000;
-    D_00007258->ctrl = D_00007258->ctrl | sel | 0x12;
+    sio_regs->ctrl = sio_regs->ctrl | sel | 0x12;
     D_00007514++;
     D_000074A0 = sel;
-    switch ((unsigned)(*D_00007528[D_00007264])()) {
+    switch ((unsigned)(*sio_card_state_fn[D_00007264])()) {
     case 0:                     /* continue */
         goto cont;
     case 1:                     /* done */
@@ -403,36 +403,36 @@ int sio_card_handler(void)
         goto err;
     }
 cont:
-        D_0000725C[0] = ~0x80;
-        D_0000725C[1] |= 0x80;
+        sio_irq_regs[0] = ~0x80;
+        sio_irq_regs[1] |= 0x80;
         return 0;
 err:
         D_0000755A = 0;
-        D_00007258->ctrl = 0;
+        sio_regs->ctrl = 0;
         if (D_00007520 == 0) {
             D_000074C0 = 0;
-            D_00007568[D_00007264] = 0x21;
-            D_0000751C = D_00007264;
+            sio_card_status[D_00007264] = 0x21;
+            sio_card_port = D_00007264;
             A_bufs_cb_1();
             DeliverEvent(0xF0000011, 0x8000);
         }
         D_00007514 = 0;
         D_00007520 = 0;
-        SysDeqIntRP(1, &D_00007540);
-        D_0000725C[0] = ~0x80;
-        D_0000725C[1] &= ~0x80;
+        SysDeqIntRP(1, &sio_card_intrq);
+        sio_irq_regs[0] = ~0x80;
+        sio_irq_regs[1] &= ~0x80;
         return 0;
 done:
     D_0000755A = 0;
-    D_00007258->ctrl = 0;
+    sio_regs->ctrl = 0;
     D_00007514 = 0;
-    SysDeqIntRP(1, &D_00007540);
-    D_0000725C[0] = ~0x80;
-    D_0000725C[1] &= ~0x80;
+    SysDeqIntRP(1, &sio_card_intrq);
+    sio_irq_regs[0] = ~0x80;
+    sio_irq_regs[1] &= ~0x80;
     if (D_00007520 == 0) {
         D_000074C0 = 0;
-        D_00007568[D_00007264] = 1;
-        D_0000751C = D_00007264;
+        sio_card_status[D_00007264] = 1;
+        sio_card_port = D_00007264;
         A_bufs_cb_0();
         DeliverEvent(0xF0000011, 0x0004);
     }
@@ -441,7 +441,7 @@ done:
 
 int sio_card_verifier(void)
 {
-    if (!(D_0000725C[1] & 0x80) || !(D_0000725C[0] & 0x80))
+    if (!(sio_irq_regs[1] & 0x80) || !(sio_irq_regs[0] & 0x80))
         return 0;
     if (func_000063F8() & 1)
         return 0;
@@ -461,27 +461,27 @@ int sio_card_vblank(void)
         D_0000755A = 0;
         D_000074A4 = 0;
         D_00007514 = 0;
-        D_0000725C[0] = ~0x80;
-        D_0000725C[1] &= ~0x80;
-        D_00007258->ctrl = 0;
+        sio_irq_regs[0] = ~0x80;
+        sio_irq_regs[1] &= ~0x80;
+        sio_regs->ctrl = 0;
         D_000074C0 = 0;
-        D_00007568[D_00007264] = 0x11;
-        D_0000751C = D_00007264;
+        sio_card_status[D_00007264] = 0x11;
+        sio_card_port = D_00007264;
         A_bufs_cb_2();
         DeliverEvent(0xF0000011, 0x0100);
-        r = SysDeqIntRP(1, &D_00007540);
-        D_00007258->ctrl = 0x40;
-        D_00007258->baud = 0x88;
-        D_00007258->mode = 0x0D;
-        D_00007258->ctrl = 0;
+        r = SysDeqIntRP(1, &sio_card_intrq);
+        sio_regs->ctrl = 0x40;
+        sio_regs->baud = 0x88;
+        sio_regs->mode = 0x0D;
+        sio_regs->ctrl = 0;
         return (int)r;
     }
     D_00007264 = 1 - D_00007264;
-    if (D_00007568[D_00007264] & 1)
+    if (sio_card_status[D_00007264] & 1)
         return 0;
-    func_00006390(D_00007550[D_00007264], &D_00007568[D_00007264], &D_00007560[D_00007264]);
-    SysDeqIntRP(1, &D_00007540);
-    SysEnqIntRP(1, &D_00007540);
+    func_00006390(sio_card_buf[D_00007264], &sio_card_status[D_00007264], &sio_card_sum[D_00007264]);
+    SysDeqIntRP(1, &sio_card_intrq);
+    SysEnqIntRP(1, &sio_card_intrq);
     D_00007514 = 0;
     D_00007520 = 0;
     return sio_card_handler();
@@ -498,42 +498,42 @@ int sio_card_write_step(void)
     unsigned int sector;
 
     port = D_00007264;
-    sector = (unsigned short)D_00007508[port];
+    sector = (unsigned short)sio_card_sector[port];
     switch (D_00007514) {
     case 1:
         if (port == 0)
             sel = 0;
         else
             sel = 0x2000;
-        s = D_00007258;
+        s = sio_regs;
         s->ctrl = sel | 0x1003;
         s->data;
         D_0000755A = 1;
-        s->data = (char)(D_00007500[port] & 0xF) + 0x81;
+        s->data = (char)(sio_card_chan[port] & 0xF) + 0x81;
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         D_000074A0 = sel;
         break;
     case 2:
-        s = D_00007258;
+        s = sio_regs;
         s->data;
         s->data = 'W';
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         break;
     case 3:
-        s = D_00007258;
+        s = sio_regs;
         c = s->data;
         s->data = 0;
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         D_000074F8[port] = c;
         if (D_000074C0)
             break;
         if (c & 8) {
             D_000074C0 = 0;
-            D_00007568[port] = 1;
-            D_0000751C = D_00007264;
+            sio_card_status[port] = 1;
+            sio_card_port = D_00007264;
             A_bufs_cb_3();
             DeliverEvent(0xF0000011, 0x2000);
             D_00007520 = 1;
@@ -541,63 +541,63 @@ int sio_card_write_step(void)
         }
         break;
     case 4:
-        s = D_00007258;
+        s = sio_regs;
         c = s->data;
         s->data = 0;
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         if (c == 0x5A)
             break;
         return -1;
     case 5:
-        s = D_00007258;
+        s = sio_regs;
         c = s->data;
         s->data = (sector >> 8) & 0xFF;
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         if (c != 0x5D)
             return -1;
-        D_00007560[port] = (sector >> 8) & 0xFF;
+        sio_card_sum[port] = (sector >> 8) & 0xFF;
         break;
     case 6:
-        s = D_00007258;
+        s = sio_regs;
         s->data;
         s->data = sector & 0xFF;
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
-        D_00007560[port] ^= sector & 0xFF;
+        *sio_irq_regs = ~0x80;
+        sio_card_sum[port] ^= sector & 0xFF;
         func_00006380();        /* the 128 data bytes go out from the IRQ handler */
         break;
     case 7:
-        s = D_00007258;
+        s = sio_regs;
         s->data;
         s->data;
-        s->data = D_00007560[port];
+        s->data = sio_card_sum[port];
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         break;
     case 8:
-        s = D_00007258;
+        s = sio_regs;
         s->data;
         s->data = 0;
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         break;
     case 9:
-        s = D_00007258;
+        s = sio_regs;
         c = s->data;
         s->data = 0;
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         if (c == 0x5C)
             break;
         return -1;
     case 10:
-        s = D_00007258;
+        s = sio_regs;
         c = s->data;
         s->data = 0;
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         if (c != 0x5D)
             return -1;
         while (!(s->stat & 2))
@@ -605,8 +605,8 @@ int sio_card_write_step(void)
         c = s->data;
         if (!D_000074C0 && ((t = D_000074F8[port]) & 4)) {
             D_000074C0 = 0;
-            D_0000751C = D_00007264;
-            D_00007568[D_00007264] = 1;
+            sio_card_port = D_00007264;
+            sio_card_status[D_00007264] = 1;
             A_bufs_cb_4();
             DeliverEvent(0xF0000011, 0x8001);
             D_00007520 = 1;
@@ -637,42 +637,42 @@ int sio_card_read_step(void)
     unsigned char c, hi;
 
     port = D_00007264;
-    sector = (unsigned short)D_00007508[port];
-    buf = D_00007550[port];
+    sector = (unsigned short)sio_card_sector[port];
+    buf = sio_card_buf[port];
     switch (D_00007514) {
     case 1:
         if (port == 0)
             sel = 0;
         else
             sel = 0x2000;
-        s = D_00007258;
+        s = sio_regs;
         s->ctrl = sel | 0x1003;
         s->data;
-        s->data = (char)(D_00007500[port] & 0xF) + 0x81;
+        s->data = (char)(sio_card_chan[port] & 0xF) + 0x81;
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         D_0000755A = 1;
         D_000074A0 = sel;
         break;
     case 2:
-        s = D_00007258;
+        s = sio_regs;
         s->data;
         s->data = 'R';
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         break;
     case 3:
-        s = D_00007258;
+        s = sio_regs;
         c = s->data;
         s->data = 0;
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         if (D_000074C0)
             break;
         if (c & 8) {
             D_000074C0 = 0;
-            D_00007568[port] = 1;
-            D_0000751C = D_00007264;
+            sio_card_status[port] = 1;
+            sio_card_port = D_00007264;
             A_bufs_cb_3();
             DeliverEvent(0xF0000011, 0x2000);
             D_00007520 = 1;
@@ -680,93 +680,93 @@ int sio_card_read_step(void)
         }
         break;
     case 4:
-        s = D_00007258;
+        s = sio_regs;
         c = s->data;
         s->data = 0;
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         if (c == 0x5A)
             break;
         return -1;
     case 5:
-        s = D_00007258;
+        s = sio_regs;
         c = s->data;
         s->data = (sector >> 8) & 0xFF;
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         if (c == 0x5D)
             break;
         return -1;
     case 6:
-        s = D_00007258;
+        s = sio_regs;
         s->data;
         s->data = sector & 0xFF;
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         break;
     case 7:
-        s = D_00007258;
+        s = sio_regs;
         s->data;
         s->data = 0;
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         break;
     case 8:
-        s = D_00007258;
+        s = sio_regs;
         c = s->data;
         s->data = 0;
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         if (c == 0x5C)
             break;
         return -1;
     case 9:
-        s = D_00007258;
+        s = sio_regs;
         c = s->data;
         s->data = 0;
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         if (c == 0x5D)
             break;
         return -1;
     case 10:
-        s = D_00007258;
+        s = sio_regs;
         c = s->data;
         s->data = 0;
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         hi = sector >> 8;
         if (c != hi)
             return -1;
-        D_00007560[port] = (unsigned char)(sector & 0xFF) ^ (hi & 0xFF);
-        D_00007558[port] = 0;
+        sio_card_sum[port] = (unsigned char)(sector & 0xFF) ^ (hi & 0xFF);
+        sio_card_sendbyte[port] = 0;
         break;
     case 11:
-        s = D_00007258;
+        s = sio_regs;
         c = s->data;
-        s->data = D_00007558[port];
+        s->data = sio_card_sendbyte[port];
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         if (c != (unsigned char)sector)
             return -1;
         func_00006380();        /* the 128 data bytes come in from the IRQ handler */
         break;
     case 12:
-        s = D_00007258;
+        s = sio_regs;
         c = s->data;
         s->data = 0;
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         buf[127] = c;
-        D_00007560[port] ^= buf[127];
+        sio_card_sum[port] ^= buf[127];
         break;
     case 13:
-        s = D_00007258;
+        s = sio_regs;
         c = s->data;
         s->data = 0;
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
-        if (c != D_00007560[port])
+        *sio_irq_regs = ~0x80;
+        if (c != sio_card_sum[port])
             return -1;
         while (!(s->stat & 2))
             ;
@@ -794,34 +794,34 @@ int sio_card_info_step(void)
             sel = 0;
         else
             sel = 0x2000;
-        s = D_00007258;
+        s = sio_regs;
         s->ctrl = sel | 0x1003;
         s->data;
-        s->data = (char)(D_00007500[port] & 0xF) + 0x81;
+        s->data = (char)(sio_card_chan[port] & 0xF) + 0x81;
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         D_0000755A = 1;
         D_000074A0 = sel;
         break;
     case 2:
-        s = D_00007258;
+        s = sio_regs;
         s->data;
         s->data = 'R';
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         break;
     case 3:
-        s = D_00007258;
+        s = sio_regs;
         c = s->data;
         s->data = 0;
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         if (D_000074C0)
             break;
         if (c & 4) {
             D_000074C0 = 0;
-            D_00007568[port] = 1;
-            D_0000751C = D_00007264;
+            sio_card_status[port] = 1;
+            sio_card_port = D_00007264;
             A_bufs_cb_1();
             DeliverEvent(0xF0000011, 0x8000);
             D_00007520 = 1;
@@ -829,8 +829,8 @@ int sio_card_info_step(void)
         }
         if (c & 8) {
             D_000074C0 = 0;
-            D_00007568[port] = 1;
-            D_0000751C = D_00007264;
+            sio_card_status[port] = 1;
+            sio_card_port = D_00007264;
             A_bufs_cb_3();
             DeliverEvent(0xF0000011, 0x2000);
             D_00007520 = 1;
@@ -838,11 +838,11 @@ int sio_card_info_step(void)
         }
         break;
     case 4:
-        s = D_00007258;
+        s = sio_regs;
         c = s->data;
         s->data = 0;
         s->ctrl |= 0x10;
-        *D_0000725C = ~0x80;
+        *sio_irq_regs = ~0x80;
         if (c != 0x5A)
             return -1;
         return 1;
@@ -857,20 +857,20 @@ void InitCARD2(long pads)
     pad_setup_intrq();
     D_0000755A = 0;
     D_00007264 = 0;
-    D_00007568[0] = 1;
-    D_00007568[1] = 1;
-    D_00007540.func2 = sio_card_handler;
-    D_00007540.func1 = sio_card_verifier;
-    D_00007540.next = NULL;
-    D_00007540.pad = 0;
+    sio_card_status[0] = 1;
+    sio_card_status[1] = 1;
+    sio_card_intrq.func2 = sio_card_handler;
+    sio_card_intrq.func1 = sio_card_verifier;
+    sio_card_intrq.next = NULL;
+    sio_card_intrq.pad = 0;
     func_000063BC();
     sio_card_set_flag(1);
-    D_000074B8 = pads;
+    pads_enabled = pads;
 }
 
 long _card_chan(void)
 {
-    return D_00007500[D_0000751C];
+    return sio_card_chan[sio_card_port];
 }
 
 int _card_read(int chan, int sector, unsigned char *buf)
@@ -880,16 +880,16 @@ int _card_read(int chan, int sector, unsigned char *buf)
     int c;
 
     port = chan / 16;
-    st = &D_00007568[port];
+    st = &sio_card_status[port];
     c = *st;
     if (!(c & 1) || sector < 0 || sector > 0x400)
         return 0;
     D_00007514 = 0;
     D_000074A4 = 0;
-    D_00007500[port] = chan;
-    D_00007550[port] = buf;
-    D_00007528[port] = sio_card_read_step;
-    D_00007508[port] = sector;
+    sio_card_chan[port] = chan;
+    sio_card_buf[port] = buf;
+    sio_card_state_fn[port] = sio_card_read_step;
+    sio_card_sector[port] = sector;
     *st = 2;
     return 1;
 }
@@ -901,16 +901,16 @@ int _card_write(int chan, int sector, unsigned char *buf)
     int c;
 
     port = chan / 16;
-    st = &D_00007568[port];
+    st = &sio_card_status[port];
     c = *st;
     if (!(c & 1) || sector < 0 || sector > 0x400)
         return 0;
     D_00007514 = 0;
     D_000074A4 = 0;
-    D_00007500[port] = chan;
-    D_00007550[port] = buf;
-    D_00007528[port] = sio_card_write_step;
-    D_00007508[port] = sector;
+    sio_card_chan[port] = chan;
+    sio_card_buf[port] = buf;
+    sio_card_state_fn[port] = sio_card_write_step;
+    sio_card_sector[port] = sector;
     *st = 4;
     return 1;
 }
@@ -922,23 +922,23 @@ int _card_info_subfunc(int chan)
     int c;
 
     port = chan / 16;
-    st = &D_00007568[port];
+    st = &sio_card_status[port];
     c = *st;
     if (!(c & 1))
         return 0;
     D_00007514 = 0;
     D_000074A4 = 0;
-    D_00007500[port] = chan;
-    D_00007550[port] = 0;
-    D_00007528[port] = sio_card_info_step;
-    D_00007508[port] = 0;
+    sio_card_chan[port] = chan;
+    sio_card_buf[port] = 0;
+    sio_card_state_fn[port] = sio_card_info_step;
+    sio_card_sector[port] = 0;
     *st = 8;
     return 1;
 }
 
 unsigned char _card_status(int port)
 {
-    return D_00007568[port];
+    return sio_card_status[port];
 }
 
 unsigned char _card_wait(int port)
@@ -946,7 +946,7 @@ unsigned char _card_wait(int port)
     volatile unsigned char *st;
     unsigned char c;
 
-    st = &D_00007568[port];
+    st = &sio_card_status[port];
     do
         c = *st;
     while (!(c & 1));
@@ -964,11 +964,11 @@ long PAD_init2(unsigned long type, unsigned short *buf, long a, long b)
     if (type == 0x20000000 || type == 0x20000001) {
         A_printf("TYPE : 6 free button or flying-V form\n");
         for (i = 0; i < 34; i++) {
-            D_00007598[i] = 0xFF;
-            D_00007570[i] = 0xFF;
+            pad2_reply[i] = 0xFF;
+            pad1_reply[i] = 0xFF;
         }
-        InitPAD2(D_00007570, 34, D_00007598, 34);
-        D_000074C4 = buf;
+        InitPAD2(pad1_reply, 34, pad2_reply, 34);
+        pad_result = buf;
         StartPAD2();
         return 2;
     }
@@ -978,27 +978,27 @@ long PAD_init2(unsigned long type, unsigned short *buf, long a, long b)
 
 long PAD_dr(void)
 {
-    *(long *)D_000074C4 = -1;
-    if (D_00007570[0] == 0 && (D_00007570[1] == 0x41 || 0x23 == D_00007570[1])) {
-        D_000074C4[0] = (D_00007570[2] << 8) | (D_00007570[3] & 0xFF);
-        if (0x23 == D_00007570[1]) {
-            D_000074C4[0] |= 0x7C7;
-            if (D_00007570[5] > 0x10U)
-                D_000074C4[0] &= ~0x40;
-            if (D_00007570[6] > 0x10U)
-                D_000074C4[0] &= ~0x80;
+    *(long *)pad_result = -1;
+    if (pad1_reply[0] == 0 && (pad1_reply[1] == 0x41 || 0x23 == pad1_reply[1])) {
+        pad_result[0] = (pad1_reply[2] << 8) | (pad1_reply[3] & 0xFF);
+        if (0x23 == pad1_reply[1]) {
+            pad_result[0] |= 0x7C7;
+            if (pad1_reply[5] > 0x10U)
+                pad_result[0] &= ~0x40;
+            if (pad1_reply[6] > 0x10U)
+                pad_result[0] &= ~0x80;
         }
     }
-    if (D_00007598[0] == 0 && (D_00007598[1] == 0x41 || 0x23 == D_00007598[1])) {
-        D_000074C4[1] = (D_00007598[2] << 8) | (D_00007598[3] & 0xFF);
-        if (0x23 == D_00007598[1]) {
-            D_000074C4[1] |= 0x7C7;
-            if (D_00007598[5] > 0x10U)
-                D_000074C4[1] &= ~0x40;
-            if (D_00007598[6] > 0x10U)
-                D_000074C4[1] &= ~0x80;
+    if (pad2_reply[0] == 0 && (pad2_reply[1] == 0x41 || 0x23 == pad2_reply[1])) {
+        pad_result[1] = (pad2_reply[2] << 8) | (pad2_reply[3] & 0xFF);
+        if (0x23 == pad2_reply[1]) {
+            pad_result[1] |= 0x7C7;
+            if (pad2_reply[5] > 0x10U)
+                pad_result[1] &= ~0x40;
+            if (pad2_reply[6] > 0x10U)
+                pad_result[1] &= ~0x80;
         }
     }
-    return *(long *)D_000074C4;
+    return *(long *)pad_result;
 }
 

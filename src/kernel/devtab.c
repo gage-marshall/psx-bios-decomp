@@ -22,5 +22,5 @@ extern int io_nop();     /* io.c: does nothing, returns 0 */
 #define NODEV { 0, 0, 0, 0, NOP, NOP, NOP, NOP, NOP, NOP, NOP, NOP, NOP, \
                 (struct DIRENTRY *(*)())NOP, (struct DIRENTRY *(*)())NOP, NOP, NOP, NOP, NOP, NOP }
 
-struct DCB D_00006EE0[10] = { NODEV, NODEV, NODEV, NODEV, NODEV, NODEV, NODEV, NODEV, NODEV, NODEV };
-int D_00007200 = 10;
+struct DCB device_table[10] = { NODEV, NODEV, NODEV, NODEV, NODEV, NODEV, NODEV, NODEV, NODEV, NODEV };
+int device_slots = 10;

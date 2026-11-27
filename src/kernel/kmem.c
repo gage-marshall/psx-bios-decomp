@@ -9,12 +9,12 @@
  * allocator as the ROM heap. Each block has a header word: size | 1 while free; -2 marks
  * the end of the arena.
  */
-static unsigned long *D_00007460;   /* arena top (end sentinel) */
-static unsigned long D_00007464;    /* arena size */
-static unsigned long *D_00007468;   /* arena end */
+static unsigned long *kmem_top;   /* arena top (end sentinel) */
+static unsigned long kmem_size;    /* arena size */
+static unsigned long *kmem_end;   /* arena end */
 int D_00006D30 = 0;                 /* initialised */
-extern unsigned long *D_85F8;       /* first block */
-extern unsigned long *D_85FC;       /* rover */
+extern unsigned long *kmem_first;       /* first block */
+extern unsigned long *kmem_rover;       /* rover */
 
 /* grow the arena by size bytes (or by its whole size, if larger) */
 int kmem_grow(unsigned long size)
@@ -22,14 +22,14 @@ int kmem_grow(unsigned long size)
     unsigned long n, big, small, avail;
 
     if (size != 0) {
-        if (D_00007464 >= size) {
-            big = D_00007464;
+        if (kmem_size >= size) {
+            big = kmem_size;
             small = size;
         } else {
             big = size;
-            small = D_00007464;
+            small = kmem_size;
         }
-        avail = (D_00007468 - D_00007460) * 4 - 4;
+        avail = (kmem_end - kmem_top) * 4 - 4;
         if (avail >= big)
             n = big;
         else if (avail >= small)
@@ -37,22 +37,22 @@ int kmem_grow(unsigned long size)
         else
             return -1;
     } else {
-        if (D_00007460 >= D_00007468)
+        if (kmem_top >= kmem_end)
             return -1;
         n = 0;
     }
-    D_00007460[(int)n / 4] = -2;
-    D_00007460[-1] = n | 1;
-    D_00007460 += (int)(n + 4) / 4;
+    kmem_top[(int)n / 4] = -2;
+    kmem_top[-1] = n | 1;
+    kmem_top += (int)(n + 4) / 4;
     return 0;
 }
 
 void SysInitMemory(unsigned long *head, unsigned long size)
 {
-    D_00007460 = head;
+    kmem_top = head;
     *head = 0;
-    D_00007468 = head + (size >> 2) + 1;
-    D_00007464 = size;
+    kmem_end = head + (size >> 2) + 1;
+    kmem_size = size;
     D_00006D30 = 0;
 }
 
@@ -67,53 +67,53 @@ void *alloc_kernel_memory(unsigned long size)
 
     WORDALIGN(size);
     if (D_00006D30 == 0) {
-        if (D_00007460 >= D_00007468)
+        if (kmem_top >= kmem_end)
             return 0;
-        *D_00007460 = -2;
-        D_85FC = D_00007460;
-        D_00007460++;
+        *kmem_top = -2;
+        kmem_rover = kmem_top;
+        kmem_top++;
         if (kmem_grow(size) != 0)
             return 0;
-        D_85F8 = D_85FC;
+        kmem_first = kmem_rover;
         D_00006D30 = 1;
     }
     for (;;) {
-        h = *D_85FC;
+        h = *kmem_rover;
         if (h & 1) {                    /* free block */
             if ((size | 1) == h) {
-                *D_85FC = h & ~1;
+                *kmem_rover = h & ~1;
                 break;
             }
             if ((size | 1) < h) {       /* split */
-                D_85FC[(int)size / 4 + 1] = h - size - 4;
-                *D_85FC = size;
+                kmem_rover[(int)size / 4 + 1] = h - size - 4;
+                *kmem_rover = size;
                 break;
             }
             if (h < size) {             /* too small: merge with the next block or move on */
-                p = D_85FC + (h >> 2) + 1;
+                p = kmem_rover + (h >> 2) + 1;
                 next = *p;
                 if (next == (unsigned long)-2) {
                     if (--tries <= 0) {
                         if (kmem_grow(size) != 0)
                             return 0;
                     } else
-                        D_85FC = D_85F8;
+                        kmem_rover = kmem_first;
                 } else if (next & 1)
-                    *D_85FC = h + (next & ~1) + 4;
+                    *kmem_rover = h + (next & ~1) + 4;
                 else
-                    D_85FC = p;
+                    kmem_rover = p;
             }
         } else if (h != (unsigned long)-2)
-            D_85FC += (h >> 2) + 1;
+            kmem_rover += (h >> 2) + 1;
         else {                          /* end of the arena */
             if (--tries <= 0) {
                 if ((p = (unsigned long *)kmem_grow(size)) != 0)
                     return p;
             } else
-                D_85FC = D_85F8;
+                kmem_rover = kmem_first;
         }
     }
-    return D_85FC + 1;
+    return kmem_rover + 1;
 }
 
 void free_kernel_memory(void *ptr)

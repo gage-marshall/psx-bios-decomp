@@ -68,24 +68,24 @@ extern int A_CdAsyncGetStatus(unsigned char *status);
 extern int func_BFC0DC50(void);
 extern int dev_ok();             /* return 0 */
 
-extern struct cddir D_A00091F0[40];     /* current directory */
-extern struct cdpath D_A00095B0[45];    /* path table */
-extern long D_A0009D70;                 /* path table size */
-extern long D_A0009D74;                 /* path table LBA */
-extern long D_A0009D78;                 /* root directory LBA */
-extern long D_A0009D7C;                 /* disk id: volume size ^ path table checksum */
-extern char D_A0009D80[128];            /* current directory name */
-extern int D_A0009E00;                  /* path table entries */
-extern int D_A0009E04;                  /* directory entries */
-extern int D_A0009E08;                  /* directory loaded in D_A00091F0 */
-extern int D_A0009E0C;                  /* firstfile in progress */
-extern int D_A0009E10;                  /* last file found */
-extern int D_A0009E14;                  /* directory of firstfile */
-extern char D_A0009E18[128];            /* full path */
-extern char D_A0009E98[20];             /* firstfile pattern */
-extern char D_A000B070[0x800];          /* sector buffer */
-extern int D_A000B9B4;                  /* errno */
-extern long D_A000B9B8, D_A000B9BC, D_A000B9C0, D_A000B9C4, D_A000B9C8;   /* CD events */
+extern struct cddir cd_dir[40];     /* current directory */
+extern struct cdpath cd_path_table[45];    /* path table */
+extern long cd_path_table_size;                 /* path table size */
+extern long cd_path_table_lba;                 /* path table LBA */
+extern long cd_root_lba;                 /* root directory LBA */
+extern long cd_disk_id;                 /* disk id: volume size ^ path table checksum */
+extern char cd_cwd[128];            /* current directory name */
+extern int cd_path_entries;                  /* path table entries */
+extern int cd_dir_entries;                  /* directory entries */
+extern int cd_dir_loaded;                  /* directory loaded in cd_dir */
+extern int cd_ff_active;                  /* firstfile in progress */
+extern int cd_last_found;                  /* last file found */
+extern int cd_ff_dir;                  /* directory of firstfile */
+extern char cd_full_path[128];            /* full path */
+extern char cd_ff_pattern[20];             /* firstfile pattern */
+extern char cd_sector_buf[0x800];          /* sector buffer */
+extern int cd_errno;                  /* errno */
+extern long cd_ev_ready, cd_ev_complete, cd_ev_end, cd_ev_error, cd_ev_timeout;   /* CD events */
 
 int cdfs_read_pvd(void);
 int CdReadSector(int count, int sector, void *buf);
@@ -95,28 +95,28 @@ int cdfs_lookup(int start, char *name);
 void cd_open_events(void)
 {
     A_EnqueueCdIntr();
-    D_A000B9B8 = B_OpenEvent(0xF0000003, 0x10, 0x2000, 0);
-    D_A000B9BC = B_OpenEvent(0xF0000003, 0x20, 0x2000, 0);
-    D_A000B9C0 = B_OpenEvent(0xF0000003, 0x40, 0x2000, 0);
-    D_A000B9C4 = B_OpenEvent(0xF0000003, 0x80, 0x2000, 0);
-    D_A000B9C8 = B_OpenEvent(0xF0000003, 0x8000, 0x2000, 0);
-    B_EnableEvent(D_A000B9B8);
-    B_EnableEvent(D_A000B9BC);
-    B_EnableEvent(D_A000B9C0);
-    B_EnableEvent(D_A000B9C4);
-    B_EnableEvent(D_A000B9C8);
+    cd_ev_ready = B_OpenEvent(0xF0000003, 0x10, 0x2000, 0);
+    cd_ev_complete = B_OpenEvent(0xF0000003, 0x20, 0x2000, 0);
+    cd_ev_end = B_OpenEvent(0xF0000003, 0x40, 0x2000, 0);
+    cd_ev_error = B_OpenEvent(0xF0000003, 0x80, 0x2000, 0);
+    cd_ev_timeout = B_OpenEvent(0xF0000003, 0x8000, 0x2000, 0);
+    B_EnableEvent(cd_ev_ready);
+    B_EnableEvent(cd_ev_complete);
+    B_EnableEvent(cd_ev_end);
+    B_EnableEvent(cd_ev_error);
+    B_EnableEvent(cd_ev_timeout);
     ExitCriticalSection();
-    D_A0009D80[0] = '\0';
+    cd_cwd[0] = '\0';
 }
 
 void _96_remove(void)
 {
     EnterCriticalSection();
-    B_CloseEvent(D_A000B9B8);
-    B_CloseEvent(D_A000B9BC);
-    B_CloseEvent(D_A000B9C0);
-    B_CloseEvent(D_A000B9C4);
-    B_CloseEvent(D_A000B9C8);
+    B_CloseEvent(cd_ev_ready);
+    B_CloseEvent(cd_ev_complete);
+    B_CloseEvent(cd_ev_end);
+    B_CloseEvent(cd_ev_error);
+    B_CloseEvent(cd_ev_timeout);
     A_DequeueCdIntr();
 }
 
@@ -130,7 +130,7 @@ void cd_init(void)
 void cdfs_init(void)
 {
     cd_init();
-    bzero(&D_A0009D70, 16);
+    bzero(&cd_path_table_size, 16);
 }
 
 void _96_init(void)
@@ -155,28 +155,28 @@ int cdfs_read_pvd(void)
     unsigned short par;
     int unused[2];
 
-    if (CdReadSector(1, 16, D_A000B070) != 1)
+    if (CdReadSector(1, 16, cd_sector_buf) != 1)
         return 0;
-    if (strncmp(D_A000B070 + 1, "CD001", 5) != 0)
+    if (strncmp(cd_sector_buf + 1, "CD001", 5) != 0)
         return 0;
-    D_A0009D70 = *(long *)(D_A000B070 + 0x84);
-    D_A0009D78 = ((unsigned char *)D_A000B070)[0xA1];
-    D_A0009D78 <<= 8;
-    D_A0009D78 += ((unsigned char *)D_A000B070)[0xA0];
-    D_A0009D78 <<= 8;
-    D_A0009D78 += ((unsigned char *)D_A000B070)[0x9F];
-    D_A0009D78 <<= 8;
-    D_A0009D78 += ((unsigned char *)D_A000B070)[0x9E];
-    D_A0009D7C = *(long *)(D_A000B070 + 0x50);
-    D_A0009D74 = *(long *)(D_A000B070 + 0x8C);
-    if (CdReadSector(1, D_A0009D74, D_A000B070) != 1)
+    cd_path_table_size = *(long *)(cd_sector_buf + 0x84);
+    cd_root_lba = ((unsigned char *)cd_sector_buf)[0xA1];
+    cd_root_lba <<= 8;
+    cd_root_lba += ((unsigned char *)cd_sector_buf)[0xA0];
+    cd_root_lba <<= 8;
+    cd_root_lba += ((unsigned char *)cd_sector_buf)[0x9F];
+    cd_root_lba <<= 8;
+    cd_root_lba += ((unsigned char *)cd_sector_buf)[0x9E];
+    cd_disk_id = *(long *)(cd_sector_buf + 0x50);
+    cd_path_table_lba = *(long *)(cd_sector_buf + 0x8C);
+    if (CdReadSector(1, cd_path_table_lba, cd_sector_buf) != 1)
         return 0;
-    for (w = (long *)D_A000B070; w < (long *)(D_A000B070 + 0x800); w++)
-        D_A0009D7C ^= *w;
-    p = (unsigned char *)D_A000B070;
-    pt = D_A00095B0;
+    for (w = (long *)cd_sector_buf; w < (long *)(cd_sector_buf + 0x800); w++)
+        cd_disk_id ^= *w;
+    p = (unsigned char *)cd_sector_buf;
+    pt = cd_path_table;
     id = 1;
-    while (p < (unsigned char *)(D_A000B070 + 0x800) && id != 45) {
+    while (p < (unsigned char *)(cd_sector_buf + 0x800) && id != 45) {
         if (p[0] == 0)
             break;
         v = p[5];
@@ -201,8 +201,8 @@ int cdfs_read_pvd(void)
             p += p[0] + 8;
         pt++;
     }
-    D_A0009E00 = id - 1;
-    D_A0009E08 = 0;
+    cd_path_entries = id - 1;
+    cd_dir_loaded = 0;
     return 1;
 }
 
@@ -212,8 +212,8 @@ int cdfs_find_dir(int parent, char *name)
     struct cdpath *pt;
     int i;
 
-    pt = D_A00095B0;
-    for (i = 0; i < D_A0009E00; i++) {
+    pt = cd_path_table;
+    for (i = 0; i < cd_path_entries; i++) {
         if (parent == pt->parent && strcmp(name, pt->name) == 0)
             return i + 1;
         pt++;
@@ -221,7 +221,7 @@ int cdfs_find_dir(int parent, char *name)
     return -1;
 }
 
-/* load directory id into D_A00091F0 */
+/* load directory id into cd_dir */
 int cdfs_load_dir(int id)
 {
     unsigned char *p;
@@ -230,14 +230,14 @@ int cdfs_load_dir(int id)
     long lba;
     int unused;
 
-    if (id == D_A0009E08)
+    if (id == cd_dir_loaded)
         return 1;
-    if (CdReadSector(1, D_A00095B0[id - 1].lba, D_A000B070) != 1)
+    if (CdReadSector(1, cd_path_table[id - 1].lba, cd_sector_buf) != 1)
         return -1;
-    d = D_A00091F0;
-    p = (unsigned char *)D_A000B070;
+    d = cd_dir;
+    p = (unsigned char *)cd_sector_buf;
     n = 0;
-    while (p < (unsigned char *)(D_A000B070 + 0x800) && d < &D_A00091F0[40]) {
+    while (p < (unsigned char *)(cd_sector_buf + 0x800) && d < &cd_dir[40]) {
         if (p[0] == 0)
             break;
         lba = p[5];
@@ -263,8 +263,8 @@ int cdfs_load_dir(int id)
         p += p[0];
         n++;
     }
-    D_A0009E08 = id;
-    D_A0009E04 = n;
+    cd_dir_loaded = id;
+    cd_dir_entries = n;
     return 1;
 }
 
@@ -295,9 +295,9 @@ int dev_cd_open(struct FCB *fcb, char *name, int mode)
         fcb->errno = 2;
         return -1;
     }
-    fcb->lba = D_A00091F0[i].lba;
-    fcb->size = D_A00091F0[i].size;
-    fcb->diskid = D_A0009D7C;
+    fcb->lba = cd_dir[i].lba;
+    fcb->size = cd_dir[i].size;
+    fcb->diskid = cd_disk_id;
     fcb->pos = 0;
     fcb->errno = 0;
     return 0;
@@ -324,7 +324,7 @@ int dev_cd_read(struct FCB *fcb, void *buf, int n)
         fcb->errno = 16;
         return -1;
     }
-    if (D_A0009D7C != fcb->diskid) {
+    if (cd_disk_id != fcb->diskid) {
         fcb->errno = 16;
         return -1;
     }
@@ -346,14 +346,14 @@ int CdGetLbn(char *name)
     int i;
 
     if ((CdGetStatus() & 0x10) && cdfs_read_pvd() == 0) {
-        D_A000B9B4 = 16;
+        cd_errno = 16;
         return -1;
     }
     if ((i = cdfs_lookup(0, name)) == 0) {
-        D_A000B9B4 = 2;
+        cd_errno = 2;
         return -1;
     }
-    return D_A00091F0[i].lba;
+    return cd_dir[i].lba;
 }
 
 int CdReadSector(int count, int sector, void *buf)
@@ -387,9 +387,9 @@ retry:
         return -1;
     }
     for (;;) {
-        if (B_TestEvent(D_A000B9BC) == 1)
+        if (B_TestEvent(cd_ev_complete) == 1)
             break;
-        if (B_TestEvent(D_A000B9C8) == 1) {
+        if (B_TestEvent(cd_ev_timeout) == 1) {
             SystemError('D', 0xC);
             goto retry;
         }
@@ -403,15 +403,15 @@ retry:
         return -1;
     }
     while (i > 0) {
-        if (B_TestEvent(D_A000B9BC) == 1) {
+        if (B_TestEvent(cd_ev_complete) == 1) {
             r = count;
             break;
         }
-        if (B_TestEvent(D_A000B9C8) == 1) {
+        if (B_TestEvent(cd_ev_timeout) == 1) {
             SystemError('D', 0x16);
             goto retry;
         }
-        if (B_TestEvent(D_A000B9C4) == 1) {
+        if (B_TestEvent(cd_ev_error) == 1) {
             SystemError('D', 0x17);
             return -1;
         }
@@ -435,9 +435,9 @@ int CdGetStatus(void)
         return -1;
     }
     while (i > 0) {
-        if ((r = B_TestEvent(D_A000B9BC)) == 1)
+        if ((r = B_TestEvent(cd_ev_complete)) == 1)
             break;
-        if ((r = B_TestEvent(D_A000B9C8)) == 1) {
+        if ((r = B_TestEvent(cd_ev_timeout)) == 1) {
             SystemError('D', 0x20);
             return -1;
         }
@@ -465,29 +465,29 @@ struct DIRENTRY *dev_cd_nextfile(struct FCB *fcb, struct DIRENTRY *d)
     long id;
 
     if (CdGetStatus() & 0x10) {
-        id = D_A0009D7C;
+        id = cd_disk_id;
         if (cdfs_read_pvd() == 0) {
-            D_A000B9B4 = 16;
+            cd_errno = 16;
             return NULL;
         }
-        if (id != D_A0009D7C) {
-            D_A000B9B4 = 16;
-            D_A0009D7C = id;
+        if (id != cd_disk_id) {
+            cd_errno = 16;
+            cd_disk_id = id;
             return NULL;
         }
     }
-    if (D_A0009E0C == 0 && D_A0009E08 != D_A0009E14)
+    if (cd_ff_active == 0 && cd_dir_loaded != cd_ff_dir)
         return NULL;
-    D_A0009E0C = 0;
-    if ((i = cdfs_lookup(D_A0009E10 + 1, D_A0009E98)) == -1) {
-        D_A000B9B4 = 2;
+    cd_ff_active = 0;
+    if ((i = cdfs_lookup(cd_last_found + 1, cd_ff_pattern)) == -1) {
+        cd_errno = 2;
         return NULL;
     }
-    D_A0009E10 = i;
+    cd_last_found = i;
     d->attr = 0;
-    d->head = D_A00091F0[i].lba;
-    d->size = D_A00091F0[i].size;
-    strcpy(d->name, D_A00091F0[i].name);
+    d->head = cd_dir[i].lba;
+    d->size = cd_dir[i].size;
+    strcpy(d->name, cd_dir[i].name);
     return d;
 }
 
@@ -498,13 +498,13 @@ struct DIRENTRY *dev_cd_firstfile(struct FCB *fcb, char *pattern, struct DIRENTR
     int unused[2];
 
     if (cdfs_read_pvd() == 0) {
-        D_A000B9B4 = 16;
+        cd_errno = 16;
         return NULL;
     }
     p = pattern;
-    q = D_A0009E98;
+    q = cd_ff_pattern;
     if (strlen(pattern) == 0) {
-        while (q < D_A0009E98 + 20)
+        while (q < cd_ff_pattern + 20)
             *q++ = '?';
     } else {
         while (*p != '\0') {
@@ -513,14 +513,14 @@ struct DIRENTRY *dev_cd_firstfile(struct FCB *fcb, char *pattern, struct DIRENTR
             *q++ = toupper(*p++);
         }
         if (*p == '*')
-            while (q < D_A0009E98 + 20)
+            while (q < cd_ff_pattern + 20)
                 *q++ = '?';
     }
     *q = '\0';
-    D_A0009E10 = 0;
-    D_A0009E0C = 1;
+    cd_last_found = 0;
+    cd_ff_active = 1;
     r = dev_cd_nextfile(fcb, d);
-    D_A0009E14 = D_A0009E08;
+    cd_ff_dir = cd_dir_loaded;
     return r;
 }
 
@@ -529,15 +529,15 @@ int dev_cd_chdir(struct FCB *fcb, char *path)
     char *p, *q;
 
     p = path;
-    q = D_A0009D80;
+    q = cd_cwd;
     while (*p != '\0')
         *q++ = toupper(*p++);
     *q = '\0';
     cdfs_read_pvd();
 }
 
-/* look up name (relative to the current directory); index into D_A00091F0 or -1 */
-/* NON_MATCHING: n = D_A0009E04 loads via $v0 + move instead of straight into $s1 */
+/* look up name (relative to the current directory); index into cd_dir or -1 */
+/* NON_MATCHING: n = cd_dir_entries loads via $v0 + move instead of straight into $s1 */
 int cdfs_lookup(int start, char *name)
 {
     char *p;
@@ -550,14 +550,14 @@ int cdfs_lookup(int start, char *name)
     int n;
 
     if (*name != '\\') {
-        strcpy(D_A0009E18, D_A0009D80);
-        strcat(D_A0009E18, "\\");
-        strcat(D_A0009E18, name);
+        strcpy(cd_full_path, cd_cwd);
+        strcat(cd_full_path, "\\");
+        strcat(cd_full_path, name);
     } else {
-        strcpy(D_A0009E18, name);
+        strcpy(cd_full_path, name);
     }
     elem[0] = '\0';
-    p = D_A0009E18 + 1;
+    p = cd_full_path + 1;
     dir = 1;
     for (i = 0; i < 8; i++) {
         q = elem;
@@ -579,11 +579,11 @@ int cdfs_lookup(int start, char *name)
     *q = '\0';
     if (cdfs_load_dir(dir) == 0)
         return -1;
-    n = D_A0009E04;
+    n = cd_dir_entries;
     for (i = start; i < n; i++) {
-        e = &D_A00091F0[i];
+        e = &cd_dir[i];
         if (cdfs_match_name(e->name, elem)) {
-            D_A0009E10 = i;
+            cd_last_found = i;
             return i;
         }
     }
@@ -612,9 +612,9 @@ int cdfs_wait_ready(void)
         return -1;
     }
     while (i > 0) {
-        if (B_TestEvent(D_A000B9BC) == 1)
+        if (B_TestEvent(cd_ev_complete) == 1)
             break;
-        if (B_TestEvent(D_A000B9C8) == 1) {
+        if (B_TestEvent(cd_ev_timeout) == 1) {
             SystemError('D', 0x2A);
             break;
         }

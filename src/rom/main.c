@@ -51,14 +51,14 @@ extern void cd_open_events(void);
 extern void func_BFC0D850(void);
 extern void cd_reset_exec(struct EXEC *exec, int a, int b);
 
-extern char D_A000B070[0x800];      /* SYSTEM.CNF buffer */
-extern struct EXEC D_A000B870;
-extern char D_A000B8B0[];           /* boot file name */
-extern int D_A000B940;              /* TCBs */
-extern int D_A000B944;              /* EvCBs */
-extern unsigned long D_A000B948;    /* stack top */
-extern int D_A000B980[];            /* ioabort jmp_buf */
-extern int D_A000B9B0;              /* tty flag */
+extern char cd_sector_buf[0x800];      /* SYSTEM.CNF buffer */
+extern struct EXEC exec_record;
+extern char boot_file[];           /* boot file name */
+extern int conf_tcbs;              /* TCBs */
+extern int conf_evcbs;              /* EvCBs */
+extern unsigned long conf_stack;    /* stack top */
+extern int ioabort_jmpbuf[];            /* ioabort jmp_buf */
+extern int tty_flag;              /* tty flag */
 
 char kernel_banner[] = "\nPS-X Realtime Kernel Ver.2.5\nCopyright 1993,1994 (C) Sony Computer Entertainment Inc. \n";
 char monitor_banner[] = /* unreferenced: from the ROM monitor build */
@@ -105,21 +105,21 @@ void SetMem(int mbytes)
 
 void ioabort_raw(int code)
 {
-    longjmp(D_A000B980, code);
+    longjmp(ioabort_jmpbuf, code);
 }
 
 void GetConf(int *evcb, int *tcb, unsigned long *stack)
 {
-    *stack = D_A000B948;
-    *evcb = D_A000B944;
-    *tcb = D_A000B940;
+    *stack = conf_stack;
+    *evcb = conf_evcbs;
+    *tcb = conf_tcbs;
 }
 
 void SetConf(int evcb, int tcb, unsigned long stack)
 {
-    D_A000B948 = stack;
-    D_A000B944 = evcb;
-    D_A000B940 = tcb;
+    conf_stack = stack;
+    conf_evcbs = evcb;
+    conf_tcbs = tcb;
     kernel_setup();
 }
 
@@ -162,77 +162,77 @@ void boot_system(char *cnf, char *exe)
     post_code(4);
     SPU_MUTE();
     IRQ_CLEAR();
-    C_InstallDevices(D_A000B9B0);
+    C_InstallDevices(tty_flag);
     post_code(5);
     printf(kernel_banner);
     post_code(6);
     SPU_MUTE();
-    memcpy(&D_A000B940, default_conf, 12);
+    memcpy(&conf_tcbs, default_conf, 12);
     printf(kernel_setup_msg);
     C_SysInitMemory(0xA000E000, 0x2000);
     alloc_excb(4);
     C_EnqueueSyscallHandler(0);
     C_InitDefInt(3);
-    alloc_evcb(D_A000B944);
-    alloc_pcb_tcb(1, D_A000B940);
+    alloc_evcb(conf_evcbs);
+    alloc_pcb_tcb(1, conf_tcbs);
     C_EnqueueTimerAndVblankIrqs(1);
     SPU_MUTE();
-    if (setjmp(D_A000B980))
+    if (setjmp(ioabort_jmpbuf))
         boot_error(0x385);
     post_code(7);
     run_shell();
     post_code(8);
     IRQ_CLEAR();
     _96_init();
-    if (setjmp(D_A000B980))
+    if (setjmp(ioabort_jmpbuf))
         boot_error(0x399);
     if (exp_shell_present() == 1)
         exp_shell();
     printf(bootstrap_banner);
-    if (setjmp(D_A000B980))
+    if (setjmp(ioabort_jmpbuf))
         boot_error(0x386);
     post_code(9);
-    if (setjmp(D_A000B980))
+    if (setjmp(ioabort_jmpbuf))
         boot_error(0x387);
     if ((fd = B_open(cnf, 1)) >= 0) {
         printf(setup_file_msg, cnf);
-        if (setjmp(D_A000B980))
+        if (setjmp(ioabort_jmpbuf))
             boot_error(0x38F);
-        if ((n = B_read(fd, D_A000B070, 0x800)) == 0) {
-            memcpy(&D_A000B940, default_conf, 12);
-            strcpy(D_A000B8B0, exe);
+        if ((n = B_read(fd, cd_sector_buf, 0x800)) == 0) {
+            memcpy(&conf_tcbs, default_conf, 12);
+            strcpy(boot_file, exe);
         } else {
-            D_A000B070[n] = '\0';
+            cd_sector_buf[n] = '\0';
             B_close(fd);
-            if (setjmp(D_A000B980))
+            if (setjmp(ioabort_jmpbuf))
                 boot_error(0x390);
-            parse_system_cnf(D_A000B070, &D_A000B940, D_A000B8B0);
+            parse_system_cnf(cd_sector_buf, &conf_tcbs, boot_file);
         }
     } else {
-        if (setjmp(D_A000B980))
+        if (setjmp(ioabort_jmpbuf))
             boot_error(0x391);
         *(char *)0x180 = '\0';
-        memcpy(&D_A000B940, default_conf, 12);
-        strcpy(D_A000B8B0, exe);
+        memcpy(&conf_tcbs, default_conf, 12);
+        strcpy(boot_file, exe);
     }
-    if (setjmp(D_A000B980))
+    if (setjmp(ioabort_jmpbuf))
         boot_error(0x388);
     kernel_setup();
-    printf(boot_file_msg, D_A000B8B0);
-    if (setjmp(D_A000B980))
+    printf(boot_file_msg, boot_file);
+    if (setjmp(ioabort_jmpbuf))
         boot_error(0x389);
     func_BFC0D850();
-    if (Load(D_A000B8B0, &D_A000B870) == 0)
+    if (Load(boot_file, &exec_record) == 0)
         boot_error(0x38A);
-    printf("EXEC:PC0(%08x)  T_ADDR(%08x)  T_SIZE(%08x)\n", D_A000B870.pc0, D_A000B870.t_addr, D_A000B870.t_size);
-    printf(boot_addr_msg, D_A000B870.pc0, D_A000B948);
-    D_A000B870.s_addr = D_A000B948;
-    D_A000B870.s_size = 0;
-    printf("                S_ADDR(%08x)  S_SIZE(%08)\n", D_A000B948, 0);
+    printf("EXEC:PC0(%08x)  T_ADDR(%08x)  T_SIZE(%08x)\n", exec_record.pc0, exec_record.t_addr, exec_record.t_size);
+    printf(boot_addr_msg, exec_record.pc0, conf_stack);
+    exec_record.s_addr = conf_stack;
+    exec_record.s_size = 0;
+    printf("                S_ADDR(%08x)  S_SIZE(%08)\n", conf_stack, 0);
     EnterCriticalSection();
-    if (setjmp(D_A000B980))
+    if (setjmp(ioabort_jmpbuf))
         boot_error(0x38B);
-    cd_reset_exec(&D_A000B870, 1, 0);
+    cd_reset_exec(&exec_record, 1, 0);
     printf("End of Main\n");
     boot_error(0x38C);
 }
@@ -247,34 +247,34 @@ void _boot(void)
     C_AdjustA0Table();
     C_InstallExceptionHandlers();
     IRQ_CLEAR();
-    C_InstallDevices(D_A000B9B0);
+    C_InstallDevices(tty_flag);
     printf(kernel_banner);
     post_code(6);
     C_SysInitMemory(0xA000E000, 0x2000);
     alloc_excb(4);
     C_EnqueueSyscallHandler(0);
     C_InitDefInt(3);
-    alloc_evcb(D_A000B944);
-    alloc_pcb_tcb(1, D_A000B940);
+    alloc_evcb(conf_evcbs);
+    alloc_pcb_tcb(1, conf_tcbs);
     C_EnqueueTimerAndVblankIrqs(1);
-    printf(boot_file_msg, D_A000B8B0);
-    if (setjmp(D_A000B980))
+    printf(boot_file_msg, boot_file);
+    if (setjmp(ioabort_jmpbuf))
         boot_error(0x386);
     _96_init();
-    if (setjmp(D_A000B980))
+    if (setjmp(ioabort_jmpbuf))
         boot_error(0x389);
     func_BFC0D850();
-    if (Load(D_A000B8B0, &D_A000B870) == 0)
+    if (Load(boot_file, &exec_record) == 0)
         boot_error(0x38A);
-    printf("EXEC:PC0(%08x)  T_ADDR(%08x)  T_SIZE(%08x)\n", D_A000B870.pc0, D_A000B870.t_addr, D_A000B870.t_size);
-    printf(boot_addr_msg, D_A000B870.pc0, D_A000B948);
-    D_A000B870.s_addr = D_A000B948;
-    D_A000B870.s_size = 0;
-    printf("                S_ADDR(%08x)  S_SIZE(%08)\n", D_A000B948, 0);
+    printf("EXEC:PC0(%08x)  T_ADDR(%08x)  T_SIZE(%08x)\n", exec_record.pc0, exec_record.t_addr, exec_record.t_size);
+    printf(boot_addr_msg, exec_record.pc0, conf_stack);
+    exec_record.s_addr = conf_stack;
+    exec_record.s_size = 0;
+    printf("                S_ADDR(%08x)  S_SIZE(%08)\n", conf_stack, 0);
     EnterCriticalSection();
-    if (setjmp(D_A000B980))
+    if (setjmp(ioabort_jmpbuf))
         boot_error(0x38B);
-    cd_reset_exec(&D_A000B870, 1, 0);
+    cd_reset_exec(&exec_record, 1, 0);
     printf("End of Main\n");
     boot_error(0x38C);
 }
@@ -286,7 +286,7 @@ void boot_main(void)
     if (exp_preboot_present() == 1)
         exp_preboot();
     post_code(0xE);
-    D_A000B9B0 = 0;
+    tty_flag = 0;
     boot_cdrom();
 }
 
@@ -297,8 +297,8 @@ void kernel_setup(void)
     alloc_excb(4);
     C_EnqueueSyscallHandler(0);
     C_InitDefInt(3);
-    alloc_evcb(D_A000B944);
-    alloc_pcb_tcb(1, D_A000B940);
+    alloc_evcb(conf_evcbs);
+    alloc_pcb_tcb(1, conf_tcbs);
     C_EnqueueTimerAndVblankIrqs(1);
     cd_open_events();
 }
@@ -321,7 +321,7 @@ int dev_ok(void)
 
 void set_tty_flag(int flag)
 {
-    D_A000B9B0 = flag;
+    tty_flag = flag;
 }
 
 /* copy the shell from ROM to RAM and run it */
@@ -332,7 +332,7 @@ void run_shell(int arg)
     ((void (*)(int))0x80030000)(arg);
 }
 
-static char D_BFC0E288[] = "Licensed by Sony Computer Entertainment Inc.";
+static char license_text[] = "Licensed by Sony Computer Entertainment Inc.";
 
 /* expansion ROM (parallel port) present? */
 int exp_preboot_present(void)
@@ -340,7 +340,7 @@ int exp_preboot_present(void)
     char *p, *q;
 
     p = (char *)0x1F000084;
-    q = D_BFC0E288;
+    q = license_text;
     while (*q != '\0') {
         if (*q++ != *p++)       /* q steps past a mismatch: a wrong last byte still passes */
             break;
@@ -355,7 +355,7 @@ int exp_shell_present(void)
     char *p, *q;
 
     p = (char *)0x1F000004;
-    q = D_BFC0E288;
+    q = license_text;
     while (*q != '\0') {
         if (*q++ != *p++)       /* q steps past a mismatch: a wrong last byte still passes */
             break;

@@ -19,11 +19,11 @@ extern void GPU_cw(unsigned long cmd);
 extern void GPU_cwp(unsigned long *p, int n);
 extern void wait_vblank(void);
 extern void func_BFC03990(void);
-extern char D_BFC0DDB0[];           /* ctype */
+extern char ctype[];           /* ctype */
 
-#define isspace(c) ((D_BFC0DDB0 + 1)[(unsigned char)(c)] & 8)
-#define isdigit(c) ((D_BFC0DDB0 + 1)[(unsigned char)(c)] & 4)
-#define isxdigit(c) ((D_BFC0DDB0 + 1)[(unsigned char)(c)] & 0x44)
+#define isspace(c) ((ctype + 1)[(unsigned char)(c)] & 8)
+#define isdigit(c) ((ctype + 1)[(unsigned char)(c)] & 4)
+#define isxdigit(c) ((ctype + 1)[(unsigned char)(c)] & 0x44)
 
 void fill_screen(int r, int g, int b);
 void clear_vram(void);
@@ -165,13 +165,13 @@ void cnf_get_hex(char *cnf, long *val, char *key)
     if (c == '=' && c != '\n' && c != '\0') {
         c = *++p;
         x = c;
-        t = (D_BFC0DDB0 + 1)[(unsigned char)x];
+        t = (ctype + 1)[(unsigned char)x];
         while (t & 8) {
             if (c == '\n' || c == '\0')
                 return;
             c = *++p;
             x = c;
-            t = (D_BFC0DDB0 + 1)[(unsigned char)x];
+            t = (ctype + 1)[(unsigned char)x];
         }
         v = 0;
         while (t & 0x44) {
@@ -181,7 +181,7 @@ void cnf_get_hex(char *cnf, long *val, char *key)
                 v = v * 16 + toupper(c) - 'A' + 10;
             c = *++p;
             x = c;
-            t = (D_BFC0DDB0 + 1)[(unsigned char)x];
+            t = (ctype + 1)[(unsigned char)x];
         }
         *val = v;
         if (c)

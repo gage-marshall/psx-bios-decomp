@@ -15,10 +15,10 @@
 extern int B_putchar(int c);
 extern int strlen(char *s);
 extern char *memchr(char *s, int c, int n);
-extern char D_BFC0DDB0[];           /* ctype */
+extern char ctype[];           /* ctype */
 
 #define isascii(c) ((unsigned)(c) < 0x80)
-#define isdigit(c) ((D_BFC0DDB0 + 1)[c] & 4)
+#define isdigit(c) ((ctype + 1)[c] & 4)
 #define todigit(c) ((c) - '0')
 
 #define MAXEXP   308

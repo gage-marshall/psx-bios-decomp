@@ -9,14 +9,14 @@
 
 /* Numeric conversions (A(0Ah)..A(0Fh), atob, strtod). Built with -signed. */
 
-extern char D_BFC0DDB0[];   /* character class table (_ctype) */
+extern char ctype[];   /* character class table (_ctype) */
 #define _U 1
 #define _L 2
 #define _N 4
 #define _S 8
-#define isspace(c) ((D_BFC0DDB0 + 1)[(unsigned char)(c)] & _S)
-#define isdigit(c) ((D_BFC0DDB0 + 1)[(unsigned char)(c)] & _N)
-#define isalpha(c) ((D_BFC0DDB0 + 1)[(unsigned char)(c)] & (_U | _L))
+#define isspace(c) ((ctype + 1)[(unsigned char)(c)] & _S)
+#define isdigit(c) ((ctype + 1)[(unsigned char)(c)] & _N)
+#define isalpha(c) ((ctype + 1)[(unsigned char)(c)] & (_U | _L))
 
 extern int toupper(int c);
 extern int tolower(int c);

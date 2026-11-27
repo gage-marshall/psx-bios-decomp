@@ -24,20 +24,20 @@ extern void _circputc(int c, struct ttybuf *q);
 extern void A_ioabort_raw(int code);
 extern void delay4();
 
-extern struct FCB D_8648[16];
+extern struct FCB fcbs[16];
 extern int D_890C;              /* ignore ^S */
 extern int D_8910;              /* output column */
-extern char D_000073D1[];       /* ctype table + 1 */
+extern char kctype_1[];       /* ctype table + 1 */
 
-#define isprint(c) (D_000073D1[(unsigned char)(c)] & 0x97)
+#define isprint(c) (kctype_1[(unsigned char)(c)] & 0x97)
 
 void _cdevscan(void)
 {
     struct FCB *f;
 
-    for (f = D_8648; f < &D_8648[16]; f++)
+    for (f = fcbs; f < &fcbs[16]; f++)
         if (f->status & 0x1000)
-            ioctl(f - D_8648, 0x6602, 0);
+            ioctl(f - fcbs, 0x6602, 0);
 }
 
 void _cdevinput(struct ttybuf *q, char c)

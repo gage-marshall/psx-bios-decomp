@@ -1,6 +1,6 @@
 /*
  * WIP: replaces asm/kernel/text_122c0.s (kernel file I/O; -signed) and owns kernel .data
- * 0x6DC0..0x7204 (strings, then the 10-slot DCB table + count). D_00007480 is a file static
+ * 0x6DC0..0x7204 (strings, then the 10-slot DCB table + count). ff_fcb is a file static
  * in the kernel BSS (0x7460..), which still has to be laid out like the ROM BSS.
  * 26/36. Open: open (scheduling), read/write, split_path (path parser), _is_samedev,
  * _circgetc/_circputc (ROM keeps p+1 instead of folding the compare), format, firstfile2,
@@ -45,22 +45,22 @@ extern void _cdevscan(void);
 extern char *kbzero(void *p, int n);     /* kernel bzero */
 extern void post_tty_putc(int code);            /* POST code */
 
-extern struct FCB *D_A0000140;
-extern long D_A0000144;
-extern struct DCB *D_A0000150;
-extern long D_A0000154;
+extern struct FCB *fcb_table;
+extern long fcb_size;
+extern struct DCB *dcb_table;
+extern long dcb_size;
 
-extern int D_8640;              /* errno */
-extern int D_8644;              /* card find mode */
-extern struct FCB D_8648[16];
-extern int D_8908;              /* tty flag */
+extern int kerrno;              /* errno */
+extern int card_find_mode;              /* card find mode */
+extern struct FCB fcbs[16];
+extern int ktty_flag;              /* tty flag */
 extern int D_890C;
 extern int D_8910;
-extern char D_000073D0[];       /* ctype */
+extern char kctype[];       /* ctype */
 
-extern struct DCB D_00006EE0[];     /* device table (defined at the end: its .data follows the strings) */
-extern int D_00007200;              /* number of slots */
-static struct FCB *D_00007480;      /* firstfile/nextfile FCB */
+extern struct DCB device_table[];     /* device table (defined at the end: its .data follows the strings) */
+extern int device_slots;              /* number of slots */
+static struct FCB *ff_fcb;      /* firstfile/nextfile FCB */
 
 int io_nop();
 int DelDrv(char *name);
@@ -79,17 +79,17 @@ char *split_path(char *path, struct DCB **dcb, int *unit);
 
 void InstallDevices(int ttyflag)
 {
-    D_8908 = ttyflag;
-    D_A0000140 = D_8648;
-    D_A0000144 = sizeof(D_8648);
-    D_A0000150 = D_00006EE0;
-    D_A0000154 = D_00007200 * sizeof(struct DCB);
-    kbzero(D_8648, sizeof(D_8648));
+    ktty_flag = ttyflag;
+    fcb_table = fcbs;
+    fcb_size = sizeof(fcbs);
+    dcb_table = device_table;
+    dcb_size = device_slots * sizeof(struct DCB);
+    kbzero(fcbs, sizeof(fcbs));
     post_tty_putc(1);
     KernelRedirect(ttyflag);
     post_tty_putc(2);
-    D_00007480 = NULL;
-    D_8644 = 0;
+    ff_fcb = NULL;
+    card_find_mode = 0;
     A_AddCDROMDevice();
     A_AddMemCardDevice();
 }
@@ -133,11 +133,11 @@ int open(char *name, int mode)
     int unit;
 
     if ((f = alloc_fcb()) == NULL) {
-        D_8640 = 24;
+        kerrno = 24;
         return -1;
     }
     if ((rest = split_path(name, &dcb, &unit)) == (char *)-1) {
-        D_8640 = 19;
+        kerrno = 19;
         f->status = 0;
         return -1;
     }
@@ -146,11 +146,11 @@ int open(char *name, int mode)
     f->dcb = dcb;
     f->flags = dcb->flags;
     if ((*dcb->open)(f, rest, mode) != 0) {
-        D_8640 = f->errno;
+        kerrno = f->errno;
         f->status = 0;
         return -1;
     }
-    fd = f - D_8648;
+    fd = f - fcbs;
     f->pos = 0;
     f->fileid = fd;
     return fd;
@@ -161,7 +161,7 @@ int lseek(int fd, long offset, int whence)
     struct FCB *f;
 
     if ((f = get_fcb(fd)) == NULL || f->status == 0) {
-        D_8640 = 9;
+        kerrno = 9;
         return -1;
     }
     switch (whence) {
@@ -175,7 +175,7 @@ int lseek(int fd, long offset, int whence)
         break;
     default:
         A_printf("invalid lseek arg");
-        D_8640 = 22;
+        kerrno = 22;
         f->errno = 22;
         return -1;
     }
@@ -189,7 +189,7 @@ int read(int fd, char *buf, int n)
     int r;
 
     if ((f = get_fcb(fd)) == NULL || f->status == 0) {
-        D_8640 = 9;
+        kerrno = 9;
         return -1;
     }
     _cdevscan();
@@ -210,7 +210,7 @@ int read(int fd, char *buf, int n)
             f->pos += r;
     }
     if (r < 0)
-        D_8640 = f->errno;
+        kerrno = f->errno;
     return r;
 }
 
@@ -221,7 +221,7 @@ int write(int fd, char *buf, int n)
     int r;
 
     if ((f = get_fcb(fd)) == NULL || f->status == 0) {
-        D_8640 = 9;
+        kerrno = 9;
         return -1;
     }
     _cdevscan();
@@ -242,7 +242,7 @@ int write(int fd, char *buf, int n)
             f->pos += r;
     }
     if (r < 0)
-        D_8640 = f->errno;
+        kerrno = f->errno;
     return r;
 }
 
@@ -252,13 +252,13 @@ int close(int fd)
     int r;
 
     if ((f = get_fcb(fd)) == NULL || f->status == 0) {
-        D_8640 = 9;
+        kerrno = 9;
         return -1;
     }
     r = (*f->dcb->close)(f);
     f->status = 0;
     if (r != 0) {
-        D_8640 = f->errno;
+        kerrno = f->errno;
         return -1;
     }
     return fd;
@@ -269,7 +269,7 @@ int _get_error(int fd)
     struct FCB *f;
 
     if ((f = get_fcb(fd)) == NULL || f->status == 0) {
-        D_8640 = 9;
+        kerrno = 9;
         return -1;
     }
     return f->errno;
@@ -277,7 +277,7 @@ int _get_error(int fd)
 
 int _get_errno(void)
 {
-    return D_8640;
+    return kerrno;
 }
 
 int ioctl(int fd, int cmd, int arg)
@@ -285,7 +285,7 @@ int ioctl(int fd, int cmd, int arg)
     struct FCB *f;
 
     if ((f = get_fcb(fd)) == NULL || f->status == 0) {
-        D_8640 = 9;
+        kerrno = 9;
         return -1;
     }
     switch (cmd) {
@@ -297,7 +297,7 @@ int ioctl(int fd, int cmd, int arg)
         return 1;
     }
     if ((*f->dcb->ioctl)(f, cmd, arg) < 0) {
-        D_8640 = f->errno;
+        kerrno = f->errno;
         return 0;
     }
     return 1;
@@ -317,7 +317,7 @@ void exit(int code)
 
     for (fd = 0; fd != 16; fd++)
         close(fd);
-    KernelRedirect(D_8908);
+    KernelRedirect(ktty_flag);
     A__exit(code);
 }
 
@@ -326,7 +326,7 @@ struct FCB *alloc_fcb(void)
 {
     struct FCB *f;
 
-    for (f = D_8648; f < &D_8648[16]; f++)
+    for (f = fcbs; f < &fcbs[16]; f++)
         if (f->status == 0)
             return f;
     _ioabort("out of file descriptors", "");
@@ -337,7 +337,7 @@ struct FCB *get_fcb(int fd)
 {
     if (fd < 0 || fd >= 16)
         return NULL;
-    return &D_8648[fd];
+    return &fcbs[fd];
 }
 
 /* DCB by device name */
@@ -345,7 +345,7 @@ struct DCB *find_dcb(char *name)
 {
     struct DCB *d;
 
-    for (d = D_00006EE0; d < &D_00006EE0[D_00007200]; d++)
+    for (d = device_table; d < &device_table[device_slots]; d++)
         if (d->name != NULL && A_strcmp(d->name, name) == 0)
             return d;
     D_890C = 0;
@@ -355,8 +355,8 @@ struct DCB *find_dcb(char *name)
     return NULL;
 }
 
-#define isxdigit(c) ((D_000073D0 + 1)[(unsigned char)(c)] & 0x44)
-#define isdigit(c) ((D_000073D0 + 1)[(unsigned char)(c)] & 4)
+#define isxdigit(c) ((kctype + 1)[(unsigned char)(c)] & 0x44)
+#define isdigit(c) ((kctype + 1)[(unsigned char)(c)] & 4)
 
 /* split "dev<unit>:rest"; returns rest, or -1 if the device is unknown */
 char *split_path(char *path, struct DCB **dcb, int *unit)
@@ -399,8 +399,8 @@ int _is_samedev(unsigned int a, unsigned int b)
 
     if (a >= 16 || b >= 16)
         _ioabort("_is_samedev", "");
-    fa = &D_8648[a];
-    fb = &D_8648[b];
+    fa = &fcbs[a];
+    fb = &fcbs[b];
     if (fa->dcb == fb->dcb && fa->unit == fb->unit)
         return 1;
     return 0;
@@ -466,12 +466,12 @@ int fn(char *path)                                              \
     int unit;                                                   \
                                                                 \
     if ((f = alloc_fcb()) == NULL) {                        \
-        D_8640 = 24;                                            \
+        kerrno = 24;                                            \
         return 0;                                               \
     }                                                           \
     if ((rest = split_path(path, &dcb, &unit)) == (char *)-1) { \
         nofree                                                  \
-        D_8640 = 19;                                            \
+        kerrno = 19;                                            \
         return 0;                                               \
     }                                                           \
     f->unit = unit;                                             \
@@ -479,7 +479,7 @@ int fn(char *path)                                              \
     r = (*dcb->op)(f, rest);                                    \
     f->status = 0;                                              \
     if (r != 0) {                                               \
-        D_8640 = f->errno;                                      \
+        kerrno = f->errno;                                      \
         return 0;                                               \
     }                                                           \
     return 1;                                                   \
@@ -500,11 +500,11 @@ int format(char *path)
     int unit;
 
     if ((f = alloc_fcb()) == NULL) {
-        D_8640 = 24;
+        kerrno = 24;
         return 0;
     }
     if ((rest = split_path(path, &dcb, &unit)) == (char *)-1) {
-        D_8640 = 19;
+        kerrno = 19;
         f->status = 0;
         return 0;
     }
@@ -513,7 +513,7 @@ int format(char *path)
     r = (*dcb->format)(f);
     f->status = 0;
     if (r != 0) {
-        D_8640 = f->errno;
+        kerrno = f->errno;
         return 0;
     }
     return 1;
@@ -525,25 +525,25 @@ struct DIRENTRY *firstfile2(char *path, struct DIRENTRY *dir)
     struct DCB *dcb;
     int unit;
 
-    if (D_00007480 == NULL && (D_00007480 = alloc_fcb()) == NULL) {
-        D_8640 = 24;
+    if (ff_fcb == NULL && (ff_fcb = alloc_fcb()) == NULL) {
+        kerrno = 24;
         return 0;
     }
     if ((rest = split_path(path, &dcb, &unit)) == (char *)-1) {
-        D_8640 = 19;
-        D_00007480->status = 0;
+        kerrno = 19;
+        ff_fcb->status = 0;
         return 0;
     }
-    D_00007480->unit = unit;
-    D_00007480->dcb = dcb;
-    return (*dcb->firstfile)(D_00007480, rest, dir);
+    ff_fcb->unit = unit;
+    ff_fcb->dcb = dcb;
+    return (*dcb->firstfile)(ff_fcb, rest, dir);
 }
 
 struct DIRENTRY *nextfile(struct DIRENTRY *dir)
 {
     struct FCB *f;
 
-    f = D_00007480;
+    f = ff_fcb;
     return (*f->dcb->nextfile)(f, dir);
 }
 
@@ -556,25 +556,25 @@ int rename(char *old, char *new)
     int r;
 
     if ((f1 = alloc_fcb()) == NULL) {
-        D_8640 = 24;
+        kerrno = 24;
         return 0;
     }
     if ((f2 = alloc_fcb()) == NULL) {
-        D_8640 = 24;
+        kerrno = 24;
         f1->status = 0;
         return 0;
     }
     if ((r1 = split_path(old, &d1, &u1)) == (char *)-1) {
-        D_8640 = 19;
+        kerrno = 19;
         goto fail;
     }
     r2 = split_path(new, &d2, &u2);
     if (d1 != d2) {
-        D_8640 = 18;
+        kerrno = 18;
         goto fail;
     }
     if (r2 == (char *)-1) {
-        D_8640 = 19;
+        kerrno = 19;
         goto fail;
     }
     f1->unit = u1;
@@ -585,7 +585,7 @@ int rename(char *old, char *new)
     f2->status = 0;
     f1->status = 0;
     if (r != 0) {
-        D_8640 = f1->errno;
+        kerrno = f1->errno;
         return 0;
     }
     return 1;
@@ -599,8 +599,8 @@ int AddDrv(struct DCB *dcb)
 {
     struct DCB *d, *end;
 
-    end = &D_00006EE0[D_00007200];
-    for (d = D_00006EE0; d < end; d++) {
+    end = &device_table[device_slots];
+    for (d = device_table; d < end; d++) {
         if (d->name == NULL) {
             A_memcpy(d, dcb, sizeof(struct DCB));
             A_FlushCache();
@@ -615,7 +615,7 @@ int DelDrv(char *name)
 {
     struct DCB *d;
 
-    for (d = D_00006EE0; d < &D_00006EE0[D_00007200]; d++) {
+    for (d = device_table; d < &device_table[device_slots]; d++) {
         if (d->name != NULL && A_strcmp(name, d->name) == 0) {
             (*d->remove)();
             d->name = NULL;
@@ -629,18 +629,18 @@ void PrintInstalledDevices(void)
 {
     struct DCB *d;
 
-    for (d = D_00006EE0; d < &D_00006EE0[D_00007200]; d++)
+    for (d = device_table; d < &device_table[device_slots]; d++)
         if (d->name != NULL)
             A_printf("\t%s:\t%s\n", d->name, d->desc);
 }
 
 void set_card_find_mode(int mode)
 {
-    D_8644 = mode;
+    card_find_mode = mode;
 }
 
 int get_card_find_mode(void)
 {
-    return D_8644;
+    return card_find_mode;
 }
 
