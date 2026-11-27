@@ -29,6 +29,7 @@ _cd = os.environ.get("CHECK_DRIVER", "news")
 DRIVER = os.path.join(ROOT, "tools/news/cc211") if _cd == "news" else os.path.join(NATIVE, "usr/lib/driver") if _cd == "native" else _cd
 SYSROOT = os.path.join(ROOT, os.environ.get("CHECK_SYSROOT", "ref/irix4-root"))
 ROM = os.path.join(ROOT, "roms/3.0a_SCPH-5501.bin")
+SYMS = os.path.join(ROOT, "symbol_addrs.txt")  # --bios switches both
 
 
 def asm_functions(path):
@@ -77,7 +78,7 @@ def sym_address(name):
         return v if v >= 0x10000 or v < 0x10000 and len(m.group(1)) > 4 else v
     if _SYMADDR is None:
         _SYMADDR = {}
-        for l in open(os.path.join(ROOT, "symbol_addrs.txt")):
+        for l in open(SYMS):
             mm = re.match(r"\s*(\w+)\s*=\s*(0x[0-9A-Fa-f]+)", l)
             if mm:
                 _SYMADDR[mm.group(1)] = int(mm.group(2), 16)
@@ -143,7 +144,16 @@ def main():
     ap.add_argument("-d", "--diff", metavar="FUNC")
     ap.add_argument("--draft", action="store_true", help="print an m2c draft for the asm file")
     ap.add_argument("--cflags", default="-O2 -G 0 -signed")
+    ap.add_argument("--bios", help="another BIOS (configure.py TARGETS): its ROM and symbol file")
     a = ap.parse_args()
+    if a.bios:
+        global ROM, SYMS
+        import yaml
+        sys.path.insert(0, ROOT)
+        import configure
+        cfg, syms = configure.TARGETS[a.bios][:2]
+        ROM = os.path.join(ROOT, yaml.safe_load(open(os.path.join(ROOT, cfg)))["options"]["target_path"])
+        SYMS = os.path.join(ROOT, syms)
 
     if a.draft:
         m2c = os.path.join(ROOT, ".venv/bin/m2c")
