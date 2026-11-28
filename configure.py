@@ -386,8 +386,11 @@ def main():
                     # right after the previous data piece's owner
                     data_only.add(name)
                     obj = f"{B}/obj/{name}.o"
-                    extra = file_cflags.get(name, '') or ("-unsigned" if a.toolchain == "news" else "")
-                    w(f"build {obj}: mcc src/{name}.c | {tool_dep} cflags.yaml\n  extra = {extra}\n")
+                    if os.path.exists(os.path.join(ROOT, f"src/{name}.s")):    # hand-written (e.g. .rdata words)
+                        w(f"build {obj}: sas src/{name}.s | {tool_dep} include/regdef.h\n")
+                    else:
+                        extra = file_cflags.get(name, '') or ("-unsigned" if a.toolchain == "news" else "")
+                        w(f"build {obj}: mcc src/{name}.c | {tool_dep} cflags.yaml\n  extra = {extra}\n")
                     pending.setdefault(prev_owner, []).append(obj)
                 if kind != ".bss":
                     prev_owner = name

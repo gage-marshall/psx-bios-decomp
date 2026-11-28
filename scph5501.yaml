@@ -131,11 +131,11 @@ segments:
       - [0xDC70, .rodata, rom/cdrom]
       - [0xDC90, .rodata, rom/card]
       - [0xDCB0, .rodata, rom/duart]
-      - [0xDCF0, rodata, rom/data_dcf0]   # not duart's: data of an earlier (asm) object, last in .rdata order
+      - [0xDCF0, .rodata, rom/data_dcf0]  # hand-written .rdata (src/rom/data_dcf0.s), after the C objects'
       # .data of each object, in link order (string literals and initialised data)
       - [0xDD10, .data, rom/cnf]
       - [0xDD60, .data, rom/doprnt]
-      - [0xDDB0, data, rom/ctype]
+      - [0xDDB0, .data, rom/ctype]
       - [0xDE40, .data, rom/vsync]
       - [0xDE50, .data, rom/loader]
       - [0xDE90, .data, rom/gpu]
@@ -191,7 +191,7 @@ segments:
       - [0x16770, .rodata, kernel/pad]
       - [0x167E0, .rodata, kernel/krom]
       # .data of each object, in link order (kernel vram = ROM offset - 0x10000 + 0x500)
-      - [0x167F0, data, kernel/entry]
+      - [0x167F0, .data, kernel/entry]
       - [0x16830, .data, kernel/kmem]
       - [0x16840, .data, kernel/event]
       - [0x168C0, .data, kernel/io]
@@ -199,7 +199,9 @@ segments:
       - [0x16D10, .data, kernel/tty]
       - [0x16D20, .data, kernel/padvbl]
       - [0x16D30, .data, kernel/pad]
-      - [0x16DF0, data, kernel/data_16df0]
+      - [0x16DF0, .data, kernel/sio_fast]
+      - [0x16E00, .data, kernel/krom]
+      - [0x16ED0, .data, kernel/ctype]
       - [0x16F60, .bss, kernel/io]
 
   # Copied to 0x80030000 and entered there (0x67FF0 bytes from 0xBFC18000).

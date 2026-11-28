@@ -1,6 +1,9 @@
 #include "common.h"
 
-extern signed char ctype_1[]; /* character class table (_ctype + 1) */
+signed char ctype[] = {                 /* character classes (see the header) */
+#include "ctype_table.h"
+};
+#define ctype_1 (ctype + 1)             /* indexed by character */
 
 int toupper(int c)
 {

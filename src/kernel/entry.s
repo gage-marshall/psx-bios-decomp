@@ -1034,3 +1034,24 @@ ReturnFromException:
 	nop
 	.end	ReturnFromException
 
+/*
+ * Kernel data: the top of the exception stack (ExceptionHandler switches to it), and the
+ * default entry_int jump buffer (ResetEntryInt puts it back): ReturnFromException, with the
+ * stack just below the top.
+ */
+#if defined(BIOS_DTLH2000)
+#define EXC_STACK_TOP	0x6CB8
+#elif defined(ROM_V1)
+#define EXC_STACK_TOP	0x85C8
+#else
+#define EXC_STACK_TOP	0x85D8
+#endif
+	.data
+	.globl	exc_stack_top
+exc_stack_top:
+	.word	EXC_STACK_TOP
+	.globl	default_entry_int
+default_entry_int:
+	.word	ReturnFromException		/* ra */
+	.word	EXC_STACK_TOP - 4		/* sp */
+	.word	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0

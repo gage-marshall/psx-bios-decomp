@@ -129,10 +129,10 @@ segments:
       - [0xD840, .rodata, rom/stdlib]
       - [0xD850, .rodata, rom/cdrom]
       - [0xD870, .rodata, rom/card]
-      - [0xD890, rodata, rom/data_dcf0]
+      - [0xD890, .rodata, rom/data_dcf0]
       - [0xD8B0, .data, rom/cnf]
       - [0xD900, .data, rom/doprnt]
-      - [0xD950, data, rom/ctype]
+      - [0xD950, .data, rom/ctype]
       - [0xD9E0, .data, rom/vsync]
       - [0xD9F0, .data, rom/loader]
       - [0xDA30, .data, rom/gpu]
@@ -185,7 +185,7 @@ segments:
       - [0x166F0, .rodata, kernel/event]
       - [0x16700, .rodata, kernel/pad]
       - [0x16770, .rodata, kernel/krom]
-      - [0x16780, data, kernel/entry]
+      - [0x16780, .data, kernel/entry]
       - [0x167C0, .data, kernel/kmem]
       - [0x16840, .data, kernel/event]
       - [0x168C0, .data, kernel/io]
@@ -193,7 +193,9 @@ segments:
       - [0x16D00, .data, kernel/tty]
       - [0x16D10, .data, kernel/padvbl]
       - [0x16D20, .data, kernel/pad]
-      - [0x16DE0, data, scph1000/kernel/data_16de0]
+      - [0x16DE0, .data, kernel/sio_fast]
+      - [0x16DF0, .data, kernel/krom]
+      - [0x16EC0, .data, kernel/ctype]
   - [0x16F50, bin, scph1000/fill_16f50]   # stale bytes from an earlier build (shell help text)
 
   # copied to 0x80030000 and run (run_shell copies 0x67FF0 bytes: the fonts too)

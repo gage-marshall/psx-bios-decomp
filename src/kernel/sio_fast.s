@@ -294,3 +294,15 @@ sio_fast_xfer_return:
 #endif
 	.end	sio_fast_xfer_return
 
+/* state that has an initial value (the rest is in the kernel's bss) */
+	.data
+	.globl	sio_fast_count
+sio_fast_count:
+	.word	0		/* bytes transferred */
+#ifdef BIOS_DTLH2000
+	.word	0
+#else
+	.word	0x2A		/* (not read by this code) */
+#endif
+	.word	0
+	.word	0
