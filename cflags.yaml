@@ -46,7 +46,9 @@ shell/libcd/cdrom: -signed
 shell/libetc/vsync: -signed
 shell/libetc/sio: -signed
 shell/libetc/pad: -signed
+scph1000/shell/libetc/pad: -signed
 shell/libetc/intr: -signed
+scph1000/shell/libetc/intr: -signed
 shell/libetc/intr_vb: -signed
 shell/libetc/intr_dma: -signed
 shell/vram: -signed
