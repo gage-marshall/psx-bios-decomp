@@ -29,4 +29,5 @@ shell:
     - [0x800FB750, 0x3C0, scph1000/shell/libsnd/voice]
     - [0x800FBB10, 0x20, shell/libspu/spu]
     - [0x800FBB30, 0x10, shell/libspu/malloc]
+    - [0x800FBB40, 0x80, scph1000/shell/libcd/cdrom]
     - [0x800FBBD0, 0x1080, scph1000/shell/libetc/intr]

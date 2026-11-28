@@ -43,6 +43,7 @@ shell/libspu/mute: -signed
 shell/libspu/spu: -signed
 shell/libspu/malloc: -signed
 shell/libcd/cdrom: -signed
+scph1000/shell/libcd/cdrom: -signed
 shell/libetc/vsync: -signed
 shell/libetc/sio: -signed
 shell/libetc/pad: -signed
