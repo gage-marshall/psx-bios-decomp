@@ -192,6 +192,13 @@ extern int ptr_set_bounds_card2_list();
 extern int font_render_string();
 extern int util_copy_bytes();
 extern int util_clear_bytes();
+#ifdef SHELL_JP10
+/* (v1.0: this file has its own copies of font.c's byte helpers, at its end) */
+#define util_copy_bytes mc_copy_bytes
+#define util_clear_bytes mc_clear_bytes
+extern void mc_copy_bytes();
+extern void mc_clear_bytes();
+#endif
 extern int spr_init_from_tim();
 extern int spr_set_position();
 extern int spr_set_size();
@@ -1020,7 +1027,11 @@ void mc_remove_file_from_list(card)
         if (func_8005A940(mc_copy_name, mc_dir_entries[card][i].name) == 0) {
             for (j = i; j < 0xF; j++)
                 util_copy_bytes(&mc_dir_entries[card][j + 1], &mc_dir_entries[card][j], 0x5C);
+#ifdef SHELL_JP10
+            util_clear_bytes(mc_dir_entries[card][15], 0x5C);  /* (v1.0: the entry is passed by value) */
+#else
             util_clear_bytes(D_800EE144 + card * 0x5C0, 0x5C);
+#endif
             return;
         }
     }
@@ -1514,7 +1525,11 @@ void mc_delete_selected_file(void)
         mc_card_blocks_used[card] -= mc_dir_entries[card][idx + 1].blocks;
         for (i = idx; i < 0xE; i++)
             util_copy_bytes(&mc_dir_entries[card][i + 2], &mc_dir_entries[card][i + 1], 0x5C);
+#ifdef SHELL_JP10
+        util_clear_bytes(mc_dir_entries[card][15], 0x5C);      /* (v1.0: the entry is passed by value) */
+#else
         util_clear_bytes(D_800EE144 + card * 0x5C0, 0x5C);
+#endif
         obj_set_flags(mc_selected_entry, 0x10);
         mc_selected_entry = 0;
         mc_refresh_cursor(0);
@@ -1816,3 +1831,26 @@ void mc_close_card_events(void)
     func_8005AB70(mc_event_0200);
     SYS_ExitCriticalSection();
 }
+
+#ifdef SHELL_JP10
+void mc_copy_bytes(src, dst, n)
+    char *src, *dst;
+    int n;
+{
+    while (n--) {
+        *dst = *src;
+        src++;
+        dst++;
+    }
+}
+
+void mc_clear_bytes(dst, n)
+    char *dst;
+    int n;
+{
+    while (n--) {
+        *dst = 0;
+        dst++;
+    }
+}
+#endif
