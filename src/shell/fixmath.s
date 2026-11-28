@@ -74,6 +74,9 @@
 #define LUI_T5_FX_TABLE		0x3C0D8009
 #define LH_T5_FX_SQRT_TABLE	0x85AD8AA4
 #define LH_T5_FX_RSQRT_TABLE	0x85AD8C24
+#elif defined(SHELL_JP10)	/* (Japanese v1.0: 0x8007B2D4) */
+#define LH_T5_FX_SQRT_TABLE	0x85ADB2D4
+#define LH_T5_FX_RSQRT_TABLE	0x85ADB454
 #elif defined(SHELL_JP11)	/* (Japanese v1.1: 0x80079FD4) */
 #define LH_T5_FX_SQRT_TABLE	0x85AD9FD4
 #define LH_T5_FX_RSQRT_TABLE	0x85ADA154
@@ -159,7 +162,9 @@ fx_vec32_weighted_sum:
 	lw	t0, 0x10(sp)
 	nop
 	swc2	$9, 0x0(t0)	/* IR1 -> 0x0(t0) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$9, 0x0(t0)	/* IR1 -> 0x0(t0) (repeat of previous insn) */
+#endif
 	swc2	$10, 0x4(t0)	/* IR2 -> 0x4(t0) */
 	swc2	$11, 0x8(t0)	/* IR3 -> 0x8(t0) */
 	j	ra
@@ -190,7 +195,9 @@ fx_vec32_weighted_sum_raw:
 	lw	t0, 0x10(sp)
 	nop
 	swc2	$9, 0x0(t0)	/* IR1 -> 0x0(t0) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$9, 0x0(t0)	/* IR1 -> 0x0(t0) (repeat of previous insn) */
+#endif
 	swc2	$10, 0x4(t0)	/* IR2 -> 0x4(t0) */
 	swc2	$11, 0x8(t0)	/* IR3 -> 0x8(t0) */
 	j	ra
@@ -232,7 +239,9 @@ fx_vec16_weighted_sum:
 	nop
 	GPL(1)	/* GPL: MAC1-3 + IR1-3*IR0 -> MAC1-3, IR1-3 (>>12) */
 	mfc2	t0, $9	/* t0 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t0, $9	/* t0 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t1, $10	/* t1 = IR2 */
 	andi	t0, t0, 0xFFFF
 	sll	t1, t1, 16
@@ -276,7 +285,9 @@ fx_vec16_weighted_sum_raw:
 	nop
 	GPL(0)	/* GPL: MAC1-3 + IR1-3*IR0 -> MAC1-3, IR1-3 (no shift) */
 	mfc2	t0, $9	/* t0 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t0, $9	/* t0 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t1, $10	/* t1 = IR2 */
 	andi	t0, t0, 0xFFFF
 	sll	t1, t1, 16
@@ -314,7 +325,9 @@ fx_vec2_u8_weighted_sum:
 	nop
 	GPL(1)	/* GPL: MAC1-3 + IR1-3*IR0 -> MAC1-3, IR1-3 (>>12) */
 	mfc2	t0, $9	/* t0 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t0, $9	/* t0 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t1, $10	/* t1 = IR2 */
 	lw	t5, 0x10(sp)
 	nop
@@ -352,7 +365,9 @@ fx_vec3_u8_weighted_sum:
 	nop
 	GPL(1)	/* GPL: MAC1-3 + IR1-3*IR0 -> MAC1-3, IR1-3 (>>12) */
 	mfc2	t0, $9	/* t0 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t0, $9	/* t0 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t1, $10	/* t1 = IR2 */
 	mfc2	t2, $11	/* t2 = IR3 */
 	lw	t5, 0x10(sp)
@@ -710,7 +725,9 @@ fx_vec16_lerp:
 	nop
 	INTPL	/* INTPL: IR + (FC - IR)*IR0 -> IR1-3, RGB2 */
 	mfc2	t0, $9	/* t0 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t0, $9	/* t0 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t1, $10	/* t1 = IR2 */
 	mfc2	t2, $11	/* t2 = IR3 */
 	andi	t0, t0, 0xFFFF
@@ -743,7 +760,9 @@ fx_vec2_u8_lerp:
 	nop
 	INTPL	/* INTPL: IR + (FC - IR)*IR0 -> IR1-3, RGB2 */
 	mfc2	t0, $9	/* t0 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t0, $9	/* t0 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t1, $10	/* t1 = IR2 */
 	sb	t0, 0x0(a3)
 	sb	t1, 0x1(a3)

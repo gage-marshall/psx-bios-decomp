@@ -2,6 +2,7 @@
  * libapi: kernel entry stubs. Neither can be written in C.
  */
 #include "regdef.h"
+#include "version.h"
 
 	.set	noreorder
 	.set	noat
@@ -17,6 +18,7 @@ SYS_ExitCriticalSection:
 	nop
 	.end	SYS_ExitCriticalSection
 
+#ifndef SHELL_JP10	/* (v1.0J: A_strcpy is a separate object, A_strcpy.s) */
 /* A_strcpy: BIOS A0 table jump stub, function 0x19: t2 = 0xA0, t1 = 0x19 */
 	.ent	A_strcpy
 	.globl	A_strcpy
@@ -26,4 +28,4 @@ A_strcpy:
 	li	t1, 0x19		/* (delay slot) function A(19h): strcpy */
 	nop			/* pad the stub to 16 bytes */
 	.end	A_strcpy
-
+#endif
