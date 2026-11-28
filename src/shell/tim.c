@@ -51,7 +51,7 @@ void gfx_reset_vram_pages()
 {
     RECT a, b;
 
-#ifdef SHELL_V41
+#ifdef SHELL_V41ON
     setRECT(&a, 0, 0, 0x280, 0x200);
     setRECT(&b, 0x280, 0x180, 0x180, 0x80);
 #else
@@ -66,7 +66,7 @@ int tim_upload_to_vram(tim, info, out)
     TIMIMG *info;
     short *out;
 {
-#ifndef SHELL_V41
+#ifndef SHELL_V41ON
     int unused;
 #endif
     RECT r, ra, rb;
@@ -90,7 +90,7 @@ int tim_upload_to_vram(tim, info, out)
             vram_mark_clut_rect(&rb);
         }
     } else {
-#ifdef SHELL_V41
+#ifdef SHELL_V41ON
         func_8005A950("VRAM is Full!!!\n");
 #endif
         return -1;

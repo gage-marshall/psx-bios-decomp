@@ -1,1 +1,13 @@
-shell: {vram: 0x80090960, end: 0x80090960, owners: []}   # right after the shell's .data (not mapped yet)
+shell:
+  vram: 0x80090960   # right after the shell's .data
+  end: 0x80119F00    # commons follow
+  owners:
+    - [0x800C3D80, 0x10030, shell/vram]
+    - [0x80118920, 0xD0, shell/libgpu/sys]
+    - [0x801189F0, 0x3C0, shell/libsnd/voice]
+    - [0x80118DB0, 0x20, shell/libspu/spu]
+    - [0x80118DD0, 0x10, shell/libspu/malloc]
+    - [0x80118DE0, 0x80, shell/libcd/cdrom]
+    - [0x80118E70, 0x1060, shell/libetc/intr]
+    - [0x80119ED0, 0x4, shell/libetc/intr_vb]
+    - [0x80119EE0, 0x20, shell/libetc/intr_dma]

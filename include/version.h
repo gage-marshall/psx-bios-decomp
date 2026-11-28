@@ -70,7 +70,19 @@
 #if defined(BIOS_SCPH7000)
 #define SHELL_V40       /* Japanese v4.0 */
 #endif
-#if defined(SHELL_V40) || defined(SHELL_V41)
+#if defined(BIOS_SCPH100)
+#define SHELL_V43       /* Japanese v4.3 (PS one) */
+#endif
+#if defined(BIOS_SCPH101_V44) || defined(BIOS_SCPH102_V44)
+#define SHELL_V44       /* v4.4 USA/Europe (PS one) */
+#endif
+#if defined(BIOS_SCPH101_V45) || defined(BIOS_SCPH102_V45)
+#define SHELL_V45       /* v4.5 USA/Europe (PS one) */
+#endif
+#if defined(SHELL_V41) || defined(SHELL_V43) || defined(SHELL_V44) || defined(SHELL_V45)
+#define SHELL_V41ON     /* v4.1 and the PS one shells: the PAL screen's offsets, the new VRAM split */
+#endif
+#if defined(SHELL_V40) || defined(SHELL_V41ON)
 #define SHELL_V4X       /* any v4.x shell: libgte with ratan2 */
 #endif
 /*

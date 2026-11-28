@@ -116,6 +116,8 @@ def main():
     tcfg, dst = segments(tcfg_path)
     bdir = "build" if a.src == "scph5501" else f"build/{a.src}"
     rom = open(os.path.join(ROOT, f"{bdir}/{a.src}.bin"), "rb").read()
+    if os.path.exists(os.path.join(ROOT, bdir, "shell.lz")):   # a packed shell: its image as built, unpacked
+        rom = rom[:0x18000] + open(os.path.join(ROOT, bdir, "shell.bin"), "rb").read()
     trom = open(os.path.join(ROOT, tcfg["options"]["target_path"]), "rb").read()
     direct = {}           # target address -> name of the SCPH-5501 function found there
     derived = collections.defaultdict(set)  # name -> {(target address, kind)} seen in calls/lui pairs

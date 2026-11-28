@@ -293,7 +293,7 @@ void shape_quad_scale_vertices(p, s)
     p->v[3].y = p->v[3].y * s / 0x1000;
 }
 
-#ifdef SHELL_V41
+#ifdef SHELL_V41ON
 extern int shell_screen_height;     /* 480, or 512 on PAL */
 #define SHAPE_CENTRE_Y  (shell_screen_height / 2)
 #else
