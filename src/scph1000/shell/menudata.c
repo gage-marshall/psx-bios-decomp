@@ -1,17 +1,36 @@
 /*
- * shell (v1.0J): the menu screens' data, a data-only object linked between anim.c and
- * cdplayer.c (which uses it), the v1.0 shell's own revision of menudata.c (see
- * src/shell/menudata.c): the CD player's status-line messages (two 32-byte Shift-JIS rows each,
- * written by cdp_show_message, which is empty in v1.0) interleaved with the button sheets and
- * packed screen images, the debugging format cdp_recheck_disc prints, the Item (0x34 bytes in
- * v1.0), Btn and Rect tables of each screen (main menu, memory card manager, CD player, no disc;
- * screen 2 is empty), menu_screens, and the strings and object header template cdplayer.c uses.
- * Images: initializers in src/shell/assets/ (the main menu button sheet and the card manager
- * image are stored two bytes short: the next message starts there).
+ * shell (v1.x): the menu screens' data, a data-only object, the v1.x shells' own revision of
+ * menudata.c (see src/shell/menudata.c). v1.0 (linked between anim.c and cdplayer.c): the CD
+ * player's status-line messages (two 32-byte Shift-JIS rows each, written by cdp_show_message,
+ * which is empty in v1.0) interleaved with the button sheets and packed screen images, the
+ * debugging format cdp_recheck_disc prints, the Item (0x34 bytes in v1.x), Btn and Rect tables of
+ * each screen (main menu, memory card manager, CD player, no disc; screen 2 is empty),
+ * menu_screens, and the strings and object header template cdplayer.c uses. v1.1 (linked between
+ * menuinit.c and cdctrl.c) dropped the messages, the format and the two unused game strings, and
+ * has new main menu and CD player button sheets (176 pixels wide) and the card manager's slot
+ * buttons and file rows moved a few pixels; the tables are otherwise v1.0's. Images: initializers
+ * in src/shell/assets/ (in v1.0 the main menu button sheet and the card manager image are stored
+ * two bytes short: the next message starts there; v1.1's card manager image, an asset of its own
+ * because the bytes the 2bpp decoder over-reads differ, stores the same words).
  */
 #include "common.h"
 
 #define MENU_IMAGES 0x801A0000  /* where the menu images are built at boot (menuinit.c) */
+
+/* the card manager's slot buttons (x) and file list rows (y): moved a little in v1.1 */
+#ifdef SHELL_JP10
+#define CARD_SLOT_X1    0x6A
+#define CARD_SLOT_X2    0x20C
+#define CARD_FILE_Y1    0xD6
+#define CARD_FILE_Y2    0x114
+#define CARD_FILE_Y3    0x160
+#else
+#define CARD_SLOT_X1    0x6B
+#define CARD_SLOT_X2    0x215
+#define CARD_FILE_Y1    0xD1
+#define CARD_FILE_Y2    0x118
+#define CARD_FILE_Y3    0x15F
+#endif
 
 typedef struct {                /* a screen item (cdplayer.c's Item; v1.0: 0x34 bytes) */
     int type;
@@ -43,6 +62,7 @@ extern int cdp_exit_to_main_menu(), cdp_handle_mode_button(), cdp_handle_number_
 extern int cdp_handle_transport_button(), mc_handle_confirm_dialog(), mc_handle_pad_file_list();
 extern int mc_handle_pad_no_card(), menu_enter_card_manager(), menu_enter_cd_player();
 
+#ifdef SHELL_JP10
 char menu_msg_a1f0[36] = "\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@";
 char menu_msg_a214[36] = "\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@";
 char menu_msg_a238[36] = "\201@\213\310\224\324\202\360\202Q\214\205\202\314\220\224\216\232\202\305\216w\222\350\202\265\202\334\202\267\201B";
@@ -80,28 +100,51 @@ char menu_msg_a614[4] = "\n";
 char menu_msg_a618[36] = "\201@\221S\202\304\202\314\213\310\202\360\214J\202\350\225\324\202\265\202\334\202\267\201B\201@\201@\201@";
 char menu_msg_a63c[36] = "\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@";
 char menu_msg_a660[36] = "\201@\202P\213\310\202\276\202\257\214J\202\350\225\324\202\265\202\334\202\267\201B\201@\201@\201@\201@";
+#endif
 unsigned long menu_cursor_tim[] = {
 #include "../../shell/assets/menu_cursor_tim_v1.h"
 };
+#ifdef SHELL_JP10
 char menu_msg_acc4[36] = "\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@";
+#endif
 unsigned long menu_main_btn_tim[] = {
+#ifdef SHELL_JP10
 #include "../../shell/assets/menu_main_btn_tim_ja_v1.h"
+#else
+#include "../../shell/assets/menu_main_btn_tim_ja.h"
+#endif
 };
+#ifdef SHELL_JP10
 char menu_msg_bcf0[36] = "\201@\221S\202\304\202\314\213\310\202\360\214J\202\350\225\324\202\265\202\334\202\267\201B\201@\201@\201@";
+#endif
 unsigned long menu_main_image[] = {
 #include "../../shell/assets/menu_main_image_ja.h"
 };
+#ifdef SHELL_JP10
 char menu_msg_c524[36] = "\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@";
+#endif
 unsigned long menu_card_btn_tim[] = {
 #include "../../shell/assets/menu_card_btn_tim_ja.h"
 };
+#ifdef SHELL_JP10
 char menu_msg_ce90[36] = "\201@\214J\202\350\225\324\202\265\202\360\211\360\217\234\202\265\202\334\202\265\202\275\201B\201@\201@\201@";
+#endif
 unsigned long menu_card_image[] = {
+#ifdef SHELL_JP10
 #include "../../shell/assets/menu_card_image_ja_v1.h"
+#else
+#include "../../shell/assets/menu_card_image_ja_v11.h"
+#endif
 };
+#ifdef SHELL_JP10
 char menu_msg_e860[36] = "\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@\201@";
+#endif
 unsigned long menu_cdp_btn_tim[] = {
+#ifdef SHELL_JP10
 #include "../../shell/assets/menu_cdp_btn_tim_ja_v1.h"
+#else
+#include "../../shell/assets/menu_cdp_btn_tim_ja.h"
+#endif
 };
 unsigned long menu_cdp_image[] = {
 #include "../../shell/assets/menu_cdp_image_v1.h"
@@ -109,19 +152,21 @@ unsigned long menu_cdp_image[] = {
 unsigned long menu_nodisc_image[] = {
 #include "../../shell/assets/menu_nodisc_image_ja.h"
 };
+#ifdef SHELL_JP10
 char menu_shell_open_fmt[68] = "CheckShellOpen() : ShellOpen=%d, NoDisk=%d, PSDisk=%d, DADisk=%d\n";
+#endif
 MenuItem menu_items_main[3] = {
     { 0, 2, { 0, 0x80, 0xE8, 0, 0, 1, 3, 1, 0 }, menu_enter_card_manager, 0xF0, 0xF0 },
     { 0, 3, { 0, 0x80, 0x14C, 0, 0, 2, 1, 1, 0 }, menu_enter_cd_player, 0xF0, 0xF0 },
     { 0, 0, { 0, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0xF0, 0xF0 },
 };
 MenuItem menu_items_card[14] = {
-    { 0, 1, { 0, 0x6A, 0x55, 0, 2, 0, 0, 1, 0 }, 0, 0x0, 0x0 },
-    { 0, 2, { 0, 0x20C, 0x55, 1, 0, 0, 0, 1, 0 }, 0, 0x0, 0x0 },
+    { 0, 1, { 0, CARD_SLOT_X1, 0x55, 0, 2, 0, 0, 1, 0 }, 0, 0x0, 0x0 },
+    { 0, 2, { 0, CARD_SLOT_X2, 0x55, 1, 0, 0, 0, 1, 0 }, 0, 0x0, 0x0 },
     { 2, 3, { 0, 0x140, 0x8A, 0, 0, 6, 4, 1, 0 }, mc_handle_pad_no_card, 0x50F0, 0x50F0 },
-    { 2, 4, { 0, 0x140, 0xD6, 0x1E, 0x3C, 3, 5, 1, 0 }, mc_handle_pad_file_list, 0xF9FF, 0xF9FF },
-    { 2, 5, { 0, 0x140, 0x114, 0x1E, 0x3C, 4, 6, 1, 0 }, mc_handle_pad_file_list, 0xF9FF, 0xF9FF },
-    { 2, 6, { 0, 0x140, 0x160, 0x1E, 0x3C, 5, 3, 1, 0 }, mc_handle_pad_file_list, 0xF9FF, 0xF9FF },
+    { 2, 4, { 0, 0x140, CARD_FILE_Y1, 0x1E, 0x3C, 3, 5, 1, 0 }, mc_handle_pad_file_list, 0xF9FF, 0xF9FF },
+    { 2, 5, { 0, 0x140, CARD_FILE_Y2, 0x1E, 0x3C, 4, 6, 1, 0 }, mc_handle_pad_file_list, 0xF9FF, 0xF9FF },
+    { 2, 6, { 0, 0x140, CARD_FILE_Y3, 0x1E, 0x3C, 5, 3, 1, 0 }, mc_handle_pad_file_list, 0xF9FF, 0xF9FF },
     { 0x64, 0xA, { 0, 0x111, 0x10A, 0, 0xB, 0, 0, 1, 0 }, mc_handle_confirm_dialog, 0xF0, 0xF0 },
     { 0x64, 0xB, { 0, 0x16F, 0x10A, 0xA, 0, 0, 0, 1, 0 }, mc_handle_confirm_dialog, 0xF0, 0xF0 },
     { 0x64, 0xC, { 0, 0x153, 0xC3, 0, 0, 0, 0, 0, 0 }, 0, 0xF0, 0xF0 },
@@ -196,12 +241,12 @@ MenuBtn menu_btnB_main[4] = {
 };
 MenuBtn menu_btnB_card[10] = {
     { (char *)menu_card_btn_tim, 0x140, 0x55, 5, -0x1, 0, 0, 0, -0x1 },
-    { (char *)(MENU_IMAGES + 0x8800), 0x6A, 0x55, 5, -0x1, 1, 0xAC, 0x32, -0x1 },
-    { (char *)(MENU_IMAGES + 0xA800), 0x20C, 0x55, 5, -0x1, 1, 0xAC, 0x32, -0x1 },
+    { (char *)(MENU_IMAGES + 0x8800), CARD_SLOT_X1, 0x55, 5, -0x1, 1, 0xAC, 0x32, -0x1 },
+    { (char *)(MENU_IMAGES + 0xA800), CARD_SLOT_X2, 0x55, 5, -0x1, 1, 0xAC, 0x32, -0x1 },
     { (char *)(MENU_IMAGES + 0xC800), 0x140, 0x8A, 5, -0x1, 1, 0xAC, 0x32, -0x1 },
-    { (char *)(MENU_IMAGES + 0xE800), 0x140, 0xD6, 5, -0x1, 1, 0xAC, 0x32, -0x1 },
-    { (char *)(MENU_IMAGES + 0x10800), 0x140, 0x114, 5, -0x1, 1, 0xAC, 0x32, -0x1 },
-    { (char *)(MENU_IMAGES + 0x12800), 0x140, 0x160, 5, -0x1, 1, 0xAC, 0x32, -0x1 },
+    { (char *)(MENU_IMAGES + 0xE800), 0x140, CARD_FILE_Y1, 5, -0x1, 1, 0xAC, 0x32, -0x1 },
+    { (char *)(MENU_IMAGES + 0x10800), 0x140, CARD_FILE_Y2, 5, -0x1, 1, 0xAC, 0x32, -0x1 },
+    { (char *)(MENU_IMAGES + 0x12800), 0x140, CARD_FILE_Y3, 5, -0x1, 1, 0xAC, 0x32, -0x1 },
     { (char *)(MENU_IMAGES + 0x20800), 0x111, 0x10A, 0x3FE, -0x1, 1, 0x28, 0x28, 0x6E },
     { (char *)0xFFFFFFFF, 0x16F, 0x10A, 0x3FE, 7, 1, 0x28, 0x28, 0x6F },
     { 0, 0, 0, 0, 0, 0, 0, 0, 0 },
@@ -422,6 +467,8 @@ MenuScreen menu_screens[5] = {
 char obj_malloc_fail_hdr_fmt[24] = "Can't Malloc Size [%d]\n";
 char obj_malloc_fail_pixels_fmt[24] = "Can't Malloc Size [%d]\n";
 int menu_button_obj_header[13] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0 };    /* object header template */
+#ifdef SHELL_JP10
 char menu_go_game_fmt[24] = "Let's Go Game !![%d]\n";
 char menu_func_game_msg[24] = "funcGame[MESSAGE_VIEW]\n";
+#endif
 int menu_card_lib_ready = 0;

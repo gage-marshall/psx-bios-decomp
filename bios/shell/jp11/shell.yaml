@@ -113,7 +113,7 @@
     - [0x41350, .data, shell/main]
     - [0x41400, .data, shell/menu]
     - [0x41420, .data, shell/menuinit]
-    - [0x41440, data, jp11/shell/menudata]
+    - [0x41440, .data, scph1000/shell/menudata]   # data-only object (src/scph1000/shell/menudata.c)
     - [0x4DF70, .data, shell/cdctrl]
     - [0x4E070, .data, shell/memcard]
     - [0x4E280, .data, shell/framequeue]
