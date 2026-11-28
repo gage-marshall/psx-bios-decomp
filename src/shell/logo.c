@@ -96,6 +96,49 @@ int logo_run_until_done(arg0)
 }
 
 /* returns nothing useful; logo_run_until_done tests the leftover $v0 */
+#ifdef SHELL_V1X
+int logo_run_sequence()
+{
+    int n;
+
+    disp_set_video_mode(logo_video_mode);
+    disp_set_fade_color(0, 0, 0);
+    disp_flush_frames();
+    logo_mesh_brightness = 0x46;
+    logo_mesh_width = 0x100;
+    logo_build_sprites(logo_video_mode);
+    logo_build_mesh_objects(logo_video_mode);
+    SetDispMask(1);
+    if (logo_fade_from_white != 0) {
+        disp_set_fade_color(0xB4, 0xB4, 0xB4);
+        disp_fade_in(0xF0 / 4);
+    }
+    logo_step_mesh_slide(1, logo_video_mode, 0xF0 / 4);
+    logo_fade_palettes(0x11);
+    n = 0;
+    disp_buffer_index = 0;
+    while (n < 0xF0 / 2) {
+        n += logo_step_mesh_slide(0, logo_video_mode, 0);
+        disp_swap_buffer();
+        if (n >= 0x2329) {
+            n = 1;
+        }
+        AddPrim(disp_cur_buffer + 0x80, &D_80138CE8[disp_buffer_index]);
+        AddPrim(disp_cur_buffer + 0x84, &D_80138D3C[disp_buffer_index]);
+        AddPrim(disp_cur_buffer + 0x88, &D_80138C94[disp_buffer_index]);
+        if (n != 0) {
+            logo_fade_palettes(0);
+            spr_add_to_ot(disp_cur_buffer + 0x74, &shell_sprite_pool[1]);
+            spr_add_to_ot(disp_cur_buffer + 0x78, &D_80138278[1]);
+            spr_add_to_ot(disp_cur_buffer + 0x7C, &D_801382E8[1]);
+        }
+        disp_set_fade_color(0xB4, 0xB4, 0xB4);
+        disp_apply_fade_color();
+        disp_end_frame();
+        jingle_step_script1();
+    }
+}
+#else
 int logo_run_sequence()
 {
     int n;
@@ -140,6 +183,7 @@ int logo_run_sequence()
         jingle_step_script1();
     }
 }
+#endif
 
 void logo_build_sprites(arg0)
     short arg0;
@@ -156,6 +200,9 @@ void logo_build_sprites(arg0)
         spr_set_position(&D_80138278[disp_buffer_index], 0x140, LOGO_Y1 / (arg0 ? 1 : 2));
         spr_set_position(&D_801382E8[disp_buffer_index], LOGO_X2, LOGO_Y2 / (arg0 ? 1 : 2));
     }
+#ifdef SHELL_V1X
+    disp_buffer_index = 0;
+#endif
 }
 
 /* Builds the three animated mesh objects per display buffer: a fan of quads coloured
@@ -198,6 +245,9 @@ void logo_build_mesh_objects(arg0)
         shape_set_vertex_pos(&logo_mesh_tri_right[disp_buffer_index], 2, -hw, h);
         shape_set_position(&logo_mesh_tri_right[disp_buffer_index], hw, 0);
     }
+#ifdef SHELL_V1X
+    disp_buffer_index = 0;
+#endif
 }
 
 /* Mesh slide: arg0 != 0 sets up the motion (arg1 = low resolution, arg2 = length in steps);
