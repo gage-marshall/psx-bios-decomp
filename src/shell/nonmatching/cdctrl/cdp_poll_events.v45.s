@@ -1208,7 +1208,7 @@ L80036ADC:
 	.word	0xAC24A1C4	# sw          $a0, -0x5E3C($at)
 	jal	cdp_update_transport_highlight
 	.word	0x00000000	# nop
-	jal	func_80033B74
+	jal	cdp_update_ui
 	.word	0x00000000	# nop
 	.word	0x3C0E8008	# lui         $t6, 0x8008
 	.word	0x8DCEA1C8	# lw          $t6, -0x5E38($t6)
@@ -1252,7 +1252,7 @@ L80036ADC:
 	.word	0x00000000	# nop
 	.word	0x11000006	# beqz        $t0, . + 4 + (0x6 << 2)
 	.word	0x8FBF001C	# lw          $ra, 0x1C($sp)
-	jal	func_800352B8
+	jal	cdp_func_800352A8
 	.word	0x00000000	# nop
 	.word	0x3C018009	# lui         $at, 0x8009
 	.word	0xAC2209F0	# sw          $v0, 0x9F0($at)

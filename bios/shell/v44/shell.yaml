@@ -19,7 +19,9 @@
     - [0x27A80, c, shell/libmcrd/mcrd]
     - [0x29C80, c, shell/libmcrd/mcrdstep]
     - [0x29DB0, c, shell/scopecap]
-    - [0x29DE0, asm, v44/shell/text_29de0]   # the sound scope, its graphics (PsyQ GCC)
+    - [0x29DE0, c, shell/scope]   # the sound scope
+    - [0x2BCF0, c, shell/dbuf]   # (here: right after the scope)
+    - [0x2C140, asm, v44/shell/text_2c140]   # the sound scope's graphics (PsyQ GCC)
     - [0x34F90, c, shell/disccheck]
     - [0x35510, c, shell/notps]
     - [0x35BC0, c, shell/jingle]
@@ -33,17 +35,17 @@
     - [0x3CFB0, c, shell/display]   # (as in v4.1)
     - [0x3D550, c, shell/shape]
     - [0x3E020, c, shell/genimage]
-    - [0x3E4B0, asm, v44/shell/text_3e4b0]   # ring and bitmap, reordered
+    - [0x3E4B0, c, scph1002/shell/grid]   # (the European shells' menu grid)
     - [0x3E840, c, shell/vram]
-    - [0x3F080, asm, v44/shell/text_3f080]
+    - [0x3F080, c, shell/bitmap]   # (no flood fill, as in the European shells)
     - [0x3F780, c, shell/swdraw]
-    - [0x3F9E0, asm, v44/shell/text_3f9e0]
+    - [0x3F9E0, c, shell/bgimage]   # ring.c's image generators, bitmap.c's flood fill
     - [0x40250, c, shell/bgfx]
-    - [0x40A00, asm, v44/shell/text_40a00]
+    - [0x40A00, c, shell/ring]   # (the ring primitives only)
     - [0x40E50, c, shell/median]
     - [0x41140, asm, shell/fixmath]
     - [0x418C0, asm, shell/libgte/regs]
-    - [0x41B60, asm, v44/shell/text_41b60]   # new: more libgte
+    - [0x41B60, c, shell/libgte/cordic]   # new: CORDIC sin/cos, sqrt, log, atan
     - [0x42420, c, shell/libgte/regmat]
     - [0x432B0, c, shell/libgte/ratan]
     - [0x433C0, asm, shell/libgte/transform]
@@ -126,7 +128,8 @@
     - [0x51060, rodata, v44/shell/text_18000]   # cdplayer
     - [0x510D0, .rodata, shell/cdctrl]
     - [0x511D0, .rodata, shell/libmcrd/mcrd]
-    - [0x511F0, rodata, v44/shell/text_29de0]   # the sound scope's jump tables
+    - [0x511F0, .rodata, shell/scope]
+    - [0x51220, rodata, v44/shell/text_2c140]   # the scope graphics' jump tables
     - [0x512A0, .rodata, shell/jingle]
     - [0x512C0, .rodata, shell/font]
     - [0x512D0, .rodata, shell/shape]
@@ -140,7 +143,8 @@
     - [0x62500, data, v44/shell/text_262f0]   # pointer
     - [0x627D0, .data, shell/libmcrd/mcrd]
     - [0x62A80, .data, shell/libmcrd/mcrdstep]
-    - [0x62AA0, data, v44/shell/text_29de0]   # the sound scope
+    - [0x62AA0, .data, shell/scope]
+    - [0x62EA0, data, v44/shell/text_2c140]   # the scope graphics
     - [0x63740, .data, shell/disccheck]
     - [0x63790, .data, shell/notps]
     - [0x657F0, .data, shell/jingle]
@@ -153,7 +157,7 @@
     - [0x766A0, .data, shell/vram]
     - [0x766B0, .data, shell/bgfx]
     - [0x766D0, .data, shell/fixmath]
-    - [0x769F0, data, v44/shell/text_41b60]
+    - [0x769F0, .data, shell/libgte/cordic]
     - [0x76A60, .data, shell/libgte/transform]
     - [0x77D80, .data, shell/libgpu/sys]
     - [0x77EA0, .data, shell/libgpu/prim]

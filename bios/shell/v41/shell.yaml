@@ -23,7 +23,7 @@
     - [0x29710, c, shell/libmcrd/mcrdstep]
     - [0x29840, asm, v41/shell/text_29840]   # the sound scope's graphics (PsyQ GCC)
     - [0x32690, c, shell/scopecap]
-    - [0x326C0, asm, v41/shell/text_326c0]   # the sound scope
+    - [0x326C0, c, shell/scope]   # the sound scope
     - [0x345C0, c, shell/dbuf]
     - [0x34A10, c, shell/disccheck]   # 5501 0x26C40 +0xDDD0
     - [0x34F90, c, shell/notps]
@@ -46,7 +46,7 @@
     - [0x405A0, c, shell/median]
     - [0x40890, asm, shell/fixmath]
     - [0x41010, asm, shell/libgte/regs]   # 5501 0x33EA0 +0xD170
-    - [0x412B0, asm, v41/shell/text_412b0]   # new: more libgte
+    - [0x412B0, c, shell/libgte/cordic]   # new: CORDIC sin/cos, sqrt, log, atan
     - [0x41B70, c, shell/libgte/regmat]   # 5501 0x34140 +0xDA30
     - [0x42A00, c, shell/libgte/ratan]   # new
     - [0x42B10, asm, shell/libgte/transform]   # 5501 0x34FD0 +0xDB40
@@ -130,6 +130,7 @@
     - [0x50810, .rodata, shell/cdctrl]
     - [0x50910, .rodata, shell/libmcrd/mcrd]
     - [0x50930, rodata, v41/shell/text_29840]   # the sound scope's jump tables
+    - [0x509B0, .rodata, shell/scope]
     - [0x509E0, .rodata, shell/jingle]
     - [0x50A00, .rodata, shell/font]
     - [0x50A10, .rodata, shell/shape]
@@ -139,14 +140,15 @@
     - [0x50A90, .data, shell/main]
     - [0x50B40, .data, shell/menu]
     - [0x50B50, .data, shell/menuinit]
-    - [0x50B60, data, v41/shell/menudata]   # the menu screens (menudata.c's counterpart)
+    - [0x50B60, .data, shell/menudata]
     - [0x5C580, .data, shell/cdctrl]
     - [0x5C640, .data, shell/memcard]
     - [0x5C8C0, .data, shell/framequeue]
     - [0x5C8D0, .data, shell/pointer]
     - [0x5CB90, .data, shell/libmcrd/mcrd]
     - [0x5CE40, .data, shell/libmcrd/mcrdstep]
-    - [0x5CE60, data, v41/shell/text_29840]   # the sound scope
+    - [0x5CE60, data, v41/shell/text_29840]   # the sound scope graphics (PsyQ GCC)
+    - [0x5D700, .data, shell/scope]
     - [0x5DB00, .data, shell/disccheck]
     - [0x5DB50, .data, shell/notps]
     - [0x5FBB0, .data, shell/jingle]
@@ -159,7 +161,7 @@
     - [0x70A60, .data, shell/vram]
     - [0x70A70, .data, shell/bgfx]
     - [0x70A90, .data, shell/fixmath]
-    - [0x70DB0, data, v41/shell/text_412b0]
+    - [0x70DB0, .data, shell/libgte/cordic]
     - [0x70E20, .data, shell/libgte/transform]
     - [0x72140, .data, shell/libgpu/sys]
     - [0x72260, .data, shell/libgpu/prim]

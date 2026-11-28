@@ -1,0 +1,22 @@
+// SCPH-7000W (Net Yaroze): its sound scope graphics have one function in another place, the
+// functions the scope calls are 0x5D0 lower than in SCPH-7001/7002
+sgfx_step = 0x80043C90; // type:func
+sgfx_pattern_count = 0x80043CA8; // type:func
+sgfx_get_pattern = 0x80043CB0; // type:func
+sgfx_set_pattern = 0x80043CC0; // type:func
+sgfx_key_right = 0x80043CF8; // type:func
+sgfx_key_left = 0x80043D34; // type:func
+sgfx_set_param_b = 0x80043D80; // type:func
+sgfx_get_param_b = 0x80043DC0; // type:func
+sgfx_key_down = 0x80043DD0; // type:func
+sgfx_key_up = 0x80043E08; // type:func
+sgfx_set_hold = 0x80043E30; // type:func
+sgfx_set_level = 0x80043E60; // type:func
+sgfx_key_square = 0x80043E6C; // type:func
+sgfx_set_param_a = 0x80043E84; // type:func
+sgfx_get_param_a = 0x80043EB8; // type:func
+sgfx_key_up_cross = 0x80043EC8; // type:func
+sgfx_key_down_cross = 0x80043F18; // type:func
+sgfx_set_auto = 0x80043F68; // type:func
+sgfx_get_blend = 0x80043F84; // type:func
+sgfx_key_circle = 0x80043F9C; // type:func

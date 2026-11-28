@@ -254,7 +254,8 @@ int bmp_test_rect(img, r, area, val)
     return 0;
 }
 
-#ifndef SHELL_EU   /* (the European shells have no flood fill) */
+/* (the European shells have no flood fill; the PS one shells have it in bgimage.c's object) */
+#if !defined(SHELL_EU) && !defined(SHELL_PSONE)
 void bmp_set_fill_stack(stack, size)
     struct point *stack;
     int size;

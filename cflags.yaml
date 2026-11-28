@@ -70,6 +70,7 @@ shell/disccheck: -signed
 shell/intro: -signed
 shell/ring: -signed
 shell/bitmap: -signed
+shell/bgimage: -signed
 shell/bgfx: -signed
 shell/median: -signed
 shell/libspu/reverb: -signed

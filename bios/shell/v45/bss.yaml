@@ -6,6 +6,7 @@ shell:
     - [0x800BA6D0, 0xF4, shell/framequeue]
     - [0x800BAAC0, 0xC0, shell/libmcrd/mcrd]
     - [0x800BAB80, 0x50, shell/libmcrd/mcrdstep]
+    - [0x800BABD0, 0x394, shell/scope]
     - [0x800C3DA0, 0x10, shell/object]
     - [0x800C3DB0, 0x10030, shell/vram]
     - [0x80118950, 0xD0, shell/libgpu/sys]
