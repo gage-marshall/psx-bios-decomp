@@ -1,0 +1,20 @@
+# SCPH-1000's .bss (format: see the top-level bss.yaml). Boot clears 0xA0009000-0xA000C160 and
+# clear_kernel_bss 0x7450-0x8940, as on SCPH-5501 (tools/xmap.py scph1000 --bss). Only owners built from C.
+rom:
+  vram: 0xA0009000
+  end: 0xA000C160
+  owners:
+    - [0xA0009000, 0x10, rom/heap]
+    - [0xA0009010, 0x4, rom/rand]
+    - [0xA0009030, 0x104, rom/string]
+    - [0xA0009150, 0xa0, rom/cdrom]
+    - [0xA0009E00, 0x10, rom/cdfs]
+    - [0xA0009F20, 0x8, rom/card]
+
+kernel:
+  vram: 0x00007450
+  end: 0x000084F0
+  owners:
+    - [0x00007450, 0xc, kernel/kmem]
+    - [0x00007470, 0x4, kernel/io]
+    - [0x00007490, 0x11A, kernel/pad]

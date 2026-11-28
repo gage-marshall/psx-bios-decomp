@@ -82,10 +82,12 @@ int DelDrv(char *name);
 void FlushStdInOutPut(void);
 #ifdef BIOS_DTLH2000
 void KernelRedirect();          /* no prototype: exit() calls it without an argument there */
-extern long tty_abort_jmpbuf[];       /* the kernel's own ^C/abort jump buffer */
-extern void A_longjmp(long *jb, int v);
 #else
 void KernelRedirect(int ttyflag);
+#endif
+#if defined(BIOS_DTLH2000) || defined(ROM_V1)
+extern long tty_abort_jmpbuf[];       /* the kernel's own ^C/abort jump buffer */
+extern void A_longjmp(long *jb, int v);
 #endif
 void PrintInstalledDevices(void);
 int open(char *name, int mode);
@@ -151,6 +153,12 @@ void FlushStdInOutPut(void)
     }
 }
 #else
+#ifdef ROM_V1
+#define KPOST(n)                /* the v1.0 kernel has no boot progress codes here */
+#else
+#define KPOST(n) post_tty_putc(n)
+#endif
+
 void InstallDevices(int ttyflag)
 {
     ktty_flag = ttyflag;
@@ -159,9 +167,9 @@ void InstallDevices(int ttyflag)
     dcb_table = device_table;
     dcb_size = device_slots * sizeof(struct DCB);
     kbzero(fcbs, sizeof(fcbs));
-    post_tty_putc(1);
+    KPOST(1);
     KernelRedirect(ttyflag);
-    post_tty_putc(2);
+    KPOST(2);
     ff_fcb = NULL;
     card_find_mode = 0;
     A_AddCDROMDevice();
@@ -170,11 +178,11 @@ void InstallDevices(int ttyflag)
 
 void KernelRedirect(int ttyflag)
 {
-    post_tty_putc(3);
+    KPOST(3);
     tty_column = 0;
     tty_ignore_xoff = 0;
     DelDrv("tty");
-    post_tty_putc(4);
+    KPOST(4);
     switch (ttyflag) {
     case 0:
         A_add_nullcon_driver();
@@ -185,9 +193,9 @@ void KernelRedirect(int ttyflag)
     default:
         return;
     }
-    post_tty_putc(5);
+    KPOST(5);
     FlushStdInOutPut();
-    post_tty_putc(6);
+    KPOST(6);
 }
 
 void FlushStdInOutPut(void)
@@ -447,7 +455,7 @@ int ioctl(int fd, int cmd, int arg)
 void _ioabort(a, b)
     char *a, *b;
 {
-#ifdef BIOS_DTLH2000
+#if defined(BIOS_DTLH2000) || defined(ROM_V1)
     A_printf("EXIT:%s %s\n", a, b);
     A_longjmp(tty_abort_jmpbuf, 1);
 #else

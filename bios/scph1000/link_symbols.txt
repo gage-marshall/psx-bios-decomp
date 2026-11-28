@@ -1,0 +1,3 @@
+// Link-only symbols: addresses other code refers to that splat must not use as labels.
+// Read by tools/mkexterns.py, not by splat.
+kernel_bss_end = 0x00008940; // end of the kernel bss clear_kernel_bss zeroes

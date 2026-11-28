@@ -12,6 +12,7 @@
  *             load SYSTEM.CNF / PSX.EXE from CD, Exec).
  */
 #include "regdef.h"
+#include "version.h"
 
 	.set	noreorder
 	.set	noat
@@ -29,8 +30,8 @@ reset:
 	ori	t0, t0, (0x13243F & 0xFFFF)
 	sw	t0, D_1F801010		/* BIOS_ROM (0x1F801010): ROM access timing */
 	nop
-#ifdef BIOS_DTLH2000
-	nop		/* RAM_SIZE is set later, in boot_init (8MB) */
+#if defined(BIOS_DTLH2000) || defined(ROM_V1)
+	nop		/* RAM_SIZE is set later, in boot_init (from v2.1 on, here as well) */
 	nop
 	nop
 #else

@@ -1,0 +1,199 @@
+name: SCPH-1000 BIOS (v1.0 Japan, 1994-09-22); its ROM and kernel are also v1.1 and v2.0's
+sha1: 343883a7b555646da8cee54aadd2795b6e7dd070
+options:
+  basename: scph1000
+  target_path: roms/1.0j_SCPH-1000.bin
+  base_path: ../..
+  platform: psx
+  compiler: IDO
+
+  asm_path: asm/scph1000
+  asset_path: assets/scph1000
+  src_path: src
+  build_path: build/scph1000
+  ld_script_path: linker/scph1000/scph1000.ld
+  symbol_addrs_path: [bios/scph1000/symbol_addrs.txt]
+  undefined_funcs_auto_path: linker/scph1000/undefined_funcs_auto.txt
+  undefined_syms_auto_path: linker/scph1000/undefined_syms_auto.txt
+
+  find_file_boundaries: true
+  use_legacy_include_asm: false
+  create_asm_dependencies: true
+  generate_asm_macros_files: true
+  ld_legacy_generation: false
+  section_order: [".text", ".data", ".rodata", ".bss"]
+  string_encoding: ASCII
+  rodata_string_guesser_level: 2
+  data_string_guesser_level: 2
+  o_as_suffix: true
+
+# Layout (boot code at ROM 0x140-0x450, as SCPH-5501's): the ROM runs in place; ROM 0x10000 (0x8BF0
+# bytes) is copied to 0x500 (the kernel); the shell at 0x18000 is copied to 0x80030000.
+# ROM 0x0-0x18000 (ROM code and kernel) is the same in v1.0J, v1.1J, v2.0A and v2.0E; only the shell differs.
+segments:
+  - name: rom
+    type: code
+    start: 0x0
+    vram: 0xBFC00000
+    bss_size: 0
+    subsegments:
+      - [0x0, asm, rom/reset]
+      - [0x80, textbin, rom/header]
+      - [0x140, asm, rom/boot]
+      - [0x450, c, rom/startup]
+      - [0x890, c, rom/cnf]
+      - [0xD90, c, rom/doprnt]
+      - [0x18D0, c, rom/printf]
+      - [0x1910, asm, rom/flushcache]
+      - [0x1A50, c, rom/post]
+      - [0x1A80, c, rom/bstring]
+      - [0x1B70, c, rom/heap]
+      - [0x21F0, c, rom/rand]
+      - [0x2230, asm, rom/setjmp]
+      - [0x22B0, c, rom/stdlib]
+      - [0x2B40, c, rom/mem]
+      - [0x2D10, c, rom/search]
+      - [0x2E90, c, rom/ctype]
+      - [0x2F10, c, rom/qsort]
+      - [0x3180, c, rom/string]
+      - [0x3900, c, rom/vsync]
+      - [0x3940, asm, rom/cop0]
+      - [0x39A0, c, rom/loader]
+      - [0x3CE0, asm, rom/exec]
+      - [0x3D70, c, rom/gpu]
+      - [0x4290, asm, rom/vectors]
+      - {start: 0x42F0, type: data, name: rom/functable, linker_section_order: .text}
+      - [0x45F0, c, rom/alloc]
+      - [0x4830, c, rom/cdrom]
+      - [0x6660, c, rom/main]
+      - [0x7110, c, rom/cdfs]
+      - [0x8620, c, rom/nullcon]
+      - [0x8650, c, rom/bootmode]
+      - [0x8690, c, rom/card]
+      - [0xC4F0, c, rom/padtest]
+      - [0xC7A0, c, rom/exit]
+      - [0xC800, c, rom/duart]
+      - [0xD460, asm, rom/stub/B_putchar]
+      - [0xD470, asm, rom/stub/B_open]
+      - [0xD480, asm, rom/stub/B_close]
+      - [0xD490, asm, rom/stub/B_read]
+      - [0xD4A0, asm, rom/stub/ExitCriticalSection]
+      - [0xD530, asm, rom/stub/SystemError]
+      - [0xD540, asm, rom/stub/EnterCriticalSection]
+      - [0xD560, asm, rom/stub/B_ReturnFromException]
+      - [0xD570, asm, rom/stub/B_UnDeliverEvent]
+      - [0xD580, asm, rom/stub/B_ResetEntryInt]
+      - [0xD590, asm, rom/stub/B_OpenEvent]
+      - [0xD5A0, asm, rom/stub/B_EnableEvent]
+      - [0xD5B0, asm, rom/stub/B_CloseEvent]
+      - [0xD5C0, asm, rom/stub/B_TestEvent]
+      - [0xD5D0, asm, rom/stub/B_AddDrv]
+      - [0xD5E0, asm, rom/stub/B__card_read]
+      - [0xD5F0, asm, rom/stub/B__new_card]
+      - [0xD600, asm, rom/stub/B__card_write]
+      - [0xD610, asm, rom/stub/B__card_chan]
+      - [0xD620, asm, rom/stub/B__card_info_subfunc]
+      - [0xD630, asm, rom/stub/B_InitCARD2]
+      - [0xD640, asm, rom/stub/B_StartCARD2]
+      - [0xD650, asm, rom/stub/B_getchar]
+      - [0xD660, asm, rom/stub/B_write]
+      - [0xD670, asm, rom/stub/B_cd]
+      - [0xD680, asm, rom/stub/B_InitPAD2]
+      - [0xD690, asm, rom/stub/B_StartPAD2]
+      - [0xD6A0, asm, rom/stub/B_PAD_init2]
+      - [0xD6B0, asm, rom/stub/B_PAD_dr]
+      - [0xD6C0, asm, rom/stub/B_alloc_kernel_memory]
+      - [0xD6D0, asm, rom/stub/C_SysEnqIntRP]
+      - [0xD6E0, asm, rom/stub/C_SysDeqIntRP]
+      - [0xD6F0, asm, rom/stub/C_AdjustA0Table]
+      - [0xD700, asm, rom/stub/C_InstallExceptionHandlers]
+      - [0xD710, asm, rom/stub/C_InstallDevices]
+      - [0xD720, asm, rom/stub/C_SysInitMemory]
+      - [0xD730, asm, rom/stub/C_EnqueueSyscallHandler]
+      - [0xD740, asm, rom/stub/C_InitDefInt]
+      - [0xD750, asm, rom/stub/C_EnqueueTimerAndVblankIrqs]
+      - [0xD760, asm, rom/stub/C_set_card_find_mode]
+      - [0xD770, asm, rom/stub/C_get_card_find_mode]
+      - [0xD780, asm, rom/stub/C_KernelRedirect]
+      - [0xD790, asm, rom/stub/C__cdevinput]
+      - [0xD7A0, asm, rom/stub/C__cdevscan]
+      - [0xD7B0, asm, rom/stub/C__circgetc]
+      - [0xD7C0, asm, rom/stub/C__ioabort]
+      - [0xD7D0, asm, rom/stub/A_EnqueueCdIntr]
+      - [0xD7E0, asm, rom/stub/A_DequeueCdIntr]
+      - [0xD7F0, asm, rom/stub/A_CdInitSubFunc]
+      - [0xD800, asm, rom/stub/A_CdAsyncSeekL]
+      - [0xD810, asm, rom/stub/A_CdAsyncReadSector]
+      - [0xD820, asm, rom/stub/A_CdAsyncGetStatus]
+      - [0xD830, asm, rom/stub/A_85]
+      - [0xD840, .rodata, rom/stdlib]
+      - [0xD850, .rodata, rom/cdrom]
+      - [0xD870, .rodata, rom/card]
+      - [0xD890, rodata, rom/data_dcf0]
+      - [0xD8B0, .data, rom/cnf]
+      - [0xD900, .data, rom/doprnt]
+      - [0xD950, data, rom/ctype]
+      - [0xD9E0, .data, rom/vsync]
+      - [0xD9F0, .data, rom/loader]
+      - [0xDA30, .data, rom/gpu]
+      - [0xDAC0, .data, rom/alloc]
+      - [0xDAF0, .data, rom/cdrom]
+      - [0xDB50, .data, rom/main]
+      - [0xDE80, .data, rom/cdfs]
+      - [0xDEF0, .data, rom/nullcon]
+      - [0xDF50, .data, rom/bootmode]
+      - [0xDF70, .data, rom/card]
+      - [0xE050, .data, rom/padtest]
+      - [0xE0D0, .data, rom/duart]
+  - [0xE1A0, bin, scph1000/fill_e1a0]   # stale bytes from an earlier build (a duart table, old code)
+
+  - name: kernel
+    type: code
+    start: 0x10000
+    vram: 0x00000500
+    bss_size: 0
+    subsegments:
+      - [0x10000, asm, kernel/entry]
+      - [0x10AF0, c, kernel/kmem]
+      - [0x10EE0, c, kernel/event]
+      - [0x12280, c, kernel/io]
+      - [0x13910, c, kernel/cdev]
+      - [0x13A80, c, kernel/tty]
+      - [0x13E20, c, kernel/padvbl]
+      - [0x13E60, c, kernel/pad]
+      - [0x15E10, asm, kernel/sio_fast]
+      - [0x16070, c, kernel/krom]
+      - [0x164E0, asm, kernel/stub/B_52]
+      - [0x16500, asm, kernel/stub/A_FlushCache]
+      - [0x16510, asm, kernel/stub/A_SystemErrorUnresolvedException]
+      - [0x16520, asm, kernel/stub/A_longjmp]
+      - [0x16530, asm, kernel/stub/A_toupper]
+      - [0x16540, asm, kernel/stub/A_AddCDROMDevice]
+      - [0x16550, asm, kernel/stub/A_AddMemCardDevice]
+      - [0x16560, asm, kernel/stub/A_add_nullcon_driver]
+      - [0x16570, asm, kernel/stub/A_AddDuartTtyDevice]
+      - [0x16580, asm, kernel/stub/A_printf]
+      - [0x16590, asm, kernel/stub/A__exit]
+      - [0x165A0, asm, kernel/stub/A_strcmp]
+      - [0x165B0, asm, kernel/stub/A_memcpy]
+      - [0x165C0, asm, kernel/stub/A_bufs_cb_0]
+      - [0x165D0, asm, kernel/stub/A_bufs_cb_1]
+      - [0x165E0, asm, kernel/stub/A_bufs_cb_2]
+      - [0x165F0, asm, kernel/stub/A_bufs_cb_3]
+      - [0x16600, asm, kernel/stub/A_bufs_cb_4]
+      - [0x16610, asm, kernel/stub/critical]
+      - [0x166F0, .rodata, kernel/event]
+      - [0x16700, .rodata, kernel/pad]
+      - [0x16770, .rodata, kernel/krom]
+      - [0x16780, data, kernel/entry]
+      - [0x167C0, .data, kernel/kmem]
+      - [0x16840, .data, kernel/event]
+      - [0x168C0, .data, kernel/io]
+      - [0x169D0, .data, kernel/devtab]
+      - [0x16D00, .data, kernel/tty]
+      - [0x16D10, .data, kernel/padvbl]
+      - [0x16D20, .data, kernel/pad]
+      - [0x16DE0, data, scph1000/kernel/data_16de0]
+  - [0x16F50, bin, scph1000/fill_16f50]   # stale bytes from an earlier build (shell help text)
+  - [0x18000, bin, scph1000/shell_fonts]
+  - [0x80000]

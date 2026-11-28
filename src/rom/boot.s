@@ -21,6 +21,7 @@
  * cop0 SR = $12, Cause = $13; see psx-spx.
  */
 #include "regdef.h"
+#include "version.h"
 
 	.set	noreorder
 	.set	noat
@@ -266,7 +267,11 @@ LBFC003B8:
 	j	boot_main		/* C boot (rom/main.c); the SPU was muted above */
 	sw	t0, 0x68(zero)
 #else
+#ifdef ROM_V1
+	li	t0, 0xB80		/* RAM_SIZE value (0xB88 from v2.1 on, as in reset) */
+#else
 	li	t0, 0xB88		/* RAM_SIZE value (as in reset) */
+#endif
 	sw	t0, D_1F801060		/* RAM_SIZE (0x1F801060) */
 	li	t0, 0x2
 	/* word at 0x60 = 2 (RAM size in MB, as kernel variable) */

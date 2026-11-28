@@ -103,14 +103,19 @@ def main():
                     help="find each SCPH-5501 data piece in the target (pointers masked)")
     ap.add_argument("--bss", action="store_true",
                     help="propose the target's bss.yaml owners: SCPH-5501's, moved by the address pairs")
+    ap.add_argument("--from", dest="src", default="scph5501",
+                    help="the BIOS whose built functions to look for (default SCPH-5501)")
+    ap.add_argument("--detail", action="store_true",
+                    help="for files that don't reappear whole: each function's target address (or -)")
     ap.add_argument("--ranges", action="store_true",
                     help="print the target ROM range of each file that reappears whole and in order")
     a = ap.parse_args()
     import configure
     tcfg_path, tsyms_path = configure.TARGETS[a.bios][:2]
-    _, src = segments("scph5501.yaml")
+    _, src = segments(configure.TARGETS[a.src][0])
     tcfg, dst = segments(tcfg_path)
-    rom = open(os.path.join(ROOT, "build/scph5501.bin"), "rb").read()
+    bdir = "build" if a.src == "scph5501" else f"build/{a.src}"
+    rom = open(os.path.join(ROOT, f"{bdir}/{a.src}.bin"), "rb").read()
     trom = open(os.path.join(ROOT, tcfg["options"]["target_path"]), "rb").read()
     direct = {}           # target address -> name of the SCPH-5501 function found there
     derived = collections.defaultdict(set)  # name -> {(target address, kind)} seen in calls/lui pairs
@@ -120,11 +125,11 @@ def main():
     for seg in a.segments.split(","):
         s0, s1, sv, subs = src[seg]
         t0, t1, tv, _ = dst[seg]
-        syms = symbols(os.path.join(ROOT, f"build/{seg}.out"))
+        syms = symbols(os.path.join(ROOT, f"{bdir}/{seg}.out"))
         allsyms = {}
         for o in ("rom", "kernel", "shell"):
-            if os.path.exists(os.path.join(ROOT, f"build/{o}.out")):
-                for k, v in symbols(os.path.join(ROOT, f"build/{o}.out")).items():
+            if os.path.exists(os.path.join(ROOT, f"{bdir}/{o}.out")):
+                for k, v in symbols(os.path.join(ROOT, f"{bdir}/{o}.out")).items():
                     allsyms.setdefault(k, v)
         # functions: code symbols outside data pieces (tables among the code, like the A table, are data)
         all_starts = [st for st, _, _ in subs] + [s1]
@@ -239,12 +244,16 @@ def main():
                 ranges.append((seg, n, lo - tv + t0, hi - tv + t0, data))
             files_report.append((seg, n, len(fs), sum(1 for g in got if g), contiguous,
                                  got[0][0] if got[0] else None, data,
-                                 [fn for (addr, fn), g in zip(fs, got) if not g]))
+                                 [fn for (addr, fn), g in zip(fs, got) if not g],
+                                 [(fn, addr, g) for (addr, fn), g in zip(fs, got)]))
     print(f"{'file':28s} {'funcs':>9s}  {'in order':8s} {'at':10s} data")
-    for seg, n, total, hit, cont, at, data, missing in files_report:
+    for seg, n, total, hit, cont, at, data, missing, each in files_report:
         state = "yes" if cont else ("all, moved" if hit == total else "")
         print(f"{n:28s} {hit:3d}/{total:<5d}  {state:10s} {('%#x' % at) if at else '':10s} {','.join(data)}"
               + (f"   differ: {', '.join(missing[:6])}{' ...' if len(missing) > 6 else ''}" if missing else ""))
+        if a.detail and not cont:
+            for fn, addr, g in each:
+                print(f"    {fn:30s} {addr:#010x} -> " + (f"{g[0]:#010x} ({4 * g[1]:#x})" if g else "-"))
     full = [r for r in files_report if r[4]]
     print(f"\n{len(full)}/{len(files_report)} files reappear whole and in order; "
           f"{sum(r[3] for r in files_report)}/{sum(r[2] for r in files_report)} functions found")

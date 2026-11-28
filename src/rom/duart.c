@@ -417,6 +417,7 @@ void AddDuartTtyDevice(void)
     B_AddDrv(&duart_tty_dcb);
 }
 
+#ifndef ROM_V1      /* GetSystemInfo (A(B4h)) came with v2.1 */
 static int duart_unused[2] = { 0, 0 };     /* unreferenced */
 static short duart_csr_table[16] = { 0, 0, 0, 0, 0, 0, 0, 0x400, 0, 0x200, 0, 0, 1, 1, 1, 0 };
 
@@ -442,3 +443,4 @@ long GetSystemInfo(unsigned int index)
     }
     return r;
 }
+#endif

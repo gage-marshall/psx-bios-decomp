@@ -233,7 +233,7 @@ segments:
       - [0x34E20, asm, dtlh2000/kernel/stub/b_2b_stub]
       - [0x34E30, asm, kernel/stub/A_FlushCache]
       - [0x34E40, asm, kernel/stub/A_SystemErrorUnresolvedException]
-      - [0x34E50, asm, dtlh2000/kernel/stub/A_longjmp]
+      - [0x34E50, asm, kernel/stub/A_longjmp]
       - [0x34E60, asm, kernel/stub/A_toupper]
       - [0x34E70, asm, kernel/stub/A_AddCDROMDevice]
       - [0x34E80, asm, dtlh2000/kernel/stub/A_AddPCDevice]

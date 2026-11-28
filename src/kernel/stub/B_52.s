@@ -12,7 +12,8 @@
 	.set	noat
 	.text
 
-/* B_52: call BIOS B(52h), followed by one more stub without a name of its own */
+/* B_52: call BIOS B(52h); then b_5a_stub, a stub calling B(5Ah), which is what the B table's
+   B(5Ah) slot holds (a call to it would loop: unused) */
 	.ent	B_52
 	.globl	B_52
 B_52:
@@ -20,6 +21,8 @@ B_52:
 	j	t2
 	li	t1, 0x52		/* (delay slot) function B(52h) */
 	nop			/* pad the stub to 16 bytes */
+	.globl	b_5a_stub
+b_5a_stub:
 	li	t2, 0xB0		/* the B0 dispatcher */
 	j	t2
 	li	t1, 0x5A		/* (delay slot) function B(5Ah) */

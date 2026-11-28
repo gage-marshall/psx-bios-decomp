@@ -1,6 +1,6 @@
 /*
  * Kernel character devices: _cdevscan polls the open character devices, _cdevinput queues a
- * received character (^C, ^S/^Q handling). A file of its own: the DTL-H2000 links getchar and
+ * received character (^C, ^S/^Q handling). A file of its own: the DTL-H2000 and v1.0 link getchar and
  * the rest of tty.c as a separate object after it.
  */
 #include "common.h"
@@ -11,12 +11,12 @@ struct FCB {
     unsigned long tlen, pos, flags, errno;
     void *dcb;
     unsigned long size, lba, fileid;
-#ifdef BIOS_DTLH2000
+#if defined(BIOS_DTLH2000) || defined(ROM_V1)
     unsigned long dtl_unknown[3];   /* 0x38 bytes here on the DTL-H2000, though its io.c's FCB is 0x28 */
 #endif
 };
 
-#ifdef BIOS_DTLH2000
+#if defined(BIOS_DTLH2000) || defined(ROM_V1)
 #define NFCB 4                  /* (scans 4 of them: this file's FCB is out of step with io.c's) */
 #else
 #define NFCB 16
@@ -44,14 +44,14 @@ void _cdevscan(void)
             ioctl(f - fcbs, 0x6602, 0);
 }
 
-#ifdef BIOS_DTLH2000
+#if defined(BIOS_DTLH2000) || defined(ROM_V1)
 extern long tty_abort_jmpbuf[];       /* the kernel's own ^C jump buffer */
 extern void A_longjmp(long *jb, int v);
 #endif
 
 void _cdevinput(struct ttybuf *q, char c)
 {
-#ifdef BIOS_DTLH2000
+#if defined(BIOS_DTLH2000) || defined(ROM_V1)
     /* ^C aborts first, whatever the mode; flow control only with flag 1 set */
     if ((c & 0xFF) == 3 && (q->flags & 4))
         A_longjmp(tty_abort_jmpbuf, 1);

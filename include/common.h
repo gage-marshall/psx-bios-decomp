@@ -1,6 +1,8 @@
 #ifndef COMMON_H
 #define COMMON_H
 
+#include "version.h"
+
 typedef signed char s8;
 typedef unsigned char u8;
 typedef signed short s16;

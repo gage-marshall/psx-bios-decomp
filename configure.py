@@ -46,6 +46,8 @@ TARGETS = {  # id -> splat config, symbol file, bss.yaml, nonmatching.yaml
     "scph5501": ("scph5501.yaml", "symbol_addrs.txt", "bss.yaml", "nonmatching.yaml"),
     "dtlh2000": ("bios/dtlh2000/splat.yaml", "bios/dtlh2000/symbol_addrs.txt",
                  "bios/dtlh2000/bss.yaml", "bios/dtlh2000/nonmatching.yaml"),
+    "scph1000": ("bios/scph1000/splat.yaml", "bios/scph1000/symbol_addrs.txt",
+                 "bios/scph1000/bss.yaml", "bios/scph1000/nonmatching.yaml"),
 }
 DEFAULT = "scph5501"
 YAML, SYMS, BSS, NONMATCHING = TARGETS[DEFAULT]

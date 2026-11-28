@@ -75,6 +75,9 @@ int default_conf[3] = { 4, 16, 0x801FFF00 };   /* TCBs, EvCBs, stack top */
 
 void boot_system(char *cnf, char *exe);
 void kernel_setup(void);
+#if defined(BIOS_DTLH2000) || defined(ROM_V1)
+extern int Exec(struct EXEC *exec, int argc, char **argv);
+#endif
 #ifdef BIOS_DTLH2000
 void boot_error();
 void mon_boot();
@@ -83,7 +86,6 @@ extern void color_bars(void);
 extern void cdfs_init(void);
 extern void sn_debug_init(void), sn_debug_halt(void);
 extern int B_close(int fd);
-extern int Exec(struct EXEC *exec, int argc, char **argv);
 extern int mon_jmpbuf[];                /* the monitor's jmp_buf */
 #else
 void boot_error(int code);
@@ -99,7 +101,7 @@ void SetMem(int mbytes)
     volatile unsigned long *ram = (unsigned long *)0x1F801060;
     unsigned long v;
 
-#ifdef BIOS_DTLH2000
+#if defined(BIOS_DTLH2000) || defined(ROM_V1)
     switch (mbytes) {
     case 2:
         *ram = 0x880;
@@ -125,7 +127,7 @@ void SetMem(int mbytes)
     }
 }
 
-#ifndef BIOS_DTLH2000
+#if !defined(BIOS_DTLH2000) && !defined(ROM_V1)
 void ioabort_raw(int code)
 {
     longjmp(ioabort_jmpbuf, code);
@@ -258,14 +260,21 @@ void boot_system(char *cnf, char *exe)
     printf(kernel_banner);
     post_code(6);
     SPU_MUTE();
+#ifndef ROM_V1
     memcpy(&conf_tcbs, default_conf, 12);
+#endif
     printf(kernel_setup_msg);
     C_SysInitMemory(0xA000E000, 0x2000);
     alloc_excb(4);
     C_EnqueueSyscallHandler(0);
     C_InitDefInt(3);
+#ifdef ROM_V1
+    alloc_evcb(16);             /* the defaults, before SYSTEM.CNF is read */
+    alloc_pcb_tcb(1, 4);
+#else
     alloc_evcb(conf_evcbs);
     alloc_pcb_tcb(1, conf_tcbs);
+#endif
     C_EnqueueTimerAndVblankIrqs(1);
     SPU_MUTE();
     if (setjmp(ioabort_jmpbuf))
@@ -312,7 +321,9 @@ void boot_system(char *cnf, char *exe)
     printf(boot_file_msg, boot_file);
     if (setjmp(ioabort_jmpbuf))
         boot_error(0x389);
+#ifndef ROM_V1
     clear_user_ram();
+#endif
     if (Load(boot_file, &exec_record) == 0)
         boot_error(0x38A);
     printf("EXEC:PC0(%08x)  T_ADDR(%08x)  T_SIZE(%08x)\n", exec_record.pc0, exec_record.t_addr, exec_record.t_size);
@@ -323,7 +334,11 @@ void boot_system(char *cnf, char *exe)
     EnterCriticalSection();
     if (setjmp(ioabort_jmpbuf))
         boot_error(0x38B);
-    cd_reset_exec(&exec_record, 1, 0);
+#ifdef ROM_V1
+    Exec(&exec_record, 1, 0);
+#else
+    cd_reset_exec(&exec_record, 1, 0);      /* reset the CD drive first (cdexec.c) */
+#endif
     printf("End of Main\n");
     boot_error(0x38C);
 }
@@ -356,7 +371,9 @@ void _boot(void)
     _96_init();
     if (setjmp(ioabort_jmpbuf))
         boot_error(0x389);
+#ifndef ROM_V1
     clear_user_ram();
+#endif
     if (Load(boot_file, &exec_record) == 0)
         boot_error(0x38A);
     printf("EXEC:PC0(%08x)  T_ADDR(%08x)  T_SIZE(%08x)\n", exec_record.pc0, exec_record.t_addr, exec_record.t_size);
@@ -367,7 +384,11 @@ void _boot(void)
     EnterCriticalSection();
     if (setjmp(ioabort_jmpbuf))
         boot_error(0x38B);
-    cd_reset_exec(&exec_record, 1, 0);
+#ifdef ROM_V1
+    Exec(&exec_record, 1, 0);
+#else
+    cd_reset_exec(&exec_record, 1, 0);      /* reset the CD drive first (cdexec.c) */
+#endif
     printf("End of Main\n");
     boot_error(0x38C);
 }

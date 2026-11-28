@@ -24,6 +24,7 @@
  * XOR checksum).
  */
 #include "regdef.h"
+#include "version.h"
 
 /*
  * Split %hi/%lo pairs are spelled out as words (the assembler has no %lo): their low halves
@@ -32,6 +33,9 @@
 #ifdef BIOS_DTLH2000
 #define SW_K0_SIO_FAST_BUF	0xAC3A5CA4	/* sw k0, %lo(sio_fast_buf)($at) */
 #define SH_K0_SIO_FAST_COUNT	0xA43A5B30	/* sh k0, %lo(sio_fast_count)($at) */
+#elif defined(ROM_V1)
+#define SW_K0_SIO_FAST_BUF	0xAC3A75B4
+#define SH_K0_SIO_FAST_COUNT	0xA43A72E0
 #else
 #define SW_K0_SIO_FAST_BUF	0xAC3A75C4
 #define SH_K0_SIO_FAST_COUNT	0xA43A72F0

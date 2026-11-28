@@ -1,5 +1,5 @@
 /*
- * dtlh2000/kernel/stub/A_longjmp: BIOS call stub (A_longjmp): jump to the A0 dispatcher with function A(14h)
+ * kernel/stub/A_longjmp: BIOS call stub (A_longjmp): jump to the A0 dispatcher with function A(14h)
  * in t1 (see rom/stub/A_85.s). 16 bytes.
  */
 #include "regdef.h"

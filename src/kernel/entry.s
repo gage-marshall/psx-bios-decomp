@@ -19,6 +19,7 @@
  * pointer followed by its size).  cop0: SR = $12, Cause = $13, EPC = $14.
  */
 #include "regdef.h"
+#include "version.h"
 
 /*
  * Per-BIOS values. Split %hi/%lo pairs are spelled out as words (the assembler has no %lo), so
@@ -31,6 +32,13 @@
 #define ADDIU_K0_EXCEPTION_VECTOR	0x275A0A7C	/* addiu k0, k0, %lo(exception_vector) */
 #define ADDIU_K1_EXCEPTION_VECTOR_END	0x277B0A8C	/* addiu k1, k1, %lo(exception_vector_end) */
 #define KERNEL_GP_LO			-0x2440		/* kernel gp = 0xDBC0 */
+#elif defined(ROM_V1)
+#define LW_SP_EXC_STACK_TOP		0x8FBD6C80
+#define ADDIU_A0_ENTRY_INT_HOOK		0x248475C0
+#define SW_A0_ENTRY_INT_HOOK		0xAC2475C0
+#define ADDIU_K0_EXCEPTION_VECTOR	0x275A0ECC
+#define ADDIU_K1_EXCEPTION_VECTOR_END	0x277B0EDC
+#define KERNEL_GP_LO			-0xBC0		/* kernel gp = 0xF440 */
 #else
 #define LW_SP_EXC_STACK_TOP		0x8FBD6CF0
 #define ADDIU_A0_ENTRY_INT_HOOK		0x248475D0
@@ -494,7 +502,7 @@ b0_fs_funcs:
 	.word	GetB0Table		/* B(57h) */
 	.word	_card_chan
 	.word	testdevice
-	.word	0x00006A60
+	.word	b_5a_stub		/* B(5Ah): a stub calling B(5Ah) itself (kernel/stub/B_52.s) */
 	.word	ChangeClearPAD
 	.word	_card_status
 	.word	_card_wait
@@ -651,6 +659,7 @@ b0_fs_funcs:
 	.word	0x00000000
 	.word	0x00000000
 	.word	0x00000000
+#ifndef ROM_V1	/* 12 more unused B slots from v2.1 on */
 	.word	0x00000000
 	.word	0x00000000
 	.word	0x00000000
@@ -663,6 +672,7 @@ b0_fs_funcs:
 	.word	0x00000000
 	.word	0x00000000
 	.word	0x00000000
+#endif
 #else
 	.word	0x00000000		/* the DTL-H2000's B table ends with one unused slot */
 #endif
@@ -707,7 +717,7 @@ ExceptionHandler:
 	sw	v0, 0x8(k0)
 	sw	v1, 0xC(k0)
 	sw	ra, 0x7C(k0)		/* ra (jal below clobbers it) */
-#ifdef BIOS_DTLH2000
+#if defined(BIOS_DTLH2000) || defined(ROM_V1)
 	mfc0	v1, $14		/* EPC only: v0 still holds the interrupted code's v0 here (fixed later) */
 #else
 	jal	k_get_cause_epc		/* v0 = Cause, v1 = EPC */
@@ -856,7 +866,7 @@ L00000E38:
 	nop
 	.end	ExceptionHandler
 
-#ifndef BIOS_DTLH2000
+#if !defined(BIOS_DTLH2000) && !defined(ROM_V1)	/* added in v2.1 */
 /*
  * k_get_cause_epc(): v0 = cop0 Cause ($13), v1 = cop0 EPC ($14).
  */

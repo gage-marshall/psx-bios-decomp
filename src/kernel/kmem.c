@@ -4,7 +4,7 @@
  */
 #include "common.h"
 
-#ifdef BIOS_DTLH2000
+#if defined(BIOS_DTLH2000) || defined(ROM_V1)
 /* RCS ident, kept in the DTL-H2000 and v1.0-v2.0 kernels (ROM data before kmem_initialized);
  * gone from v2.1 on */
 static char rcsid[] = "$Id: kmem.c,v 1.1 1994/01/24 09:25:31 kaol Exp $ : \tCopyright (C) by 1993, 1994 Sony Computer Entertainment Inc.";
