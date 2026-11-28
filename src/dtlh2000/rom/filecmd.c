@@ -166,14 +166,12 @@ int cmd_readsect(struct cmdline *c)
 #define isprint(c) ((ctype + 1)[(unsigned char)(c)] & 0x97)
 
 /* list the files matching a pattern (default cdrom:*) */
-/* NON_MATCHING: path sits at 0x54($sp) instead of 0x4C: the ROM's temporaries area below the
-   locals is 8 bytes smaller (as in the DTL-H2000's CdromIoIrqFunc1); the code is the same */
 int cmd_dir(struct cmdline *c)
 {
     struct DIRENTRY d;
-    char path[132];
     int n;
     char *p;
+    char path[132];
 
     if (c->argc < 2)
         strcpy(path, "cdrom:*");

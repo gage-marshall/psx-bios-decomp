@@ -669,6 +669,14 @@ variants until one reproduces the ROM; record what it finds here.
   computes it into a temp instead of `$at`.)
 - **Found:** DTL-H2000 monitor cmd_help (2026-11-28).
 
+### Locals 8 bytes off, `lbu` where the ROM has `lb`: declaration order and the file's char sign
+- DTL-H2000 cmd_dir (2026-11-28): the "temporaries area 8 bytes bigger" note was wrong. `path[132]`
+  sat 8 bytes high because the original declared it last (`struct DIRENTRY d; int n; char *p;
+  char path[132];`), and the ROM's `lb` on `*p` means filecmd.c was built `-signed` (added to
+  cflags.yaml; the rest of the file matches either way). Check a file's signedness before
+  chasing a load: the default for files not in cflags.yaml is `-unsigned`, so a quick-compile
+  harness must pass the same flag.
+
 ### Frame smaller but save area higher: call-result temps in conditions
 - A call result compared explicitly in an `&&`/`||` chain (`f() != 0`, `f() == 0`) gets a
   ucode temporary (VREG) with its own stack home just below the locals; a bare call used as
@@ -963,7 +971,8 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   register-resident variable; parameters reproduce the macro but get stored (card 5).
 - **Divide order:** 2.11 hoists `mflo` above the checks only in some contexts; checks-first is
   produced by both 2.10 and 2.11, so it is not a compiler fingerprint.
-- **Temporaries area 8 bytes bigger than the ROM's** (DTL-H2000 CdromIoIrqFunc1, cmd_dir):
+- **Temporaries area 8 bytes bigger than the ROM's** (DTL-H2000 CdromIoIrqFunc1; cmd_dir turned out
+  to be declaration order, see above):
   frame size equal once a dead array is shortened, but every local sits 8 bytes higher (the
   first local at 0x30/0x54 instead of 0x28/0x4C). Local order, types, dead locals in between,
   and the tail structure don't move it. Both functions have calls with a register live across
