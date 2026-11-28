@@ -26,7 +26,8 @@ typedef struct Sprite {
     short c1;
     short c2;
     short c3;
-    char pad2[0x1A];
+    short px, py, pw, ph;       /* (the image's place in VRAM) */
+    char pad2[0x12];
     int f6C;
 } Sprite;
 
@@ -77,11 +78,27 @@ extern char menu_main_image[];
 extern char menu_card_image[];
 extern char menu_cdp_image[];
 extern char menu_nodisc_image[];
+#ifdef SHELL_EU
+extern char menu_cdp_image_scph1002[];
+extern int obj_create_from_tim();
+extern void ptr_debug_stub_13(), obj_set_level(), mc_select_entry();
+extern void ptr_debug_stub_3(), ptr_debug_stub_4(), audio_set_reverb_mode(), audio_set_master_volume();
+#endif
 extern Screen menu_screens[];
 extern char obj_malloc_fail_hdr_fmt[];
 extern char obj_malloc_fail_pixels_fmt[];
 extern char menu_button_obj_header[];
 extern int menu_card_lib_ready;
+/* the track number buttons' sizes: an available track's, a played or missing one's (_MIN: the
+   European shells shrink these further) */
+#define TRACK_SCALE_OFF 8
+#ifdef SHELL_EU
+#define TRACK_SCALE_ON  0x2C
+#define TRACK_SCALE_MIN 4
+#else
+#define TRACK_SCALE_ON  0x28
+#define TRACK_SCALE_MIN 8
+#endif
 /* this file's .data (ROM 0x4E970) */
 int cdp_cmd_state = 50;
 static int cdp_next_cmd = 0;
@@ -151,7 +168,7 @@ static int cdp_digit_entry_state;
 static int cdp_program_on;
 static int cdp_program_count;
 static int cdp_highlighted_button;
-static int cdp_unused_c4;              /* unreferenced */
+static int cdp_reverb_button;          /* (European shells) the reverb mode chosen; unreferenced elsewhere */
 static int cdp_entry_tens;
 static int cdp_entry_ones;
 static int cdp_unused_d0;              /* unreferenced */
@@ -160,7 +177,8 @@ static int cdp_prev_program_on;
 static int cdp_prev_repeat_mode;
 static int cdp_program_min;
 static int cdp_program_sec;
-static int cdp_unused_e8[2];           /* unreferenced */
+static int cdp_fade_limit;             /* (European shells) end of the volume fade-in; unreferenced elsewhere */
+static int cdp_unused_ec;              /* unreferenced */
 static unsigned char cdp_toc[101][3];
 static unsigned char cdp_cmd_queue[32];
 static unsigned char cdp_getid_result[8];
@@ -407,6 +425,106 @@ int obj_init_from_packed_image(dst, spr, mode)
     return 0;
 }
 
+#ifdef SHELL_EU
+/*
+ * The European menus are built from one image per item (the item's w[0]): run-length coded ones
+ * are decoded and placed where the image says, plain TIMs made into objects as they are; only
+ * the CD player still cuts its items out of one 2bpp sheet by the screen's Rect table.
+ */
+/* NON_MATCHING: frame, stack layout and the CD player branch match; in the decoded-image branch the
+ * ROM keeps spr.px/spr.py in $v0/$v1 and loads spr.pw first (ours: $t0/$t1, spr.pw loaded last) */
+void menu_setup_screen(n)
+    int n;
+{
+    Screen *scr;
+    int i;
+    Sprite spr;
+    Item *it;
+    struct {
+        short a, b, c, pad;
+        int d;
+        short e, f, g, h;
+        int pad2;
+        short i, j, k, l;
+    } t;
+    Rect6 *r;
+    Sprite *s;
+
+    ptr_reset_bounds_full_screen();
+    vram_init(menu_screens[n].f14, menu_screens[n].f1C);
+    obj_reset_all();
+    if (n == 3) {
+        obj_init_from_packed_image(&spr, menu_cdp_image_scph1002, 1);
+    }
+    scr = &menu_screens[n];
+    i = 0;
+    if (scr->items->id != 0) {
+        it = scr->items;
+        do {
+            if (n == 3) {
+                t.d = 0;
+                r = &scr->rects[i];
+                t.e = r->a;
+                t.f = r->b;
+                t.g = r->c / 4;
+                t.h = r->d;
+                t.i = spr.c0;
+                t.j = spr.c1;
+                t.k = spr.c2;
+                t.l = spr.c3;
+                t.a = spr.f40;
+                t.b = r->e * 4;
+                t.c = r->f;
+                obj_create_from_image(it, &t.d, &t);
+            } else if (obj_init_from_packed_image(&spr, ((char **)it)[2], 0) != 0) {
+                obj_create_from_tim(&scr->items[i]);
+            } else {
+                t.d = 0;
+                t.e = spr.px;
+                t.f = spr.py;
+                t.h = spr.ph;
+                t.i = spr.c0;
+                t.j = spr.c1;
+                t.k = spr.c2;
+                t.l = spr.c3;
+                t.a = spr.f40;
+                t.g = spr.pw / 4;
+                t.b = spr.px % 64;
+                t.c = spr.py % 256;
+                obj_create_from_image(&scr->items[i], &t.d, &t);
+            }
+            it = &scr->items[i];
+            if (it->type == 0x64 || it->type >= 0x1F4) {
+                disp_buffer_index = disp_buffer_index == 0;
+                spr_set_depth(obj_get_sprite(it->id), 0x3FE);
+                disp_buffer_index = disp_buffer_index == 0;
+                spr_set_depth(obj_get_sprite(scr->items[i].id), 0x3FE);
+            }
+            it = &scr->items[i];
+            i++;
+            it++;
+        } while (it->id != 0);
+    }
+    if (n == 1) {
+        mc_init_screen(0);
+        mc_init_screen(1);
+        ptr_set_bounds_center_panel();
+    }
+    obj_select(scr->arg);
+    s = obj_get_sprite(obj_get_selected_id());
+    ptr_set_position(s->x - 0xC, s->y - 0xC);
+    menu_current_screen = n;
+    if (scr == &menu_screens[3]) {
+        cdp_ui_ready = 0;
+    }
+    menu_btn_a_count = menu_build_buttons(scr->btnA, menu_btn_a_sprites, D_800E8BB8);
+    menu_btn_b_sprites = menu_build_buttons(scr->btnB, D_800DFFB4, D_800E37B4);
+    menu_build_buttons(scr->btnC, menu_btn_c_sprites, D_800EA834);
+    spr_set_semi_trans(menu_btn_c_sprites, 1);
+    spr_set_semi_trans(D_800EA834, 1);
+    ptr_init_cursor_sprites();
+}
+#else
 /* NON_MATCHING: stack layout now matches (t/spr at 0x40/0x64 from the declaration order below: one local above spr,
  * one between spr and t). Remaining: the ROM stores t.i..t.l/t.a after the t.g division branch, ours hoists them
  * above it (joining statements on one line, any of 512 join patterns, did not change it). */
@@ -489,6 +607,7 @@ void menu_setup_screen(n)
     spr_set_semi_trans(D_800EA834, 1);
     ptr_init_cursor_sprites();
 }
+#endif
 
 int menu_build_buttons(def, buf, save)
     Btn *def;
@@ -628,12 +747,14 @@ void mc_handle_confirm_dialog(arg0)
         spr_set_depth(obj_get_sprite(0xD), 0x3FE);
         spr_set_depth(obj_get_sprite(0x6E), 0x3FE);
         spr_set_depth(obj_get_sprite(0x6F), 0x3FE);
+#ifndef SHELL_EU
         spr_set_depth(obj_get_sprite(0x11), 0x3FE);
         spr_set_depth(obj_get_sprite(0x12), 0x3FE);
         spr_set_depth(obj_get_sprite(0x13), 0x3FE);
         spr_set_depth(D_800E86E8 + disp_buffer_index * 0x1C00, 0x3FE);
         spr_set_depth(obj_get_sprite(4), 4);
         spr_set_depth(obj_get_sprite(5), 5);
+#endif
         obj_pop_selection();
         v = obj_get_selected_id();
         switch (v) {
@@ -641,22 +762,42 @@ void mc_handle_confirm_dialog(arg0)
             switch (mc_last_button) {
             case 4:
                 mc_on_copy_button();
+#ifdef SHELL_EU
+                ptr_debug_stub_13(1);
+#endif
                 break;
             case 5:
                 mc_on_copy_all_button();
+#ifdef SHELL_EU
+                ptr_debug_stub_13(1);
+#endif
                 break;
             case 6:
                 mc_on_delete_button();
+#ifdef SHELL_EU
+                ptr_debug_stub_13(1);
+#endif
                 break;
             }
         case 0xB:
             mc_selected_entry = 0;
             break;
         }
+#ifdef SHELL_EU
+        /* the button and its two shadow objects back to full brightness */
+        obj_set_level(mc_last_button, 0x80);
+        obj_set_level(mc_last_button + 10, 0x80);
+        obj_set_level(mc_last_button + 20, 0x80);
+#endif
         obj_select(mc_last_button);
         while (obj_pop_selection() != -1) {
         }
+#ifdef SHELL_EU
+        mc_select_entry(1);
+        mc_select_entry(0);
+#else
         mc_refresh_cursor(0);
+#endif
     }
 }
 
@@ -672,6 +813,11 @@ void cdp_reset_display_state()
     if (cdp_play_state == 0) {
         cdp_play_state = 0x32;
     }
+#ifdef SHELL_EU
+    audio_set_reverb_mode(0);
+    cdp_reverb_button = 0x41;           /* OFF */
+    ptr_debug_stub_4(0xA5);
+#endif
 }
 
 void cdp_set_time_mode(arg0)
@@ -685,6 +831,33 @@ int cdp_get_time_mode()
     return cdp_time_mode;
 }
 
+#ifdef SHELL_EU
+/* (the European transport buttons have no colour change: the pointer marks the highlighted one) */
+/* NON_MATCHING: as SCPH-5501's: the ROM keeps the `slti i,208` loop tests, ours become `bne i,s1`
+ * against a hoisted 0xD0 (an extra saved register, frame 0x28 vs 0x20) */
+void cdp_highlight_transport_button(arg0)
+    int arg0;
+{
+    int i;
+
+    if (arg0 != cdp_highlighted_button || arg0 == 0xCC) {
+        for (i = 0xC9; i < 0xD0; i++) {
+            if (i != arg0) {
+                spr_set_size(obj_get_sprite(i + 0x64), 0x30, 0x18);
+            }
+        }
+        ptr_debug_stub_3(arg0 + 0x64);
+        disp_buffer_index = disp_buffer_index == 0;
+        for (i = 0xC9; i < 0xD0; i++) {
+            if (i != arg0) {
+                spr_set_size(obj_get_sprite(i + 0x64), 0x30, 0x18);
+            }
+        }
+        disp_buffer_index = disp_buffer_index == 0;
+        cdp_highlighted_button = arg0;
+    }
+}
+#else
 /* NON_MATCHING: 10 non-offset diffs (was 18); registers and frame now match. Only the loop test differs: the ROM keeps `slti i,208`
  * in both loops, uopt still strength-reduces it to `bne i,s2` against a hoisted 0xD0 (size +1). A trailing compiled-out
  * `if (i != 0xD0) ;` after the second loop keeps `i` live and makes the saved registers (s0/s1 only) match; the same check
@@ -720,6 +893,7 @@ void cdp_highlight_transport_button(arg0)
         if (i != 0xD0) ;
     }
 }
+#endif
 
 void cdp_handle_transport_button(arg0)
     int arg0;
@@ -817,7 +991,7 @@ void cdp_update_time_display()
         unsigned char f0, f1, f2, f3, f4, pad[3];
         int f8;
     } t;
-    int idx;
+    int idx;                    /* (unused in the European shells) */
 
     if (menu_current_screen == 3) {
         cdp_build_time_display(&t, cdp_time_mode);
@@ -833,6 +1007,18 @@ void cdp_update_time_display()
         cdp_set_display_digit(0x2C, t.f3 & 0xF);
         cdp_set_display_digit(0x2D, t.f4 >> 4);
         cdp_set_display_digit(0x2E, t.f4 & 0xF);
+#ifdef SHELL_EU
+        /* the minus sign of a remaining time */
+        if (t.f2 == 0) {
+            spr_set_depth(obj_get_sprite(0x1E), 3);
+            return;
+        }
+        if (t.f0 != 0) {
+            spr_set_depth(obj_get_sprite(0x1E), 3);
+            return;
+        }
+        spr_set_depth(obj_get_sprite(0x1E), 0x3FE);
+#else
         idx = menu_current_screen != 3 ? t.f8 : 2;
         if (t.f2 == 0) {
             spr_set_position(D_800DFFB4 + disp_buffer_index * 0x3800 + idx * 0x70, 0xB8, 0x5E);
@@ -843,6 +1029,7 @@ void cdp_update_time_display()
             return;
         }
         spr_set_position(D_800DFFB4 + disp_buffer_index * 0x3800 + idx * 0x70, 0xDA, 0x5E);
+#endif
     }
 }
 
@@ -966,12 +1153,12 @@ void cdp_handle_number_key(arg0)
                                 if (i >= 0x15) {
                                     break;
                                 }
-                                cdp_set_track_button_scale(i, 8);
+                                cdp_set_track_button_scale(i, TRACK_SCALE_OFF);
                             }
                         }
                         if (cdp_program_count < 0x63) {
                             if (v < 0x15) {
-                                cdp_set_track_button_scale(v, 0x28);
+                                cdp_set_track_button_scale(v, TRACK_SCALE_ON);
                             }
                             cdp_program_count++;
                             cdp_track_order[cdp_program_count] = v;
@@ -996,14 +1183,14 @@ void cdp_handle_number_key(arg0)
                 if (cdp_digit_entry_state == 0) {
                     i = cdp_first_track;
                     while (i < v) {
-                        cdp_set_track_button_scale(i, 8);
+                        cdp_set_track_button_scale(i, TRACK_SCALE_OFF);
                         i++;
                     }
                     for (i = v; i <= cdp_last_track; i++) {
                         if (i >= 0x15) {
                             break;
                         }
-                        cdp_set_track_button_scale(i, 0x28);
+                        cdp_set_track_button_scale(i, TRACK_SCALE_ON);
                     }
                     cdp_select_track(v);
                     if (cdp_play_state == 0x34) {
@@ -1032,7 +1219,7 @@ void cdp_handle_number_key(arg0)
                 cdp_entered_track = 0;
                 for (i = 1; i != 0x15; i++) {
                     if (cdp_last_track >= i) {
-                        cdp_set_track_button_scale(i, 8);
+                        cdp_set_track_button_scale(i, TRACK_SCALE_MIN);
                         spr_set_depth(obj_get_sprite(i), 3);
                     }
                 }
@@ -1048,13 +1235,13 @@ void cdp_handle_number_key(arg0)
                         if (cdp_track_order[i] >= 0x15) {
                             ; /* compiled out */
                         } else {
-                            cdp_set_track_button_scale(cdp_track_order[i], 0x28);
+                            cdp_set_track_button_scale(cdp_track_order[i], TRACK_SCALE_ON);
                         }
                     }
                 } else {
                     for (i = cdp_play_index; i < cdp_last_track; i++) {
                         if (i < 0x15) {
-                            cdp_set_track_button_scale(cdp_track_order[i], 0x28);
+                            cdp_set_track_button_scale(cdp_track_order[i], TRACK_SCALE_ON);
                         }
                     }
                 }
@@ -1065,11 +1252,11 @@ void cdp_handle_number_key(arg0)
                 cdp_entry_tens = -1;
                 cdp_entry_ones = 0;
                 for (i = 1; i != 0xB; i++) {
-                    cdp_set_track_button_scale(i, 0x28);
+                    cdp_set_track_button_scale(i, TRACK_SCALE_ON);
                     spr_set_depth(obj_get_sprite(i), 3);
                 }
                 for (i = 0xB; i != 0x15; i++) {
-                    cdp_set_track_button_scale(i, 8);
+                    cdp_set_track_button_scale(i, TRACK_SCALE_MIN);
                     spr_set_depth(obj_get_sprite(i), 0x3FE);
                 }
                 spr_set_depth(obj_get_sprite(0xA), 0x3FE);
@@ -1174,32 +1361,32 @@ void cdp_update_ui()
                 cdp_idle_frames = 0;
             }
             for (i = 1; i < cdp_first_track; i++) {
-                cdp_set_track_button_scale(i, 8);
+                cdp_set_track_button_scale(i, TRACK_SCALE_MIN);
                 spr_set_depth(obj_get_sprite(i), 0x3FE);
             }
             for (i = cdp_first_track; i <= cdp_last_track; i++) {
                 if (i >= 0x15) {
                     break;
                 }
-                cdp_set_track_button_scale(i, 0x28);
+                cdp_set_track_button_scale(i, TRACK_SCALE_ON);
                 spr_set_depth(obj_get_sprite(i), 3);
             }
             for (i = 1; i < cdp_play_index; i++) {
-                cdp_set_track_button_scale(cdp_track_order[i], 8);
+                cdp_set_track_button_scale(cdp_track_order[i], TRACK_SCALE_OFF);
             }
             for (i = cdp_last_track + 1; i < 0x15; i++) {
-                cdp_set_track_button_scale(i, 8);
+                cdp_set_track_button_scale(i, TRACK_SCALE_MIN);
                 spr_set_depth(obj_get_sprite(i), 0x3FE);
             }
             if (cdp_program_on != 0) {
                 for (i = 1; i != 0x15; i++) {
-                    cdp_set_track_button_scale(i, 8);
+                    cdp_set_track_button_scale(i, TRACK_SCALE_MIN);
                 }
                 for (i = 1; i < cdp_program_count + 1; i++) {
-                    cdp_set_track_button_scale(cdp_track_order[i], 8);
+                    cdp_set_track_button_scale(cdp_track_order[i], TRACK_SCALE_OFF);
                 }
                 for (i = cdp_play_index; i < cdp_program_count + 1; i++) {
-                    cdp_set_track_button_scale(cdp_track_order[i], 0x28);
+                    cdp_set_track_button_scale(cdp_track_order[i], TRACK_SCALE_ON);
                 }
             }
         }
@@ -1293,13 +1480,13 @@ void cdp_reset_play_mode(arg0)
     cdp_play_index = list[cdp_play_index];
     for (arg0 = 1; arg0 < cdp_first_track; arg0++) {
         cdp_track_order[arg0] = 0;
-        cdp_set_track_button_scale(arg0, 8);
+        cdp_set_track_button_scale(arg0, TRACK_SCALE_MIN);
         spr_set_depth(obj_get_sprite(arg0), 0x3FE);
     }
     for (arg0 = cdp_first_track; arg0 <= cdp_last_track; arg0++) {
         cdp_track_order[arg0] = arg0;
         if (arg0 < 0x15) {
-            cdp_set_track_button_scale(arg0, 0x28);
+            cdp_set_track_button_scale(arg0, TRACK_SCALE_ON);
             spr_set_depth(obj_get_sprite(arg0), 3);
         }
         spr_set_depth(obj_get_sprite(0x16), 0x3FE);
@@ -1309,7 +1496,7 @@ void cdp_reset_play_mode(arg0)
             if (arg0 >= 0x15) {
                 break;
             }
-            cdp_set_track_button_scale(cdp_track_order[arg0], 8);
+            cdp_set_track_button_scale(cdp_track_order[arg0], TRACK_SCALE_OFF);
         }
     } else {
         cdp_play_index = 0;
@@ -1350,13 +1537,13 @@ void cdp_shuffle_tracks(arg0)
 
     for (i = 1; i < cdp_first_track; i++) {
         cdp_track_order[i] = 0;
-        cdp_set_track_button_scale(i, 8);
+        cdp_set_track_button_scale(i, TRACK_SCALE_MIN);
         spr_set_depth(obj_get_sprite(i), 0x3FE);
     }
     for (i = cdp_first_track; i <= cdp_last_track; i++) {
         cdp_track_order[i] = i;
         if (i < 0x15) {
-            cdp_set_track_button_scale(i, 0x28);
+            cdp_set_track_button_scale(i, TRACK_SCALE_ON);
             spr_set_depth(obj_get_sprite(i), 3);
         }
     }
@@ -1459,9 +1646,9 @@ void cdp_enable_program_mode()
                     if (i >= 0x15) {
                         break;
                     }
-                    cdp_set_track_button_scale(i, 8);
+                    cdp_set_track_button_scale(i, TRACK_SCALE_OFF);
                 }
-                cdp_set_track_button_scale(sel, 0x28);
+                cdp_set_track_button_scale(sel, TRACK_SCALE_ON);
             }
             cdp_program_count++;
             cdp_track_order[cdp_program_count] = sel;
@@ -1576,7 +1763,7 @@ void cdp_reset_ui_for_no_disc()
         cdp_last_track = 0;
         cdp_first_track = 0;
         for (i = 1; i != 0x15; i++) {
-            cdp_set_track_button_scale(i, 8);
+            cdp_set_track_button_scale(i, TRACK_SCALE_MIN);
             spr_set_depth(obj_get_sprite(i), 0x3FE);
         }
         spr_set_depth(obj_get_sprite(0x15), 0x3FE);
@@ -1649,6 +1836,62 @@ int cdp_get_program_seconds()
     return cdp_program_sec;
 }
 
+#ifdef SHELL_EU
+/*
+ * The European CD player's reverb buttons (DOME, HALL, CHURCH, STUDIO, OFF: item ids 0x3D-0x41).
+ * Choosing one restarts the volume fade-in (cdp_fade_volume_step), done by cdp_unused_f00.
+ */
+void cdp_handle_reverb_button(pad)
+    int pad;
+{
+    int id;
+
+    cdp_handle_pad_buttons(pad);
+    if ((pad & 0xF000F0) && cdp_lid_open == 0 && cdp_disc_unidentified == 0) {
+        id = obj_get_selected_id();
+        if (id != cdp_reverb_button) {
+            cdp_unused_f00 = 1;
+            cdp_fade_limit = 0x7F;
+            ptr_debug_stub_4(id + 0x64);
+            switch (id) {
+            case 0x3D:
+                audio_set_reverb_mode(5);
+                break;
+            case 0x3E:
+                audio_set_reverb_mode(4);
+                break;
+            case 0x3F:
+                audio_set_reverb_mode(3);
+                break;
+            case 0x40:
+                audio_set_reverb_mode(1);
+                break;
+            case 0x41:
+                cdp_unused_f00 = 0;
+                audio_set_reverb_mode(0);
+                cdp_fade_limit = 0;
+                break;
+            }
+            cdp_reverb_button = id;
+        }
+    }
+}
+
+int cdp_fade_volume_step()
+{
+    if (cdp_play_state != 0x32 && cdp_play_state != 0x34) {
+        cdp_unused_f00 += 4;
+    }
+    if (cdp_unused_f00 > cdp_fade_limit + 0x28) {
+        return 0;
+    }
+    if (cdp_unused_f00 > 0x28) {
+        audio_set_master_volume(cdp_unused_f00 - 0x28);
+    }
+    return cdp_unused_f00;
+}
+#endif
+
 void cdp_get_track_start_time(buf, idx)
     char *buf;
     int idx;
@@ -1662,8 +1905,12 @@ void cdp_get_track_start_time(buf, idx)
  * Build the BCD time display {mode, track, index, minutes, seconds} into buf for the given
  * display mode (0 track elapsed, 1 track remaining, 2 total elapsed, 3 total remaining, 4 other).
  */
+#ifdef SHELL_EU
+/* RDATA_PAD 4: (the European shells: 4 zero bytes, again up to a 16-byte boundary) */
+#else
 /* RDATA_PAD 8: the ROM has 8 zero bytes in .rdata before this function's jump table (it starts
    16-aligned), which no source construct found so far explains (an object boundary?) */
+#endif
 void cdp_build_time_display(buf, mode)
     unsigned char *buf;
     unsigned int mode;
@@ -1945,7 +2192,7 @@ void cdp_install_event_handlers()
         cdp_event_hooks->f1 = cd_irq_return2;
         cdp_event_hooks->f2 = cd_dma_irq_handler;
         func_8005AA00(0, cdp_event_hooks);
-#ifndef SHELL_US21
+#if !defined(SHELL_US21) && !defined(SHELL_EU21)
         cdp_event_hooks++;
 #endif
         cdp_event_ack = func_8005AA10(0xF0000003, 0x10, 0x2000, 0);
@@ -2049,7 +2296,7 @@ int cdp_check_controller_firmware()
 
 void cdp_remove_event_handlers()
 {
-#ifdef SHELL_US21
+#if defined(SHELL_US21) || defined(SHELL_EU21)
     /* (the hooks pointer was advanced once in cdp_install_event_handlers: it ends on the second) */
     func_8005AA30(0, cdp_event_hooks);
     cdp_event_hooks++;
@@ -2277,10 +2524,10 @@ void cdp_poll_events()
                 cdp_play_index = cdp_cur_track;
                 if (cdp_get_digit_entry_state() == 0) {
                     for (i = cdp_first_track; i < cdp_cur_track; i++) {
-                        cdp_set_track_button_scale(i, 8);
+                        cdp_set_track_button_scale(i, TRACK_SCALE_OFF);
                     }
                     for (i = cdp_cur_track; i < cdp_last_track; i++) {
-                        cdp_set_track_button_scale(i, 0x28);
+                        cdp_set_track_button_scale(i, TRACK_SCALE_ON);
                     }
                 }
             }
@@ -2311,7 +2558,7 @@ void cdp_poll_events()
             } else if (cdp_get_repeat_mode() == 2) {
                 if (cdp_get_digit_entry_state() == 0) {
                     for (i = 1, n = cdp_get_program_count(); i <= n; i++) {
-                        cdp_set_track_button_scale(cdp_track_order[i], 0x28);
+                        cdp_set_track_button_scale(cdp_track_order[i], TRACK_SCALE_ON);
                     }
                 }
                 cdp_play_index = 1;
@@ -2326,7 +2573,7 @@ void cdp_poll_events()
             if (cdp_get_digit_entry_state() == 0) {
                 if (cdp_scan_dir == 1) {
                     for (i = 1, n = cdp_get_program_count(); i <= n; i++) {
-                        cdp_set_track_button_scale(cdp_track_order[i], 0x28);
+                        cdp_set_track_button_scale(cdp_track_order[i], TRACK_SCALE_ON);
                     }
                 }
             }
@@ -2353,7 +2600,7 @@ void cdp_poll_events()
                         cdp_play_track(cdp_track_order[cdp_play_index]);
                         if (cdp_get_digit_entry_state() == 0) {
                             for (i = cdp_first_track; i <= cdp_last_track; i++) {
-                                cdp_set_track_button_scale(cdp_track_order[i], 0x28);
+                                cdp_set_track_button_scale(cdp_track_order[i], TRACK_SCALE_ON);
                             }
                         }
                     }
@@ -2366,7 +2613,7 @@ void cdp_poll_events()
             if (cdp_get_digit_entry_state() == 0) {
                 if (cdp_scan_dir == 1) {
                     for (i = cdp_first_track; i <= cdp_last_track; i++) {
-                        cdp_set_track_button_scale(cdp_track_order[i], 0x28);
+                        cdp_set_track_button_scale(cdp_track_order[i], TRACK_SCALE_ON);
                     }
                 }
             }
@@ -2389,12 +2636,12 @@ void cdp_poll_events()
                         }
                         if (found == 0) {
                             if (cdp_track_order[cdp_play_index] < 0x15) {
-                                cdp_set_track_button_scale(cdp_track_order[cdp_play_index], 8);
+                                cdp_set_track_button_scale(cdp_track_order[cdp_play_index], TRACK_SCALE_OFF);
                             }
                         }
                     }
                     if (cdp_get_shuffle_flag() != 0) {
-                        cdp_set_track_button_scale(cdp_track_order[cdp_play_index], 8);
+                        cdp_set_track_button_scale(cdp_track_order[cdp_play_index], TRACK_SCALE_OFF);
                     }
                     cdp_play_index += 1;
                     if (cdp_requested_state == 0x34) {
@@ -2419,7 +2666,7 @@ void cdp_poll_events()
                     cdp_start_rewind();
                 }
             } else {
-                cdp_set_track_button_scale(cdp_track_order[cdp_play_index], 8);
+                cdp_set_track_button_scale(cdp_track_order[cdp_play_index], TRACK_SCALE_OFF);
                 cdp_play_index += 1;
                 cdc_play_bcd_track(0);
             }
@@ -2541,6 +2788,11 @@ void cdp_poll_events()
     } else if (cdp_play_state != 0x32) {
         cdp_update_time_display();
     }
+#ifdef SHELL_EU
+    if (cdp_unused_f00 != 0) {
+        cdp_unused_f00 = cdp_fade_volume_step();
+    }
+#endif
 }
 
 void cdp_queue_play_current(arg0)
@@ -2713,7 +2965,7 @@ void cdp_stop()
     if (cdp_get_program_flag() != 0) {
         if (cdp_get_digit_entry_state() == 0) {
             for (i = 1; i <= cdp_get_program_count(); i++) {
-                cdp_set_track_button_scale(cdp_track_order[i], 0x28);
+                cdp_set_track_button_scale(cdp_track_order[i], TRACK_SCALE_ON);
             }
         }
         if (cdp_play_state == 0x32) {
@@ -2722,7 +2974,7 @@ void cdp_stop()
                     if (cdp_last_track < i) {
                         break;
                     }
-                    cdp_set_track_button_scale(i, 0x28);
+                    cdp_set_track_button_scale(i, TRACK_SCALE_ON);
                 }
             }
             cdp_set_program_count(0);
@@ -2734,7 +2986,7 @@ void cdp_stop()
                 if (i >= 0x15) {
                     break;
                 }
-                cdp_set_track_button_scale(i, 0x28);
+                cdp_set_track_button_scale(i, TRACK_SCALE_ON);
             }
         }
         cdp_shuffle_tracks(1);
@@ -2745,7 +2997,7 @@ void cdp_stop()
             if (i >= 0x15) {
                 break;
             }
-            cdp_set_track_button_scale(cdp_track_order[i], 0x28);
+            cdp_set_track_button_scale(cdp_track_order[i], TRACK_SCALE_ON);
         }
     }
     cdp_skip_dir = 0;
@@ -2801,7 +3053,7 @@ void cdp_play_track(arg0)
             cdp_play_track_bcd = cdp_track_order[cdp_play_index];
             if (cdp_get_digit_entry_state() == 0) {
                 for (i = cdp_first_track; i < cdp_play_index; i++) {
-                    cdp_set_track_button_scale(i, 8);
+                    cdp_set_track_button_scale(i, TRACK_SCALE_OFF);
                 }
             }
         } else if (cdp_play_state == 0x34 && cdp_skip_dir != 0) {
@@ -2834,7 +3086,7 @@ void cdp_prev_track()
                     cdp_play_index = cdp_get_program_count();
                     if (cdp_get_digit_entry_state() == 0) {
                         for (i = 1; i < cdp_get_program_count(); i++) {
-                            cdp_set_track_button_scale(cdp_track_order[i], 8);
+                            cdp_set_track_button_scale(cdp_track_order[i], TRACK_SCALE_MIN);
                         }
                     }
                 } else if (cdp_play_index != 1) {
@@ -2842,7 +3094,7 @@ void cdp_prev_track()
                 }
             }
             if (cdp_get_digit_entry_state() == 0) {
-                cdp_set_track_button_scale(cdp_track_order[cdp_play_index], 0x28);
+                cdp_set_track_button_scale(cdp_track_order[cdp_play_index], TRACK_SCALE_ON);
             }
             cdp_skip_dir = 2;
         }
@@ -2859,7 +3111,7 @@ void cdp_prev_track()
             cdp_play_index -= 1;
         }
         if (cdp_get_digit_entry_state() == 0) {
-            cdp_set_track_button_scale(cdp_track_order[cdp_play_index], 0x28);
+            cdp_set_track_button_scale(cdp_track_order[cdp_play_index], TRACK_SCALE_ON);
         }
         cdp_skip_dir = 2;
     } else if (cdp_play_index == cdp_first_track) {
@@ -2897,7 +3149,7 @@ void cdp_next_track()
                 cdp_play_index = 1;
                 if (cdp_get_digit_entry_state() == 0) {
                     for (i = 1; i <= cdp_get_program_count(); i++) {
-                        cdp_set_track_button_scale(cdp_track_order[i], 0x28);
+                        cdp_set_track_button_scale(cdp_track_order[i], TRACK_SCALE_ON);
                     }
                 }
             } else if (cdp_play_index != cdp_get_program_count()) {
@@ -2917,7 +3169,7 @@ void cdp_next_track()
                 }
                 if (found == 0) {
                     if (cdp_track_order[cdp_play_index - 1] < 0x15) {
-                        cdp_set_track_button_scale(cdp_track_order[cdp_play_index - 1], 8);
+                        cdp_set_track_button_scale(cdp_track_order[cdp_play_index - 1], TRACK_SCALE_OFF);
                     }
                 }
             }
@@ -2936,7 +3188,7 @@ void cdp_next_track()
     } else {
         if (cdp_get_shuffle_flag() != 0) {
             if (cdp_play_state != 0x32 && cdp_play_index < cdp_last_track) {
-                cdp_set_track_button_scale(cdp_track_order[cdp_play_index], 8);
+                cdp_set_track_button_scale(cdp_track_order[cdp_play_index], TRACK_SCALE_OFF);
                 cdp_play_index += 1;
                 cdp_skip_dir = 1;
                 if (cdp_play_state == 0x33) {
@@ -2947,7 +3199,7 @@ void cdp_next_track()
             }
         } else if (cdp_play_index < cdp_last_track) {
             if (cdp_get_digit_entry_state() == 0 && cdp_play_index != 0) {
-                cdp_set_track_button_scale(cdp_track_order[cdp_play_index], 8);
+                cdp_set_track_button_scale(cdp_track_order[cdp_play_index], TRACK_SCALE_OFF);
             }
             cdp_play_index += 1;
             cdp_skip_dir = 1;

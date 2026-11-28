@@ -83,6 +83,7 @@ DERIVED = {
 # same shell (e.g. v2.1A and v2.2A) share one.
 SHELLS = {
     "scph1001_v21": "us21", "scph1001_v22": "us21",
+    "scph1002_v21": "eu21", "scph1002_v22": "eu21",
 }
 SHELL_RANGE = (0x80030000, 0x80200000)  # shell code, data and bss (the base's symbols there are its own shell's)
 for _id, (_base, *_) in DERIVED.items():
@@ -109,6 +110,7 @@ def write_derived_yaml(bios):
     sdir = os.path.join(ROOT, "bios/shell", SHELLS[bios]) if bios in SHELLS else None
     if sdir:
         shell = yaml.safe_load(open(os.path.join(sdir, "shell.yaml")))
+        o["symbol_addrs_path"] = [f"build/{bios}/symbol_addrs.txt"]   # (this shell's names, not the base's)
         cfg.update(name=title, sha1=sha1, segments=segs + shell + [[size]])
     else:
         cfg.update(name=title, sha1=sha1, segments=segs + [[0x18000, "bin", f"{bios}/shell_fonts"], [size]])

@@ -49,10 +49,20 @@
  * Split %hi/%lo pairs are spelled out as words (the assembler has no %lo): their low halves are
  * this shell's data addresses (the US v2.1/v2.2 shell's data sits 0x40 lower).
  */
+#define LUI_A0_GTE_ERROR_MSG	0x3C048008
+#define LUI_T7_MATRIX_STACK	0x3C0F8008
 #ifdef SHELL_US21
 #define ADDIU_A0_PUSH_ERROR_MSG	0x24849160
 #define ADDIU_T7_MATRIX_STACK	0x25EF8EE0
 #define ADDIU_A0_POP_ERROR_MSG	0x24849191
+#elif defined(SHELL_EU21)	/* (the European v2.1/v2.2 shell: 0x80076B40...) */
+#undef LUI_A0_GTE_ERROR_MSG
+#undef LUI_T7_MATRIX_STACK
+#define LUI_A0_GTE_ERROR_MSG	0x3C048007
+#define LUI_T7_MATRIX_STACK	0x3C0F8007
+#define ADDIU_A0_PUSH_ERROR_MSG	0x24846B40
+#define ADDIU_T7_MATRIX_STACK	0x25EF68C0
+#define ADDIU_A0_POP_ERROR_MSG	0x24846B71
 #else
 #define ADDIU_A0_PUSH_ERROR_MSG	0x248491A0
 #define ADDIU_T7_MATRIX_STACK	0x25EF8F20
@@ -1040,7 +1050,7 @@ PushMatrix:
 	slti	$at, t6, 0x280	/* stack depth < 20 entries * 0x20? */
 	bnez	$at, L8004DBF4
 	sw	ra, gte_saved_ra	/* save ra in a static (in bnez delay slot) */
-	.word	0x3C048008		/* lui a0, %hi(gte_push_error_msg); split pair */
+	.word	LUI_A0_GTE_ERROR_MSG		/* lui a0, %hi(gte_push_error_msg); split pair */
 	jal	func_8005A950	/* printf hook: error message */
 	.word	ADDIU_A0_PUSH_ERROR_MSG		/* addiu a0, a0, %lo(gte_push_error_msg); split pair */
 	lw	ra, gte_saved_ra
@@ -1048,7 +1058,7 @@ PushMatrix:
 	j	ra
 	nop
 L8004DBF4:
-	.word	0x3C0F8008		/* lui t7, %hi(gte_matrix_stack); split pair */
+	.word	LUI_T7_MATRIX_STACK		/* lui t7, %hi(gte_matrix_stack); split pair */
 	addu	t7, t7, t6
 	.word	ADDIU_T7_MATRIX_STACK		/* addiu t7, t7, %lo(gte_matrix_stack); split pair */
 	cfc2	t0, $0	/* t0 = R11R12 */
@@ -1087,7 +1097,7 @@ PopMatrix:
 	nop
 	bgtz	t6, L8004DC90	/* depth > 0: something to pop */
 	sw	ra, gte_saved_ra	/* save ra in a static (in bnez delay slot) */
-	.word	0x3C048008		/* lui a0, %hi(gte_pop_error_msg); split pair */
+	.word	LUI_A0_GTE_ERROR_MSG		/* lui a0, %hi(gte_pop_error_msg); split pair */
 	jal	func_8005A950	/* printf hook: error message */
 	.word	ADDIU_A0_POP_ERROR_MSG		/* addiu a0, a0, %lo(gte_pop_error_msg); split pair */
 	lw	ra, gte_saved_ra
@@ -1097,7 +1107,7 @@ PopMatrix:
 L8004DC90:
 	addi	t6, t6, -0x20	/* depth -= 0x20 */
 	sw	t6, gte_matrix_sp
-	.word	0x3C0F8008		/* lui t7, %hi(gte_matrix_stack); split pair */
+	.word	LUI_T7_MATRIX_STACK		/* lui t7, %hi(gte_matrix_stack); split pair */
 	addu	t7, t7, t6
 	.word	ADDIU_T7_MATRIX_STACK		/* addiu t7, t7, %lo(gte_matrix_stack); split pair */
 	lw	t0, 0x0(t7)

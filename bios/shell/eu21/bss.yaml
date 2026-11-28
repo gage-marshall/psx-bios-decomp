@@ -1,0 +1,16 @@
+shell:
+  vram: 0x800777C0   # right after the shell's .data
+  end: 0x80099A20    # commons follow
+  owners:
+    - [0x80077930, 0x1C0, shell/cdplayer]
+    - [0x80081710, 0x10, shell/pointer]
+    - [0x80087860, 0x10, shell/object]
+    - [0x800878A0, 0x10030, shell/vram]
+    - [0x80098440, 0xD0, shell/libgpu/sys]
+    - [0x80098510, 0x3C0, shell/libsnd/voice]
+    - [0x800988D0, 0x20, shell/libspu/spu]
+    - [0x800988F0, 0x10, shell/libspu/malloc]
+    - [0x80098900, 0x80, shell/libcd/cdrom]
+    - [0x80098990, 0x1060, shell/libetc/intr]
+    - [0x800999F0, 0x4, shell/libetc/intr_vb]
+    - [0x80099A00, 0x20, shell/libetc/intr_dma]

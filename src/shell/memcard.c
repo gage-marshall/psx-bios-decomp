@@ -46,6 +46,13 @@ typedef struct {
     char data[0x80];
 } CardBlock;
 
+/* an icon's centre in its slot */
+#ifdef SHELL_EU
+#define MC_ICON_OFS     0x18
+#else
+#define MC_ICON_OFS     0x19
+#endif
+
 /* block header `n` read from card `slot` (0x1E00 bytes per card, 0x200 per header) */
 #define HDR(slot, n) ((CardBlock *)(mc_header_buf + (slot) * 0x1E00 + ((n) << 9)))
 
@@ -90,6 +97,18 @@ int mc_last_button = 0;
 int mc_selected_entry = 0;
 int mc_state = 0;
 Pt mc_icon_positions[2][15] = {      /* icon slots of each card: 3 columns x 5 rows */
+#ifdef SHELL_EU
+    {
+        { 0x03A, 0x11E }, { 0x06A, 0x11E }, { 0x09A, 0x11E }, { 0x09A, 0x0EE }, { 0x06A, 0x0EE },
+        { 0x03A, 0x0EE }, { 0x03A, 0x0BE }, { 0x06A, 0x0BE }, { 0x09A, 0x0BE }, { 0x09A, 0x08E },
+        { 0x06A, 0x08E }, { 0x03A, 0x08E }, { 0x03A, 0x05E }, { 0x06A, 0x05E }, { 0x09A, 0x05E },
+    },
+    {
+        { 0x1BA, 0x11E }, { 0x1EA, 0x11E }, { 0x21A, 0x11E }, { 0x21A, 0x0EE }, { 0x1EA, 0x0EE },
+        { 0x1BA, 0x0EE }, { 0x1BA, 0x0BE }, { 0x1EA, 0x0BE }, { 0x21A, 0x0BE }, { 0x21A, 0x08E },
+        { 0x1EA, 0x08E }, { 0x1BA, 0x08E }, { 0x1BA, 0x05E }, { 0x1EA, 0x05E }, { 0x21A, 0x05E },
+    },
+#else
     {
         { 0x020, 0x145 }, { 0x052, 0x145 }, { 0x084, 0x145 }, { 0x084, 0x113 }, { 0x052, 0x113 },
         { 0x020, 0x113 }, { 0x020, 0x0E1 }, { 0x052, 0x0E1 }, { 0x084, 0x0E1 }, { 0x084, 0x0AF },
@@ -100,6 +119,7 @@ Pt mc_icon_positions[2][15] = {      /* icon slots of each card: 3 columns x 5 r
         { 0x1CA, 0x113 }, { 0x1CA, 0x0E1 }, { 0x1FC, 0x0E1 }, { 0x22E, 0x0E1 }, { 0x22E, 0x0AF },
         { 0x1FC, 0x0AF }, { 0x1CA, 0x0AF }, { 0x1CA, 0x07D }, { 0x1FC, 0x07D }, { 0x22E, 0x07D },
     },
+#endif
 };
 int mc_unused_6c6c[3] = { 0, 30, 60 };
 extern int mc_card_icon_count[];
@@ -230,6 +250,11 @@ extern int mc_get_card_status();
 extern int mc_wait_card_event();
 extern void mc_clear_card_events();
 extern void mc_close_card_events();
+#ifdef SHELL_EU
+extern void ptr_debug_stub_12(), ptr_debug_stub_13(), ptr_debug_stub_14();
+/* (no mc_refresh_cursor here: the cursors of both cards are redrawn) */
+#define mc_refresh_cursor(mode) (mc_select_entry(1), mc_select_entry(0))
+#endif
 
 /* per-frame update of the memory card screen */
 void mc_update_screen(pad)
@@ -270,6 +295,23 @@ void mc_update_screen(pad)
     } else if (mc_state != 0 && mc_selected_entry != 0) {
         if (mc_confirm_request != 0) {
             ptr_set_bounds_confirm_dialog();
+#ifdef SHELL_EU
+            spr_set_depth(obj_get_sprite(0xA), 5);
+            spr_set_depth(obj_get_sprite(0xB), 5);
+            spr_set_depth(obj_get_sprite(0x6E), 6);
+            spr_set_depth(obj_get_sprite(0x6F), 6);
+            switch (mc_state) {
+            case 4:
+                obj_select(0xA);
+                break;
+            case 5:
+                obj_select(0xA);
+                break;
+            case 6:
+                obj_select(0xB);
+                break;
+            }
+#else
             spr_set_depth(obj_get_sprite(0xA), 2);
             spr_set_depth(obj_get_sprite(0xB), 2);
             spr_set_depth(obj_get_sprite(0x11), 3);
@@ -296,11 +338,14 @@ void mc_update_screen(pad)
                 obj_select(0xB);
                 break;
             }
+#endif
             mc_last_button = mc_state;
             mc_confirm_request = 0;
             mc_state = 0;
         } else {
+#ifndef SHELL_EU
             obj_clear_selection_stack();
+#endif
             obj_select(mc_state);
             mc_last_button = mc_state;
             mc_selected_entry = 0;
@@ -522,10 +567,18 @@ void mc_build_card_labels(slot)
             ent[k + 2].f08 = f08 + ((k + 2) << 4);
             ent[k + 2].f0C = f0C + ((k + 2) << 4);
         }
+#ifdef SHELL_EU
+        /* (both cards have their labels here, each with its own pair of templates) */
+        {
+            mc_sprite_count += 2;
+            util_copy_bytes(&spr[slot * 2], D_8007A818 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
+            util_copy_bytes(D_8007A5D8 + disp_buffer_index * 0x1C0 + slot * 0xE0, D_8007A888 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
+#else
         if (ent == mc_dir_entries[0]) {
             mc_sprite_count += 2;
             util_copy_bytes(spr, D_8007A818 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
             util_copy_bytes(D_8007A5D8 + disp_buffer_index * 0x1C0, D_8007A888 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
+#endif
             x0 = ent->f00;
             SPR(mc_sprite_count - 2)->u0 = x0;
             y0 = ent->f08;
@@ -560,8 +613,32 @@ void mc_handle_pad_file_list(pad)
         return;
     if (pad & 0xF000F0) {
         mc_state = obj_get_selected_id() % 10;
+#ifdef SHELL_EU
+        switch (mc_state) {             /* COPY, COPY ALL, DELETE: the button's toggle off */
+        case 4:
+            ptr_debug_stub_12(0, 0);
+            break;
+        case 5:
+            ptr_debug_stub_12(1, 0);
+            break;
+        case 6:
+            ptr_debug_stub_12(2, 0);
+            break;
+        }
+#endif
         if (obj_pop_selection() < 0) {
+#ifdef SHELL_EU
+            /* the button and its two shadow objects */
+            obj_select(mc_state);
             obj_push_selection();
+            obj_select(mc_state + 10);
+            obj_push_selection();
+            obj_select(mc_state + 20);
+            obj_push_selection();
+            obj_select(mc_state);
+#else
+            obj_push_selection();
+#endif
             if (obj_select(0x1E) != -1) {
                 mc_select_entry(0x1E);
                 ptr_set_bounds_card1_list();
@@ -682,23 +759,41 @@ void mc_handle_pad_cursor(pad)
         mc_refresh_cursor(1);
         mc_select_entry(sel);
     } else if (pad & 0x09000900) {
+#ifdef SHELL_EU
+        sel = obj_pop_selection(pad);
+        if (sel < 0)
+            sel = 4;
+        obj_select(sel % 10);
+#else
         n = obj_pop_selection(pad);
         if (n < 0)
             n = 4;
         obj_select(n % 10);
+#endif
         while (obj_pop_selection() != -1)
             ;
         mc_state = 0;
         mc_refresh_cursor(0);
         ptr_set_bounds_center_panel();
+#ifdef SHELL_EU
+        ptr_debug_stub_13(2);
+#endif
     } else if (pad & 0xF000F0) {
         mc_selected_entry = obj_get_selected_id(pad);
         sel = obj_pop_selection();
+#ifdef SHELL_EU
+        obj_select(sel);
+        obj_push_selection();
+#endif
         if (sel < 0) {
             obj_push_selection();
             obj_select(mc_last_button);
         } else {
+#ifdef SHELL_EU
+            if (sel % 10 == 5) {        /* COPY ALL (or one of its shadows) */
+#else
             if (sel == 5) {
+#endif
                 for (i = 0; i != 0xF; i++) {
                     base = mc_selected_entry < 0x3C ? 0x1E : 0x3C;
                     obj_select(base + i);
@@ -785,7 +880,7 @@ void mc_create_icon_sprites(slot, x0, blkno)
         do {
             pos = &mc_icon_positions[slot][cs->f00];
             n = 1;
-            spr_set_position(spr, pos->x + 0x19, pos->y + 0x19);
+            spr_set_position(spr, pos->x + MC_ICON_OFS, pos->y + MC_ICON_OFS);
             win = obj_create_from_sprite(&menu, spr);
             if (w >= 2) {
                 Spr *s = spr + 1;
@@ -869,12 +964,20 @@ int mc_render_label_sprite(tex, text, x)
 {
     util_clear_bytes(tex, 0x8040);
     font_render_string(text, tex, 0, 0, 0, 0, 0xFFFF, 0, 1);
+#ifdef SHELL_EU
+    if (mc_label_count < 4) {
+#else
     if (mc_label_count < 2) {
+#endif
         mc_label_count = mc_label_count;
         vram_free_pixel_rect(&mc_pixel_rects[mc_label_count]);
         vram_free_pixel_rect(&mc_clut_rects[mc_label_count]);
         spr_init_from_tim(CUR_SPR, tex, 1);
+#ifdef SHELL_EU
+        spr_set_position(CUR_SPR, (x << 8) - 0x53E, 0x196);
+#else
         spr_set_position(CUR_SPR, (x << 8) - 0x540, 0x19B);
+#endif
         spr_set_size(CUR_SPR, 0x100, 0x20);
         spr_set_shade_tex(CUR_SPR, 1);
         spr_set_depth(CUR_SPR, 2);
@@ -882,14 +985,130 @@ int mc_render_label_sprite(tex, text, x)
     return mc_label_count++;
 }
 
+#ifndef SHELL_EU
 void mc_refresh_cursor(mode)
     int mode;
 {
     if (mode == 0)
         mc_select_entry();
 }
+#endif
 
 
+#ifdef SHELL_EU
+/* the label sprites at the end of the list: line 1 and 2 of card 0, then of card 1 */
+#define LABEL(n) (&mc_sprites[disp_buffer_index][mc_sprite_count - 4 + (n)])
+/* NON_MATCHING: a draft of the European version (both cards' label pairs are rebuilt, once after
+ * mc_refresh_flag is set, and the entries' label rectangles moved without the cursor check);
+ * not yet matched (0x9C0 bytes; the SCPH-5501 version is a near miss too) */
+void mc_select_entry(sel)
+    int sel;
+{
+    short rect[4];
+    int card, cardi;
+    int first, second;
+    int idx;
+    SaveEnt *list, *cur;
+    int i, slot;
+    int v;
+    int x, y;
+
+    if (sel == 0) {
+        first = 0;
+        card = 1;
+        second = 1;
+        cardi = 0;
+        idx = 0;
+        list = mc_dir_entries[0];
+        cur = mc_dir_entries[0];
+    } else if (sel == 1) {
+        card = 0;
+        first = 2;
+        second = 3;
+        cardi = 1;
+        idx = 0;
+        list = mc_dir_entries[1];
+        cur = mc_dir_entries[1];
+    } else {
+        cardi = 1;
+        if (sel < 0x3C) {
+            card = 1;
+            cardi = 0;
+            idx = sel - 0x1D;
+        } else {
+            card = 0;
+            idx = sel - 0x3B;
+        }
+        list = mc_dir_entries[cardi];
+        cur = &list[idx];
+        v = cur->f10;
+        first = (v >> 8) & 0xFF;
+        second = v & 0xFF;
+        if (first == 0 && second == 0) {
+            first = 0;
+            second = 1;
+        }
+    }
+    if (mc_refresh_flag != 0) {
+        mc_refresh_flag = 0;
+        for (slot = 0; slot < 2; slot++) {
+            rect[0] = LABEL(slot * 2)->r1.x;
+            rect[1] = LABEL(slot * 2)->r1.y;
+            rect[2] = LABEL(slot * 2)->r1.w;
+            rect[3] = LABEL(slot * 2)->r1.h;
+            vram_free_pixel_rect(rect);
+            rect[0] = LABEL(slot * 2)->r0.x;
+            rect[1] = LABEL(slot * 2)->r0.y;
+            rect[2] = LABEL(slot * 2)->r0.w;
+            rect[3] = LABEL(slot * 2)->r0.h;
+            vram_free_clut_rect(rect);
+            spr_init_from_tim(TPL(slot * 2), slot * 0x10080 + 0x80166000, 1);
+            spr_set_position(TPL(slot * 2), 0xC2, 0x196);
+            spr_set_size(TPL(slot * 2), 0x100, 0x20);
+            spr_set_shade_tex(TPL(slot * 2), 1);
+            rect[0] = LABEL(slot * 2 + 1)->r1.x;
+            rect[1] = LABEL(slot * 2 + 1)->r1.y;
+            rect[2] = LABEL(slot * 2 + 1)->r1.w;
+            rect[3] = LABEL(slot * 2 + 1)->r1.h;
+            vram_free_pixel_rect(rect);
+            rect[0] = LABEL(slot * 2 + 1)->r0.x;
+            rect[1] = LABEL(slot * 2 + 1)->r0.y;
+            rect[2] = LABEL(slot * 2 + 1)->r0.w;
+            rect[3] = LABEL(slot * 2 + 1)->r0.h;
+            vram_free_clut_rect(rect);
+            spr_init_from_tim(TPL(slot * 2 + 1), slot * 0x10080 + 0x8016E040, 1);
+            spr_set_position(TPL(slot * 2 + 1), 0x1C2, 0x196);
+            spr_set_size(TPL(slot * 2 + 1), 0x100, 0x20);
+            spr_set_shade_tex(TPL(slot * 2 + 1), 1);
+            if (mc_cursor_entry_id == list->id) {
+                x = list->f08;
+                y = list->f0C;
+            } else {
+                x = mc_dir_entries[card][0].f08;
+                y = mc_dir_entries[card][0].f0C;
+            }
+            for (i = 0; i < 16; i++) {
+                list[i].f00 = TPL(slot * 2)->u0;
+                list[i].f04 = TPL(slot * 2 + 1)->u0;
+                list[i].f08 = TPL(slot * 2)->v0 + (list[i].f08 - x);
+                list[i].f0C = TPL(slot * 2 + 1)->v0 + (list[i].f0C - y);
+            }
+        }
+        mc_cursor_entry_id = cur->id;
+    }
+    util_copy_bytes_b(TPL(first), LABEL(first), 0x70);
+    util_copy_bytes_b(TPL(second), LABEL(second), 0x70);
+    LABEL(first)->u0 = LABEL(first)->u2 = cur->f00;
+    LABEL(first)->u1 = LABEL(first)->u3 = cur->f00 + 0xFF;
+    LABEL(first)->v0 = LABEL(first)->v1 = cur->f08;
+    LABEL(first)->v2 = LABEL(first)->v3 = cur->f08 + 0xF;
+    LABEL(second)->u0 = LABEL(second)->u2 = cur->f04;
+    LABEL(second)->u1 = LABEL(second)->u3 = cur->f04 + 0xFF;
+    LABEL(second)->v0 = LABEL(second)->v1 = cur->f0C;
+    LABEL(second)->v2 = LABEL(second)->v3 = cur->f0C + 0xF;
+    mc_cursor_entry_id = cur->id;
+}
+#else
 /* NON_MATCHING: 517/518 instructions but registers differ: first/second are spilled instead of
  * living in s1/s2 (we CSE first*0x70 into a temp that outranks `first`). Typing the template
  * sprites as `extern Spr mc_template_sprites[][4]` with TPL(n) = &mc_template_sprites[disp_buffer_index][n] and dropping
@@ -1002,6 +1221,7 @@ void mc_select_entry(sel)
     SPR(mc_sprite_count - 1)->v2 = SPR(mc_sprite_count - 1)->v3 = cur->f0C + 0xF;
     SPR(mc_sprite_count - 1)->u1 = SPR(mc_sprite_count - 1)->u3 = cur->f04 + 0xFF;
 }
+#endif
 
 /* NON_MATCHING: same logic and frame as the ROM, but uopt allocates $s1 (name, -1, &mc_copy_dst_prefix) where the ROM keeps name/nblk in memory and uses only $s0 (364 vs 339 instructions). The ROM also routes every `mc_src_fd = 0` / `mc_dst_fd = 0` through the promoted global's temp ($v1/$a3: `addu $v1,$zero; sw $v1`), ours stores $zero; for(;;){ if (f() != -1) break; ... } loops drop the $s1 -1 but give a different loop shape */
 /* copy a file between the cards: name != NULL opens source and creates the destination and reads the first
@@ -1259,8 +1479,8 @@ void mc_start_copy_file(void)
     for (k = 0; k < obj_count_by_id_alt(file); k++) {
         a = obj_find_nth_slot_by_id(file, k);
         p = &mc_icon_positions[dst][off + k];
-        obj_move_state[a].dx = p->x + 0x19;
-        obj_move_state[a].dy = p->y + 0x19;
+        obj_move_state[a].dx = p->x + MC_ICON_OFS;
+        obj_move_state[a].dy = p->y + MC_ICON_OFS;
         v = (func_8005A9F0(obj_move_state[a].dx - obj_move_state[a].sx) +
              func_8005A9F0(obj_move_state[a].dy - obj_move_state[a].sy)) / 128 + 1;
         if (obj_move_state[a].dx > obj_move_state[a].sx)
@@ -1345,8 +1565,8 @@ void mc_start_copy_all(void)
             for (k = 0; k < obj_count_by_id_alt(file); k++) {
                 a = obj_find_nth_slot_by_id(file, k);
                 p = &mc_icon_positions[dst][off + k];
-                obj_move_state[a].dx = p->x + 0x19;
-                obj_move_state[a].dy = p->y + 0x19;
+                obj_move_state[a].dx = p->x + MC_ICON_OFS;
+                obj_move_state[a].dy = p->y + MC_ICON_OFS;
                 v = (func_8005A9F0(obj_move_state[a].dx - obj_move_state[a].sx) +
                      func_8005A9F0(obj_move_state[a].dy - obj_move_state[a].sy)) / 128 + 1;
                 if (obj_move_state[a].dx > obj_move_state[a].sx)
@@ -1394,6 +1614,7 @@ int mc_poll_card_event(slot)
             spr_set_depth(obj_get_sprite(0xB), 0x3FE);
             spr_set_depth(obj_get_sprite(0x6E), 0x3FE);
             spr_set_depth(obj_get_sprite(0x6F), 0x3FE);
+#ifndef SHELL_EU
             spr_set_depth(obj_get_sprite(0xC), 0x3FE);
             spr_set_depth(obj_get_sprite(0xD), 0x3FE);
             spr_set_depth(obj_get_sprite(0x11), 0x3FE);
@@ -1402,6 +1623,7 @@ int mc_poll_card_event(slot)
             spr_set_depth(D_800E86E8 + disp_buffer_index * 0x1C00, 0x3FE);
             spr_set_depth(obj_get_sprite(4), 4);
             spr_set_depth(obj_get_sprite(5), 5);
+#endif
             mc_remove_card_entry_objects(period);
             while (obj_pop_selection() != -1)
                 ;

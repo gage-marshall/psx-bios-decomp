@@ -347,6 +347,8 @@ def main():
     cppflags = [x for x in flags if x.startswith(("-I", "-D", "-U"))]
     text = subprocess.run(cc + ["-E", "-C"] + cppflags + [src], check=True,
                           capture_output=True, text=True).stdout
+    # (cpp's line markers after a skipped #ifdef block would separate a marker comment from its function)
+    text = re.sub(r'(?m)^# \d+ "[^"\n]*"[^\n]*\n', "", text)
     funcs, hand = marked(text), hand_written(text)
     ALL_FUNCS[:] = funcs
     funcs = [f for f in funcs if f not in a.drafts.split(",")]

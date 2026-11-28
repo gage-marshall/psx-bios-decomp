@@ -31,16 +31,27 @@ extern void obj_update_and_draw_all(), spr_add_to_ot_by_depth(), ptr_update_pres
 extern int disc_check_license(), func_8005A940(), jingle_step_script2(), func_8005A960();
 extern void notps_build_text_sprites(), intro_run_scene(), notps_fade_in(), func_8005A950();
 extern void util_clear_bytes();
+#ifdef SHELL_EU
+extern void SsSetMVol(), jingle_step_script1();
+#endif
 
+#ifndef SHELL_EU
 int menu_prev_pad = 0;
 int main_unused_ae54 = 0;
 int shell_license_check_arg = 0;
 char *disp_cur_buffer = 0;
+#endif
 char shell_license_ref_text[] = "          Licensed  by          Sony Computer Entertainment Inc.";
 char shell_default_version_text[] = "System ROM Version 1.0\n";
 char shell_default_copyright_text[] = "Copyright 1993,1994 (C) Sony Computer Entertainment Inc.\n";
 char shell_version_line_fmt[] = "%s\n";
 char shell_copyright_line_fmt[] = "%s\n";
+#ifdef SHELL_EU          /* (defined after the strings: they come first in the data) */
+int menu_prev_pad = 0;
+int main_unused_ae54 = 0;
+int shell_license_check_arg = 0;
+char *disp_cur_buffer = 0;
+#endif
 extern int shell_is_pal, disc_license_lba, obj_select_scale_off, shell_strict_license_check, cdp_firmware_ok, cdp_disc_unidentified;
 extern int cdp_lid_open, cdp_licensed_disc, cdp_audio_disc, cdp_unused_e44, mc_card_icon_count, D_80079E54;
 extern int cdp_left_player, menu_pad, disp_buffer_index, shell_exit_flag, menu_current_screen;
@@ -58,10 +69,18 @@ void shell_main()
     func_8005A900();
     shell_exit_flag = 0;
     shell_license_check_arg = 0;
+#ifdef SHELL_EU
+    func_8005A910(0x80100000, 0x60000);
+#else
     func_8005A910(0x80140000, 0x20000);
+#endif
     shell_is_pal = shell_format_bios_version();
     disc_license_lba = 4;
+#ifdef SHELL_EU
+    obj_select_scale_off = 1;
+#else
     obj_select_scale_off = 0;
+#endif
     shell_strict_license_check = 0;
     jingle_scale_timing_for_pal(shell_is_pal);
     SetGraphDebug(0);
@@ -115,24 +134,49 @@ void shell_main()
     mc_card_icon_count = 0;
     D_80079E54 = 0;
     shell_run_frame_loop();
-#ifndef SHELL_US21
+#if !defined(SHELL_US21) && !defined(SHELL_EU21)
     func_8005A920(0x20000001, 0);       /* PAD_init2 (added after v2.2) */
 #endif
 }
 
 void shell_run_frame_loop()
 {
+#ifdef SHELL_EU
+    int unused[2];
+#else
     int unused;
+#endif
     int n, i;
 
     gfx_reset_vram_pages();
+#ifdef SHELL_EU
+    i = sio_get_status(0xF2000002);
+    while (i-- != 0) {
+        func_8005A930();
+    }
+#else
     n = sio_get_status(0xF2000002);
     while (n-- != 0) {
         func_8005A930();
     }
+#endif
     sio_init_port(0xF2000002, 0, 0x2000);
     sio_disable_port(0xF2000002);
     menu_init_display_buffers(disp_buffers);
+#ifdef SHELL_EU
+    /* fade the sound out over 1.6 seconds */
+    i = 0;
+    if (shell_is_pal)
+        n = 0x50;
+    else
+        n = 0x60;
+    for (; i < n; i++) {
+        SsSetMVol((n - i) * 127 / n, (n - i) * 111 / n);
+        jingle_step_script1();
+        VSync(0);
+    }
+    audio_set_master_volume(0);
+#endif
     if (cdp_disc_unidentified != 0 || cdp_lid_open != 0) {
         if (cdp_lid_open != 0) {
             cdp_unused_e44 = 0;

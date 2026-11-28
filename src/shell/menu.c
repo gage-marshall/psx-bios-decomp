@@ -10,8 +10,10 @@ extern int menu_prev_pad;
 int menu_unused_af00 = 0;
 int menu_nodisc_ui_done = 0;
 int menu_unused_af08[2] = { 0, 0 };
+#ifndef SHELL_EU    /* (the European shells' display set-up is src/scph1002/shell/menuinit.c) */
 char menu_ring_color_dark[4] = { 0x00, 0x00, 0x20, 0x00 };      /* r, g, b, (code) */
 char menu_ring_color_light[12] = { 0x80, 0x80, 0xFF, 0x00 };
+#endif
 extern int cdp_play_state;
 extern int shell_is_pal, cdp_firmware_ok, cdp_disc_unidentified, cdp_lid_open, cdp_licensed_disc, cdp_audio_disc, cdp_unused_e44;
 extern int cdp_left_player, menu_pad, shell_exit_flag, menu_current_screen, cdp_just_entered, menu_disc_poll_counter, cdp_disc_handled;
@@ -43,6 +45,9 @@ extern void VSync();
 extern void PadStop();
 extern void menu_poll_card_status();
 extern void menu_init_bg_polygon();
+#ifdef SHELL_EU
+extern void audio_set_reverb_mode();
+#endif
 
 int menu_poll_frame()
 {
@@ -71,6 +76,9 @@ void menu_poll_card_status()
             if (cdp_lid_open != 0 && menu_nodisc_ui_done == 0) {
                 cdp_reset_ui_for_no_disc();
                 cdp_disc_handled = 0;
+#ifdef SHELL_EU
+                audio_set_reverb_mode(0);   /* (the CD player's reverb off) */
+#endif
                 menu_nodisc_ui_done = 1;
             } else if (cdp_disc_unidentified != 0) {
                 menu_nodisc_ui_done = 0;
@@ -118,6 +126,7 @@ void menu_poll_card_status()
         menu_pending_screen = 4;
 }
 
+#ifndef SHELL_EU
 typedef struct {
     char env[0x5C];     /* DRAWENV, clip at +0 */
     char disp[0x14];    /* DISPENV */
@@ -232,3 +241,4 @@ void menu_init_bg_polygon(buf)
     setXYWH(&buf->bg, buf->clip.x, buf->clip.y, 0x280, 0x1E0);
     ring_init(buf->sprite, 0x100, 0x140, 0xF0, 0x122, 0x122, 0, 0, menu_ring_color_dark, menu_ring_color_light);
 }
+#endif

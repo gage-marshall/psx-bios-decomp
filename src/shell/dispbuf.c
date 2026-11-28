@@ -15,6 +15,12 @@ extern int menu_btn_a_count;
 extern char menu_btn_b_sprites[];
 extern SPRITE menu_btn_a_sprites[][0x40];
 extern void ClearOTagR(), AddPrim(), ring_add_to_ot(), spr_add_to_ot_by_depth();
+#ifdef SHELL_EU
+extern void grid_add_to_ot();
+#define BUF_SIZE 0x20F0         /* (two gouraud quads and two line grids, no ring) */
+#else
+#define BUF_SIZE 0x1420
+#endif
 extern void gfx_wait_frame_queue(), gfx_queue_frame();
 
 void gfx_flip_display_buffer(cur, pbuf, arg2)
@@ -24,15 +30,22 @@ void gfx_flip_display_buffer(cur, pbuf, arg2)
     int i;
 
     if (cur == *pbuf) {
-        *pbuf = cur + 0x1420;
+        *pbuf = cur + BUF_SIZE;
         disp_buffer_index = 0;
     } else {
         *pbuf = cur;
         disp_buffer_index = 0;
     }
     ClearOTagR(*pbuf + 0x70, 0x400);
+#ifdef SHELL_EU
+    AddPrim(*pbuf + 0x106C, *pbuf + 0x1088);
+    AddPrim(*pbuf + 0x106C, *pbuf + 0x10AC);
+    grid_add_to_ot(*pbuf + 0x10D0, *pbuf + 0x1068);
+    grid_add_to_ot(*pbuf + 0x18E0, *pbuf + 0x1064);
+#else
     AddPrim(*pbuf + 0x106C, *pbuf + 0x1070);
     ring_add_to_ot(*pbuf + 0x1088, *pbuf + 0x1064);
+#endif
     if (menu_pending_screen == -1) {
         for (i = 0; i < menu_btn_a_count; i++) {
             if (((SPRITE (*)[0x40])menu_btn_b_sprites)[disp_buffer_index][i].w[0x1C1D] != 0x3FE) {

@@ -254,6 +254,7 @@ int bmp_test_rect(img, r, area, val)
     return 0;
 }
 
+#ifndef SHELL_EU   /* (the European shells have no flood fill) */
 void bmp_set_fill_stack(stack, size)
     struct point *stack;
     int size;
@@ -348,3 +349,4 @@ void bmp_neighbor_pos(p, q, dir)
         break;
     }
 }
+#endif
