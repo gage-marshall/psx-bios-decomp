@@ -4,6 +4,7 @@ shell:
   owners:
     - [0x8007C570, 0x60, shell/cdplayer]
     - [0x8007C5D0, 0x170, shell/cdctrl]
+    - [0x800A6BE0, 0x10, shell/object]
     - [0x800EAC40, 0x10030, shell/vram]
     - [0x800FF820, 0x20, shell/libspu/spu]
     - [0x800FF840, 0x10, shell/libspu/malloc]
