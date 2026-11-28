@@ -916,3 +916,20 @@ Initialised `short` globals take a word each (`.word`), and every item is word-a
 promotes `g` to a register for the loop and stores it on every exit (`sw $v0`, the register, even
 where it is known to be 0), and rotates the loop. Counting in a local and assigning the global on
 each exit gives `sw $zero` instead. libspu's poll loops are written so (_spu_init, spu_write_block).
+
+### `#include` of a .c file schedules differently: the included text is one source line
+ccom gives every statement of an included file the line of the `#include` (`.loc 2 3` for all of
+it), so as1, which doesn't schedule across `.loc` lines, schedules the whole included text as one
+line: stores and loads move across statements. A function that matches in its own file stops
+matching when the file is `#include`d into another (seen with ring.c's gen_noise_image in the PS
+one's bgimage.c). An object that combines functions of two files needs their text in the file.
+
+### Odd conditions the scope code needed (v4.x scope.c)
+- `slt; andi 0xFF; beqz` loop test: `(u_char)(i < n)`; `lw; andi 0xFF; slt`: `i < (n & 0xFF)`.
+- A constant CSE'd into a register between `pad == 1` and `mode != 1`: an `unsigned` pad keeps
+  them apart (constants of different types are separate expressions to uopt).
+- `s += a, s += b;` adds in two steps where `s += a + b` adds a + b first.
+- `x >= sizeof(t) / sizeof(t[0])` for an unsigned compare (`sltiu`) of an int.
+- An early `return` for `if (r != 0 && r != 3) return r;` where a switch or `if (r == 0 || r ==
+  3)` lays the blocks out differently.
+

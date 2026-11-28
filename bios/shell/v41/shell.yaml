@@ -23,7 +23,7 @@
     - [0x29710, c, shell/libmcrd/mcrdstep]
     - [0x29840, asm, v41/shell/text_29840]   # the sound scope's graphics (PsyQ GCC)
     - [0x32690, c, shell/scopecap]
-    - [0x326C0, asm, v41/shell/text_326c0]   # the sound scope
+    - [0x326C0, c, shell/scope]   # the sound scope
     - [0x345C0, c, shell/dbuf]
     - [0x34A10, c, shell/disccheck]   # 5501 0x26C40 +0xDDD0
     - [0x34F90, c, shell/notps]
@@ -130,6 +130,7 @@
     - [0x50810, .rodata, shell/cdctrl]
     - [0x50910, .rodata, shell/libmcrd/mcrd]
     - [0x50930, rodata, v41/shell/text_29840]   # the sound scope's jump tables
+    - [0x509B0, .rodata, shell/scope]
     - [0x509E0, .rodata, shell/jingle]
     - [0x50A00, .rodata, shell/font]
     - [0x50A10, .rodata, shell/shape]
@@ -146,7 +147,8 @@
     - [0x5C8D0, .data, shell/pointer]
     - [0x5CB90, .data, shell/libmcrd/mcrd]
     - [0x5CE40, .data, shell/libmcrd/mcrdstep]
-    - [0x5CE60, data, v41/shell/text_29840]   # the sound scope
+    - [0x5CE60, data, v41/shell/text_29840]   # the sound scope graphics (PsyQ GCC)
+    - [0x5D700, .data, shell/scope]
     - [0x5DB00, .data, shell/disccheck]
     - [0x5DB50, .data, shell/notps]
     - [0x5FBB0, .data, shell/jingle]

@@ -280,16 +280,36 @@ pointer: main, menu, dispbuf, cdplayer, cdctrl, memcard (mc_select_entry in mcse
 where each shell defines it: v4.0J moved it to the end), framequeue, pointer; all of v4.1's
 shell code from main to pointer (memcard included: the icon upload split out of
 mc_load_file_headers_step is mc_upload_icons, the PAL icon grid mc_icon_positions_pal) and its
-notps, logo, intro and display (2026-11-28). Still listings: the
-PsyQ GCC sound scope graphics, the sound scope itself (2.x, after libmcrd; scope_* in v4.0J's
-symbols; in v4.1 on followed by seven display-buffer helpers: src/shell/dbuf.c in v4.1, a listing
-in the PS one shells, where they sit elsewhere and three of the seven differ), the
-menudata of v4.0J and v4.1 (the menu screens: data only), main .. cdplayer and pointer of the
-PS one shells (their cdctrl, memcard, framequeue, notps, logo, intro and display are C; their
-cdplayer differs from v4.1's in 15 functions, much of it in the European shells' direction, but
-SHELL_EU's branches don't carry over as they are), the reordered ring/bitmap code (PS one),
-and a new libgte object (CORDIC sin/cos with a 0x9B7 gain constant, log/exp helpers, a RotMatrix
-variant; tools/fingerprint.py: MIPS 2.x, so in scope).
+notps, logo, intro and display (2026-11-28). Since then (2026-11-28, later) also from C in every
+v4.x shell: the CORDIC libgte object (src/shell/libgte/cordic.c: RotMatrixC, cordic_sincos with
+the 0x9B7 gain, csin/ccos, clog, csqrt, catan; all matching) and the sound scope's control code
+(src/shell/scope.c, below); the menudata of v4.0J and v4.1 (menudata.c: the cursor first, no
+malloc-failure strings, MENU_IMAGES 64 KB higher, v4.1's VRAM split in menu_screens; v4.0J the
+Japanese menus, MENU_JA); in the PS one shells grid (scph1002/shell/grid.c), bitmap.c without the
+flood fill (as in the European shells), ring.c's ring primitives, bgimage.c (gen_noise_image,
+gen_ring_image and the flood fill, one object there) and dbuf.c (DBUF_SIZE 0x20F0).
+Still listings: the PsyQ GCC sound scope graphics in every v4.x shell (out of scope), and in the
+PS one shells main .. cdplayer with their .data (the menus are new: the European-style icons,
+assets menu_cd_icon .. menu_nodisc_shadow_psone) and pointer (2.11 code: the European pointer's
+debug stubs, fewer of them). Their cdplayer differs from v4.1's in 15 functions, much of it in
+the European shells' direction (menuinit is the European one with shell_screen_height, plus a
+second background variant), but SHELL_EU's branches don't carry over as they are.
+
+The sound scope (scope.c, names ours): SELECT in the CD player. scope_update is the frame loop
+while it runs; the pad drives the PsyQ graphics (sgfx_* in the symbol files, the functions of
+the listing it calls) except the shoulder buttons and START (CD player). It has four pulsing
+corner markers (gen_ring_image rings made sprites, scope_marker/scope_pulse) and a recorder of
+the pad (scope_events, 900 events of time/length/buttons): CROSS+R1 records, CROSS+L1 plays back,
+CROSS+R2/L2 save/load it to/from a memory card file "BPLAYSTATION" (header scope_save, title
+"SoundScope" in Shift-JIS, icon = the three menu_wave_tile assets, checksum). v4.1 on: sgfx_start
+gets shell_is_pal, the pointer and markers follow shell_screen_height, the file type follows PAL
+(not the strict license check), a full recording ends instead of stopping; PS one: the random
+skip loop counts to (scope_frame_count & 0xFF), the rings render at 0x801C4A00, v4.4/v4.5 VSync
+between them. NON_MATCHING everywhere: scope_enable, scope_rewind (one store scheduled),
+scope_card_save (a constant in $v1), scope_checksum (the ROM's loop pointer is biased by -0x2AA4),
+scope_poll_pad, scope_record_key (register allocation), scope_make_sprite (stack layout).
+SCPH-7000W's graphics block has one function elsewhere: bios/shell/v41/symbol_addrs.scph7000w.txt
+(configure appends bios/shell/<id>/symbol_addrs.<bios>.txt; later lines win) gives its sgfx_*.
 
 v4.1's changes to v4.0J's code (the #ifdef SHELL_V41ON blocks): the PAL screen through
 shell_screen_height (480, or 512 on PAL: set in shell_main) and per-item stretches (cdplayer.c

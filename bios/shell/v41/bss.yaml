@@ -8,6 +8,7 @@ shell:
     - [0x800B4C50, 0x10, shell/pointer]
     - [0x800B4D80, 0xC0, shell/libmcrd/mcrd]
     - [0x800B4E40, 0x50, shell/libmcrd/mcrdstep]
+    - [0x800B79A0, 0x394, shell/scope]
     - [0x800BE060, 0x10, shell/object]
     - [0x80102070, 0x10030, shell/vram]
     - [0x80112C10, 0xD0, shell/libgpu/sys]

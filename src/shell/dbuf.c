@@ -10,6 +10,12 @@ extern int shell_is_pal, shell_screen_height;
 extern void gfx_set_hires_flag(), SetDefDispEnv(), SetDefDrawEnv(), PutDrawEnv(), PutDispEnv();
 extern void DrawPrim(), SetPolyF4(), ClearOTagR(), AddPrim(), gfx_queue_frame();
 
+#ifdef SHELL_PSONE
+#define DBUF_SIZE 0x20F0        /* one display buffer (PS one: the European shells' buffers) */
+#else
+#define DBUF_SIZE 0x1420
+#endif
+
 typedef struct {
     short x, y, w, h;
 } RECT;
@@ -42,45 +48,45 @@ void dbuf_init_env(buf)
 {
     gfx_set_hires_flag(1);
     SetDefDispEnv(buf, 0, 0, 0x280, shell_screen_height);
-    SetDefDispEnv(buf + 0x1420, 0, 0, 0x280, shell_screen_height);
+    SetDefDispEnv(buf + DBUF_SIZE, 0, 0, 0x280, shell_screen_height);
     SetDefDrawEnv(buf + 0x5C, 0, 2, 0x280, shell_screen_height - 2);
-    SetDefDrawEnv(buf + 0x147C, 0, 2, 0x280, shell_screen_height - 2);
+    SetDefDrawEnv(buf + DBUF_SIZE + 0x5C, 0, 2, 0x280, shell_screen_height - 2);
     if (shell_is_pal == 1) {
-        *(short *)(buf + 0x1488) = 0;
+        *(short *)(buf + DBUF_SIZE + 0x68) = 0;
         *(short *)(buf + 0x68) = 0;
-        *(short *)(buf + 0x1484) = 3;
+        *(short *)(buf + DBUF_SIZE + 0x64) = 3;
         *(short *)(buf + 0x64) = 3;
-        *(char *)(buf + 0x148E) = 1;
+        *(char *)(buf + DBUF_SIZE + 0x6E) = 1;
         *(char *)(buf + 0x6E) = 1;
-        *(short *)(buf + 0x148A) = 0xFE;
+        *(short *)(buf + DBUF_SIZE + 0x6A) = 0xFE;
         *(short *)(buf + 0x6A) = 0xFE;
-        *(short *)(buf + 0x1486) = 0x16;
+        *(short *)(buf + DBUF_SIZE + 0x66) = 0x16;
         *(short *)(buf + 0x66) = 0x16;
     } else {
-        *(short *)(buf + 0x6A) = *(short *)(buf + 0x148A) = (shell_screen_height - 2) / 2;
+        *(short *)(buf + 0x6A) = *(short *)(buf + DBUF_SIZE + 0x6A) = (shell_screen_height - 2) / 2;
     }
-    *(char *)(buf + 0x1437) = 1;
+    *(char *)(buf + DBUF_SIZE + 0x17) = 1;
     *(char *)(buf + 0x17) = 1;
     PutDrawEnv(buf);
-    PutDrawEnv(buf + 0x1420);
+    PutDrawEnv(buf + DBUF_SIZE);
     PutDispEnv(buf + 0x5C);
-    PutDispEnv(buf + 0x147C);
+    PutDispEnv(buf + DBUF_SIZE + 0x5C);
 }
 
 /* draw both buffers' backgrounds once */
 void dbuf_draw_background(buf)
     char *buf;
 {
-    *(char *)(buf + 0x1437) = 1;
+    *(char *)(buf + DBUF_SIZE + 0x17) = 1;
     *(char *)(buf + 0x17) = 1;
     PutDrawEnv(buf);
     DrawPrim(buf + 0x1070);
-    PutDrawEnv(buf + 0x1420);
-    DrawPrim(buf + 0x2490);
-    *(char *)(buf + 0x1437) = 0;
+    PutDrawEnv(buf + DBUF_SIZE);
+    DrawPrim(buf + DBUF_SIZE + 0x1070);
+    *(char *)(buf + DBUF_SIZE + 0x17) = 0;
     *(char *)(buf + 0x17) = 0;
     PutDrawEnv(buf);
-    PutDrawEnv(buf + 0x1420);
+    PutDrawEnv(buf + DBUF_SIZE);
 }
 
 /* the background polygon over the whole screen (one line short on PAL) */
@@ -106,7 +112,7 @@ void dbuf_flip(cur, pbuf)
     char **pbuf;
 {
     if (cur == *pbuf) {
-        *pbuf = cur + 0x1420;
+        *pbuf = cur + DBUF_SIZE;
     } else {
         *pbuf = cur;
     }
