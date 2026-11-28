@@ -386,7 +386,7 @@ variants until one reproduces the ROM; record what it finds here.
   are `return;`, cases branching to the end of the switch are `break;`. Found: libcd interrupt
   handler cd_int3_handler (ten empty cases; 45 instructions short -> match).
 
-### `volatile` sweep (2026-11-27): no further cases
+### `volatile` sweep: no further cases
 - Trying `volatile` on every scalar global declared in the
   unintegrated shell files. No function newly matched; four declarations only shrank diffs in
   still-non-matching functions (disp_buffer_index, the display-buffer index used by 10 files; menu_pad;
@@ -896,7 +896,7 @@ already declared takes that extern's place; an unreferenced filler defined later
 end. So data definitions go where the names are first declared (replace the `extern` lines).
 Initialised `short` globals take a word each (`.word`), and every item is word-aligned.
 
-### File-static globals are promoted to registers (v4.0J, 2026-11-28)
+### File-static globals are promoted to registers (v4.0J)
 - **Symptom:** a global reloaded into the *same* s-register after every call (`lui $s0;
   lh $s0, %lo(x)($s0)` again and again), or a few pointer globals all loaded up front into
   $v0/$v1/$a0 and kept, where an `extern`/global version reloads at each use (or not at all).
