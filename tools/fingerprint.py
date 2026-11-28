@@ -11,7 +11,10 @@ Signals (see docs/codegen-patterns.md):
             this (2.10, 2.0 and GCC always put the checks first). Any => MIPS 2.11 (strong).
   temps     which $t registers ALU results go to: the MIPS compilers' code generator starts
             temporaries at $t6/$t7/$t8/$t9 (r14, r15, r24, r25); GCC starts at $t0/$t1.
-  moves     register moves as `addu rd,rs,$zero` (MIPS 2.x, GCC) or `or rd,rs,$zero` (MIPS 3.x).
+  moves     register moves as `addu rd,rs,$zero` (MIPS 2.x, GCC) or `or rd,rs,$zero` (MIPS 3.x,
+            and some Psy-Q ASPSX versions).
+  j local   `j` to a place inside its own function: SN's ASPSX writes branches so; the MIPS
+            assembler uses `b`. Checked before moves (=> GCC/ASPSX, strong).
   li        small positive constants: MIPS as encodes `li` as addiu, the GNU assembler and Psy-Q's
             ASPSX as ori. Each one is a near-unambiguous vote (strong).
   ret       `jr $ra` delay slots left empty vs filled: MIPS as fills them when it can.
@@ -106,6 +109,14 @@ def analyse(code, base):
                 dest[rd] += 1
         elif op in (8, 9, 10, 11, 12, 13, 14, 15) and rt not in (0, 1, 29, 30, 31):
             dest[rt] += 1
+    fstart = [s_ for s_, e_ in funcs]
+    for s_, e_ in funcs:                                         # `j` to a place inside its own
+        for i in range(s_, e_):                                  # function: a branch written as a
+            w = ws[i]                                            # jump (SN's ASPSX; MIPS as uses b)
+            if w >> 26 == 2:
+                t = (((w & 0x03FFFFFF) << 2) | (base & 0xF0000000)) - base
+                if t % 4 == 0 and s_ < t // 4 < e_:
+                    r["j local"] += 1
     pad = sum(1 for s, e in funcs if s and ws[s - 1] == 0 and (base + 4 * s) % 16 == 0)
     tot = sum(dest.values()) or 1
     tt = sum(dest[x] for x in T_REGS) or 1
@@ -119,6 +130,11 @@ def verdict(x):
     li = c["li addiu"] + c["li ori"]
     if li > 20 and c["li ori"] > 0.8 * li:
         family = "GCC with the GNU assembler or Psy-Q ASPSX (`li` is `ori`: strong)"
+        return family, notes
+    if c["j local"] > max(3, 0.5 * x["funcs"]):
+        family = "GCC with Psy-Q ASPSX (intra-function `j` for branches: strong)"
+        if c["move or"] > c["move addu"]:
+            notes.append("moves are `or`: an ASPSX version that writes move as or")
         return family, notes
     if c["move or"] > c["move addu"]:
         family = "MIPS compilers 3.x (moves are `or`)"
@@ -151,7 +167,7 @@ def main():
         c = x["counts"]
         print(f"{name}: {len(code):#x} bytes, ~{x['funcs']} functions")
         print(f"  divides: {c['div mflo-first']} mflo-first, {c['div checks-first']} checks-first | "
-              f"moves: {c['move addu']} addu, {c['move or']} or | fp setups: {c['fp setup']} | "
+              f"moves: {c['move addu']} addu, {c['move or']} or | local j: {c['j local']} | fp setups: {c['fp setup']} | "
               f"pad16: {x['pad16']:.0%}")
         print(f"  $t use: $t6-$t9 {x['t69']:.0%}, $t0/$t1 {x['t01']:.0%} | li: {c['li addiu']} addiu, "
               f"{c['li ori']} ori | jr ra delay slot: {c['ret filled']} filled, {c['ret nop']} nop")

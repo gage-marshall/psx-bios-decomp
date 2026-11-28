@@ -335,3 +335,11 @@ data run past 0x64000, so their font piece starts at 0x66000. What differs is th
 glyphs (v1.0J has none, so the glyphs show). v3.0J's longer copyright took 0x70 bytes, and v4.0J's
 block was written over v3.0J's: its tail still holds v3.0J's "Inc.". src/font/font.s has the
 table, keyed by BIOS ID. (The v1.0J/v1.1J font pieces come with their shells' port.)
+
+## PsyQ-built code stays a listing (policy)
+
+Code built with the PsyQ SDK's GCC and ASPSX (SCPH-5903's 1996 libraries; the v4.x shells' sound
+scope graphics block, rsin/rcos and the sprite pool) is out of this project's scope: it isn't the
+BIOS toolchain's output, and the PsyQ libraries are their own subject. Those pieces are kept as
+objects in the link (splat listings with their own names and data), which is an honest
+description of what they are. tools/fingerprint.py identifies them by their intra-function `j`.
