@@ -24,6 +24,7 @@
     - [0x29840, asm, v41/shell/text_29840]   # the sound scope's graphics (PsyQ GCC)
     - [0x32690, c, shell/scopecap]
     - [0x326C0, asm, v41/shell/text_326c0]   # the sound scope
+    - [0x345C0, c, shell/dbuf]
     - [0x34A10, c, shell/disccheck]   # 5501 0x26C40 +0xDDD0
     - [0x34F90, asm, v41/shell/text_34f90]   # notps
     - [0x35660, c, shell/jingle]   # 5501 0x27940 +0xDD20
