@@ -24,6 +24,7 @@ through tools/irix4cc. Each segment is linked with IRIX 4 `ld`:
 Needs the sysroot: see tools/irix4cc/README.md.
 """
 import argparse
+import glob
 import json
 import os
 import shutil
@@ -197,6 +198,8 @@ def main():
     ap.add_argument("--drafts", help="with --non-matching: compile the drafts only in these pieces, or only "
                     "these functions (comma-separated: shell/libgpu/sys or shell/libgpu/sys:_addque); the rest "
                     "keep the ROM's code")
+    ap.add_argument("--update-nonmatching", action="store_true",
+                    help="have splicecc (re)write the committed NON_MATCHING files from the ROM")
     ap.add_argument("--nm-files", default="",
                     help="with --non-matching: comma-separated C files to build from C even if not drop-in "
                          "(for tools/difftest.py; calls from asm into them break)")
@@ -292,7 +295,16 @@ def main():
     w(f"rule mcc\n  command = {CC_CMD} -c -EL {cflags} {defs} $extra -Iinclude -o $out $in\n  description = CC $in\n\n")
     rom_file = opts["target_path"]
     listings = "" if a.bios == DEFAULT else f" --listings 'asm/{a.bios}/**/*.s'"
-    w(f"rule scc\n  command = python3 tools/splicecc.py --cc '{CC_CMD}' --rom {rom_file} --symbols {SYMS}{listings} "
+    # NON_MATCHING functions come from committed files (src/<dir>/nonmatching/<file>/<func>[.<key>].s);
+    # lookup order: this BIOS, the build it derives from; the plain file is SCPH-5501's
+    keys = [a.bios] if a.bios != DEFAULT else []
+    if a.bios in DERIVED and DERIVED[a.bios][0] != DEFAULT:
+        keys.append(DERIVED[a.bios][0])
+    nm_args = f" --build-keys {','.join(keys)}" if keys else ""
+    if a.update_nonmatching:
+        nm_args += f" --rom {rom_file} --update-nonmatching"
+    py = ".venv/bin/python" if a.update_nonmatching else "python3"   # (rabbitizer: disassembly comments)
+    w(f"rule scc\n  command = {py} tools/splicecc.py --cc '{CC_CMD}'{nm_args} --symbols {SYMS}{listings} "
       f"--base $base --end $end $rodata "
       f"-o $out -EL {cflags} {defs} $extra -Iinclude $in\n  description = CC $in (NON_MATCHING functions from the ROM)\n\n")
     w(f"rule externs\n  command = python3 tools/mkexterns.py $seg $out {B}/layout.json $cobjs\n"
@@ -397,7 +409,10 @@ def main():
                 if splicecc.hand_written(ctext) or (splicecc.marked(ctext) and not drafts):
                     ro = rodata_of.get(name)
                     ro = f"--rodata {ro[0]:#x}:{ro[1]:#x}:{ro[2]:#x}" if ro else ""
-                    w(f"build {obj}: scc src/{name}.c | {tool_dep} cflags.yaml tools/splicecc.py {SYMS}\n"
+                    nmf = sorted(glob.glob(os.path.join(ROOT, "src", os.path.dirname(name), "nonmatching",
+                                                        os.path.basename(name), "*.s")))
+                    nmf = " ".join(os.path.relpath(f, ROOT) for f in nmf)
+                    w(f"build {obj}: scc src/{name}.c | {tool_dep} cflags.yaml tools/splicecc.py {SYMS} {nmf}\n"
                       f"  extra = {extra}\n  base = {lo:#x}:{sub_start:#x}\n  end = {hi:#x}\n"
                       f"  rodata = {ro}{' --drafts ' + funcs if funcs and a.non_matching else ''}\n")
                 else:

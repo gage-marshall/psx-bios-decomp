@@ -46,13 +46,17 @@ Requirements:
 ## Rules
 
 - **No post-processing of compiler output.** Every byte of a C-built object must come
-  from the compiler itself. The compiler has no inline asm, so a file builds either all from C
-  or all from asm. A file whose functions don't all match yet still lives in `src/` as C, with
-  each residual function marked `/* NON_MATCHING: <why> */` and listed in `nonmatching.yaml`;
-  the default build assembles its splat asm instead.
+  from the compiler itself. A function that doesn't match yet keeps its C draft in `src/`, marked
+  `/* NON_MATCHING: <why> */`, and the build puts the original's code in its place: the file
+  `src/<dir>/nonmatching/<file>/<func>.s` (SCPH-5501's; `<func>.<build>.s` where another build's
+  words differ), one per function, so anyone can pick one up and try to match it
+  (`tools/splicecc.py`; `./configure.py --update-nonmatching` remakes them from a ROM).
   Matching C must stay readable; source-level tricks are fine only if a human can still follow it.
-- **No ROM data in the repo.** `roms/` (any BIOS images), the splat output (`asm/`, `assets/`) and the
-  generated linker files are ignored and rebuilt locally with `./configure.py --split`.
+- **Data as code is source; ROM images are not.** The tree aims to build without a ROM: the
+  shell's assets are C initializers (`src/shell/assets/`), NON_MATCHING code is committed as
+  above. `roms/` (BIOS images), the splat output (`asm/`, `assets/`) and the generated linker
+  files are ignored and rebuilt locally with `./configure.py --split` (still needed for the
+  data pieces not yet written as C, the kanji font and the other BIOSes' shells).
   BIOS images in `roms/` are named `<version><region>_<model>.bin` after the BIOS they contain
   (version and region letter as in psx-spx, e.g. `2.1e_SCPH-1002.bin`, `2.2v_SCPH-5903.bin`).
 

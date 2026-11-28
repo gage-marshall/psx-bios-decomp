@@ -1669,6 +1669,8 @@ void cdp_get_track_start_time(buf, idx)
  * Build the BCD time display {mode, track, index, minutes, seconds} into buf for the given
  * display mode (0 track elapsed, 1 track remaining, 2 total elapsed, 3 total remaining, 4 other).
  */
+/* RDATA_PAD 8: the ROM has 8 zero bytes in .rdata before this function's jump table (it starts
+   16-aligned), which no source construct found so far explains (an object boundary?) */
 void cdp_build_time_display(buf, mode)
     unsigned char *buf;
     unsigned int mode;

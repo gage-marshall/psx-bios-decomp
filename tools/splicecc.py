@@ -20,6 +20,14 @@ Each spliced function's C draft stays in the source and still supplies its strin
 so the file's .rdata keeps its layout; a draft with a jump table can't be spliced this way
 (the table's labels go away with the code, and the assembler reports an undefined label).
 
+The NON_MATCHING functions' words are source too (data as code, so the tree builds without a
+ROM and anyone can pick up one function to match): src/<dir>/nonmatching/<file>/<func>.s holds
+the function as SCPH-5501's ROM has it (the v2.1-v4.5 ROMs share it), <func>.<build>.s the
+version of a build whose words differ (scph1000, dtlh2000, or one ROM such as scph5903).
+--build-keys gives the lookup order (most specific first; the plain file comes last).
+--update-nonmatching (re)writes them from --rom: into the plain file for SCPH-5501, otherwise
+<func>.<key>.s unless the file it would fall back on already holds the same words.
+
 Function extents in the ROM: each function starts at its address (`func_<vram>` names, or
 symbol_addrs.txt) and runs to the next function of the file, or to --end for the last one.
 The words carry their absolute addresses (the file is linked at its original place).
@@ -74,6 +82,23 @@ def addr(name, syms):
 
 
 HAND = re.compile(r"/\*\s*hand-written asm:\s*(\w+)")
+PAD = re.compile(r"/\*\s*RDATA_PAD\s+(\d+)")
+
+
+def rdata_pads(src_text):
+    """{function: bytes}: a `/* RDATA_PAD n ...` comment above a definition puts n zero bytes in
+    .rdata before that function's jump tables (padding the ROM has that no construct explains)."""
+    out = {}
+    for m in DEF.finditer(src_text):
+        head = src_text[:m.start()].rstrip()
+        while head.endswith("*/"):
+            k = head.rfind("/*")
+            p = PAD.match(head[k:])
+            if p:
+                out[m.group(1)] = int(p.group(1))
+                break
+            head = head[:k].rstrip()
+    return out
 
 
 def hand_written(src_text):
@@ -111,6 +136,49 @@ def function_addresses():
         for m in lab.finditer(open(f, errors="replace").read()):
             out[int(m.group(2), 16)] = m.group(1)
     return out
+
+
+try:                                    # disassembly comments, for people matching a function
+    import rabbitizer
+    def dis(w, a):
+        return "\t# " + rabbitizer.Instruction(w, vram=a).disassemble().replace("\t", " ")
+except ImportError:
+    def dis(w, a):
+        return ""
+
+
+def nonmatching_dir(src):
+    """src/<dir>/<file>.c -> src/<dir>/nonmatching/<file>"""
+    d, f = os.path.split(src)
+    return os.path.join(d, "nonmatching", os.path.splitext(f)[0])
+
+
+ALL_FUNCS = []  # the file's NON_MATCHING functions (for case-safe file names)
+
+
+def stem(name):
+    """A function's file name stem: its name, except where another NON_MATCHING function of the
+    same C file differs only in case (DTL-H2000 bp.c: step_cmd, Step_cmd): then a ^ marks each
+    capital of the one with capitals, as case-insensitive file systems can't tell them apart."""
+    if any(f != name and f.lower() == name.lower() for f in ALL_FUNCS) and name != name.lower():
+        return re.sub(r"([A-Z])", r"^\1", name)
+    return name
+
+
+def committed_block(src, name, keys):
+    """The committed block of a NON_MATCHING function: the first of <func>.<key>.s for keys in
+    order, then <func>.s; (path, text) or (None, None)."""
+    d = nonmatching_dir(src)
+    for k in list(keys) + [None]:
+        p = os.path.join(d, f"{stem(name)}.s" if k is None else f"{stem(name)}.{k}.s")
+        if os.path.exists(p):
+            return p, open(p).read()
+    return None, None
+
+
+def body_of(text):
+    """A committed file without its header comment."""
+    return text[text.index("\t"):] if "\t" in text else text
 
 
 def rom_block(name, rom, base_vram, base_rom, lo, hi, glob, labels=(), fmap=None):
@@ -151,9 +219,9 @@ def rom_block(name, rom, base_vram, base_rom, lo, hi, glob, labels=(), fmap=None
                 body.append(f"\tla\t${(w >> 16) & 31}, {fmap[v & 0xFFFFFFFF]}")
                 k += 2
                 continue
-            body.append(f"\t.word\t0x{w:08X}")
+            body.append(f"\t.word\t0x{w:08X}" + dis(w, a))
         else:
-            body.append(f"\t.word\t0x{w:08X}")
+            body.append(f"\t.word\t0x{w:08X}" + dis(w, a))
         k += 1
     return ((f"\t.globl\t{name}\n" if glob else "") + f"\t.set\tnoreorder\n\t.ent\t{name} 2\n{name}:\n"
             f"\t.frame\t$sp, 0, $31\n" + "\n".join(body) + f"\n\t.end\t{name}\n\t.set\treorder\n")
@@ -178,33 +246,8 @@ def jump_tables(rom, rodata, lo, hi):
     return runs
 
 
-def pad_rdata(s, rom, rodata):
-    """Walk the file's .rdata chunks (jump tables, in order) against the ROM's rodata words:
-    where the ROM has zero words before a table that the compiler output doesn't, put that
-    much padding in front of it. (CD player: 8 zero bytes before func_80034DE8's table that
-    no source construct found so far explains.) Each table must be followed in the ROM by
-    the same number of non-zero words, or nothing is changed."""
-    rv, ro, re_ = rodata
-    words = [int.from_bytes(rom[ro + k:ro + k + 4], "little") for k in range(0, re_ - rv, 4)]
-    chunks = list(re.finditer(r"(?m)^\t\.rdata\t?\n((?:\t\.align\t\d+\n)?)((?:[^\t\n][^\n]*:\n)?)((?:\t\.word\t[^\n]*\n)+)", s))
-    p, inserts = 0, []
-    for m in chunks:
-        n = m.group(3).count(".word")
-        z = 0
-        while p < len(words) and words[p] == 0:
-            p += 1
-            z += 1
-        if p + n > len(words) or 0 in words[p:p + n]:
-            return s
-        if z:
-            inserts.append((m.start(2), f"\t.space\t{4 * z}\n"))
-        p += n
-    for k, txt in reversed(inserts):
-        s = s[:k] + txt + s[k:]
-    return s
-
-
-def splice(s, rom, base_vram, base_rom, end_vram, funcs, hand=(), rodata=None):
+def splice(s, rom, base_vram, base_rom, end_vram, funcs, hand=(), rodata=None, src=None, keys=(), update=False,
+           pads=None):
     syms = addresses()
     fmap = function_addresses()
     names = re.findall(r"(?m)^\t\.ent\t(\w+) \d+$", s) + [h for h, _ in hand]
@@ -222,16 +265,28 @@ def splice(s, rom, base_vram, base_rom, end_vram, funcs, hand=(), rodata=None):
         m = re.search(rf"(?m)^\t\.ent\t{re.escape(f)} \d+\n.*?^\t\.end\t{re.escape(f)}\n", s, re.S)
         if not m:
             sys.exit(f"splicecc: {f}: no .ent/.end block in the compiler output")
-        tables = jump_tables(rom, rodata, *extent[f])
-        block = rom_block(f, rom, base_vram, base_rom, *extent[f], False,
-                          {w for t in tables for w in t}, fmap)
-        # the draft's own jump tables went away with it (the compiler emits them inside the
-        # function's block); put the ROM's tables for this function in their place
-        for t in tables:
-            block += "\t.rdata\n\t.align\t2\n" + "".join(f"\t.word\tL{w:08X}\n" for w in t) + "\t.text\n"
+        path, text = committed_block(src, f, keys)
+        if update or text is None:
+            if rom is None:
+                sys.exit(f"splicecc: {f}: no {os.path.relpath(nonmatching_dir(src), ROOT)}/{stem(f)}.s "
+                         f"(or a .<build>.s for {', '.join(keys)}); make it with --rom ... --update-nonmatching")
+            tables = jump_tables(rom, rodata, *extent[f])
+            block = rom_block(f, rom, base_vram, base_rom, *extent[f], False,
+                              {w for t in tables for w in t}, fmap)
+            # the draft's own jump tables went away with it (the compiler emits them inside the
+            # function's block); put the ROM's tables for this function in their place
+            for t in tables:
+                block += "\t.rdata\n\t.align\t2\n" + "".join(f"\t.word\tL{w:08X}\n" for w in t) + "\t.text\n"
+            if update:
+                write_committed(src, f, keys, block, path, text)
+        else:
+            block = body_of(text)
         s = s[:m.start()] + block + s[m.end():]
-    if rodata:
-        s = pad_rdata(s, rom, rodata)
+    for f, n in (pads or {}).items():
+        m = re.search(rf"(?m)^\t\.ent\t{re.escape(f)} \d+$", s)
+        if not m:
+            sys.exit(f"splicecc: RDATA_PAD: no function {f}")
+        s = s[:m.start()] + f"\t.rdata\n\t.space\t{n}\n\t.text\n" + s[m.start():]
     for h, nxt in hand:
         block = "\t.text\n\t.align\t2\n" + rom_block(h, rom, base_vram, base_rom, *extent[h], True, (), fmap)
         if nxt is None:
@@ -244,10 +299,33 @@ def splice(s, rom, base_vram, base_rom, end_vram, funcs, hand=(), rodata=None):
     return s
 
 
+def write_committed(src, name, keys, block, path, text):
+    """--update-nonmatching: keep the file the lookup finds if it holds these words; otherwise
+    write the plain file (no keys: SCPH-5501) or <func>.<first key>.s."""
+    if text is not None and body_of(text) == block:
+        return
+    d = nonmatching_dir(src)
+    os.makedirs(d, exist_ok=True)
+    k = keys[0] if keys else None
+    own = f"{stem(name)}.s" if k is None else f"{stem(name)}.{k}.s"
+    out = path if path is not None and os.path.basename(path) == own else os.path.join(d, own)
+    rel = os.path.relpath(src, ROOT)
+    head = (f"/*\n * {name}: NON_MATCHING in {rel}; its words as the ROM has them"
+            + (f" ({k})" if k else " (SCPH-5501; also v2.1-v4.5)") + ".\n"
+            " * Spliced in place of the compiled C draft by tools/splicecc.py. Calls and jumps are by\n"
+            " * name, so the code around it can move; data addresses are fixed words.\n"
+            " * Made by tools/splicecc.py --update-nonmatching; a C version that matches replaces it.\n */\n")
+    open(out, "w").write(head + block)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--cc", required=True, help="compiler command (split on spaces)")
-    ap.add_argument("--rom", required=True)
+    ap.add_argument("--rom", help="the ROM: only needed to (re)make committed NON_MATCHING files")
+    ap.add_argument("--build-keys", default="", help="lookup order of <func>.<key>.s files (comma-separated, "
+                    "most specific first; the plain <func>.s is SCPH-5501's and comes last)")
+    ap.add_argument("--update-nonmatching", action="store_true",
+                    help="(re)write the committed NON_MATCHING files from --rom")
     ap.add_argument("--base", required=True, help="VRAM:ROMOFFSET of the file's first byte")
     ap.add_argument("--end", required=True, help="VRAM just past the file's code")
     ap.add_argument("--rodata", help="VRAM:ROMOFFSET:ENDVRAM of the file's rodata (its jump tables)")
@@ -270,6 +348,7 @@ def main():
     text = subprocess.run(cc + ["-E", "-C"] + cppflags + [src], check=True,
                           capture_output=True, text=True).stdout
     funcs, hand = marked(text), hand_written(text)
+    ALL_FUNCS[:] = funcs
     funcs = [f for f in funcs if f not in a.drafts.split(",")]
     os.makedirs(os.path.join(ROOT, "build/tmp"), exist_ok=True)
     with tempfile.TemporaryDirectory(dir=os.path.join(ROOT, "build/tmp")) as tmp:
@@ -277,7 +356,10 @@ def main():
         subprocess.run(cc + ["-S"] + flags + [src], cwd=tmp, check=True)
         s = open(os.path.join(tmp, base + ".s")).read()
         rodata = tuple(int(x, 0) for x in a.rodata.split(":")) if a.rodata else None
-        s = splice(s, open(a.rom, "rb").read(), bv, br, int(a.end, 0), funcs, hand, rodata)
+        rom = open(a.rom, "rb").read() if a.rom else None
+        keys = [k for k in a.build_keys.split(",") if k]
+        s = splice(s, rom, bv, br, int(a.end, 0), funcs, hand, rodata, src, keys, a.update_nonmatching,
+                   rdata_pads(text))
         sp = os.path.join(tmp, base + "_spliced.s")
         open(sp, "w").write(s)
         asflags = [x for x in flags if not x.startswith(("-I", "-D", "-U"))]
