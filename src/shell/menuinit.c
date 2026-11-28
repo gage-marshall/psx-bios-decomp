@@ -9,7 +9,7 @@
  */
 #include "common.h"
 
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
 #define MENU_IMAGES 0x801B0000  /* the menu images built at boot (v4.x: 64 KB higher) */
 #else
 #define MENU_IMAGES 0x801A0000  /* the menu images built at boot */
@@ -210,6 +210,55 @@ typedef struct {
     char poly[0x2C0];   /* background POLY_F4 and sprite */
 } BUF;
 
+#ifdef SHELL_V41ON
+extern int shell_screen_height;
+extern void dbuf_init_env(), dbuf_draw_background(), dbuf_init_bg_poly(), dbuf_set_bg_color();
+
+/* v4.1 on: the environments and the background drawing are the display-buffer helpers' (dbuf.c),
+   sized by the screen height (480, or 512 on PAL) */
+void menu_init_display_buffers(buf)
+    char *buf;
+{
+    char col[3];
+    char col2[3];
+
+    SetGeomOffset(0x140, shell_screen_height / 2);
+    SetGeomScreen(0x200);
+    SetBackColor(0, 0, 0);
+    SetFarColor(0x80, 0x80, 0xFF);
+    dbuf_init_env(buf);
+    gen_noise_image(MENU_IMAGES + 0x8800, 0x6C, 0x23, 0xEC);
+    gen_noise_image(MENU_IMAGES + 0xA800, 0x6C, 0x23, 0xEC);
+    gen_noise_image(MENU_IMAGES + 0xC800, 0x6C, 0x23, 0xEC);
+    gen_noise_image(MENU_IMAGES + 0xE800, 0x6C, 0x23, 0xEC);
+    gen_noise_image(MENU_IMAGES + 0x10800, 0x6C, 0x23, 0xEC);
+    gen_noise_image(MENU_IMAGES + 0x12800, 0x6C, 0x23, 0xEC);
+    gen_ring_image(MENU_IMAGES + 0x16800, 0x80, 0x78, 0x78, 0x3C, 0x3C, 0x3B, -0xC, -0xC, menu_ring_color_dark, menu_ring_color_light);
+    col[0] = 1; col[1] = 0x1A; col[2] = 0xD;
+    col2[0] = 2; col2[1] = 0xFF; col2[2] = 0x8F;
+    gen_ring_image(MENU_IMAGES + 0x1E800, 0x100, 0x38, 0x38, 0x1C, 0x1C, 0x1A, -0xA, -0xA, col, col2);
+    col[0] = 1; col[1] = 1; col[2] = 0x8C;
+    col2[0] = 1; col2[1] = 1; col2[2] = 0xFF;
+    gen_ring_image(MENU_IMAGES + 0x20800, 0x100, 0x38, 0x38, 0x1C, 0x1C, 0x1A, -0xA, -0xA, menu_ring_color_dark, menu_ring_color_light);
+    col[0] = 0x2D; col[1] = 1; col[2] = 1;
+    col2[0] = 0xFF; col2[1] = 1; col2[2] = 1;
+    gen_ring_image(MENU_IMAGES + 0x22800, 0x100, 0x38, 0x38, 0x1C, 0x1C, 0x1A, -0xA, -0xA, col, col2);
+    col[0] = 0x2D; col[1] = 0x1E; col[2] = 1;
+    col2[0] = 0xFF; col2[1] = 0xCC; col2[2] = 1;
+    gen_ring_image(MENU_IMAGES + 0x24800, 0x100, 0x38, 0x38, 0x1C, 0x1C, 0x1A, -0xA, -0xA, col, col2);
+    col[0] = 0x2D; col[1] = 0x2D; col[2] = 1;
+    col2[0] = 0xFF; col2[1] = 0xFF; col2[2] = 1;
+    gen_ring_image(MENU_IMAGES + 0x26800, 0x100, 0x38, 0x38, 0x1C, 0x1C, 0x1A, -0xA, -0xA, col, col2);
+    col[0] = 0x17; col[1] = 5; col[2] = 0x2D;
+    col2[0] = 0x99; col2[1] = 0x25; col2[2] = 0xFF;
+    gen_ring_image(MENU_IMAGES + 0x28800, 0x80, 0x58, 0x58, 0x2C, 0x2C, 0x2B, -0xC, -0xC, col, col2);
+    col[0] = 0x3E; col[1] = 0x3E; col[2] = 0x8C;
+    gfx_make_solid_image(MENU_IMAGES + 0x2CA00, 0x8C, 0x1C, col);
+    menu_init_bg_polygon(buf);
+    menu_init_bg_polygon(buf + 0x1420);
+    dbuf_draw_background(buf);
+}
+#else
 /* Frame: the spilled buf+0x1420 / +0x5C / +0x147C temps are uopt's, not named locals; the dead int fixes the spill parity. */
 void menu_init_display_buffers(buf)
     char *buf;
@@ -303,6 +352,7 @@ void menu_init_display_buffers(buf)
     PutDrawEnv(buf);
     PutDrawEnv(buf + 0x1420);
 }
+#endif
 
 typedef struct {
     short x, y, w, h;
@@ -327,6 +377,21 @@ typedef struct {
     char sprite[1];
 } DBUF;
 
+#ifdef SHELL_V41ON
+void menu_init_bg_polygon(buf)
+    DBUF *buf;
+{
+    dbuf_init_bg_poly(buf);
+    dbuf_set_bg_color(buf, 0, 0, 0x20);
+    if (shell_is_pal == 0) {
+        ring_init(buf->sprite, 0x100, 0x140, shell_screen_height / 2, 0x122, 0x122, 0, 0,
+                  menu_ring_color_dark, menu_ring_color_light);
+    } else {
+        ring_init(buf->sprite, 0x100, 0x140, shell_screen_height / 2, shell_screen_height / 2,
+                  shell_screen_height / 2, 0, 0, menu_ring_color_dark, menu_ring_color_light);
+    }
+}
+#else
 void menu_init_bg_polygon(buf)
     DBUF *buf;
 {
@@ -337,4 +402,5 @@ void menu_init_bg_polygon(buf)
     setXYWH(&buf->bg, buf->clip.x, buf->clip.y, 0x280, 0x1E0);
     ring_init(buf->sprite, 0x100, 0x140, 0xF0, 0x122, 0x122, 0, 0, menu_ring_color_dark, menu_ring_color_light);
 }
+#endif
 #endif

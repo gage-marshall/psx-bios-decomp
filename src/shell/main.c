@@ -48,11 +48,14 @@ extern char D_800EA916, D_800EBD36;
 #ifdef SHELL_JP
 extern void PadInit(), PadStop();
 #endif
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
 extern void func_8005AC00(), func_8005AB80();
 extern void scope_init(), scope_enable(), scope_update();
 extern int scope_active, scope_frame_count;
 extern int cdp_hook_buf[];      /* (no heap: the CD player's two hooks are in .bss) */
+#endif
+#ifdef SHELL_V41ON
+extern int shell_screen_height; /* 480, or 512 on PAL */
 #endif
 
 #if !defined(SHELL_JP) && !defined(SHELL_EU)
@@ -220,10 +223,14 @@ void shell_main()
 #else
 void shell_main()
 {
+#ifdef SHELL_V41ON
+    int pal;
+
+#endif
     func_8005A900();
     shell_exit_flag = 0;
     shell_license_check_arg = 0;
-#if defined(SHELL_V40)
+#if defined(SHELL_V4X)
                                         /* (no heap) */
 #elif defined(SHELL_JP)
     func_8005A910(0x80100000, 0x20000);
@@ -232,6 +239,17 @@ void shell_main()
 #else
     func_8005A910(0x80140000, 0x20000);
 #endif
+#ifdef SHELL_V41ON
+    pal = shell_format_bios_version();
+    if (pal == 1) {
+        shell_screen_height = 512;
+    } else {
+        shell_screen_height = 480;
+    }
+    disc_license_lba = 4;
+    shell_strict_license_check = 0;
+    shell_is_pal = pal;
+#else
     shell_is_pal = shell_format_bios_version();
     disc_license_lba = 4;
 #ifdef SHELL_EU
@@ -244,6 +262,7 @@ void shell_main()
 #else
     shell_strict_license_check = 0;
 #endif
+#endif
     jingle_scale_timing_for_pal(shell_is_pal);
     SetGraphDebug(0);
     audio_init_mixer(1);
@@ -253,7 +272,7 @@ void shell_main()
     shell_set_post_code(0);
     VSync(0);
     ResetGraph(3);
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
     cdp_install_event_handlers(cdp_hook_buf);
 #else
     cdp_install_event_handlers();
@@ -309,7 +328,7 @@ void shell_main()
                 cdp_disc_unidentified = 1;
                 cdp_audio_disc = 0;
             } else {
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
                 cdp_remove_event_handlers(cdp_hook_buf);
 #else
                 cdp_remove_event_handlers();
@@ -340,7 +359,7 @@ void shell_main()
     /* SCPH-5903: clear the kernel's InitPAD2 buffer pointers (pad_bufs) instead */
     ((int *)0x74C8)[0] = 0;
     ((int *)0x74C8)[1] = 0;
-#elif defined(SHELL_V40)
+#elif defined(SHELL_V4X)
     func_8005AC00();                    /* StopPAD2 */
     func_8005A920(0x20000001, 0);       /* PAD_init2 */
     func_8005AB80(0, 0, 0, 0);          /* InitPAD2 */
@@ -352,9 +371,9 @@ void shell_main()
 
 void shell_run_frame_loop()
 {
-#ifdef SHELL_EU
+#if defined(SHELL_EU)
     int unused[2];
-#else
+#elif !defined(SHELL_V41ON)
     int unused;
 #endif
     int n, i;
@@ -419,7 +438,7 @@ void shell_run_frame_loop()
     audio_send_startup_notes();
     audio_mute_all();
     SetDispMask(1);
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
     scope_init();
     scope_enable(0);
 #endif
@@ -444,7 +463,7 @@ void shell_run_frame_loop()
 #endif
             menu_setup_screen(1);
             menu_pending_screen = -1;
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
         } else if (scope_active == 0) {
             scope_frame_count++;
 #else
@@ -469,7 +488,7 @@ void shell_run_frame_loop()
             ptr_update_press_anim_and_draw(disp_cur_buffer);
 #endif
             gfx_submit_buffer(disp_cur_buffer);
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
         } else {
             while (scope_active != 0) {     /* the sound scope runs its own frames */
                 scope_update();
