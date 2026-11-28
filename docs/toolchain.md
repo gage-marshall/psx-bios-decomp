@@ -61,9 +61,30 @@ that home a parameter have the minimal frame (0x18 for $ra only, the parameter a
 src/scph1000/shell/libsnd/voice.c to the ROM's code (2.11: 11). Everything else checked in those
 shells (libgpu 1.15/1.16, libetc, libspu, the shell's own code) is 2.11 code, and the later
 shells' libsnd is not 2.0 code either (2.0 is no closer on SCPH-5501's NON_MATCHING voice
-functions). The build has only 2.11, so the 2.0-only functions are NON_MATCHING; building that
-one object with a recompiled CC.200 (as newscc does for CC.211) would match them. Note 2.0's cpp
-has no `#elif`.
+functions). Note 2.0's cpp has no `#elif`.
+
+Checked again independently (each function of src/scph1000/shell/libsnd/voice.c compiled and
+compared with SCPH-3000's ROM at its symbol address, relocations masked):
+
+| | MIPS 2.11 | MIPS 2.0 |
+|---|---|---|
+| functions matching exactly | 11 of 24 | 20 of 24 |
+| functions closer under 2.11 | - | none |
+| the 4 matching under neither | 44-317 instructions differ | fewer differ in each (SpuVmKeyOn 125 -> 50, snd_vm_note_pitch 44 -> 17) |
+
+Every function 2.11 matches, 2.0 matches; the 9 that only 2.0 matches (SpuVmInit, SpuVmFlush,
+SpuVmKeyOff, SpuVmSeKeyOn, SpuVmVSetUp, SsVabTransBody, snd_vm_collect_tones, snd_vm_note2pitch,
+snd_vm_set_voice_regs) come from the same source. It fits a prebuilt library: the shell uses libsnd
+only through jingle.c (the boot jingle and menu sounds) and linked Sony's libsnd.a; the sound
+library was evidently built with the previous NEWS-OS compiler release, then rebuilt with 2.11 for
+the v2.0 and later shells. This is the one place outside the out-of-scope foreign code (PsyQ, the
+SCPH-5903 Video CD module) where an object of the BIOS images isn't 2.11's: everything Sony's shell
+and BIOS teams compiled is.
+
+Decision (project owner): the build stays on 2.11 alone. The 2.0-only functions are NON_MATCHING
+(their words committed, each marked "MIPS 2.0 code") rather than adding CC.200 to newscc and a
+per-object compiler to the build. MIPS 2.0 itself (package CC.200 on the same NEWS-OS 4.2.1R
+disc) reproduces them for anyone checking.
 
 ## Residue classes in the NON_MATCHING functions
 
