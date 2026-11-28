@@ -65,6 +65,9 @@ extern int PadRead();
 extern void util_copy_bytes_b();
 
 extern char *disp_cur_buffer;
+#ifdef SHELL_JP10
+extern int disp_pad_last;               /* (v1.0: first in the data) */
+#endif
 int disp_overlay_enabled = 0;
 int disp_fade_r = 0;
 int disp_fade_g = 0;
@@ -120,9 +123,16 @@ extern char D_800EBD36;
 
 /* set up both buffers for interlaced (arg != 0) or non-interlaced video */
 #ifdef SHELL_V1X
+#ifdef SHELL_JP10
+extern void B_puts();
+#endif
+
 void disp_set_video_mode(arg)
     short arg;
 {
+#ifdef SHELL_JP10
+    B_puts("GPU Initialize\n");
+#endif
     if (disp_video_refcount == 0 || gfx_get_hires_flag() != arg) {
         ResetGraph(0);
         gfx_set_hires_flag(arg);
@@ -246,7 +256,9 @@ void disp_release_video_sync()
         disp_video_refcount--;
     }
     if (disp_video_refcount == 0) {
+#ifndef SHELL_JP10
         VSync(0);
+#endif
         ResetGraph(3);
     }
 }

@@ -129,6 +129,9 @@ void spr_init_from_tim(spr, tim, mode)
 #endif
 }
 
+#ifdef SHELL_JP10
+/* NON_MATCHING: (v1.0 only) the same code with $t9 and $t0 exchanged from the tpage stores on */
+#endif
 void spr_init_from_image(spr, img_in, info_in, type)
     struct Sprite *spr;
     struct TimImage *img_in;
