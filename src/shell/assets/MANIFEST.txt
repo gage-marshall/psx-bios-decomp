@@ -1,0 +1,416 @@
+# The shell assets of every BIOS: shell address, header (src/shell/assets/<name>.h), details.
+# Made by tools/shell/assets.py --all --headers src/shell/assets --names tools/shell/asset_names.txt
+
+3.0a_SCPH-5501
+  8005af20  menu_main_btn_tim                176x47 at vram (640, 0)
+  8005bf88  menu_main_image                  220x48 at vram (640, 0), 2bpp-packed
+  8005ca18  menu_card_btn_tim                200x36 at vram (640, 0)
+  8005d868  menu_card_image                  248x130 at vram (640, 0), 2bpp-packed
+  8005f824  menu_cdp_btn_tim                 176x47 at vram (640, 0)
+  8006088c  menu_cdp_image                   256x108 at vram (640, 0), 2bpp-packed
+  800623cc  menu_nodisc_image                256x108 at vram (640, 0), 2bpp-packed
+  8006672c  menu_cursor_tim                  32x32 at vram (640, 0)
+  80066cb8  ptr_cursor_tim                   32x32 at vram (640, 0)
+  80066fa0  notps_logo_tim_a                 200x40 at vram (640, 0)
+  80067f80  notps_logo_tim_b                 200x40 at vram (640, 0)
+  80068f60  notps_small_tim                  20x8 at vram (640, 0)
+  80069000  audio_vab_header                 0xba80 bytes
+  80074c70  logo_tim_0                       240x48 at vram (0, 0)
+  80076330  logo_tim_1                       240x60 at vram (0, 0)
+  80077f90  logo_tim_2                       24x12 at vram (640, 0)
+
+1.0j_SCPH-1000
+  8005a684  menu_cursor_tim_v1               64x48 at vram (640, 0)
+  8005ace8  menu_main_btn_tim_ja_v1          172x47 at vram (640, 0)
+  8005bd14  menu_main_image_ja               160x50 at vram (640, 0), 2bpp-packed
+  8005c548  menu_card_btn_tim_ja             136x34 at vram (640, 0)
+  8005ceb4  menu_card_image_ja_v1            248x105 at vram (640, 0), 2bpp-packed
+  8005e884  menu_cdp_btn_tim_ja_v1           172x47 at vram (640, 0)
+  8005f88c  menu_cdp_image_v1                256x108 at vram (640, 0), 2bpp-packed
+  800613cc  menu_nodisc_image_ja             256x226 at vram (640, 0), 2bpp-packed
+  800675b0  notps_logo_tim_a                 200x40 at vram (640, 0)
+  80068590  notps_small_tim                  20x8 at vram (640, 0)
+  80068630  audio_vab_header                 0xba80 bytes
+  800742e0  logo_tim_0                       240x48 at vram (0, 0)
+  800759a0  logo_tim_1                       240x60 at vram (0, 0)
+  80077600  logo_tim_2                       24x12 at vram (640, 0)
+  80077744  intro_logo_tmd                   337 vertices, 153 normals, 560 primitives
+
+1.1j_SCPH-3000
+  80059440  menu_cursor_tim_v1               64x48 at vram (640, 0)
+  80059a80  menu_main_btn_tim_ja             176x47 at vram (640, 0)
+  8005aae8  menu_main_image_ja               160x50 at vram (640, 0), 2bpp-packed
+  8005b2f8  menu_card_btn_tim_ja             136x34 at vram (640, 0)
+  8005bc40  menu_card_image_ja_v11           248x105 at vram (640, 0), 2bpp-packed
+  8005d5ec  menu_cdp_btn_tim_ja              176x47 at vram (640, 0)
+  8005e654  menu_cdp_image_v1                256x108 at vram (640, 0), 2bpp-packed
+  80060194  menu_nodisc_image_ja             256x226 at vram (640, 0), 2bpp-packed
+  800662e0  notps_logo_tim_a                 200x40 at vram (640, 0)
+  800672c0  notps_small_tim                  20x8 at vram (640, 0)
+  80067360  audio_vab_header                 0xba80 bytes
+  80073010  logo_tim_0                       240x48 at vram (0, 0)
+  800746d0  logo_tim_1                       240x60 at vram (0, 0)
+  80076330  logo_tim_2                       24x12 at vram (640, 0)
+  80076410  intro_logo_tmd                   337 vertices, 153 normals, 560 primitives
+
+2.0a_SCPH-1001
+  8005a8e0  menu_main_image                  220x48 at vram (640, 0), 2bpp-packed
+  8005b370  menu_card_btn_tim                200x36 at vram (640, 0)
+  8005c1c0  menu_card_image                  248x130 at vram (640, 0), 2bpp-packed
+  8005e17c  menu_cdp_btn_tim                 176x47 at vram (640, 0)
+  8005f1e4  menu_cdp_image_v1                256x108 at vram (640, 0), 2bpp-packed
+  80060d24  menu_nodisc_image                256x108 at vram (640, 0), 2bpp-packed
+  8006503c  menu_cursor_tim                  32x32 at vram (640, 0)
+  8006527c  menu_main_btn_tim                176x47 at vram (640, 0)
+  80066628  ptr_cursor_tim                   32x32 at vram (640, 0)
+  800668c0  notps_logo_tim_a                 200x40 at vram (640, 0)
+  800678a0  notps_logo_tim_b                 200x40 at vram (640, 0)
+  80068880  notps_small_tim                  20x8 at vram (640, 0)
+  80068920  audio_vab_header                 0xba80 bytes
+  80074590  logo_tim_0                       240x48 at vram (0, 0)
+  80075c50  logo_tim_1                       240x60 at vram (0, 0)
+  800778b0  logo_tim_2                       24x12 at vram (640, 0)
+
+2.0e_SCPH-1002
+  8005a450  menu_tiny_pattern_tim            12x9 at vram (640, 0)
+  8005c870  menu_cursor_tim                  32x32 at vram (640, 0)
+  8005cab0  menu_card_icon_scph1002          144x143 at vram (640, 0), run-length coded
+  8005d860  menu_cd_icon_scph1002            144x143 at vram (640, 0), run-length coded
+  8005e71c  menu_card_slot_tim               48x45 at vram (640, 0), run-length coded
+  8005e89c  menu_memcard_tim                 44x43 at vram (640, 0), run-length coded
+  8005ea84  menu_exit_btn_tim                36x14 at vram (640, 0)
+  8005ebb0  menu_copy_icon_tim               32x17 at vram (640, 0), run-length coded
+  8005ec74  menu_copyall_icon_tim            44x17 at vram (640, 0), run-length coded
+  8005ed70  menu_burst_tim                   36x33 at vram (640, 0), run-length coded
+  8005eef0  menu_yes_icon_tim                36x25 at vram (640, 0), run-length coded
+  8005efb8  menu_no_icon_tim                 28x25 at vram (640, 0), run-length coded
+  8005f08c  menu_cdp_image_scph1002          232x102 at vram (640, 0), 2bpp-packed
+  800607e8  menu_gold_bars_tim               92x128 at vram (640, 0)
+  80061f28  menu_ps_logo_tim                 144x142 at vram (640, 0), run-length coded
+  800629d8  menu_cd_half_tim                 64x120 at vram (640, 0), run-length coded
+  80062da4  menu_insert_disc_tim             164x66 at vram (640, 0), run-length coded
+  80063474  menu_console_tim                 144x142 at vram (640, 0), run-length coded
+  80064334  ptr_cursor_tim                   32x32 at vram (640, 0)
+  800645e0  notps_logo_tim_a                 200x40 at vram (640, 0)
+  800655c0  notps_logo_tim_b                 200x40 at vram (640, 0)
+  800665a0  notps_small_tim                  20x8 at vram (640, 0)
+  80066640  audio_vab_header                 0xba80 bytes
+  800722b0  logo_tim_0                       240x48 at vram (0, 0)
+  80073970  logo_tim_1                       240x60 at vram (0, 0)
+  800755d0  logo_tim_2                       24x12 at vram (640, 0)
+
+2.1a_SCPH-1001, 2.2a_SCPH-1001
+  8005aef0  menu_main_btn_tim                176x47 at vram (640, 0)
+  8005bf58  menu_main_image                  220x48 at vram (640, 0), 2bpp-packed
+  8005c9e8  menu_card_btn_tim                200x36 at vram (640, 0)
+  8005d838  menu_card_image                  248x130 at vram (640, 0), 2bpp-packed
+  8005f7f4  menu_cdp_btn_tim                 176x47 at vram (640, 0)
+  8006085c  menu_cdp_image                   256x108 at vram (640, 0), 2bpp-packed
+  8006239c  menu_nodisc_image                256x108 at vram (640, 0), 2bpp-packed
+  800666fc  menu_cursor_tim                  32x32 at vram (640, 0)
+  80066c78  ptr_cursor_tim                   32x32 at vram (640, 0)
+  80066f60  notps_logo_tim_a                 200x40 at vram (640, 0)
+  80067f40  notps_logo_tim_b                 200x40 at vram (640, 0)
+  80068f20  notps_small_tim                  20x8 at vram (640, 0)
+  80068fc0  audio_vab_header                 0xba80 bytes
+  80074c30  logo_tim_0                       240x48 at vram (0, 0)
+  800762f0  logo_tim_1                       240x60 at vram (0, 0)
+  80077f50  logo_tim_2                       24x12 at vram (640, 0)
+
+2.1e_SCPH-1002, 2.2e_SCPH-1002
+  8005a780  menu_console_tim                 144x142 at vram (640, 0), run-length coded
+  8005b2f4  menu_tiny_pattern_tim_v21        12x9 at vram (640, 0)
+  8005d714  menu_cursor_tim                  32x32 at vram (640, 0)
+  8005d954  menu_card_icon_scph1002          144x143 at vram (640, 0), run-length coded
+  8005e704  menu_cd_icon_scph1002            144x143 at vram (640, 0), run-length coded
+  8005f5c0  menu_card_slot_tim               48x45 at vram (640, 0), run-length coded
+  8005f740  menu_memcard_tim                 44x43 at vram (640, 0), run-length coded
+  8005f928  menu_exit_btn_tim                36x14 at vram (640, 0)
+  8005fa54  menu_copy_icon_tim               32x17 at vram (640, 0), run-length coded
+  8005fb18  menu_copyall_icon_tim            44x17 at vram (640, 0), run-length coded
+  8005fc14  menu_burst_tim                   36x33 at vram (640, 0), run-length coded
+  8005fd94  menu_yes_icon_tim                36x25 at vram (640, 0), run-length coded
+  8005fe5c  menu_no_icon_tim                 28x25 at vram (640, 0), run-length coded
+  8005ff30  menu_cdp_image_scph1002          232x102 at vram (640, 0), 2bpp-packed
+  8006168c  menu_gold_bars_tim               92x128 at vram (640, 0)
+  80062dcc  menu_ps_logo_tim                 144x142 at vram (640, 0), run-length coded
+  8006387c  menu_cd_half_tim                 64x120 at vram (640, 0), run-length coded
+  80063c48  menu_insert_disc_tim             164x66 at vram (640, 0), run-length coded
+  80064668  ptr_cursor_tim                   32x32 at vram (640, 0)
+  80064960  notps_logo_tim_a                 200x40 at vram (640, 0)
+  80065940  notps_logo_tim_b                 200x40 at vram (640, 0)
+  80066920  notps_small_tim                  20x8 at vram (640, 0)
+  800669c0  audio_vab_header                 0xba80 bytes
+  80072630  logo_tim_0                       240x48 at vram (0, 0)
+  80073cf0  logo_tim_1                       240x60 at vram (0, 0)
+  80075950  logo_tim_2                       24x12 at vram (640, 0)
+
+2.1j_SCPH-3500, 2.2j_SCPH-5000
+  800599b0  intro_logo_tmd                   337 vertices, 153 normals, 560 primitives
+  8005cc60  menu_main_btn_tim_ja             176x47 at vram (640, 0)
+  8005dcc8  menu_main_image_ja               160x50 at vram (640, 0), 2bpp-packed
+  8005e4d8  menu_card_btn_tim_ja             136x34 at vram (640, 0)
+  8005ee20  menu_card_image_ja               248x105 at vram (640, 0), 2bpp-packed
+  800607cc  menu_cdp_btn_tim_ja              176x47 at vram (640, 0)
+  80061834  menu_cdp_image                   256x108 at vram (640, 0), 2bpp-packed
+  80063374  menu_nodisc_image_ja             256x226 at vram (640, 0), 2bpp-packed
+  800693c4  menu_cursor_tim_v1               64x48 at vram (640, 0)
+  80069d70  notps_logo_tim_a                 200x40 at vram (640, 0)
+  8006ad50  notps_logo_tim_b                 200x40 at vram (640, 0)
+  8006bd30  notps_small_tim                  20x8 at vram (640, 0)
+  8006bdd0  audio_vab_header                 0xba80 bytes
+  80077a40  logo_tim_0                       240x48 at vram (0, 0)
+  80079100  logo_tim_1                       240x60 at vram (0, 0)
+  8007ad60  logo_tim_2                       24x12 at vram (640, 0)
+
+2.2d_DTL-H1100
+  800599b0  intro_logo_tmd                   337 vertices, 153 normals, 560 primitives
+  8005cc60  menu_main_btn_tim_ja             176x47 at vram (640, 0)
+  8005dcc8  menu_main_image_ja               160x50 at vram (640, 0), 2bpp-packed
+  8005e4d8  menu_card_btn_tim_ja             136x34 at vram (640, 0)
+  8005ee20  menu_card_image_ja               248x105 at vram (640, 0), 2bpp-packed
+  800607cc  menu_cdp_btn_tim_ja              176x47 at vram (640, 0)
+  80061834  menu_cdp_image                   256x108 at vram (640, 0), 2bpp-packed
+  80063374  menu_nodisc_image_ja             256x226 at vram (640, 0), 2bpp-packed
+  800693c4  menu_cursor_tim_v1               64x48 at vram (640, 0)
+  80069d70  notps_logo_tim_a                 200x40 at vram (640, 0)
+  8006ad50  notps_logo_tim_b                 200x40 at vram (640, 0)
+  8006bd30  notps_small_tim                  20x8 at vram (640, 0)
+  8006bdd0  audio_vab_header                 0xba80 bytes
+  80077a40  logo_tim_0                       240x48 at vram (0, 0)
+  80079100  logo_tim_1                       240x60 at vram (0, 0)
+  8007ad60  logo_tim_2                       24x12 at vram (640, 0)
+
+2.2v_SCPH-5903
+  8005b030  menu_main_btn_tim                176x47 at vram (640, 0)
+  8005c098  menu_main_image                  220x48 at vram (640, 0), 2bpp-packed
+  8005cb28  menu_card_btn_tim                200x36 at vram (640, 0)
+  8005d978  menu_card_image                  248x130 at vram (640, 0), 2bpp-packed
+  8005f934  menu_cdp_btn_tim                 176x47 at vram (640, 0)
+  8006099c  menu_cdp_image                   256x108 at vram (640, 0), 2bpp-packed
+  800624dc  menu_nodisc_image                256x108 at vram (640, 0), 2bpp-packed
+  8006683c  menu_cursor_tim                  32x32 at vram (640, 0)
+  80066dc8  ptr_cursor_tim                   32x32 at vram (640, 0)
+  800670b0  notps_logo_tim_a                 200x40 at vram (640, 0)
+  80068090  notps_logo_tim_b                 200x40 at vram (640, 0)
+  80069070  notps_small_tim                  20x8 at vram (640, 0)
+  80069110  audio_vab_header                 0xba80 bytes
+  80074d80  logo_tim_0                       240x48 at vram (0, 0)
+  80076440  logo_tim_1                       240x60 at vram (0, 0)
+  800780a0  logo_tim_2                       24x12 at vram (640, 0)
+
+3.0e_SCPH-5502
+  8005a920  menu_console_tim                 144x142 at vram (640, 0), run-length coded
+  8005b494  menu_tiny_pattern_tim_v30        12x9 at vram (640, 0)
+  8005d8b4  menu_cursor_tim                  32x32 at vram (640, 0)
+  8005daf4  menu_card_icon_scph1002          144x143 at vram (640, 0), run-length coded
+  8005e8a4  menu_cd_icon_scph1002            144x143 at vram (640, 0), run-length coded
+  8005f760  menu_card_slot_tim               48x45 at vram (640, 0), run-length coded
+  8005f8e0  menu_memcard_tim                 44x43 at vram (640, 0), run-length coded
+  8005fac8  menu_exit_btn_tim                36x14 at vram (640, 0)
+  8005fbf4  menu_copy_icon_tim               32x17 at vram (640, 0), run-length coded
+  8005fcb8  menu_copyall_icon_tim            44x17 at vram (640, 0), run-length coded
+  8005fdb4  menu_burst_tim                   36x33 at vram (640, 0), run-length coded
+  8005ff34  menu_yes_icon_tim                36x25 at vram (640, 0), run-length coded
+  8005fffc  menu_no_icon_tim                 28x25 at vram (640, 0), run-length coded
+  800600d0  menu_cdp_image_scph1002          232x102 at vram (640, 0), 2bpp-packed
+  8006182c  menu_gold_bars_tim               92x128 at vram (640, 0)
+  80062f6c  menu_ps_logo_tim                 144x142 at vram (640, 0), run-length coded
+  80063a1c  menu_cd_half_tim                 64x120 at vram (640, 0), run-length coded
+  80063de8  menu_insert_disc_tim             164x66 at vram (640, 0), run-length coded
+  80064818  ptr_cursor_tim                   32x32 at vram (640, 0)
+  80064b10  notps_logo_tim_a                 200x40 at vram (640, 0)
+  80065af0  notps_logo_tim_b                 200x40 at vram (640, 0)
+  80066ad0  notps_small_tim                  20x8 at vram (640, 0)
+  80066b70  audio_vab_header                 0xba80 bytes
+  800727e0  logo_tim_0                       240x48 at vram (0, 0)
+  80073ea0  logo_tim_1                       240x60 at vram (0, 0)
+  80075b00  logo_tim_2                       24x12 at vram (640, 0)
+
+3.0j_SCPH-5500
+  80059980  intro_logo_tmd                   337 vertices, 153 normals, 560 primitives
+  8005cc30  menu_main_btn_tim_ja             176x47 at vram (640, 0)
+  8005dc98  menu_main_image_ja               160x50 at vram (640, 0), 2bpp-packed
+  8005e4a8  menu_card_btn_tim_ja             136x34 at vram (640, 0)
+  8005edf0  menu_card_image_ja               248x105 at vram (640, 0), 2bpp-packed
+  8006079c  menu_cdp_btn_tim_ja              176x47 at vram (640, 0)
+  80061804  menu_cdp_image                   256x108 at vram (640, 0), 2bpp-packed
+  80063344  menu_nodisc_image_ja             256x226 at vram (640, 0), 2bpp-packed
+  80069394  menu_cursor_tim_v1               64x48 at vram (640, 0)
+  80069d40  notps_logo_tim_a                 200x40 at vram (640, 0)
+  8006ad20  notps_logo_tim_b                 200x40 at vram (640, 0)
+  8006bd00  notps_small_tim                  20x8 at vram (640, 0)
+  8006bda0  audio_vab_header                 0xba80 bytes
+  80077a10  logo_tim_0                       240x48 at vram (0, 0)
+  800790d0  logo_tim_1                       240x60 at vram (0, 0)
+  8007ad30  logo_tim_2                       24x12 at vram (640, 0)
+
+4.0j_SCPH-7000
+  80068780  intro_logo_tmd                   337 vertices, 153 normals, 560 primitives
+  8006bad0  menu_cursor_tim_scph7000         32x32 at vram (640, 0)
+  8006bd14  menu_main_btn_tim_ja             176x47 at vram (640, 0)
+  8006cd7c  menu_main_image_ja               160x50 at vram (640, 0), 2bpp-packed
+  8006d58c  menu_card_btn_tim_ja             136x34 at vram (640, 0)
+  8006ded4  menu_card_image_ja               248x105 at vram (640, 0), 2bpp-packed
+  8006f880  menu_cdp_btn_tim_ja              176x47 at vram (640, 0)
+  800708e8  menu_cdp_image                   256x108 at vram (640, 0), 2bpp-packed
+  80072428  menu_nodisc_image_ja             256x226 at vram (640, 0), 2bpp-packed
+  800787d8  ptr_cursor_tim_scph7000          32x32 at vram (640, 0)
+  800795b0  menu_wave_tile_0                 16x16 at vram (0, 0)
+  80079670  menu_wave_tile_1                 16x16 at vram (0, 0)
+  80079730  menu_wave_tile_2                 16x16 at vram (0, 0)
+  80079a00  notps_logo_tim_a                 200x40 at vram (640, 0)
+  8007a9e0  notps_logo_tim_b                 200x40 at vram (640, 0)
+  8007b9c0  notps_small_tim                  20x8 at vram (640, 0)
+  8007ba60  audio_vab_header                 0xba80 bytes
+  800876d0  logo_tim_0_scph7000              200x36 at vram (640, 0)
+  80088524  logo_tim_1_scph7000              200x44 at vram (640, 0)
+  80089698  logo_tim_2_scph7000              24x10 at vram (640, 0)
+
+4.1a_SCPH-7001, 4.1e_SCPH-7002
+  80068b60  menu_cursor_tim_scph7000         32x32 at vram (640, 0)
+  80068da4  menu_main_btn_tim                176x47 at vram (640, 0)
+  80069e0c  menu_main_image                  220x48 at vram (640, 0), 2bpp-packed
+  8006a89c  menu_card_btn_tim                200x36 at vram (640, 0)
+  8006b6ec  menu_card_image                  248x130 at vram (640, 0), 2bpp-packed
+  8006d6a8  menu_cdp_btn_tim                 176x47 at vram (640, 0)
+  8006e710  menu_cdp_image                   256x108 at vram (640, 0), 2bpp-packed
+  80070250  menu_nodisc_image                256x108 at vram (640, 0), 2bpp-packed
+  800748f4  ptr_cursor_tim_scph7000          32x32 at vram (640, 0)
+  80075700  menu_wave_tile_0                 16x16 at vram (0, 0)
+  800757c0  menu_wave_tile_1                 16x16 at vram (0, 0)
+  80075880  menu_wave_tile_2                 16x16 at vram (0, 0)
+  80075b50  notps_logo_tim_a                 200x40 at vram (640, 0)
+  80076b30  notps_logo_tim_b                 200x40 at vram (640, 0)
+  80077b10  notps_small_tim                  20x8 at vram (640, 0)
+  80077bb0  audio_vab_header                 0xba80 bytes
+  80083820  logo_tim_0_scph7000              200x36 at vram (640, 0)
+  80084674  logo_tim_1_scph7000              200x44 at vram (640, 0)
+  800857e8  logo_tim_0_scph7001              240x44 at vram (896, 0)
+  80086cc8  logo_tim_1_scph7001              240x54 at vram (896, 0)
+  80088658  logo_tim_2_scph7000              24x10 at vram (640, 0)
+
+4.1w_SCPH-7000W
+  80068b60  menu_cursor_tim_scph7000         32x32 at vram (640, 0)
+  80068da4  menu_main_btn_tim                176x47 at vram (640, 0)
+  80069e0c  menu_main_image                  220x48 at vram (640, 0), 2bpp-packed
+  8006a89c  menu_card_btn_tim                200x36 at vram (640, 0)
+  8006b6ec  menu_card_image                  248x130 at vram (640, 0), 2bpp-packed
+  8006d6a8  menu_cdp_btn_tim                 176x47 at vram (640, 0)
+  8006e710  menu_cdp_image                   256x108 at vram (640, 0), 2bpp-packed
+  80070250  menu_nodisc_image                256x108 at vram (640, 0), 2bpp-packed
+  800748f4  ptr_cursor_tim_scph7000          32x32 at vram (640, 0)
+  80075700  menu_wave_tile_0                 16x16 at vram (0, 0)
+  800757c0  menu_wave_tile_1                 16x16 at vram (0, 0)
+  80075880  menu_wave_tile_2                 16x16 at vram (0, 0)
+  80075b50  notps_logo_tim_a                 200x40 at vram (640, 0)
+  80076b30  notps_logo_tim_b                 200x40 at vram (640, 0)
+  80077b10  notps_small_tim                  20x8 at vram (640, 0)
+  80077bb0  audio_vab_header                 0xba80 bytes
+  80083820  logo_tim_0_scph7000              200x36 at vram (640, 0)
+  80084674  logo_tim_1_scph7000              200x44 at vram (640, 0)
+  800857e8  logo_tim_0_scph7001              240x44 at vram (896, 0)
+  80086cc8  logo_tim_1_scph7001              240x54 at vram (896, 0)
+  80088658  logo_tim_2_scph7000              24x10 at vram (640, 0)
+
+4.3j_SCPH-100
+  80069330  intro_logo_tmd                   337 vertices, 153 normals, 560 primitives
+  8006c710  menu_cursor_tim                  32x32 at vram (640, 0)
+  8006c950  menu_cd_icon                     128x128 at vram (0, 0), run-length coded
+  8006db50  menu_card_icon                   128x128 at vram (0, 0), run-length coded
+  8006e850  menu_cd_icon_alt                 128x130 at vram (0, 0), run-length coded
+  8006fd2c  menu_card_icon_alt               128x128 at vram (0, 0), run-length coded
+  80070b48  menu_card_slot1_tim              144x48 at vram (0, 0), run-length coded
+  80071078  menu_card_slot2_tim              144x48 at vram (0, 0), run-length coded
+  80071570  menu_card_copy_tim               144x48 at vram (0, 0), run-length coded
+  80071848  menu_card_copyall_tim            144x48 at vram (0, 0), run-length coded
+  80071ba8  menu_card_delete_tim             144x48 at vram (0, 0), run-length coded
+  80071ebc  menu_card_yes_tim                48x48 at vram (0, 0), run-length coded
+  8007201c  menu_card_no_tim                 48x48 at vram (0, 0), run-length coded
+  80072160  menu_cdp_btn_tim_psone           192x48 at vram (0, 0), run-length coded
+  80072698  menu_card_btn_tim_psone          192x48 at vram (0, 0), run-length coded
+  80072c98  menu_exit_btn_tim                36x14 at vram (640, 0)
+  80072dc4  menu_cdp_image_scph1002          232x102 at vram (640, 0), 2bpp-packed
+  80074520  menu_nodisc_image_psone          256x100 at vram (0, 0), 2bpp-packed
+  80075e60  menu_nodisc_shadow_psone         256x122 at vram (0, 0), 2bpp-packed
+  8007a514  ptr_cursor_tim                   32x32 at vram (640, 0)
+  8007aa80  menu_wave_tile_0                 16x16 at vram (0, 0)
+  8007ab40  menu_wave_tile_1                 16x16 at vram (0, 0)
+  8007ac00  menu_wave_tile_2                 16x16 at vram (0, 0)
+  8007b770  notps_logo_tim_a                 200x40 at vram (640, 0)
+  8007c750  notps_logo_tim_b                 200x40 at vram (640, 0)
+  8007d730  notps_small_tim                  20x8 at vram (640, 0)
+  8007d7d0  audio_vab_header                 0xba80 bytes
+  80089440  logo_tim_0_scph7000              200x36 at vram (640, 0)
+  8008a294  logo_tim_1_scph7000              200x44 at vram (640, 0)
+  8008b408  logo_tim_0_scph7001              240x44 at vram (896, 0)
+  8008c8e8  logo_tim_1_psone                 240x54 at vram (0, 0)
+  8008e278  logo_tim_2_psone                 24x10 at vram (0, 0)
+
+4.4a_SCPH-101, 4.4e_SCPH-102
+  80069350  intro_logo_tmd                   337 vertices, 153 normals, 560 primitives
+  8006c730  menu_cursor_tim                  32x32 at vram (640, 0)
+  8006c970  menu_cd_icon                     128x128 at vram (0, 0), run-length coded
+  8006db70  menu_card_icon                   128x128 at vram (0, 0), run-length coded
+  8006e870  menu_cd_icon_alt                 128x130 at vram (0, 0), run-length coded
+  8006fd4c  menu_card_icon_alt               128x128 at vram (0, 0), run-length coded
+  80070b68  menu_card_slot1_tim              144x48 at vram (0, 0), run-length coded
+  80071098  menu_card_slot2_tim              144x48 at vram (0, 0), run-length coded
+  80071590  menu_card_copy_tim               144x48 at vram (0, 0), run-length coded
+  80071868  menu_card_copyall_tim            144x48 at vram (0, 0), run-length coded
+  80071bc8  menu_card_delete_tim             144x48 at vram (0, 0), run-length coded
+  80071edc  menu_card_yes_tim                48x48 at vram (0, 0), run-length coded
+  8007203c  menu_card_no_tim                 48x48 at vram (0, 0), run-length coded
+  80072180  menu_cdp_btn_tim_psone           192x48 at vram (0, 0), run-length coded
+  800726b8  menu_card_btn_tim_psone          192x48 at vram (0, 0), run-length coded
+  80072cb8  menu_exit_btn_tim                36x14 at vram (640, 0)
+  80072de4  menu_cdp_image_scph1002          232x102 at vram (640, 0), 2bpp-packed
+  80074540  menu_nodisc_image_psone          256x100 at vram (0, 0), 2bpp-packed
+  80075e80  menu_nodisc_shadow_psone         256x122 at vram (0, 0), 2bpp-packed
+  8007a534  ptr_cursor_tim                   32x32 at vram (640, 0)
+  8007aaa0  menu_wave_tile_0                 16x16 at vram (0, 0)
+  8007ab60  menu_wave_tile_1                 16x16 at vram (0, 0)
+  8007ac20  menu_wave_tile_2                 16x16 at vram (0, 0)
+  8007b790  notps_logo_tim_a                 200x40 at vram (640, 0)
+  8007c770  notps_logo_tim_b                 200x40 at vram (640, 0)
+  8007d750  notps_small_tim                  20x8 at vram (640, 0)
+  8007d7f0  audio_vab_header                 0xba80 bytes
+  80089460  logo_tim_0_scph7000              200x36 at vram (640, 0)
+  8008a2b4  logo_tim_1_scph7000              200x44 at vram (640, 0)
+  8008b428  logo_tim_0_scph7001              240x44 at vram (896, 0)
+  8008c908  logo_tim_1_psone                 240x54 at vram (0, 0)
+  8008e298  logo_tim_2_psone                 24x10 at vram (0, 0)
+
+4.5a_SCPH-101, 4.5e_SCPH-102
+  80069360  intro_logo_tmd                   337 vertices, 153 normals, 560 primitives
+  8006c740  menu_cursor_tim                  32x32 at vram (640, 0)
+  8006c980  menu_cd_icon                     128x128 at vram (0, 0), run-length coded
+  8006db80  menu_card_icon                   128x128 at vram (0, 0), run-length coded
+  8006e880  menu_cd_icon_alt                 128x130 at vram (0, 0), run-length coded
+  8006fd5c  menu_card_icon_alt               128x128 at vram (0, 0), run-length coded
+  80070b78  menu_card_slot1_tim              144x48 at vram (0, 0), run-length coded
+  800710a8  menu_card_slot2_tim              144x48 at vram (0, 0), run-length coded
+  800715a0  menu_card_copy_tim               144x48 at vram (0, 0), run-length coded
+  80071878  menu_card_copyall_tim            144x48 at vram (0, 0), run-length coded
+  80071bd8  menu_card_delete_tim             144x48 at vram (0, 0), run-length coded
+  80071eec  menu_card_yes_tim                48x48 at vram (0, 0), run-length coded
+  8007204c  menu_card_no_tim                 48x48 at vram (0, 0), run-length coded
+  80072190  menu_cdp_btn_tim_psone           192x48 at vram (0, 0), run-length coded
+  800726c8  menu_card_btn_tim_psone          192x48 at vram (0, 0), run-length coded
+  80072cc8  menu_exit_btn_tim                36x14 at vram (640, 0)
+  80072df4  menu_cdp_image_scph1002          232x102 at vram (640, 0), 2bpp-packed
+  80074550  menu_nodisc_image_psone          256x100 at vram (0, 0), 2bpp-packed
+  80075e90  menu_nodisc_shadow_psone         256x122 at vram (0, 0), 2bpp-packed
+  8007a544  ptr_cursor_tim                   32x32 at vram (640, 0)
+  8007aab0  menu_wave_tile_0                 16x16 at vram (0, 0)
+  8007ab70  menu_wave_tile_1                 16x16 at vram (0, 0)
+  8007ac30  menu_wave_tile_2                 16x16 at vram (0, 0)
+  8007b7a0  notps_logo_tim_a                 200x40 at vram (640, 0)
+  8007c780  notps_logo_tim_b                 200x40 at vram (640, 0)
+  8007d760  notps_small_tim                  20x8 at vram (640, 0)
+  8007d800  audio_vab_header                 0xba80 bytes
+  80089470  logo_tim_0_scph7000              200x36 at vram (640, 0)
+  8008a2c4  logo_tim_1_scph7000              200x44 at vram (640, 0)
+  8008b438  logo_tim_0_scph7001              240x44 at vram (896, 0)
+  8008c918  logo_tim_1_psone                 240x54 at vram (0, 0)
+  8008e2a8  logo_tim_2_psone                 24x10 at vram (0, 0)

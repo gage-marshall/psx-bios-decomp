@@ -1,0 +1,92 @@
+# C names for the shell's embedded assets (TIMs, VAB, TMD) of every BIOS, keyed by the stems that
+# `tools/shell/assets.py --all` writes (see its manifest.txt); read by tools/shell/assets.py --all --headers
+# --names. Format: <stem> <c_name>  # what it shows; BIOS versions using it (_vNN: copy first in BIOS vN.N).
+tim_8005af20 menu_main_btn_tim  # "MAIN MENU" header button (176x47); 2.0a, 2.1a/2.2a, 2.2v, 3.0a, 4.1a/e/w
+tim_8005bf88 menu_main_image  # main menu labels "MEMORY CARD" / "CD PLAYER", English; 2.0a-3.0a (US), 2.2v, 4.1a/e/w
+tim_8005ca18 menu_card_btn_tim  # "MEMORY CARD" header button, English; US 2.0a-3.0a, 2.2v, 4.1a/e/w
+tim_8005d868 menu_card_image  # memory card manager text sheet (CARD1/CARD2/FILE/EXIT/COPY/DELETE/YES/NO, Japanese and "Are you sure?" prompts); US 2.0a-3.0a, 2.2v, 4.1a/e/w
+tim_8005f824 menu_cdp_btn_tim  # "CD PLAYER" header button, English; US 2.0a-3.0a, 2.2v, 4.1a/e/w
+tim_8006088c menu_cdp_image  # CD player text sheet (track numbers, VOLUME, EXIT, CONTINUE/SHUFFLE/PROGRAM, REPEAT ALL/1, TIME); 2.1a-3.0a, 2.1j-4.0j, 2.2v, 4.1a/e/w
+tim_800623cc menu_nodisc_image  # "Please insert PlayStation(TM) CD-ROM." (no-disc screen); 3.0a copy (picture also in _v20/_v21/_scph5903/_v41)
+tim_8006672c menu_cursor_tim  # purple cone cursor (32x32), shared by every screen; US/EU 2.0-3.0, 2.2v, PS one 4.3-4.5
+tim_80066cb8 ptr_cursor_tim  # purple plus-shaped pointer (32x32); US/EU 2.0-3.0, 2.2v, PS one 4.3-4.5
+tim_80066fa0 notps_logo_tim_a  # "PlayStation(R)" logo of the not-a-PS-disc screen (strict license check); every BIOS
+tim_80067f80 notps_logo_tim_b  # "PlayStation(TM)" logo of the not-a-PS-disc screen (default); every BIOS except 1.0j/1.1j
+tim_80068f60 notps_small_tim  # small "TM" mark (20x8) of the not-a-PS-disc screen; every BIOS
+tim_80074c70 logo_tim_0  # boot logo "SONY" (240x48); v1.0-v3.0 (all regions)
+tim_80076330 logo_tim_1  # boot logo "COMPUTER ENTERTAINMENT" (240x60); v1.0-v3.0
+tim_80077f90 logo_tim_2  # boot logo "TM" mark (24x12); v1.0-v3.0
+tim_scph1000_8005a684 menu_cursor_tim_v1  # green pencil-tip cone cursor (64x48), v1-era art; 1.0j, 1.1j, kept by Japanese 2.1j/2.2j/DTL-H1100/3.0j
+tim_scph1000_8005ace8 menu_main_btn_tim_ja_v1  # Japanese "MAIN MENU" button (172x47, 1.0j art); 1.0j only
+tim_scph1000_8005bd14 menu_main_image_ja  # Japanese main menu labels "MEMORY CARD" / "CD PLAYER"; 1.0j copy (same picture as _ja_v11)
+tim_scph1000_8005c548 menu_card_btn_tim_ja  # Japanese "MEMORY CARD" header button; 1.0j-4.0j (all Japanese)
+tim_scph1000_8005ceb4 menu_card_image_ja_v1  # memory card manager sheet without English prompt (Japanese only), v1 art; 1.0j copy
+tim_scph1000_8005e884 menu_cdp_btn_tim_ja_v1  # Japanese "CD PLAYER" button (172x47, 1.0j art; raw TIM, stored 2 bytes short so the preview misdecodes); 1.0j only
+tim_scph1000_8005f88c menu_cdp_image_v1  # CD player text sheet, v1 layout (REPEAT / REPEAT 1 / REPEAT ALL); 1.0j, 1.1j, 2.0a
+tim_scph1000_800613cc menu_nodisc_image_ja  # Japanese message atlas "PlayStation(R) kikaku no disuku de wa arimasen" (not a PS-format disc), 256x226; 1.0j copy
+tim_scph1001_80060d24 menu_nodisc_image  # (the same bytes as menu_nodisc_image) same picture as menu_nodisc_image; 2.0a copy (stored bytes after the image differ)
+tim_scph1001_8006239c menu_nodisc_image  # (the same bytes as menu_nodisc_image) same picture as menu_nodisc_image; 2.1a/2.2a copy
+tim_scph1002_8005a450 menu_tiny_pattern_tim  # 12x9 red/white pixel pattern, purpose unclear (maybe a colour/pattern source, not art); 2.0e
+tim_scph1002_8005a780 menu_console_tim  # (the same bytes as menu_console_tim) top view of a PlayStation console (144x142, icon menu); 2.1e/2.2e, 3.0e (same picture as menu_console_tim)
+tim_scph1002_8005b2f4 menu_tiny_pattern_tim_v21  # menu_tiny_pattern_tim with one pixel changed; 2.1e/2.2e
+tim_scph1002_8005cab0 menu_card_icon_scph1002  # icon menu: console front with two memory cards (memory card entry, 144x143); EU 2.0e-3.0e
+tim_scph1002_8005d860 menu_cd_icon_scph1002  # icon menu: piano keys and musical notes (CD player entry, 144x143); EU 2.0e-3.0e
+tim_scph1002_8005e71c menu_card_slot_tim  # close-up of the console's card slot with a card in it (48x45, fragment of the card icon); EU 2.0e-3.0e
+tim_scph1002_8005e89c menu_memcard_tim  # memory card picture (44x43); EU 2.0e-3.0e
+tim_scph1002_8005ea84 menu_exit_btn_tim  # "EXIT" (36x14); EU 2.0e-3.0e, PS one 4.3-4.5
+tim_scph1002_8005ebb0 menu_copy_icon_tim  # right arrow with green head (copy, 32x17); EU 2.0e-3.0e
+tim_scph1002_8005ec74 menu_copyall_icon_tim  # double-headed arrow (probably copy all, 44x17); EU 2.0e-3.0e
+tim_scph1002_8005ed70 menu_burst_tim  # white starburst (36x33), probably the delete icon/effect (uncertain); EU 2.0e-3.0e
+tim_scph1002_8005eef0 menu_yes_icon_tim  # check mark (yes, 36x25); EU 2.0e-3.0e
+tim_scph1002_8005efb8 menu_no_icon_tim  # X mark (no, 28x25); EU 2.0e-3.0e
+tim_scph1002_8005f08c menu_cdp_image_scph1002  # CD player text sheet, icon-menu layout with DOME/HALL/CHURCH/STUDIO and DIRECT; EU 2.0e-3.0e, PS one 4.3-4.5
+tim_scph1002_800607e8 menu_gold_bars_tim  # four stacked gold bars of decreasing width (92x128), role unclear (CD player level/highlight?); EU 2.0e-3.0e
+tim_scph1002_80061f28 menu_ps_logo_tim  # PlayStation "PS" logo with wordmark (144x142); EU 2.0e-3.0e
+tim_scph1002_800629d8 menu_cd_half_tim  # left half of a dark CD (64x120), probably drawn mirrored as the CD player disc; EU 2.0e-3.0e
+tim_scph1002_80062da4 menu_insert_disc_tim  # red arrow "INSERT DISC." (no-disc screen, icon menu); 2.0e copy
+tim_scph1002_80063474 menu_console_tim  # top view of a PlayStation console (144x142, icon menu); 2.0e copy
+tim_scph1002_80063c48 menu_insert_disc_tim  # (the same bytes as menu_insert_disc_tim) same picture as menu_insert_disc_tim; 2.1e/2.2e copy
+tim_scph100_8006c950 menu_cd_icon  # PS one main menu CD icon (128x128); 4.3j, 4.4/4.5 a/e
+tim_scph100_8006db50 menu_card_icon  # PS one main menu memory card icon (128x128); 4.3j, 4.4/4.5
+tim_scph100_8006e850 menu_cd_icon_alt  # second CD icon, drawn larger (128x130); selected/animation frame? (uncertain); PS one 4.3-4.5
+tim_scph100_8006fd2c menu_card_icon_alt  # second memory card icon, taller and narrower; selected/animation frame? (uncertain); PS one 4.3-4.5
+tim_scph100_80070b48 menu_card_slot1_tim  # "MEMORY CARD SLOT 1" button with green 1; PS one 4.3-4.5
+tim_scph100_80071078 menu_card_slot2_tim  # "MEMORY CARD SLOT 2" button with yellow 2; PS one 4.3-4.5
+tim_scph100_80071570 menu_card_copy_tim  # "COPY" button; PS one 4.3-4.5
+tim_scph100_80071848 menu_card_copyall_tim  # "COPY ALL" button; PS one 4.3-4.5
+tim_scph100_80071ba8 menu_card_delete_tim  # "DELETE" button; PS one 4.3-4.5
+tim_scph100_80071ebc menu_card_yes_tim  # "YES" button; PS one 4.3-4.5
+tim_scph100_8007201c menu_card_no_tim  # "NO" button; PS one 4.3-4.5
+tim_scph100_80072160 menu_cdp_btn_tim_psone  # "CD PLAYER" title (192x48); PS one 4.3-4.5
+tim_scph100_80072698 menu_card_btn_tim_psone  # "MEMORY CARD" title (192x48); PS one 4.3-4.5
+tim_scph100_80074520 menu_nodisc_image_psone  # "Please insert PlayStation(R) format disc." (256x100, flat); PS one 4.3-4.5
+tim_scph100_80075e60 menu_nodisc_shadow_psone  # same message, taller with drop shadow (256x122); 4.3j copy
+tim_scph100_8008c8e8 logo_tim_1_psone  # boot logo "COMPUTER ENTERTAINMENT (R)" (240x54, grey); PS one 4.3-4.5
+tim_scph100_8008e278 logo_tim_2_psone  # boot logo "(R)" mark (24x10); PS one 4.3-4.5
+tim_scph101_80075e80 menu_nodisc_shadow_psone  # (the same bytes as menu_nodisc_shadow_psone) same picture as menu_nodisc_shadow_psone; 4.4a/4.4e copy
+tim_scph101_80075e90 menu_nodisc_shadow_psone  # (the same bytes as menu_nodisc_shadow_psone) same picture as menu_nodisc_shadow_psone; 4.5a/4.5e copy
+tim_scph3000_80059a80 menu_main_btn_tim_ja  # Japanese "MAIN MENU" button (176x47); 1.1j-4.0j
+tim_scph3000_8005aae8 menu_main_image_ja  # (the same bytes as menu_main_image_ja) same picture as menu_main_image_ja; 1.1j-4.0j copy
+tim_scph3000_8005bc40 menu_card_image_ja_v11  # v1 Japanese card sheet (same art as _ja_v1, differs only in the bytes the 2bpp decoder over-reads); 1.1j
+tim_scph3000_8005d5ec menu_cdp_btn_tim_ja  # Japanese "CD PLAYER" button (176x47); 1.1j-4.0j
+tim_scph3000_80060194 menu_nodisc_image_ja  # (the same bytes as menu_nodisc_image_ja) same picture as menu_nodisc_image_ja; 1.1j copy
+tim_scph3500_8005ee20 menu_card_image_ja  # Japanese card manager sheet, text shadows retouched; 2.1j/2.2j, DTL-H1100, 3.0j, 4.0j
+tim_scph3500_80063374 menu_nodisc_image_ja  # (the same bytes as menu_nodisc_image_ja) same picture as menu_nodisc_image_ja; 2.1j/2.2j, DTL-H1100 copy
+tim_scph5500_80063344 menu_nodisc_image_ja  # (the same bytes as menu_nodisc_image_ja) same picture as menu_nodisc_image_ja; 3.0j copy
+tim_scph5502_8005b494 menu_tiny_pattern_tim_v30  # same picture as menu_tiny_pattern_tim_v21 (2 stored bytes differ); 3.0e
+tim_scph5502_80063de8 menu_insert_disc_tim  # (the same bytes as menu_insert_disc_tim) same picture as menu_insert_disc_tim; 3.0e copy
+tim_scph5903_800624dc menu_nodisc_image  # (the same bytes as menu_nodisc_image) same picture as menu_nodisc_image; 2.2v (SCPH-5903) copy
+tim_scph7000_8006bad0 menu_cursor_tim_scph7000  # magenta cone cursor (32x32); 4.0j, 4.1a/e/w
+tim_scph7000_80072428 menu_nodisc_image_ja  # (the same bytes as menu_nodisc_image_ja) same picture as menu_nodisc_image_ja; 4.0j copy
+tim_scph7000_800787d8 ptr_cursor_tim_scph7000  # magenta plus-shaped pointer (32x32); 4.0j, 4.1a/e/w
+tim_scph7000_800795b0 menu_wave_tile_0  # 16x16 blue/pink wave background tile, frame 0; v4.0-4.5
+tim_scph7000_80079670 menu_wave_tile_1  # wave background tile, frame 1; v4.0-4.5
+tim_scph7000_80079730 menu_wave_tile_2  # wave background tile, frame 2; v4.0-4.5
+tim_scph7000_800876d0 logo_tim_0_scph7000  # boot logo "SONY" (200x36, grey); v4.0-4.5
+tim_scph7000_80088524 logo_tim_1_scph7000  # boot logo "COMPUTER ENTERTAINMENT" (200x44, grey); v4.0-4.5
+tim_scph7000_80089698 logo_tim_2_scph7000  # boot logo "TM" mark (24x10); 4.0j, 4.1a/e/w
+tim_scph7001_80070250 menu_nodisc_image  # (the same bytes as menu_nodisc_image) same picture as menu_nodisc_image; 4.1a/4.1e/4.1w copy
+tim_scph7001_800857e8 logo_tim_0_scph7001  # boot logo "SONY" (240x44, grey, vram x 896); 4.1a/e/w, PS one 4.3-4.5
+tim_scph7001_80086cc8 logo_tim_1_scph7001  # boot logo "COMPUTER ENTERTAINMENT TM" (240x54, grey, vram x 896); 4.1a/e/w
+tmd_scph1000_80077744 intro_logo_tmd  # TMD of the 3D intro logo (337 vertices, 560 primitives); Japanese 1.0j-4.0j and PS one 4.3-4.5
+vab_80069000 audio_vab_header  # the shell's VAB sound bank (0xba80 bytes); every BIOS

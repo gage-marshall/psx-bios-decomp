@@ -43,6 +43,16 @@ header states because they are packed, decoded by obj_init_from_packed_image (sh
 coded (pixel value in the high nibble, run in the low nibble, 0 = 16); and one image is a sprite
 sheet with each label twice (normal and highlighted, by palette).
 
+All the shells' assets are headers in `src/shell/assets/` (75 distinct by stored bytes; names in
+`tools/shell/asset_names.txt`, which shell has which at what address in `src/shell/assets/MANIFEST.txt`;
+regenerate with `tools/shell/assets.py --all --headers src/shell/assets --names tools/shell/asset_names.txt`).
+The image sets by region: Japanese shells have Japanese-text buttons, a 256x226 "not a PlayStation
+format disc" atlas and the green v1 cursor (to 3.0J); US shells the English sheets; European
+shells (2.0E-3.0E) a language-free icon menu (console, cards, notes, check/cross icons, an INSERT
+DISC arrow) and a CD player sheet with reverb modes; PS one shells (4.3-4.5) new CD and card icons.
+Boot logos: one set for v1.0-3.0, smaller grey ones in 4.0, 240-wide ones with TM from 4.1 (R on
+the PS one).
+
 Across all 25 BIOSes (2026-11-27): 18 distinct shells, 89 distinct assets: 87 TIMs, one VAB (the
 jingle, the same in every shell) and one TMD (337 vertices, 560 flat triangles: the intro's 3D
 model, stored in every Japanese shell and the PS one shells, built by code in the US/European
