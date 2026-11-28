@@ -1309,3 +1309,16 @@ gfx_set_capture_buf = 0x8003D9F0; // type:func
 gfx_capture_buf = 0x80078780;
 gfx_queued_list = 0x8008BE78;
 gfx_packet_buffer = 0x80095C50;
+// pointer
+ptr_read_pad = 0x8003DB18; // type:func
+ptr_get_motion = 0x8003DCBC; // type:func
+ptr_debug_stub_1 = 0x8003DDD8; // type:func
+ptr_debug_stub_2 = 0x8003DDE0; // type:func
+ptr_debug_stub_3 = 0x8003DDE8; // type:func
+ptr_debug_stub_4 = 0x8003DDF0; // type:func
+ptr_debug_stub_5 = 0x8003DDF8; // type:func
+ptr_debug_stub_6 = 0x8003DE00; // type:func
+ptr_debug_stub_13 = 0x8003DE3C; // type:func
+ptr_debug_stub_16 = 0x8003E83C; // type:func
+ptr_last_dx = 0x80078A68;
+ptr_last_dy = 0x80078A6C;

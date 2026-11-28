@@ -18,7 +18,8 @@
     - [0x1CDE0, c, shell/cdctrl]
     - [0x21490, c, shell/memcard]
     - [0x252D0, c, shell/framequeue]
-    - [0x25A00, asm, v40/shell/text_25a00]   # pointer, new code
+    - [0x25A00, c, shell/pointer]
+    - [0x26DA0, asm, v40/shell/text_26da0]   # new code: the sound scope's graphics (PsyQ GCC), libmcrd, the sound scope
     - [0x33A90, c, shell/disccheck]
     - [0x34010, c, shell/notps]   # 5501 0x271C0 +0xCE50
     - [0x34790, c, shell/jingle]
@@ -120,7 +121,7 @@
     - [0x50490, asm, shell/libapi/ChangeClearRCnt]
     - [0x504A0, .rodata, shell/cdplayer]
     - [0x50500, .rodata, shell/cdctrl]
-    - [0x50600, rodata, v40/shell/text_25a00]   # the new code's jump tables
+    - [0x50600, rodata, v40/shell/text_26da0]   # the new code's jump tables
     - [0x506D0, .rodata, shell/jingle]
     - [0x506F0, .rodata, shell/font]
     - [0x50700, .rodata, shell/shape]
@@ -134,7 +135,8 @@
     - [0x60450, .data, shell/cdctrl]
     - [0x60510, .data, shell/memcard]
     - [0x60780, .data, shell/framequeue]
-    - [0x607B0, data, v40/shell/text_25a00]   # pointer, the new code
+    - [0x607B0, .data, shell/pointer]
+    - [0x60A70, data, v40/shell/text_26da0]   # the new code
     - [0x619B0, .data, shell/disccheck]
     - [0x61A00, .data, shell/notps]
     - [0x63A60, .data, shell/jingle]

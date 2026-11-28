@@ -119,12 +119,22 @@ int ptr_flash_timer = 0;
 int ptr_unused_cb0 = 0x40;
 int ptr_unused_cb4 = 0x40;
 unsigned long ptr_cursor_tim[] = {     /* a TIM image: 4bpp with a CLUT (src/shell/assets/) */
+#ifdef SHELL_V40
+#include "assets/ptr_cursor_tim_scph7000.h"
+    0                                   /* (v4.0J: the image followed by a zero word) */
+#else
 #include "assets/ptr_cursor_tim.h"
+#endif
 };
 int ptr_wait_release = 0;
 int ptr_center_panel_mode = 0x1;
 int ptr_unused_f00 = 0;
+#ifdef SHELL_V40
+int ptr_unused_f04[2] = { 0, 0 };
+int ptr_unused_f0c = 0;
+#else
 int ptr_unused_f04[3] = { 0, 0, 0 };
+#endif
 int ptr_unused_f10 = 0;
 int ptr_debug_flag = 0;
 char *ptr_cursor_tims[1] = { (char *)ptr_cursor_tim };
@@ -138,6 +148,10 @@ int ptr_cursor_x = 0xa;
 int ptr_cursor_y = 0xa;
 int ptr_unused_f3c = 0;
 int ptr_click_ready = 0x1;
+#ifdef SHELL_V40
+int ptr_last_dx = 0;                    /* the pad's last motion (ptr_get_motion) */
+int ptr_last_dy = 0;
+#endif
 #ifdef SHELL_EU
 int ptr_unused_c90 = 0;                 /* unreferenced */
 int ptr_unused_c94 = 0;                 /* the transport button marker's position */
@@ -287,6 +301,16 @@ int ptr_read_pad(port, dx, dy, buttons)
         if ((*buttons & 0xFFFF) == 0x820) {
             *buttons = 0xF000F;
         }
+#elif defined(SHELL_V40)
+        /* (the right button: SELECT, in the card manager and the CD player) */
+        if (menu_current_screen == 1 || menu_current_screen == 3) {
+            if (~p->b3 & 4) {
+                *buttons |= 0x01000100;
+            }
+            if ((*buttons & 0xFFFF) == 0x820) {
+                *buttons = 0xF000F;
+            }
+        }
 #else
         if (menu_current_screen == 1) {
             if (~p->b3 & 4) {
@@ -321,6 +345,16 @@ int ptr_read_pad(port, dx, dy, buttons)
     return ret;
 }
 
+#ifdef SHELL_V40
+void ptr_get_motion(dx, dy)
+    int *dx;
+    int *dy;
+{
+    *dx = ptr_last_dx;
+    *dy = ptr_last_dy;
+}
+#endif
+
 #ifdef SHELL_EU20
 /* NON_MATCHING: European v2.0 only: the ROM has one more word, a `b` over an empty block after
  * the second ptr_read_pad (the result copied at the join in both delay slots, as if uopt merged
@@ -340,10 +374,22 @@ int ptr_poll_input(px, py, pbuttons)
     int ret;
     int unused;
 
+#ifdef SHELL_V40
+    *pbuttons = 0;
+    ret = ptr_read_pad(0, &dx, &dy, &buttons);
+    ptr_last_dx = dx;
+    ptr_last_dy = dy;
+    if (ret == -1) {
+        ret = ptr_read_pad(1, &dx, &dy, &buttons);
+        ptr_last_dx = dx;
+        ptr_last_dy = dy;
+    }
+#else
     ret = ptr_read_pad(0, &dx, &dy, &buttons);
     if (ret == -1) {
         ret = ptr_read_pad(1, &dx, &dy, &buttons);
     }
+#endif
     if (mc_input_lock == 0) {
         unused = ret;
         ptr_set_position(ptr_cursor_x + dx, ptr_cursor_y + dy);
@@ -1073,7 +1119,11 @@ void ptr_poll_pad(arg)
                     ptr_click_ready = 1;
                 }
                 if (res == 0) {
+#ifdef SHELL_V40
+                    if (buttons[0] != 0x01000100) {
+#else
                     if (!(buttons[0] & 0x08000800)) {
+#endif
                         if (buttons[0] != 0) {
                             ptr_click_ready = 0;
                         }
@@ -1220,7 +1270,11 @@ void ptr_reset_state()
     ptr_unused_f00 = 0;
     ptr_unused_f04[0] = 0;
     ptr_unused_f04[1] = 0;
+#ifdef SHELL_V40
+    ptr_unused_f0c = 0;
+#else
     ptr_unused_f04[2] = 0;
+#endif
     ptr_unused_f10 = 0;
     ptr_debug_flag = 0;
     ptr_cursor_tims[0] = (char *)ptr_cursor_tim;
