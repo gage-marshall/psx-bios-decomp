@@ -37,6 +37,8 @@
     - [0x33890, asm, shell/libgte/regs]
     - [0x33B30, c, shell/libgte/regmat]
     - [0x349C0, asm, shell/libgte/transform]
+    - [0x357C0, asm, shell/libgte/rottrans]
+    - [0x35DC0, asm, shell/libgte/rotnclip]
     - [0x36710, c, shell/libgpu/sys]
     - [0x38E30, c, shell/libgpu/env]
     - [0x39050, c, shell/libgpu/prim]

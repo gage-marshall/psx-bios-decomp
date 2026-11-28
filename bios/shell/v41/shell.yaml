@@ -35,6 +35,8 @@
     - [0x41B70, c, shell/libgte/regmat]   # 5501 0x34140 +0xDA30
     - [0x42A00, c, shell/libgte/ratan]   # new
     - [0x42B10, asm, shell/libgte/transform]   # 5501 0x34FD0 +0xDB40
+    - [0x43910, asm, shell/libgte/rottrans]
+    - [0x43F10, asm, shell/libgte/rotnclip]
     - [0x44860, c, shell/libgpu/sys]   # 5501 0x36D20 +0xDB40
     - [0x46F80, c, shell/libgpu/prim]   # (prim before env here)
     - [0x47880, c, shell/libgpu/env]
