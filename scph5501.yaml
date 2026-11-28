@@ -321,15 +321,15 @@ segments:
       - [0x42F00, .data, shell/menu]
       - [0x42F20, data, shell/data_42f20]    # data-only object (CD player graphics?) before the CD player's data
       - [0x4E970, .data, shell/cdplayer]
-      - [0x4EA30, data, shell/memcard]
-      - [0x4EBA0, data, shell/framequeue]
+      - [0x4EA30, .data, shell/memcard]
+      - [0x4EC80, .data, shell/framequeue]  # memcard's data runs to 0x4EC80
       - [0x4EC90, .data, shell/pointer]
       - [0x4EF50, .data, shell/disccheck]
       - [0x4EFA0, .data, shell/notps]
       - [0x51000, .data, shell/jingle]
       - [0x5CC70, .data, shell/logo]     # jingle_script2 runs to 0x5CC68
       - [0x60070, .data, shell/intro]
-      - [0x600D0, data, shell/font]
+      - [0x600D0, .data, shell/font]
       - [0x60240, .data, shell/kanji]
       - [0x60360, .data, shell/object]
       - [0x60390, .data, shell/display]

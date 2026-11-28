@@ -50,16 +50,58 @@ typedef struct {
 #define HDR(slot, n) ((CardBlock *)(mc_header_buf + (slot) * 0x1E00 + ((n) << 9)))
 
 extern int disp_cur_buffer;
-extern char mc_card0_dir_pattern[], mc_card1_dir_pattern[], mc_card0_path_prefix[], mc_card1_path_prefix[], mc_empty_name_read_error[], mc_empty_name_bad_blocks[];
-extern char mc_empty_name_bad_icons[], mc_card0_blank_line1[], mc_card0_blank_line2[], mc_card1_blank_line1[], mc_card1_blank_line2[], mc_label_nl_a[];
-extern char mc_label_nl_b[], mc_label_nl_c[], mc_label_nl_d[], mc_label_nl_e[], mc_card0_name_prefix[], mc_card1_name_prefix[];
-extern char mc_card1_tmp_path[], mc_card0_tmp_path[], mc_copy_src_card0[], mc_copy_dst_card1[], mc_copy_src_card1[], mc_copy_dst_card0[];
-extern char mc_tmp_name_create[], mc_tmp_name_read_err[], mc_tmp_name_write_err[], mc_tmp_name_done[], mc_delete_card0_prefix[], mc_delete_card1_prefix[];
-extern int mc_card_status_table[];
-extern int mc_src_fd, mc_dst_fd;
-extern int mc_last_button, mc_selected_entry, mc_state;
 typedef struct { s16 x, y; } Pt;
-extern Pt mc_icon_positions[][15];
+char mc_card0_dir_pattern[] = "bu00:";
+char mc_card1_dir_pattern[] = "bu10:";
+char mc_card0_path_prefix[] = "bu00:";
+char mc_card1_path_prefix[] = "bu10:";
+char mc_empty_name_read_error[] = "";
+char mc_empty_name_bad_blocks[] = "";
+char mc_empty_name_bad_icons[] = "";
+char mc_card0_blank_line1[36] = { 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40 };   /* SJIS spaces */
+char mc_card0_blank_line2[36] = { 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40 };   /* SJIS spaces */
+char mc_card1_blank_line1[36] = { 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40 };   /* SJIS spaces */
+char mc_card1_blank_line2[36] = { 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40 };   /* SJIS spaces */
+char mc_label_nl_a[] = "\n";
+char mc_label_nl_b[] = "\n";
+char mc_label_nl_c[] = "\n";
+char mc_label_nl_d[] = "\n";
+char mc_label_nl_e[] = "\n";
+char mc_card0_name_prefix[] = "bu00:";
+char mc_card1_name_prefix[] = "bu10:";
+char mc_card1_tmp_path[] = "bu10:__tmp_file";
+char mc_card0_tmp_path[] = "bu00:__tmp_file";
+int mc_src_fd = 0;
+int mc_dst_fd = 0;
+char mc_copy_src_card0[] = "bu00:";
+char mc_copy_dst_card1[] = "bu10:";
+char mc_copy_src_card1[] = "bu10:";
+char mc_copy_dst_card0[] = "bu00:";
+char mc_tmp_name_create[] = "__tmp_file";
+char mc_tmp_name_read_err[] = "__tmp_file";
+char mc_tmp_name_write_err[] = "__tmp_file";
+char mc_tmp_name_done[] = "__tmp_file";
+char mc_delete_card0_prefix[] = "bu00:";
+char mc_delete_card1_prefix[] = "bu10:";
+int mc_card_status_table[2] = { 0, -2 };
+int mc_unused_6ba0[5] = { -1, -2, 0, 0, 0 };
+char *mc_button_labels[4] = { "EXIT", "COPY", "COPY ALL", "DELETE" };    /* (not read) */
+int mc_last_button = 0;
+int mc_selected_entry = 0;
+int mc_state = 0;
+Pt mc_icon_positions[2][15] = {      /* icon slots of each card: 3 columns x 5 rows */
+    {
+        { 0x020, 0x145 }, { 0x052, 0x145 }, { 0x084, 0x145 }, { 0x084, 0x113 }, { 0x052, 0x113 },
+        { 0x020, 0x113 }, { 0x020, 0x0E1 }, { 0x052, 0x0E1 }, { 0x084, 0x0E1 }, { 0x084, 0x0AF },
+        { 0x052, 0x0AF }, { 0x020, 0x0AF }, { 0x020, 0x07D }, { 0x052, 0x07D }, { 0x084, 0x07D },
+    },
+    {
+        { 0x1CA, 0x145 }, { 0x1FC, 0x145 }, { 0x22E, 0x145 }, { 0x22E, 0x113 }, { 0x1FC, 0x113 },
+        { 0x1CA, 0x113 }, { 0x1CA, 0x0E1 }, { 0x1FC, 0x0E1 }, { 0x22E, 0x0E1 }, { 0x22E, 0x0AF },
+        { 0x1FC, 0x0AF }, { 0x1CA, 0x0AF }, { 0x1CA, 0x07D }, { 0x1FC, 0x07D }, { 0x22E, 0x07D },
+    },
+};
+int mc_unused_6c6c[3] = { 0, 30, 60 };
 extern int mc_card_icon_count[];
 extern int disp_buffer_index;
 extern int mc_input_lock, mc_fly_slot, mc_copy_group_id, mc_copy_slot;

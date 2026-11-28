@@ -25,8 +25,8 @@ extern void SYS_ExitCriticalSection();
 extern void SYS_EnterCriticalSection();
 extern void func_8005AB70();
 
-extern int gfx_queue_event;
-extern int gfx_queue_active;
+int gfx_queue_event = 0;
+int gfx_queue_active = 0;
 extern int shell_is_pal;
 extern struct Env1 gfx_queued_draw_env[2];
 extern struct Env2 gfx_queued_disp_env[2];
