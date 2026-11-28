@@ -277,12 +277,28 @@ fixmath/transform (hand-written), tim, sprite, object, shape, libmcrd (src/shell
 and the step stack mcrdstep.c) and scopecap.c everywhere; also menuinit, intro, display, logo,
 notps (v4.0J), ring/bitmap (v4.0J, v4.1), menu (v4.0J, v4.1), and all of v4.0J's shell code up to
 pointer: main, menu, dispbuf, cdplayer, cdctrl, memcard (mc_select_entry in mcselect.c, included
-where each shell defines it: v4.0J moved it to the end), framequeue, pointer. Still listings: the
+where each shell defines it: v4.0J moved it to the end), framequeue, pointer; v4.1's main,
+menuinit, dispbuf, cdplayer, cdctrl, framequeue and pointer (2026-11-28). Still listings: the
 PsyQ GCC sound scope graphics, the sound scope itself (2.x, after libmcrd; scope_* in v4.0J's
-symbols), v4.0J's menudata (the menu screens: data only), main/menuinit .. pointer (v4.1 and the
-PS one shells), notps/logo/intro/display (v4.1 on), the reordered ring/bitmap code (PS one), and
-a new libgte object (CORDIC sin/cos with a 0x9B7 gain constant, log/exp helpers, a RotMatrix
-variant).
+symbols; in v4.1 on followed by seven display-buffer helpers, dbuf_* in v4.1's symbols), the
+menudata of v4.0J and v4.1 (the menu screens: data only), v4.1's memcard (an icon-upload
+function split out of mc_load_file_headers_step, a PAL icon grid in its data), main .. pointer of
+the PS one shells, notps/logo/intro/display (v4.1 on), the reordered ring/bitmap code (PS one),
+and a new libgte object (CORDIC sin/cos with a 0x9B7 gain constant, log/exp helpers, a RotMatrix
+variant; tools/fingerprint.py: MIPS 2.x, so in scope).
+
+v4.1's changes to v4.0J's code (the #ifdef SHELL_V41ON blocks): the PAL screen through
+shell_screen_height (480, or 512 on PAL: set in shell_main) and per-item stretches (cdplayer.c
+PAL_H/PAL_Y: h * 512 / 440, y * 512 / 440 - 28; pointer.c's panel rectangles), the environments,
+background and frame submission moved to the dbuf_* helpers, the frame switch and the queue reset
+as framequeue functions of their own (gfx_present_queued_frame for the sound scope), the hardware
+registers by address, fewer unreferenced words in .data/.bss, and no dead locals where SCPH-5501's
+sources need them for its frames (main, menuinit, ptr_poll_input, cdp_handle_number_key): when a
+v4.1 frame is smaller than the C gives, look for a dead local first. NON_MATCHING for v4.1 only:
+cdp_highlight_transport_button and cdp_shuffle_tracks (loop/register allocation),
+cdp_update_time_display and cdp_update_transport_highlight (stack layout: frames 8 bytes
+smaller than the C gives, no dead local to drop), menu_build_buttons (saved-register slots 4
+higher); the rest are SCPH-5501's or v4.0J's own NON_MATCHING functions.
 
 Link order of the new code: v4.0J pointer, GCC graphics, scopecap, libmcrd, sound scope; v4.1
 pointer, libmcrd, GCC graphics, scopecap, sound scope; PS one pointer, libmcrd, scopecap, the rest.
