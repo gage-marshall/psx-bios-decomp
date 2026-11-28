@@ -353,7 +353,7 @@ void SpuVmKeyOffNow(unused)
 }
 
 /* pitch table lookup for the current note */
-/* NON_MATCHING: 17/54 differing, same size (unchanged with snd_vm_cur static); only the n/oct temp registers are swapped ($a2/$a3) (ROM: n in $a2, oct in $a3; ours the reverse; reordering/typing/compiled-out uses did not flip it). unsigned short fine gives the ROM's sltiu/andi copies; oct = n / 12 before the fine clamp gives the hoisted div. Also tried: decl orders, int/short n and oct, a separate quotient var, dead `if (n)` uses, 6 compiled-out n forms x 4 positions: none flips them */
+/* NON_MATCHING: 17/54 differing, same size (unchanged with snd_vm_cur static); only the n/oct temp registers are swapped ($a2/$a3) (ROM: n in $a2, oct in $a3; ours the reverse; reordering/typing/compiled-out uses did not flip it). unsigned short fine gives the ROM's sltiu/andi copies; oct = n / 12 before the fine clamp gives the hoisted div. Also tried: decl orders, int/short n and oct, a separate quotient var, dead `if (n)` uses, 6 compiled-out n forms x 4 positions: none flips them. 2026-11-28: all 19 dependency-valid statement orders, 384 decl-order x int/short/unsigned combinations, ?: clamp and shift forms, n %= 12 / semitone / index temps, 4 forms of the n expression: none flips them */
 unsigned short snd_vm_note_pitch()
 {
     short n, oct;
@@ -488,7 +488,7 @@ int SpuVmSeKeyOn(ch, vab, prog, note, vol, pan)
 }
 
 /* key off every voice playing this channel/program/note/VAB */
-/* NON_MATCHING: only the saved registers for the voice count and the VOICE base are swapped ($s2/$s3); note unsigned short, i/count unsigned char, count++ */
+/* NON_MATCHING: only the saved registers for the voice count and the VOICE base are swapped ($s2/$s3); note unsigned short, i/count unsigned char, count++. Using the static snd_voice_count directly as the bound (no n) gives the same code (uopt promotes it); for/while/guarded do-while, nested ifs, `n > i`, pointer forms (v = &snd_voices[i], v = snd_voices before the loop) and n types are all identical or worse */
 int SpuVmSeKeyOff(ch, vab, prog, note)
     short ch, vab, prog;
     unsigned short note;
@@ -730,7 +730,7 @@ unsigned short snd_vm_note2pitch(n, f)
 }
 
 /* simple key on: vab, prog, tone, note, fine, volume left/right */
-/* NON_MATCHING: 50/147, same size, frame 56 as the ROM. `(tone << 24) >> 24` for the f10 store stops the (signed char)tone CSE across the call (no spill); the vag null test first, then the store from a repeated load. Remaining: the ROM keeps vag in $a0 and tone in $a1 (ours $v1/$a0) and stores vag on both paths of the branch (delay slot) */
+/* NON_MATCHING: 50/147, same size, frame 56 as the ROM. `(tone << 24) >> 24` for the f10 store stops the (signed char)tone CSE across the call (no spill); the vag null test first, then the store from a repeated load. Remaining: the ROM keeps vag in $a0 and tone in $a1 (ours $v1/$a0) and stores vag on both paths of the branch (delay slot). That shape is snd_vm_cur.vag promoted to a register (stored at each exit of the region, as SpuVmSeKeyOn's tone), which then takes $a0 and pushes tone to $a1. Our uopt promotes `snd_vm_cur.vag = TONE(vag); if (snd_vm_cur.vag == 0)` only when nothing reads snd_vm_cur.vag after the SpuVmAlloc call; the f00 store does (the ROM reads it from memory there too), and that keeps it a store + reload. Tried 2026-11-28: vag-first / assign-in-if / test-on-table forms x pri before/between/after x index via (signed char)tone or snd_vm_cur.tone x three f10 forms */
 short SpuVmKeyOn(vab, prog, tone, note, fine, voll, volr)
     short vab, prog, tone, note, fine, voll, volr;
 {
