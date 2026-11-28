@@ -195,54 +195,46 @@ int spu_open(a, b)
     return 3;
 }
 
-/* NON_MATCHING: 38/46 differ; poll-loop layout (ROM rotates the loop and duplicates the exit
- * store, with `sw i` not `sw $zero`; see docs/toolchain.md "Open: libspu poll-loop store") and
- * the ROM keeps spu in $v1 / i in $a3 where we get other temps. Logic is identical. */
+/* The poll loop counts in spu_poll_count itself (docs/codegen-patterns.md "A global used as the
+ * loop counter"); the status mask in the same statement as the load. */
 int spu_write_block(src, len)
     unsigned short *src;
     unsigned long len;
 {
     unsigned short status, x;
-    int i;
 
-    status = spu_regs[0xD7];
-    status &= 0x7FF;
+    status = spu_regs[0xD7] & 0x7FF;
     x = spu_regs[0xD5];
     x &= 0xFFCF;
     spu_regs[0xD5] = x;
-    i = 0;
+    spu_poll_count = 0;
     while (status != (spu_regs[0xD7] & 0x7FF)) {
-        if (++i >= SPU_POLL_LIMIT) {
-            spu_poll_count = i;
+        if (++spu_poll_count >= SPU_POLL_LIMIT) {
             func_8005A950(spu_timeout_fmt_dmaf_start, spu_wait_dmaf_start);
-            goto done;
+            break;
         }
     }
-    spu_poll_count = i;
-done:
     _spu_write(src, len);
     return len;
 }
 
-/* NON_MATCHING: 77/140 differ; same poll-loop residue in the last loop, plus s-register order
- * (ROM: src $s0, spu $s1, i $s2; ours: i $s0, src $s1, spu $s2) and j/x temps ($v1/$v0).
- * The dead int unused[4] reproduces the ROM's 0x58 frame. */
+/* NON_MATCHING: 2 edits, 1 register: the ROM copies len to $s4 before src to $s0 (ours the other
+ * way round) around the status masks. Poll loops count in spu_poll_count; the copy goes through x;
+ * the dead int unused[5] gives the ROM's frame and $s3 save slot. */
 void _spu_write(src, len)
     unsigned short *src;
     unsigned long len;
 {
-    int unused[4];
+    int unused[5];
     unsigned short status, x;
-    int i, j, chunk;
+    int j, chunk;
 
-    status = spu_regs[0xD7];
-    status &= 0x7FF;
+    status = spu_regs[0xD7] & 0x7FF;
     spu_regs[0xD3] = spu_trans_addr;
     spu_delay();
-    i = 0;
+    spu_poll_count = 0;
     while (status != (spu_regs[0xD7] & 0x7FF)) {
-        if (++i >= SPU_POLL_LIMIT) {
-            spu_poll_count = i;
+        if (++spu_poll_count >= SPU_POLL_LIMIT) {
             func_8005A950(spu_timeout_fmt_tsa, spu_wait_tsa);
             break;
         }
@@ -253,7 +245,8 @@ void _spu_write(src, len)
         else
             chunk = len;
         for (j = 0; j < chunk; j += 2) {
-            spu_regs[0xD4] = *src;
+            x = *src;
+            spu_regs[0xD4] = x;
             src += 1;
         }
         x = spu_regs[0xD5];
@@ -261,10 +254,9 @@ void _spu_write(src, len)
         x |= 0x10;
         spu_regs[0xD5] = x;
         spu_delay();
-        i = 0;
+        spu_poll_count = 0;
         while (spu_regs[0xD7] & 0x400) {
-            if (++i >= SPU_POLL_LIMIT) {
-                spu_poll_count = i;
+            if (++spu_poll_count >= SPU_POLL_LIMIT) {
                 func_8005A950(spu_timeout_fmt_wrdy, spu_wait_wrdy);
                 break;
             }
@@ -276,15 +268,13 @@ void _spu_write(src, len)
     x = spu_regs[0xD5];
     x &= 0xFFCF;
     spu_regs[0xD5] = x;
-    i = 0;
+    spu_poll_count = 0;
     while (status != (spu_regs[0xD7] & 0x7FF)) {
-        if (++i >= SPU_POLL_LIMIT) {
-            spu_poll_count = i;
+        if (++spu_poll_count >= SPU_POLL_LIMIT) {
             func_8005A950(spu_timeout_fmt_dmaf, spu_wait_dmaf);
             return;
         }
     }
-    spu_poll_count = i;
 }
 
 /* Command dispatcher. Status/shift are read once (status as the polled SPU status, shift = transfer
@@ -292,7 +282,7 @@ void _spu_write(src, len)
  * the same cases as before; the odd `x &= m` / `& 0xFFFF` forms reproduce its 16-bit narrowing. Residue:
  * temp register numbering (the ROM keeps the data local in $a1) and `sw $0` vs `sw $v0` for spu_poll_count = i
  * on the already-ready path. */
-/* NON_MATCHING: temp register numbering and the spu_poll_count store (see above) */
+/* NON_MATCHING: temp register numbering (the poll loops now count in spu_poll_count, as the ROM) */
 int spu_ioctl(unused, cmd, arg)
     int unused;
     unsigned long cmd;
@@ -346,21 +336,11 @@ int spu_ioctl(unused, cmd, arg)
         spu_trans_addr = tmp;
         spu_delay();
         spu_delay();
-        i = 0;
-        if (status == (spu_regs[0xD7] & 0x7FF)) {
-            spu_poll_count = i;
-        } else {
-            for (;;) {
-                i++;
-                if (i >= SPU_POLL_LIMIT) {
-                    spu_poll_count = i;
-                    func_8005A950(spu_timeout_fmt_ioctl1, spu_wait_ioctl_tsa1);
-                    break;
-                }
-                if (status == (spu_regs[0xD7] & 0x7FF)) {
-                    spu_poll_count = i;
-                    break;
-                }
+        spu_poll_count = 0;
+        while (status != (spu_regs[0xD7] & 0x7FF)) {
+            if (++spu_poll_count >= SPU_POLL_LIMIT) {
+                func_8005A950(spu_timeout_fmt_ioctl1, spu_wait_ioctl_tsa1);
+                break;
             }
         }
         break;
@@ -377,21 +357,11 @@ int spu_ioctl(unused, cmd, arg)
         spu_delay();
         spu_delay();
         spu_delay();
-        i = 0;
-        if (status == (spu_regs[0xD7] & 0x7FF)) {
-            spu_poll_count = i;
-        } else {
-            for (;;) {
-                i++;
-                if (i >= SPU_POLL_LIMIT) {
-                    spu_poll_count = i;
-                    func_8005A950(spu_timeout_fmt_ioctl2, spu_wait_ioctl_tsa2);
-                    break;
-                }
-                if (status == (spu_regs[0xD7] & 0x7FF)) {
-                    spu_poll_count = i;
-                    break;
-                }
+        spu_poll_count = 0;
+        while (status != (spu_regs[0xD7] & 0x7FF)) {
+            if (++spu_poll_count >= SPU_POLL_LIMIT) {
+                func_8005A950(spu_timeout_fmt_ioctl2, spu_wait_ioctl_tsa2);
+                break;
             }
         }
         break;

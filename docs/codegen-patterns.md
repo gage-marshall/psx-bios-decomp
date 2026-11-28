@@ -877,3 +877,10 @@ Initialised `short` globals take a word each (`.word`), and every item is word-a
   matched gfx_send_queued_frame and gfx_capture_spu at once; libmcrd's step statics.
 - Pairs of statics sharing one `lui` (cmd/result, done/chan): each pair is one 8-byte struct
   (see "lui per pair" above); the 8-alignment explains the gaps between them in .bss.
+
+## A global used as the loop counter (2026-11-28)
+
+`g = 0; while (busy) { if (++g >= LIMIT) { ...; break; } }` with `g` a file-scope variable: uopt
+promotes `g` to a register for the loop and stores it on every exit (`sw $v0`, the register, even
+where it is known to be 0), and rotates the loop. Counting in a local and assigning the global on
+each exit gives `sw $zero` instead. libspu's poll loops are written so (_spu_init, spu_write_block).

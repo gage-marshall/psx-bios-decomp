@@ -114,21 +114,12 @@ register is stored); with `long *arg` it correctly emits `li $t3, 1; sw $t3, 0($
 code is the correct form, so the original used a signed pointer here. Keep `long *` and cast
 where unsigned arithmetic is needed. Not yet isolated into a minimal reproducer.
 
-## Open: libspu poll-loop store (2026-11-27)
+## Solved: libspu poll-loop store (2026-11-28)
 
-In four libspu functions (_spu_init, spu_write_block, _spu_write, spu_ioctl) the ROM's
-poll loops store the counter on the already-ready path from its register (`sw $v0`, holding 0)
-where 2.11 propagates the known 0 (`sw $zero`), and the loop is rotated with the exit store
-duplicated at the bottom. A pattern-card agent tried ~25 source shapes (loop forms, gotos,
-types, storage classes): no C gives both the non-propagated store and the rotated layout, and
-per-file flags (-O1, -O, -g1, -Olimit, -Wo,-noheurAB) don't either. Either the source is some
-shape not yet found, or the SDK's libspu objects were built by a uopt that doesn't propagate a
-constant into this store. If the latter, matching needs a uopt change (allowed in principle by
-the toolchain-recreation policy, but a decision for the project owner). Work files:
-build/cards/work-sw-zero/.
-
-A second possible as1 difference: CD player cdp_poll_events is 1 real word off (frame and everything
-else match): the ROM has `li $v0, 0x3A` in the delay slot of the jal that ends a branch, followed
-directly by the epilogue, so $v0 is written before a call that clobbers it and then never read.
-That looks like a `return 0x3A;` after the call scheduled into the jal's delay slot; our as1 puts it
-(correctly) in the delay slot of the branch to the epilogue. Not yet reproduced from source.
+In the libspu functions (_spu_init, spu_write_block, _spu_write, spu_ioctl) the ROM's poll loops
+store the counter on the already-ready path from its register (`sw $v0`, holding 0) and rotate the
+loop with the exit store duplicated. It is source, not uopt: the loops count in the global itself,
+`spu_poll_count = 0; while (busy) { if (++spu_poll_count >= SPU_POLL_LIMIT) { printf(...); break; } }`.
+uopt keeps the global in a register through the loop and stores it on every exit, which is the
+ROM's code; a local counter copied to the global (the old drafts) gets the propagated `sw $zero`.
+_spu_init and spu_write_block match this way (docs/codegen-patterns.md).
