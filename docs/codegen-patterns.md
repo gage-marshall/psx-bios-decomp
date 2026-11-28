@@ -589,6 +589,32 @@ variants until one reproduces the ROM; record what it finds here.
 - A frame short by 8-12 bytes may be a dead array in the middle of the declarations; scan
   sizes 1-4 at every position (gen_noise_image's `int unused[3]`).
 
+### Spill slot one word off: ccom's slot order, then uopt's homes (block-scoped local after a VREG)
+- **How the frame is laid out** (read it off `cc2.11 -K -S`: `btou2.11 x.B` is ccom's u-code,
+  `x.O` uopt's): ccom gives every function-scope local a slot in declaration order (`DEF M n` in
+  x.B), then hands out VREGs (`?:` results, call results stored through pointers, ...) and
+  block-scoped locals *in source order as it meets them*. uopt then appends its own homes below
+  that (`DEF M` grows in x.O): one per value it saves around a call (a variable it promoted spills
+  to a new home, not its declared slot) and one per shrink-wrapped callee-saved register; some
+  homes stay unused but still count.
+- **Symptom:** a value spilled across a call one word lower in ours (sp+32 vs sp+36), everything
+  else equal: the ROM's ccom area is one word smaller, or a VREG sits *between* the locals.
+- **Cause / fix:** the original had one local fewer (a variable reused for a second job), and a
+  block-scoped local declared after the code that makes the VREG, so the VREG takes the freed
+  slot and the block local the one below it. duart_getc: no `n` (the overrun drain counts in
+  `sr`, dead after the test) and the final delay counter declared in its own block:
+  ```c
+  c = u->data;
+  {
+      volatile int d3;
+
+      for (d3 = 30; --d3 > 0; )
+          ;
+  }
+  ```
+  Moving a function-scope local into a later block is a code-free way to slide it below a VREG.
+- **Found:** duart_getc (2026-11-28; 3 -> 0, all 20 images).
+
 ### Frame smaller but save area higher: call-result temps in conditions
 - A call result compared explicitly in an `&&`/`||` chain (`f() != 0`, `f() == 0`) gets a
   ucode temporary (VREG) with its own stack home just below the locals; a bare call used as

@@ -326,12 +326,6 @@ long duart_prev_baud(long baud)
 }
 
 /* read a character from channel ch: 0x100 | c, or 0 */
-/* NON_MATCHING: one spill slot (baud pointer at sp+36 in the ROM, 32 here). Ours has one call-result/?:
- * VREG home (-36, shared by `*baud = duart_prev_baud(*baud)` and the `?:` printf argument) that takes
- * sp+36; the ROM seems to have none. Tried: temp local for the call, if/else instead of ?:, baud
- * block-scoped/moved, dead locals at every position (all 3 diffs or worse). Probe: removing BOTH
- * the call-through-pointer store and the ?: gives the ROM's slot (each alone makes the temp);
- * reusing sr for c (33) or c for n (26) is worse */
 int duart_getc(unsigned int ch)
 {
     volatile struct duart *u;
@@ -339,22 +333,20 @@ int duart_getc(unsigned int ch)
     long *baud;
     int c;
     volatile int d1, d2;
-    int n;
-    volatile int d3;
 
     u = duart_regs[ch];
     sr = u->sr;
     if (!(sr & 1))
         return 0;
-    if (sr & 0x10) {            /* overrun: drain */
-        n = 9999;
+    if (sr & 0x10) {            /* overrun: drain (sr counts the tries) */
+        sr = 9999;
         while (u->sr & 1) {
             for (d1 = 30; --d1 > 0; )
                 ;
             u->data;
             for (d2 = 30; --d2 > 0; )
                 ;
-            if (--n <= 0)
+            if (--sr <= 0)
                 break;
         }
         u->cr = 0x40;
@@ -375,8 +367,12 @@ int duart_getc(unsigned int ch)
         return 0;
     }
     c = u->data;
-    for (d3 = 30; --d3 > 0; )
-        ;
+    {
+        volatile int d3;
+
+        for (d3 = 30; --d3 > 0; )
+            ;
+    }
     return c | 0x100;
 }
 
