@@ -1377,3 +1377,17 @@ _mcrd_steps_done = 0x80049BA8; // type:func
 scope_request_capture = 0x80047870; // type:func
 scope_capture_data = 0x80150900;
 not_a_symbol_B0000000 = 0xB0000000; // ignore:True  a data word, not an address (the fonts segment is code in KSEG1)
+// libgte/cordic.c (new in v4.x: CORDIC sine/cosine, sqrt, log, atan; names are ours)
+RotMatrixC = 0x80058FA0; // type:func
+cordic_sincos = 0x80059144; // type:func
+csin_quadrant = 0x80059238; // type:func
+ccos = 0x80059318; // type:func
+csin = 0x80059410; // type:func
+clog_mantissa = 0x80059474; // type:func
+clog = 0x80059504; // type:func
+csqrt_mantissa = 0x8005957C; // type:func
+csqrt = 0x800596FC; // type:func
+catan = 0x800597A8; // type:func
+cordic_atan_table = 0x80089E10;
+cordic_angle_table = 0x80089E40;
+cordic_log_table = 0x80089E58;

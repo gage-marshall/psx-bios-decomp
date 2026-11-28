@@ -43,7 +43,7 @@
     - [0x40E60, c, shell/median]
     - [0x41150, asm, shell/fixmath]
     - [0x418D0, asm, shell/libgte/regs]
-    - [0x41B70, asm, v45/shell/text_41b70]   # new: more libgte
+    - [0x41B70, c, shell/libgte/cordic]   # new: CORDIC sin/cos, sqrt, log, atan
     - [0x42430, c, shell/libgte/regmat]
     - [0x432C0, c, shell/libgte/ratan]
     - [0x433D0, asm, shell/libgte/transform]
@@ -153,7 +153,7 @@
     - [0x766B0, .data, shell/vram]
     - [0x766C0, .data, shell/bgfx]
     - [0x766E0, .data, shell/fixmath]
-    - [0x76A00, data, v45/shell/text_41b70]
+    - [0x76A00, .data, shell/libgte/cordic]
     - [0x76A70, .data, shell/libgte/transform]
     - [0x77D90, .data, shell/libgpu/sys]
     - [0x77EB0, .data, shell/libgpu/prim]

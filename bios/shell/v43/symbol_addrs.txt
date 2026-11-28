@@ -1321,3 +1321,17 @@ ptr_set_bounds_center_panel = 0x8003F2C8; // type:func
 ptr_set_bounds_confirm_dialog = 0x8003F370; // type:func
 ptr_set_bounds_card1_list = 0x8003F3E0; // type:func
 ptr_set_bounds_card2_list = 0x8003F428; // type:func
+// libgte/cordic.c (new in v4.x: CORDIC sine/cosine, sqrt, log, atan; names are ours)
+RotMatrixC = 0x80059B40; // type:func
+cordic_sincos = 0x80059CE4; // type:func
+csin_quadrant = 0x80059DD8; // type:func
+ccos = 0x80059EB8; // type:func
+csin = 0x80059FB0; // type:func
+clog_mantissa = 0x8005A014; // type:func
+clog = 0x8005A0A4; // type:func
+csqrt_mantissa = 0x8005A11C; // type:func
+csqrt = 0x8005A29C; // type:func
+catan = 0x8005A348; // type:func
+cordic_atan_table = 0x8008E9D0;
+cordic_angle_table = 0x8008EA00;
+cordic_log_table = 0x8008EA18;

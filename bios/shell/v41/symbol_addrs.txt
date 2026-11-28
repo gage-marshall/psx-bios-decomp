@@ -1409,3 +1409,17 @@ D_80138F30 = 0x80151018; // intro_faces+0x8 (SCPH-5501: 0x80138F30)
 D_80138F38 = 0x80151020; // intro_faces+0x10 (SCPH-5501: 0x80138F38)
 D_80138F40 = 0x80151028; // intro_faces+0x18 (SCPH-5501: 0x80138F40)
 D_80138F48 = 0x80151030; // intro_faces+0x20 (SCPH-5501: 0x80138F48)
+// libgte/cordic.c (new in v4.x: CORDIC sine/cosine, sqrt, log, atan; names are ours)
+RotMatrixC = 0x800592B0; // type:func
+cordic_sincos = 0x80059454; // type:func
+csin_quadrant = 0x80059548; // type:func
+ccos = 0x80059628; // type:func
+csin = 0x80059720; // type:func
+clog_mantissa = 0x80059784; // type:func
+clog = 0x80059814; // type:func
+csqrt_mantissa = 0x8005988C; // type:func
+csqrt = 0x80059A0C; // type:func
+catan = 0x80059AB8; // type:func
+cordic_atan_table = 0x80088DB0;
+cordic_angle_table = 0x80088DE0;
+cordic_log_table = 0x80088DF8;

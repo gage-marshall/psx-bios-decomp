@@ -45,7 +45,7 @@
     - [0x40290, c, shell/median]
     - [0x40580, asm, shell/fixmath]
     - [0x40D00, asm, shell/libgte/regs]
-    - [0x40FA0, asm, v40/shell/text_40fa0]
+    - [0x40FA0, c, shell/libgte/cordic]   # CORDIC sin/cos, sqrt, log, atan (new)
     - [0x41860, c, shell/libgte/regmat]
     - [0x426F0, c, shell/libgte/ratan]
     - [0x42800, asm, shell/libgte/transform]
@@ -161,7 +161,7 @@
     - [0x71AC0, .data, shell/vram]
     - [0x71AD0, .data, shell/bgfx]
     - [0x71AF0, .data, shell/fixmath]
-    - [0x71E10, data, v40/shell/text_40fa0]
+    - [0x71E10, .data, shell/libgte/cordic]
     - [0x71E80, .data, shell/libgte/transform]
     - [0x731A0, .data, shell/libgpu/sys]
     - [0x732C0, .data, shell/libgpu/env]
