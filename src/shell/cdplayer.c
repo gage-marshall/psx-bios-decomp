@@ -1945,7 +1945,9 @@ void cdp_install_event_handlers()
         cdp_event_hooks->f1 = cd_irq_return2;
         cdp_event_hooks->f2 = cd_dma_irq_handler;
         func_8005AA00(0, cdp_event_hooks);
-#ifndef SHELL_US21
+#ifdef SHELL_VCD22
+        cdp_event_hooks--;              /* (back on the first, as cdp_run_vcd_helper wants it) */
+#elif !defined(SHELL_US21)
         cdp_event_hooks++;
 #endif
         cdp_event_ack = func_8005AA10(0xF0000003, 0x10, 0x2000, 0);
@@ -2049,7 +2051,7 @@ int cdp_check_controller_firmware()
 
 void cdp_remove_event_handlers()
 {
-#ifdef SHELL_US21
+#if defined(SHELL_US21) || defined(SHELL_VCD22)
     /* (the hooks pointer was advanced once in cdp_install_event_handlers: it ends on the second) */
     func_8005AA30(0, cdp_event_hooks);
     cdp_event_hooks++;
@@ -3231,3 +3233,41 @@ int cdp_wait_state(want, limit)
     }
     return 1;
 }
+
+#ifdef SHELL_VCD22
+extern void audio_send_startup_notes(), audio_mute_all();
+
+/*
+ * SCPH-5903: run the Video CD helper (ROM 0xD0000, copied to 0x80010000) with the CD player's
+ * interrupt hooks taken out; it returns non-zero when the step succeeded (0 and 1: checks,
+ * 2: play). The helper's RAM is cleared afterwards.
+ */
+int cdp_run_vcd_helper(step)
+    int step;
+{
+    int *p;
+    int r;
+
+    p = (int *)0x80010000;
+    func_8005A990(0x80010000, 0xBFCD0000, 0x20000);
+    func_8005AA30(0, cdp_event_hooks);
+    func_8005AA30(0, cdp_event_hooks + 1);
+    r = ((int (*)())0x80010000)(step);
+    func_8005AA00(0, cdp_event_hooks);
+    func_8005AA00(0, cdp_event_hooks + 1);
+    CD_init();
+    while (p != (int *)0x80030000)
+        *p++ = 0;
+    return r;
+}
+
+/* an unlicensed disc at boot: if the helper takes it for a Video CD, play it */
+void cdp_check_video_cd()
+{
+    if (cdp_run_vcd_helper(0) != 0 && cdp_run_vcd_helper(1) != 0) {
+        audio_send_startup_notes();
+        audio_mute_all();
+        cdp_run_vcd_helper(2);
+    }
+}
+#endif

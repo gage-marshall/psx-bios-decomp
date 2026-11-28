@@ -38,6 +38,8 @@ tools/xmap.py <bios> --segments shell --symbols > syms.txt
 tools/xmap.py <bios> --segments shell --bss    > bss.txt
 tools/shell/genshell.py detail.txt data.txt pieces.txt <id>
 ```
+  (SCPH-5903's shell is at ROM 0x80000: give genshell.py the shell's ROM start as a 5th argument,
+  and list the ROM pieces around it in shell.yaml as binaries; see bios/shell/vcd22/shell.yaml.)
 - Put pieces.txt into shell.yaml (the full piece list, as SCPH-5501's shell). Fix by hand: the
   first piece starts at 0x18000; sort the libapi stubs by address if their order changed; drop a
   `.data` piece whose file has no data in this shell (two pieces at one address).
@@ -64,6 +66,8 @@ tools/fdiff.py roms/3.0a_SCPH-5501.bin <addr> roms/<this>.bin <addr> <len>   # w
   a new frame-wait block). Read the function's disassembly; keep the code idiomatic.
 - Hand-written assembly with split %hi/%lo words (fixmath.s, libgte/transform.s): per-shell word
   macros at the top of the file.
+- A NON_MATCHING marker for one shell only goes inside an `#ifdef SHELL_<ID>` right above the
+  function (splicecc skips the preprocessor lines between the comment and the definition).
 - Last words that differ: line layout (as1 won't fill a delay slot across source lines: see
   docs/codegen-patterns.md), a variable's address, register allocation. A function that can't be
   matched in a reasonable time: NON_MATCHING for that shell only, with a note.

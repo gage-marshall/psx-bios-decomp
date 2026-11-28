@@ -31,6 +31,9 @@ extern void obj_update_and_draw_all(), spr_add_to_ot_by_depth(), ptr_update_pres
 extern int disc_check_license(), func_8005A940(), jingle_step_script2(), func_8005A960();
 extern void notps_build_text_sprites(), intro_run_scene(), notps_fade_in(), func_8005A950();
 extern void util_clear_bytes();
+#ifdef SHELL_VCD22
+extern void cdp_check_video_cd();
+#endif
 
 int menu_prev_pad = 0;
 int main_unused_ae54 = 0;
@@ -87,6 +90,31 @@ void shell_main()
         cdp_firmware_ok = 1;
     }
     shell_set_post_code(2);
+#ifdef SHELL_VCD22
+    if (cdp_check_disc_status(1) >= 0) {
+        if (cdp_licensed_disc != 0) {
+            if (cdp_firmware_ok != 0) {
+                cd_cmd_readtoc();
+            }
+            if (cdp_check_disc_status(1) >= 0 && cdp_licensed_disc != 0) {
+                audio_send_startup_notes();
+                if (shell_check_disc_and_show_logo(1) < 0) {
+                    cdp_licensed_disc = 0;
+                    cdp_lid_open = 1;
+                    cdp_disc_unidentified = 1;
+                    cdp_audio_disc = 0;
+                } else {
+                    cdp_remove_event_handlers();
+                    shell_set_post_code(5);
+                    gfx_stop_frame_queue();
+                    return;
+                }
+            }
+        } else {
+            cdp_check_video_cd();       /* SCPH-5903: an unlicensed disc may be a Video CD */
+        }
+    }
+#else
     if (cdp_check_disc_status(1) >= 0 && cdp_licensed_disc != 0) {
         if (cdp_firmware_ok != 0) {
             cd_cmd_readtoc();
@@ -106,6 +134,7 @@ void shell_main()
             }
         }
     }
+#endif
     menu_pad = 0x02000200;
     menu_prev_pad = 0x04000400;
     ptr_init();
@@ -115,7 +144,11 @@ void shell_main()
     mc_card_icon_count = 0;
     D_80079E54 = 0;
     shell_run_frame_loop();
-#ifndef SHELL_US21
+#ifdef SHELL_VCD22
+    /* SCPH-5903: clear the kernel's InitPAD2 buffer pointers (pad_bufs) instead */
+    ((int *)0x74C8)[0] = 0;
+    ((int *)0x74C8)[1] = 0;
+#elif !defined(SHELL_US21)
     func_8005A920(0x20000001, 0);       /* PAD_init2 (added after v2.2) */
 #endif
 }

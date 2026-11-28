@@ -3,18 +3,19 @@
 
     tools/xmap.py <bios> --segments shell --detail > detail.txt
     tools/xmap.py <bios> --segments shell --data > data.txt
-    tools/shell/genshell.py detail.txt data.txt pieces.txt <shell id>
+    tools/shell/genshell.py detail.txt data.txt pieces.txt <shell id> [<ROM start of the shell>]
 
 Code pieces shift by their first matched function's offset (or the whole-file match), data pieces by
 xmap --data's unique match; a piece with neither takes the previous shift. Check the output: the
-first piece must start at 0x18000, call stubs may need sorting (link order = address order), and a
+first piece must start at the shell's ROM start (0x18000; SCPH-5903: 0x80000), call stubs may need sorting (link order = address order), and a
 piece whose file has no such section in this shell must be dropped (see docs/shell-porting.md)."""
 import re, sys, yaml
 detail, data, out, sid = sys.argv[1:5]
+rom_start = int(sys.argv[5], 16) if len(sys.argv) > 5 else 0x18000
 cfg = yaml.safe_load(open('scph5501.yaml'))
 sh = [s for s in cfg['segments'] if isinstance(s, dict) and s['name'] == 'shell'][0]
 subs = [(x[0], x[1], x[2]) if isinstance(x, list) else (x['start'], x['type'], x['name']) for x in sh['subsegments']]
-V = lambda a: a - 0x80030000 + 0x18000
+V = lambda a: a - 0x80030000 + rom_start
 # code shifts: per file, from the first found function (5501 address -> target address)
 shift = {}; cur = None
 for l in open(detail):
@@ -26,7 +27,7 @@ for l in open(detail):
         continue
     m = re.match(r'^\s+(\w+)\s+0x([0-9a-f]+) -> 0x([0-9a-f]+)', l)
     if m and cur and cur not in shift:
-        shift[cur] = int(m.group(3), 16) - int(m.group(2), 16)
+        shift[cur] = int(m.group(3), 16) - int(m.group(2), 16) + rom_start - 0x18000
 # whole-file matches: the "at" column vs the 5501 file start
 starts = {n: st for st, k, n in subs if k in ('c', 'asm')}
 for l in open(detail):

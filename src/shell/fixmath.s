@@ -23,11 +23,15 @@
 
 /*
  * Split %hi/%lo pairs are spelled out as words (the assembler has no %lo): their low halves are
- * this shell's data addresses (the US v2.1/v2.2 shell's data sits 0x40 lower).
+ * this shell's data addresses (the US v2.1/v2.2 shell's data sits 0x40 lower, SCPH-5903's 0x110
+ * higher).
  */
 #ifdef SHELL_US21
 #define LH_T5_FX_SQRT_TABLE	0x85AD83C4
 #define LH_T5_FX_RSQRT_TABLE	0x85AD8544
+#elif defined(SHELL_VCD22)	/* (0x110 higher) */
+#define LH_T5_FX_SQRT_TABLE	0x85AD8514
+#define LH_T5_FX_RSQRT_TABLE	0x85AD8694
 #else
 #define LH_T5_FX_SQRT_TABLE	0x85AD8404
 #define LH_T5_FX_RSQRT_TABLE	0x85AD8584

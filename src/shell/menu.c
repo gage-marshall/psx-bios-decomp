@@ -22,6 +22,9 @@ extern void cdp_set_ui_ready();
 extern void cdp_reset_ui_for_no_disc();
 extern int cdp_check_disc_status();
 extern void cdp_remove_event_handlers();
+#ifdef SHELL_VCD22
+extern void cdp_check_video_cd();
+#endif
 extern int cdp_read_toc();
 extern void gfx_stop_frame_queue();
 extern void gfx_set_hires_flag();
@@ -59,6 +62,11 @@ int menu_poll_frame()
     return 0;
 }
 
+#ifdef SHELL_VCD22
+/* NON_MATCHING: SCPH-5903 only: with the Video CD call in the unlicensed branch, uopt keeps
+ * menu_current_screen in $a0 and reloads it on every edge into the last check, where the ROM
+ * reloads it at each use (as in the other shells); the rest is the same */
+#endif
 void menu_poll_card_status()
 {
     if ((menu_current_screen == 0 || menu_current_screen == 3) && menu_disc_poll_counter++ > 0x3C) {
@@ -94,7 +102,11 @@ void menu_poll_card_status()
                             shell_exit_flag = 1;
                             return;
                         }
+#ifdef SHELL_VCD22
+                    } else if ((cdp_check_video_cd(), cdp_licensed_disc == 0) && cdp_audio_disc == 0) {
+#else
                     } else if (cdp_licensed_disc == 0 && cdp_audio_disc == 0) {
+#endif
                         menu_pending_screen = 4;
                         return;
                     } else if (cdp_audio_disc != 0 && cdp_left_player == 0 && cdp_read_toc() != 0) {
@@ -115,7 +127,14 @@ void menu_poll_card_status()
     }
     if (menu_current_screen == 0 && cdp_licensed_disc == 0 && cdp_audio_disc == 0 && cdp_lid_open == 0
         && cdp_disc_unidentified == 0 && cdp_left_player != 0)
+#ifdef SHELL_VCD22
+    {
+        cdp_check_video_cd();           /* SCPH-5903: a Video CD? */
         menu_pending_screen = 4;
+    }
+#else
+        menu_pending_screen = 4;
+#endif
 }
 
 typedef struct {

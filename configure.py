@@ -78,11 +78,12 @@ DERIVED = {
     "scph102_v45":    ("scph5501", "4.5e_SCPH-102.bin", "dbc7339e5d85827c095764fc077b41f78fd2ecae", "SCPH-102 BIOS (v4.5 Europe, PS one)"),
 }
 # Derived BIOSes whose shell is mapped: bios/shell/<shell>/ holds its layout (shell.yaml: the
-# segments from ROM 0x18000 on), its symbols (symbol_addrs.txt, shell addresses) and its bss.yaml;
+# segments from ROM 0x18000 on; SCPH-5903's shell is at 0x80000), its symbols (symbol_addrs.txt, shell addresses) and its bss.yaml;
 # configure merges them with the base target's ROM/kernel files into build/<id>/. BIOSes with the
 # same shell (e.g. v2.1A and v2.2A) share one.
 SHELLS = {
     "scph1001_v21": "us21", "scph1001_v22": "us21",
+    "scph5903": "vcd22",
 }
 SHELL_RANGE = (0x80030000, 0x80200000)  # shell code, data and bss (the base's symbols there are its own shell's)
 for _id, (_base, *_) in DERIVED.items():

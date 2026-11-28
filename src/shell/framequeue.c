@@ -27,6 +27,9 @@ extern void func_8005AB70();
 
 #ifdef SHELL_US21
 extern int gfx_queue_event;             /* (v2.2: uninitialised, and no active flag) */
+#elif defined(SHELL_VCD22)
+extern int gfx_queue_event;
+int gfx_queue_stopped = 1;              /* (SCPH-5903: a stopped flag instead of an active one) */
 #else
 int gfx_queue_event = 0;
 int gfx_queue_active = 0;
@@ -69,7 +72,9 @@ void gfx_start_frame_queue() {
     gfx_queue_pending = 0;
     gfx_queue_unused = 0;
     gfx_queue_index = 0;
-#ifndef SHELL_US21
+#ifdef SHELL_VCD22
+    gfx_queue_stopped = 0;
+#elif !defined(SHELL_US21)
     gfx_queue_active = 1;
 #endif
 }
@@ -79,6 +84,13 @@ void gfx_stop_frame_queue() {
     func_8005AB70(gfx_queue_event);
     sio_init_port(0xF2000002, 0, 0x2000);
     sio_disable_port(0xF2000002);
+#elif defined(SHELL_VCD22)
+    if (gfx_queue_stopped == 0) {
+        gfx_queue_stopped = 1;
+        func_8005AB70(gfx_queue_event);
+        sio_init_port(0xF2000002, 0, 0x2000);
+        sio_disable_port(0xF2000002);
+    }
 #else
     if (gfx_queue_active != 0) {
         func_8005AB70(gfx_queue_event);

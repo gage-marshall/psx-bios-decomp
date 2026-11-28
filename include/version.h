@@ -28,5 +28,8 @@
 #if defined(BIOS_SCPH1001_V21) || defined(BIOS_SCPH1001_V22)
 #define SHELL_US21      /* US v2.1/v2.2 */
 #endif
+#if defined(BIOS_SCPH5903)
+#define SHELL_VCD22     /* SCPH-5903, v2.2 Video CD model (the shell is at ROM 0x80000) */
+#endif
 
 #endif
