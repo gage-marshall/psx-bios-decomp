@@ -86,6 +86,7 @@ SHELLS = {
     "scph1001_v21": "us21", "scph1001_v22": "us21",
     "scph3500": "jp21", "scph5000": "jp21",
     "dtlh1100": "dtlh1100",
+    "scph5500": "jp30",
 }
 # A shell that is another one with a few words changed looks up NON_MATCHING files of that one
 # after its own (the DTL-H1100's is the Japanese v2.2 shell with the license checks patched out).
