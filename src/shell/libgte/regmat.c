@@ -16,7 +16,13 @@ typedef struct {
 } SVECTOR;
 typedef struct { long vx, vy, vz, pad; } VECTOR;
 
-extern short gte_sin_table[];      /* quarter-wave sine table (0x400 entries), read forwards or backwards */
+#ifdef SHELL_JP10
+short gte_sin_table[] = {           /* quarter-wave sine table (0x400 entries), read forwards or backwards */
+#include "sintable.h"
+};
+#else
+extern short gte_sin_table[];      /* quarter-wave sine table (0x400 entries), read forwards or backwards (transform.s) */
+#endif
 
 extern void gte_lddqa();
 extern void gte_lddqb();
@@ -32,11 +38,24 @@ MATRIX *TransposeMatrix(m0, m1)
     MATRIX *m0;
     MATRIX *m1;
 {
+#ifdef SHELL_JP10
+    /* (v1.0J: the older library spells the nine copies out) */
+    m1->m[0][0] = m0->m[0][0];
+    m1->m[0][1] = m0->m[1][0];
+    m1->m[0][2] = m0->m[2][0];
+    m1->m[1][0] = m0->m[0][1];
+    m1->m[1][1] = m0->m[1][1];
+    m1->m[1][2] = m0->m[2][1];
+    m1->m[2][0] = m0->m[0][2];
+    m1->m[2][1] = m0->m[1][2];
+    m1->m[2][2] = m0->m[2][2];
+#else
     int i, j;
 
     for (i = 0; i < 3; i++)
         for (j = 0; j < 3; j++)
             m1->m[i][j] = m0->m[j][i];
+#endif
     return m1;
 }
 

@@ -37,6 +37,9 @@
  *   - Many sequences issue the first cop2 read after a GTE command twice (two identical
  *     swc2/mfc2/cfc2 lines in a row, or an extra mtc2/ctc2); this is harmless filler, probably
  *     to cover the GTE result latency, and is marked "repeat of previous insn" below.
+ *     The older library in the v1.0J shell has none of them (SHELL_JP10) except the doubled
+ *     TRX clears of MulMatrix, MulMatrix2 and MulRotMatrix, and links regs.s and regmat.c
+ *     between rottrans.s and rotnclip.s.
  *
  * Users in the shell: intro.c's 3D logo uses ScaleMatrix, TransMatrix, SetRotMatrix,
  * SetTransMatrix, SetLightMatrix, SetColorMatrix, RotAverageNclip3 and NormalColorDpq (each
@@ -138,6 +141,10 @@
 #define ADDIU_A0_PUSH_ERROR_MSG	0x2484A0C0
 #define ADDIU_T7_MATRIX_STACK	0x25EF9E40
 #define ADDIU_A0_POP_ERROR_MSG	0x2484A0F1
+#elif defined(SHELL_JP10)	/* (Japanese v1.0: 0x8007B870) */
+#define ADDIU_A0_PUSH_ERROR_MSG	0x2484B870
+#define ADDIU_T7_MATRIX_STACK	0x25EFB5F0
+#define ADDIU_A0_POP_ERROR_MSG	0x2484B8A1
 #elif defined(SHELL_JP11)	/* (Japanese v1.1: 0x8007AD70) */
 #define ADDIU_A0_PUSH_ERROR_MSG	0x2484AD70
 #define ADDIU_T7_MATRIX_STACK	0x25EFAAF0
@@ -196,7 +203,9 @@ CompMatrix:
 	sll	t1, t1, 16
 	or	t0, t0, t1
 	mfc2	t3, $9	/* t3 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t3, $9	/* t3 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t4, $10	/* t4 = IR2 */
 	mfc2	t5, $11	/* t5 = IR3 */
 	/* V0 = column 1 of the right matrix: (m11:m01, m21) */
@@ -211,7 +220,9 @@ CompMatrix:
 	and	t1, t1, $at
 	or	t0, t0, t1
 	mfc2	t6, $9	/* t6 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t6, $9	/* t6 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t7, $10	/* t7 = IR2 */
 	mfc2	t8, $11	/* t8 = IR3 */
 	/* V0 = column 2 of the right matrix: (m12:m02, m22) */
@@ -228,7 +239,9 @@ CompMatrix:
 	or	t8, t8, t5
 	sw	t8, 0xC(a2)
 	mfc2	t0, $9	/* t0 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t0, $9	/* t0 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t1, $10	/* t1 = IR2 */
 	swc2	$11, 0x10(a2)	/* IR3 -> 0x10(a2) */
 	ctc2	zero, $5	/* TRX = zero */
@@ -252,7 +265,9 @@ CompMatrix:
 	or	t1, t1, t7
 	sw	t1, 0x8(a2)
 	mfc2	t0, $9	/* t0 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t0, $9	/* t0 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t1, $10	/* t1 = IR2 */
 	mfc2	t2, $11	/* t2 = IR3 */
 	lw	t3, 0x14(a0)
@@ -309,7 +324,9 @@ MulMatrix0:
 	sll	t1, t1, 16
 	or	t0, t0, t1
 	mfc2	t3, $9	/* t3 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t3, $9	/* t3 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t4, $10	/* t4 = IR2 */
 	mfc2	t5, $11	/* t5 = IR3 */
 	/* V0 = column 1 of the right matrix: (m11:m01, m21) */
@@ -324,7 +341,9 @@ MulMatrix0:
 	and	t1, t1, $at
 	or	t0, t0, t1
 	mfc2	t6, $9	/* t6 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t6, $9	/* t6 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t7, $10	/* t7 = IR2 */
 	mfc2	t8, $11	/* t8 = IR3 */
 	/* V0 = column 2 of the right matrix: (m12:m02, m22) */
@@ -341,7 +360,9 @@ MulMatrix0:
 	or	t8, t8, t5
 	sw	t8, 0xC(a2)
 	mfc2	t0, $9	/* t0 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t0, $9	/* t0 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t1, $10	/* t1 = IR2 */
 	andi	t0, t0, 0xFFFF
 	sll	t4, t4, 16
@@ -386,7 +407,9 @@ MulRotMatrix0:
 	sll	t1, t1, 16
 	or	t0, t0, t1
 	mfc2	t3, $9	/* t3 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t3, $9	/* t3 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t4, $10	/* t4 = IR2 */
 	mfc2	t5, $11	/* t5 = IR3 */
 	/* V0 = column 1 of the right matrix: (m11:m01, m21) */
@@ -401,7 +424,9 @@ MulRotMatrix0:
 	and	t1, t1, $at
 	or	t0, t0, t1
 	mfc2	t6, $9	/* t6 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t6, $9	/* t6 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t7, $10	/* t7 = IR2 */
 	mfc2	t8, $11	/* t8 = IR3 */
 	/* V0 = column 2 of the right matrix: (m12:m02, m22) */
@@ -418,7 +443,9 @@ MulRotMatrix0:
 	or	t8, t8, t5
 	sw	t8, 0xC(a1)
 	mfc2	t0, $9	/* t0 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t0, $9	/* t0 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t1, $10	/* t1 = IR2 */
 	andi	t0, t0, 0xFFFF
 	sll	t4, t4, 16
@@ -454,7 +481,7 @@ MulMatrix:
 	ctc2	t4, $4	/* R33 = t4 */
 	/* clear TR so MVMVA is a pure rotation */
 	ctc2	zero, $5	/* TRX = zero */
-	ctc2	zero, $5	/* TRX = zero (repeat of previous insn) */
+	ctc2	zero, $5	/* TRX = zero (repeat of previous insn; v1.0 too) */
 	ctc2	zero, $6	/* TRY = zero */
 	ctc2	zero, $7	/* TRZ = zero */
 	lhu	t0, 0x0(a1)
@@ -474,7 +501,9 @@ MulMatrix:
 	sll	t1, t1, 16
 	or	t0, t0, t1
 	mfc2	t3, $9	/* t3 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t3, $9	/* t3 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t4, $10	/* t4 = IR2 */
 	mfc2	t5, $11	/* t5 = IR3 */
 	/* V0 = column 1 of the right matrix: (m11:m01, m21) */
@@ -489,7 +518,9 @@ MulMatrix:
 	and	t1, t1, $at
 	or	t0, t0, t1
 	mfc2	t6, $9	/* t6 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t6, $9	/* t6 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t7, $10	/* t7 = IR2 */
 	mfc2	t8, $11	/* t8 = IR3 */
 	/* V0 = column 2 of the right matrix: (m12:m02, m22) */
@@ -506,7 +537,9 @@ MulMatrix:
 	or	t8, t8, t5
 	sw	t8, 0xC(a0)
 	mfc2	t0, $9	/* t0 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t0, $9	/* t0 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t1, $10	/* t1 = IR2 */
 	andi	t0, t0, 0xFFFF
 	sll	t4, t4, 16
@@ -541,7 +574,7 @@ MulMatrix2:
 	ctc2	t4, $4	/* R33 = t4 */
 	/* clear TR so MVMVA is a pure rotation */
 	ctc2	zero, $5	/* TRX = zero */
-	ctc2	zero, $5	/* TRX = zero (repeat of previous insn) */
+	ctc2	zero, $5	/* TRX = zero (repeat of previous insn; v1.0 too) */
 	ctc2	zero, $6	/* TRY = zero */
 	ctc2	zero, $7	/* TRZ = zero */
 	lhu	t0, 0x0(a1)
@@ -561,7 +594,9 @@ MulMatrix2:
 	sll	t1, t1, 16
 	or	t0, t0, t1
 	mfc2	t3, $9	/* t3 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t3, $9	/* t3 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t4, $10	/* t4 = IR2 */
 	mfc2	t5, $11	/* t5 = IR3 */
 	/* V0 = column 1 of the right matrix: (m11:m01, m21) */
@@ -576,7 +611,9 @@ MulMatrix2:
 	and	t1, t1, $at
 	or	t0, t0, t1
 	mfc2	t6, $9	/* t6 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t6, $9	/* t6 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t7, $10	/* t7 = IR2 */
 	mfc2	t8, $11	/* t8 = IR3 */
 	/* V0 = column 2 of the right matrix: (m12:m02, m22) */
@@ -593,7 +630,9 @@ MulMatrix2:
 	or	t8, t8, t5
 	sw	t8, 0xC(a1)
 	mfc2	t0, $9	/* t0 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t0, $9	/* t0 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t1, $10	/* t1 = IR2 */
 	andi	t0, t0, 0xFFFF
 	sll	t4, t4, 16
@@ -639,7 +678,9 @@ MulRotMatrix:
 	sll	t1, t1, 16
 	or	t0, t0, t1
 	mfc2	t3, $9	/* t3 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t3, $9	/* t3 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t4, $10	/* t4 = IR2 */
 	mfc2	t5, $11	/* t5 = IR3 */
 	/* V0 = column 1 of the right matrix: (m11:m01, m21) */
@@ -654,7 +695,9 @@ MulRotMatrix:
 	and	t1, t1, $at
 	or	t0, t0, t1
 	mfc2	t6, $9	/* t6 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t6, $9	/* t6 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t7, $10	/* t7 = IR2 */
 	mfc2	t8, $11	/* t8 = IR3 */
 	/* V0 = column 2 of the right matrix: (m12:m02, m22) */
@@ -671,7 +714,9 @@ MulRotMatrix:
 	or	t8, t8, t5
 	sw	t8, 0xC(a0)
 	mfc2	t0, $9	/* t0 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t0, $9	/* t0 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t1, $10	/* t1 = IR2 */
 	andi	t0, t0, 0xFFFF
 	sll	t4, t4, 16
@@ -708,7 +753,7 @@ gte_MulMatrixToRot:
 	ctc2	t4, $4	/* R33 = t4 */
 	/* clear TR so MVMVA is a pure rotation */
 	ctc2	zero, $5	/* TRX = zero */
-	ctc2	zero, $5	/* TRX = zero (repeat of previous insn) */
+	ctc2	zero, $5	/* TRX = zero (repeat of previous insn; v1.0 too) */
 	ctc2	zero, $6	/* TRY = zero */
 	ctc2	zero, $7	/* TRZ = zero */
 	lhu	t0, 0x0(a1)
@@ -728,7 +773,9 @@ gte_MulMatrixToRot:
 	sll	t1, t1, 16
 	or	t0, t0, t1
 	mfc2	t3, $9	/* t3 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t3, $9	/* t3 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t4, $10	/* t4 = IR2 */
 	mfc2	t5, $11	/* t5 = IR3 */
 	/* V0 = column 1 of the right matrix: (m11:m01, m21) */
@@ -743,7 +790,9 @@ gte_MulMatrixToRot:
 	and	t1, t1, $at
 	or	t0, t0, t1
 	mfc2	t6, $9	/* t6 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t6, $9	/* t6 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t7, $10	/* t7 = IR2 */
 	mfc2	t8, $11	/* t8 = IR3 */
 	/* V0 = column 2 of the right matrix: (m12:m02, m22) */
@@ -758,7 +807,9 @@ gte_MulMatrixToRot:
 	sll	t8, t8, 16
 	or	t8, t8, t5
 	mfc2	t0, $9	/* t0 = IR1 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t0, $9	/* t0 = IR1 (repeat of previous insn) */
+#endif
 	mfc2	t1, $10	/* t1 = IR2 */
 	mfc2	t2, $11	/* t2 = IR3 */
 	andi	t0, t0, 0xFFFF
@@ -805,7 +856,9 @@ ApplyMatrix:
 	nop
 	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: RT*V0 + TR -> MAC1-3, IR1-3 >>12 */
 	swc2	$9, 0x0(a2)	/* IR1 -> 0x0(a2) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$9, 0x0(a2)	/* IR1 -> 0x0(a2) (repeat of previous insn) */
+#endif
 	swc2	$10, 0x4(a2)	/* IR2 -> 0x4(a2) */
 	swc2	$11, 0x8(a2)	/* IR3 -> 0x8(a2) */
 	move	v0, a2
@@ -832,7 +885,9 @@ ApplyRotMatrix:
 	nop
 	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: RT*V0 + TR -> MAC1-3, IR1-3 >>12 */
 	swc2	$9, 0x0(a1)	/* IR1 -> 0x0(a1) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$9, 0x0(a1)	/* IR1 -> 0x0(a1) (repeat of previous insn) */
+#endif
 	swc2	$10, 0x4(a1)	/* IR2 -> 0x4(a1) */
 	swc2	$11, 0x8(a1)	/* IR3 -> 0x8(a1) */
 	move	v0, a2	/* returns stale a2 (never set here) */
@@ -1297,6 +1352,7 @@ ReadColorMatrix:
 
 /* data: the sine table (rsin/rcos, libgte/regmat.c), the matrix stack and its messages */
 	.data
+#ifndef SHELL_JP10	/* (v1.0J: the table is regmat.c's .data, after this file's: sintable.h) */
 	.globl	gte_sin_table
 gte_sin_table:			/* sin(0..90 degrees) in 0x400 steps, 4096 = 1.0 */
 	.half	0x0000, 0x0006, 0x000D, 0x0013, 0x0019, 0x001F, 0x0026, 0x002C
@@ -1427,6 +1483,7 @@ gte_sin_table:			/* sin(0..90 degrees) in 0x400 steps, 4096 = 1.0 */
 	.half	0x0FFD, 0x0FFD, 0x0FFE, 0x0FFE, 0x0FFE, 0x0FFE, 0x0FFE, 0x0FFF
 	.half	0x0FFF, 0x0FFF, 0x0FFF, 0x0FFF, 0x0FFF, 0x0FFF, 0x1000, 0x1000
 	.half	0x1000, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000
+#endif
 #ifdef SHELL_V4X
 	.globl	gte_atan_table
 gte_atan_table:			/* atan(0..1) for ratan2 (libgte/ratan.c, v4.x): 1025 entries, 0x200 = 45 degrees */

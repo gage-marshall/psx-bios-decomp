@@ -6,6 +6,7 @@
  * ColorMatCol are the object's padding).
  */
 #include "regdef.h"
+#include "version.h"
 #include "gte.h"
 
 	.set	noreorder
@@ -32,7 +33,9 @@ L8004E3D8:
 	nop
 	RTPS	/* RTPS: V0 -> SXY2, SZ3, IR0 (depth cue), MAC0 */
 	addi	a0, a0, 0x8
+#ifndef SHELL_JP10	/* (v1.0: not there) */
 	cfc2	v1, $31	/* v1 = FLAG */
+#endif
 	swc2	$12, 0x0(a1)	/* SXY0 (older vertex; SXY2 would be reg 14) */
 	swc2	$8, 0x0(a2)	/* IR0 (depth cue) -> sz[i] */
 	cfc2	t1, $31	/* t1 = FLAG */
@@ -70,7 +73,9 @@ L8004E428:
 	nop
 	RTPT	/* RTPT: V0-V2 -> SXY0-2, SZ1-3, IR0 (last vertex) */
 	addi	a0, a0, 0x18
+#ifndef SHELL_JP10	/* (v1.0: not there) */
 	cfc2	v1, $31	/* v1 = FLAG */
+#endif
 	swc2	$12, 0x0(a1)	/* SXY0 -> 0x0(a1) */
 	swc2	$13, 0x4(a1)	/* SXY1 -> 0x4(a1) */
 	swc2	$14, 0x8(a1)	/* SXY2 -> 0x8(a1) */
@@ -109,7 +114,9 @@ RotTransPers4:
 	lw	t1, 0x14(sp)
 	lw	t2, 0x18(sp)
 	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) (repeat of previous insn) */
+#endif
 	swc2	$13, 0x0(t1)	/* SXY1 -> 0x0(t1) */
 	swc2	$14, 0x0(t2)	/* SXY2 -> 0x0(t2) */
 	cfc2	v1, $31	/* v1 = FLAG */
@@ -121,7 +128,9 @@ RotTransPers4:
 	lw	t1, 0x20(sp)
 	lw	t2, 0x24(sp)
 	swc2	$14, 0x0(t0)	/* SXY2 -> 0x0(t0) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$14, 0x0(t0)	/* SXY2 -> 0x0(t0) (repeat of previous insn) */
+#endif
 	swc2	$8, 0x0(t1)	/* IR0 -> 0x0(t1) */
 	cfc2	t0, $31	/* t0 = FLAG */
 	mfc2	v0, $19	/* v0 = SZ3 */
@@ -154,7 +163,9 @@ RotAverage3:
 	lw	t2, 0x18(sp)
 	lw	t3, 0x1C(sp)
 	swc2	$12, 0x0(a3)	/* SXY0 -> 0x0(a3) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$12, 0x0(a3)	/* SXY0 -> 0x0(a3) (repeat of previous insn) */
+#endif
 	swc2	$13, 0x0(t0)	/* SXY1 -> 0x0(t0) */
 	swc2	$14, 0x0(t1)	/* SXY2 -> 0x0(t1) */
 	cfc2	t0, $31	/* t0 = FLAG */
@@ -162,7 +173,9 @@ RotAverage3:
 	sw	t0, 0x0(t3)
 	AVSZ3	/* AVSZ3: OTZ = (ZSF3*(SZ1+SZ2+SZ3)) >> 12 */
 	mfc2	v0, $7	/* v0 = OTZ */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	v0, $7	/* v0 = OTZ (repeat of previous insn) */
+#endif
 	j	ra
 	nop
 	.end	RotAverage3
@@ -188,7 +201,9 @@ RotAverage4:
 	lw	t1, 0x14(sp)
 	lw	t2, 0x18(sp)
 	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) (repeat of previous insn) */
+#endif
 	swc2	$13, 0x0(t1)	/* SXY1 -> 0x0(t1) */
 	swc2	$14, 0x0(t2)	/* SXY2 -> 0x0(t2) */
 	cfc2	v1, $31	/* v1 = FLAG */
@@ -200,14 +215,18 @@ RotAverage4:
 	lw	t1, 0x20(sp)
 	lw	t2, 0x24(sp)
 	swc2	$14, 0x0(t0)	/* SXY2 -> 0x0(t0) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$14, 0x0(t0)	/* SXY2 -> 0x0(t0) (repeat of previous insn) */
+#endif
 	cfc2	t0, $31	/* t0 = FLAG */
 	swc2	$8, 0x0(t1)	/* IR0 -> 0x0(t1) */
 	or	t0, t0, v1	/* combined FLAG of RTPT and RTPS */
 	sw	t0, 0x0(t2)
 	AVSZ4	/* AVSZ4: OTZ = (ZSF4*(SZ0+SZ1+SZ2+SZ3)) >> 12 */
 	mfc2	v0, $7	/* v0 = OTZ */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	v0, $7	/* v0 = OTZ (repeat of previous insn) */
+#endif
 	j	ra
 	nop
 	.end	RotAverage4
@@ -226,12 +245,16 @@ gte_RotTransPersNclip:
 	nop
 	RTPS	/* RTPS: V0 -> SXY2, SZ3, IR0 (depth cue), MAC0 */
 	cfc2	v0, $31	/* v0 = FLAG */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	cfc2	v0, $31	/* v0 = FLAG (repeat of previous insn) */
+#endif
 	nop
 	sw	v0, 0x0(a1)
 	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
 	mfc2	v0, $24	/* v0 = MAC0 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
+#endif
 	j	ra
 	nop
 	.end	gte_RotTransPersNclip
@@ -256,7 +279,9 @@ gte_RotNclip3:
 	RTPT	/* RTPT: V0-V2 -> SXY0-2, SZ1-3, IR0 (last vertex) */
 	lw	t0, 0x20(sp)
 	cfc2	v0, $31	/* v0 = FLAG */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	cfc2	v0, $31	/* v0 = FLAG (repeat of previous insn) */
+#endif
 	nop
 	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
 	sw	v0, 0x0(t0)
@@ -265,7 +290,9 @@ gte_RotNclip3:
 	lw	t1, 0x14(sp)
 	lw	t2, 0x18(sp)
 	mfc2	v0, $24	/* v0 = MAC0 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
+#endif
 	nop
 	bgtz	v0, L8004E68C	/* MAC0 > 0: visible, store results */
 	nop
@@ -306,7 +333,9 @@ gte_RotNclip4:
 	RTPT	/* RTPT: V0-V2 -> SXY0-2, SZ1-3, IR0 (last vertex) */
 	lw	t0, 0x28(sp)
 	cfc2	v1, $31	/* v1 = FLAG */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	cfc2	v1, $31	/* v1 = FLAG (repeat of previous insn) */
+#endif
 	nop
 	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
 	sw	v1, 0x0(t0)
@@ -315,7 +344,9 @@ gte_RotNclip4:
 	lw	t1, 0x14(sp)
 	lw	t2, 0x18(sp)
 	mfc2	v0, $24	/* v0 = MAC0 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
+#endif
 	nop
 	bgtz	v0, L8004E718	/* MAC0 > 0: visible, continue with v3 */
 	nop
@@ -334,7 +365,9 @@ L8004E718:
 	lw	t2, 0x24(sp)
 	lw	t3, 0x28(sp)
 	swc2	$14, 0x0(t0)	/* SXY2 -> 0x0(t0) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$14, 0x0(t0)	/* SXY2 -> 0x0(t0) (repeat of previous insn) */
+#endif
 	mfc2	t4, $19	/* t4 = SZ3 */
 	swc2	$8, 0x0(t1)	/* IR0 -> 0x0(t1) */
 	cfc2	v0, $31	/* v0 = FLAG */
@@ -367,7 +400,9 @@ RotAverageNclip3:
 	RTPT	/* RTPT: V0-V2 -> SXY0-2, SZ1-3, IR0 (last vertex) */
 	lw	t0, 0x20(sp)
 	cfc2	t1, $31	/* t1 = FLAG */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	cfc2	t1, $31	/* t1 = FLAG (repeat of previous insn) */
+#endif
 	nop
 	sw	t1, 0x0(t0)
 	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
@@ -375,7 +410,9 @@ RotAverageNclip3:
 	lw	t1, 0x14(sp)
 	lw	t2, 0x18(sp)
 	mfc2	v0, $24	/* v0 = MAC0 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
+#endif
 	nop
 	bgtz	v0, L8004E7D0	/* MAC0 > 0: visible */
 	nop
@@ -390,7 +427,9 @@ L8004E7D0:
 	AVSZ3	/* AVSZ3: OTZ = (ZSF3*(SZ1+SZ2+SZ3)) >> 12 */
 	lw	t1, 0x1C(sp)
 	mfc2	t0, $7	/* t0 = OTZ */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t0, $7	/* t0 = OTZ (repeat of previous insn) */
+#endif
 	nop
 	sw	t0, 0x0(t1)
 L8004E7FC:
@@ -419,12 +458,16 @@ gte_RotAverageNclip3Cull:
 	RTPT	/* RTPT: V0-V2 -> SXY0-2, SZ1-3, IR0 (last vertex) */
 	lw	t0, 0x24(sp)
 	cfc2	v0, $31	/* v0 = FLAG */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	cfc2	v0, $31	/* v0 = FLAG (repeat of previous insn) */
+#endif
 	nop
 	sw	v0, 0x0(t0)
 	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
 	mfc2	t1, $24	/* t1 = MAC0 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t1, $24	/* t1 = MAC0 (repeat of previous insn) */
+#endif
 	lw	t0, 0x1C(sp)
 	nop
 	sw	t1, 0x0(t0)
@@ -446,7 +489,9 @@ L8004E860:
 	nop
 	AVSZ3	/* AVSZ3: OTZ = (ZSF3*(SZ1+SZ2+SZ3)) >> 12 */
 	mfc2	t0, $7	/* t0 = OTZ */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t0, $7	/* t0 = OTZ (repeat of previous insn) */
+#endif
 	lw	t1, 0x20(sp)
 	nop
 	sw	t0, 0x0(t1)
@@ -477,7 +522,9 @@ RotAverageNclip4:
 	RTPT	/* RTPT: V0-V2 -> SXY0-2, SZ1-3, IR0 (last vertex) */
 	lw	t0, 0x28(sp)
 	cfc2	v1, $31	/* v1 = FLAG */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	cfc2	v1, $31	/* v1 = FLAG (repeat of previous insn) */
+#endif
 	nop
 	sw	v1, 0x0(t0)
 	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
@@ -485,7 +532,9 @@ RotAverageNclip4:
 	lw	t1, 0x14(sp)
 	lw	t2, 0x18(sp)
 	mfc2	v0, $24	/* v0 = MAC0 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
+#endif
 	nop
 	bgtz	v0, L8004E910	/* MAC0 > 0: visible */
 	nop
@@ -503,7 +552,9 @@ L8004E910:
 	lw	t1, 0x20(sp)
 	lw	t2, 0x28(sp)
 	swc2	$14, 0x0(t0)	/* SXY2 -> 0x0(t0) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$14, 0x0(t0)	/* SXY2 -> 0x0(t0) (repeat of previous insn) */
+#endif
 	cfc2	t3, $31	/* t3 = FLAG */
 	swc2	$8, 0x0(t1)	/* IR0 -> 0x0(t1) */
 	or	t3, t3, v1	/* combined FLAG of RTPT and RTPS */
@@ -511,7 +562,9 @@ L8004E910:
 	AVSZ4	/* AVSZ4: OTZ = (ZSF4*(SZ0+SZ1+SZ2+SZ3)) >> 12 */
 	lw	t1, 0x24(sp)
 	mfc2	t0, $7	/* t0 = OTZ */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t0, $7	/* t0 = OTZ (repeat of previous insn) */
+#endif
 	nop
 	sw	t0, 0x0(t1)
 L8004E968:
@@ -535,7 +588,9 @@ RotColorDpq:
 	nop
 	RTPS	/* RTPS: V0 -> SXY2, SZ3, IR0 (depth cue), MAC0 */
 	lw	t0, 0x14(sp)
+#ifndef SHELL_JP10	/* (v1.0: not there) */
 	swc2	$14, 0x0(a3)	/* SXY2 -> 0x0(a3) */
+#endif
 	cfc2	v0, $31	/* v0 = FLAG */
 	swc2	$14, 0x0(a3)	/* SXY2 -> 0x0(a3) */
 	sw	v0, 0x0(t0)
@@ -546,7 +601,9 @@ RotColorDpq:
 	NCDS	/* NCDS: NCS + depth cue toward FC by IR0 -> RGB2 */
 	lw	t0, 0x10(sp)
 	nop
+#ifndef SHELL_JP10	/* (v1.0: not there) */
 	swc2	$22, 0x0(t0)	/* RGB2 -> 0x0(t0) */
+#endif
 	mfc2	v0, $19	/* v0 = SZ3 */
 	swc2	$22, 0x0(t0)	/* RGB2 -> 0x0(t0) */
 	sra	v0, v0, 2	/* return SZ3 >> 2 */
@@ -581,7 +638,9 @@ RotColorDpq3:
 	lw	t2, 0x24(sp)
 	lw	t6, 0x34(sp)
 	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) (repeat of previous insn) */
+#endif
 	swc2	$13, 0x0(t1)	/* SXY1 -> 0x0(t1) */
 	cfc2	v0, $31	/* v0 = FLAG */
 	swc2	$14, 0x0(t2)	/* SXY2 -> 0x0(t2) */
@@ -599,7 +658,9 @@ RotColorDpq3:
 	lw	t1, 0x2C(sp)
 	lw	t2, 0x30(sp)
 	swc2	$20, 0x0(t0)	/* RGB0 -> 0x0(t0) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$20, 0x0(t0)	/* RGB0 -> 0x0(t0) (repeat of previous insn) */
+#endif
 	swc2	$21, 0x0(t1)	/* RGB1 -> 0x0(t1) */
 	mfc2	v0, $19	/* v0 = SZ3 */
 	swc2	$22, 0x0(t2)	/* RGB2 -> 0x0(t2) */
@@ -629,7 +690,9 @@ RotAverageNclipColorDpq3:
 	RTPT	/* RTPT: V0-V2 -> SXY0-2, SZ1-3, IR0 (last vertex) */
 	lw	t0, 0x38(sp)
 	cfc2	t1, $31	/* t1 = FLAG */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	cfc2	t1, $31	/* t1 = FLAG (repeat of previous insn) */
+#endif
 	nop
 	sw	t1, 0x0(t0)
 	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
@@ -637,7 +700,9 @@ RotAverageNclipColorDpq3:
 	lw	t1, 0x14(sp)
 	lw	t2, 0x18(sp)
 	mfc2	v0, $24	/* v0 = MAC0 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
+#endif
 	nop
 	bgtz	v0, L8004EAC8	/* MAC0 > 0: visible */
 	nop
@@ -659,7 +724,9 @@ L8004EAC8:
 	lw	t4, 0x2C(sp)
 	lw	t5, 0x30(sp)
 	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) (repeat of previous insn) */
+#endif
 	swc2	$13, 0x0(t1)	/* SXY1 -> 0x0(t1) */
 	swc2	$14, 0x0(t2)	/* SXY2 -> 0x0(t2) */
 	swc2	$20, 0x0(t3)	/* RGB0 -> 0x0(t3) */
@@ -669,7 +736,9 @@ L8004EAC8:
 	AVSZ3	/* AVSZ3: OTZ = (ZSF3*(SZ1+SZ2+SZ3)) >> 12 */
 	lw	t1, 0x34(sp)
 	mfc2	t0, $7	/* t0 = OTZ */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t0, $7	/* t0 = OTZ (repeat of previous insn) */
+#endif
 	nop
 	sw	t0, 0x0(t1)
 L8004EB3C:
@@ -696,7 +765,9 @@ RotAverageNclipColorCol3:
 	RTPT	/* RTPT: V0-V2 -> SXY0-2, SZ1-3, IR0 (last vertex) */
 	lw	t0, 0x38(sp)
 	cfc2	t1, $31	/* t1 = FLAG */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	cfc2	t1, $31	/* t1 = FLAG (repeat of previous insn) */
+#endif
 	nop
 	sw	t1, 0x0(t0)
 	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
@@ -704,7 +775,9 @@ RotAverageNclipColorCol3:
 	lw	t1, 0x14(sp)
 	lw	t2, 0x18(sp)
 	mfc2	v0, $24	/* v0 = MAC0 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
+#endif
 	nop
 	bgtz	v0, L8004EBA0	/* MAC0 > 0: visible */
 	nop
@@ -726,7 +799,9 @@ L8004EBA0:
 	lw	t4, 0x2C(sp)
 	lw	t5, 0x30(sp)
 	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) (repeat of previous insn) */
+#endif
 	swc2	$13, 0x0(t1)	/* SXY1 -> 0x0(t1) */
 	swc2	$14, 0x0(t2)	/* SXY2 -> 0x0(t2) */
 	swc2	$20, 0x0(t3)	/* RGB0 -> 0x0(t3) */
@@ -736,7 +811,9 @@ L8004EBA0:
 	AVSZ3	/* AVSZ3: OTZ = (ZSF3*(SZ1+SZ2+SZ3)) >> 12 */
 	lw	t1, 0x34(sp)
 	mfc2	t0, $7	/* t0 = OTZ */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	t0, $7	/* t0 = OTZ (repeat of previous insn) */
+#endif
 	nop
 	sw	t0, 0x0(t1)
 L8004EC14:
@@ -762,7 +839,9 @@ RotColorMatDpq:
 	RTPS	/* RTPS: V0 -> SXY2, SZ3, IR0 (depth cue), MAC0 */
 	lw	t0, 0x18(sp)
 	cfc2	v0, $31	/* v0 = FLAG */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	cfc2	v0, $31	/* v0 = FLAG (repeat of previous insn) */
+#endif
 	nop
 	sw	v0, 0x0(t0)
 	lwc2	$0, 0x0(a1)	/* VXY0 (vx,vy) <- 0x0(a1) */
@@ -780,7 +859,9 @@ L8004EC54:
 	CDP	/* CDP: colour (RGBC*IR, BK, LCM) with depth cue (IR0) -> RGB2 */
 	lw	t0, 0x10(sp)
 	swc2	$14, 0x0(a3)	/* SXY2 -> 0x0(a3) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$14, 0x0(a3)	/* SXY2 -> 0x0(a3) (repeat of previous insn) */
+#endif
 	mfc2	v0, $19	/* v0 = SZ3 */
 	swc2	$22, 0x0(t0)	/* RGB2 -> 0x0(t0) */
 	sra	v0, v0, 2	/* return SZ3 >> 2 */
@@ -811,7 +892,9 @@ L8004ECA4:
 	nop
 	CDP	/* CDP: colour (RGBC*IR, BK, LCM) with depth cue (IR0) -> RGB2 */
 	swc2	$22, 0x0(a3)	/* RGB2 -> 0x0(a3) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$22, 0x0(a3)	/* RGB2 -> 0x0(a3) (repeat of previous insn) */
+#endif
 	j	ra
 	nop
 	.end	ColorMatDpq
@@ -838,10 +921,14 @@ L8004ECE8:
 	nop
 	CC	/* CC: BK + LCM*IR, times RGBC -> RGB2 */
 	swc2	$22, 0x0(a2)	/* RGB2 -> 0x0(a2) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$22, 0x0(a2)	/* RGB2 -> 0x0(a2) (repeat of previous insn) */
+#endif
 	j	ra
 	nop
 	nop
+#ifndef SHELL_JP10	/* (padding to the next object) */
 	nop
 	nop
+#endif
 	.end	ColorMatCol

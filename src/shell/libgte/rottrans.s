@@ -5,6 +5,7 @@
  * v1.x shells link it after rotnclip.s, the later ones after transform.s.
  */
 #include "regdef.h"
+#include "version.h"
 #include "gte.h"
 
 	.set	noreorder
@@ -26,7 +27,9 @@ RotTransPers:
 	nop
 	RTPS	/* RTPS: V0 -> SXY2, SZ3, IR0 (depth cue), MAC0 */
 	swc2	$14, 0x0(a1)	/* SXY2 -> 0x0(a1) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$14, 0x0(a1)	/* SXY2 -> 0x0(a1) (repeat of previous insn) */
+#endif
 	swc2	$8, 0x0(a2)	/* IR0 (depth-cue factor) -> *p */
 	cfc2	v1, $31	/* v1 = FLAG */
 	mfc2	v0, $19	/* v0 = SZ3 */
@@ -59,7 +62,9 @@ RotTransPers3:
 	lw	t2, 0x18(sp)
 	lw	t3, 0x1C(sp)
 	swc2	$12, 0x0(a3)	/* SXY0 -> 0x0(a3) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$12, 0x0(a3)	/* SXY0 -> 0x0(a3) (repeat of previous insn) */
+#endif
 	swc2	$13, 0x0(t0)	/* SXY1 -> 0x0(t0) */
 	swc2	$14, 0x0(t1)	/* SXY2 -> 0x0(t1) */
 	swc2	$8, 0x0(t2)	/* IR0 -> *p */
@@ -85,7 +90,9 @@ RotTrans:
 	nop
 	MVMVA(1, 0, 0, 0, 0)	/* MVMVA: RT*V0 + TR -> MAC1-3, IR1-3 >>12 */
 	swc2	$25, 0x0(a1)	/* MAC1 -> 0x0(a1) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$25, 0x0(a1)	/* MAC1 -> 0x0(a1) (repeat of previous insn) */
+#endif
 	swc2	$26, 0x4(a1)	/* MAC2 -> 0x4(a1) */
 	swc2	$27, 0x8(a1)	/* MAC3 -> 0x8(a1) */
 	cfc2	v0, $31	/* v0 = FLAG */
@@ -108,7 +115,9 @@ gte_RotTransRaw:
 	nop
 	MVMVA(0, 0, 0, 0, 0)	/* MVMVA: RT*V0 + TR -> MAC1-3, IR1-3 (no shift) */
 	swc2	$25, 0x0(a1)	/* MAC1 -> 0x0(a1) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$25, 0x0(a1)	/* MAC1 -> 0x0(a1) (repeat of previous insn) */
+#endif
 	swc2	$26, 0x4(a1)	/* MAC2 -> 0x4(a1) */
 	swc2	$27, 0x8(a1)	/* MAC3 -> 0x8(a1) */
 	cfc2	v0, $31	/* v0 = FLAG */
@@ -131,7 +140,9 @@ LocalLight:
 	nop
 	MVMVA(1, 1, 0, 3, 1)	/* MVMVA: LLM*V0 -> MAC1-3, IR1-3 >>12, IR >= 0 */
 	swc2	$9, 0x0(a1)	/* IR1 -> 0x0(a1) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$9, 0x0(a1)	/* IR1 -> 0x0(a1) (repeat of previous insn) */
+#endif
 	swc2	$10, 0x4(a1)	/* IR2 -> 0x4(a1) */
 	swc2	$11, 0x8(a1)	/* IR3 -> 0x8(a1) */
 	j	ra
@@ -153,7 +164,9 @@ LightColor:
 	nop
 	MVMVA(1, 2, 3, 1, 1)	/* MVMVA: LCM*IR + BK -> MAC1-3, IR1-3 >>12, IR >= 0 */
 	swc2	$9, 0x0(a1)	/* IR1 -> 0x0(a1) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$9, 0x0(a1)	/* IR1 -> 0x0(a1) (repeat of previous insn) */
+#endif
 	swc2	$10, 0x4(a1)	/* IR2 -> 0x4(a1) */
 	swc2	$11, 0x8(a1)	/* IR3 -> 0x8(a1) */
 	j	ra
@@ -176,7 +189,9 @@ DpqColorLight:
 	nop
 	DPCL	/* DPCL: depth cue of RGBC*IR light colour by IR0 -> RGB2 */
 	swc2	$22, 0x0(a3)	/* RGB2 -> 0x0(a3) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$22, 0x0(a3)	/* RGB2 -> 0x0(a3) (repeat of previous insn) */
+#endif
 	j	ra
 	nop
 	.end	DpqColorLight
@@ -194,7 +209,9 @@ DpqColor:
 	nop
 	DPCS	/* DPCS: RGBC blended to far colour by IR0 -> RGB2 */
 	swc2	$22, 0x0(a2)	/* RGB2 -> 0x0(a2) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$22, 0x0(a2)	/* RGB2 -> 0x0(a2) (repeat of previous insn) */
+#endif
 	j	ra
 	nop
 	.end	DpqColor
@@ -220,7 +237,9 @@ DpqColor3:
 	lw	t1, 0x14(sp)
 	lw	t2, 0x18(sp)
 	swc2	$20, 0x0(t0)	/* RGB0 -> 0x0(t0) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$20, 0x0(t0)	/* RGB0 -> 0x0(t0) (repeat of previous insn) */
+#endif
 	swc2	$21, 0x0(t1)	/* RGB1 -> 0x0(t1) */
 	swc2	$22, 0x0(t2)	/* RGB2 -> 0x0(t2) */
 	j	ra
@@ -242,7 +261,9 @@ Intpl:
 	nop
 	INTPL	/* INTPL: IR + (FC - IR)*IR0 -> IR1-3, RGB2 */
 	swc2	$22, 0x0(a2)	/* RGB2 -> 0x0(a2) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$22, 0x0(a2)	/* RGB2 -> 0x0(a2) (repeat of previous insn) */
+#endif
 	j	ra
 	nop
 	.end	Intpl
@@ -261,7 +282,9 @@ Square12:
 	nop
 	SQR(1)	/* SQR: IR1-3 = IR1-3 squared (>>12) */
 	swc2	$9, 0x0(a1)	/* IR1 -> 0x0(a1) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$9, 0x0(a1)	/* IR1 -> 0x0(a1) (repeat of previous insn) */
+#endif
 	swc2	$10, 0x4(a1)	/* IR2 -> 0x4(a1) */
 	swc2	$11, 0x8(a1)	/* IR3 -> 0x8(a1) */
 	move	v0, a1
@@ -282,7 +305,9 @@ Square0:
 	nop
 	SQR(0)	/* SQR: IR1-3 = IR1-3 squared (no shift) */
 	swc2	$25, 0x0(a1)	/* MAC1 -> 0x0(a1) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$25, 0x0(a1)	/* MAC1 -> 0x0(a1) (repeat of previous insn) */
+#endif
 	swc2	$26, 0x4(a1)	/* MAC2 -> 0x4(a1) */
 	swc2	$27, 0x8(a1)	/* MAC3 -> 0x8(a1) */
 	move	v0, a1
@@ -304,7 +329,9 @@ NormalColor:
 	nop
 	NCS	/* NCS: lit colour of normal V0 (LLM, LCM, BK, RGBC) -> RGB2 */
 	swc2	$22, 0x0(a1)	/* RGB2 -> 0x0(a1) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$22, 0x0(a1)	/* RGB2 -> 0x0(a1) (repeat of previous insn) */
+#endif
 	nop
 	j	ra
 	nop
@@ -330,7 +357,9 @@ NormalColor3:
 	lw	t0, 0x10(sp)
 	lw	t1, 0x14(sp)
 	swc2	$20, 0x0(a3)	/* RGB0 -> 0x0(a3) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$20, 0x0(a3)	/* RGB0 -> 0x0(a3) (repeat of previous insn) */
+#endif
 	swc2	$21, 0x0(t0)	/* RGB1 -> 0x0(t0) */
 	swc2	$22, 0x0(t1)	/* RGB2 -> 0x0(t1) */
 	nop
@@ -354,7 +383,9 @@ NormalColorDpq:
 	nop
 	NCDS	/* NCDS: NCS + depth cue toward FC by IR0 -> RGB2 */
 	swc2	$22, 0x0(a3)	/* RGB2 -> 0x0(a3) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$22, 0x0(a3)	/* RGB2 -> 0x0(a3) (repeat of previous insn) */
+#endif
 	nop
 	j	ra
 	nop
@@ -383,7 +414,9 @@ NormalColorDpq3:
 	lw	t1, 0x18(sp)
 	lw	t2, 0x1C(sp)
 	swc2	$20, 0x0(t0)	/* RGB0 -> 0x0(t0) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$20, 0x0(t0)	/* RGB0 -> 0x0(t0) (repeat of previous insn) */
+#endif
 	swc2	$21, 0x0(t1)	/* RGB1 -> 0x0(t1) */
 	swc2	$22, 0x0(t2)	/* RGB2 -> 0x0(t2) */
 	j	ra
@@ -403,7 +436,9 @@ NormalColorCol:
 	nop
 	NCCS	/* NCCS: lit normal colour, no depth cue -> RGB2 */
 	swc2	$22, 0x0(a2)	/* RGB2 -> 0x0(a2) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$22, 0x0(a2)	/* RGB2 -> 0x0(a2) (repeat of previous insn) */
+#endif
 	j	ra
 	nop
 	.end	NormalColorCol
@@ -429,7 +464,9 @@ NormalColorCol3:
 	lw	t1, 0x14(sp)
 	lw	t2, 0x18(sp)
 	swc2	$20, 0x0(t0)	/* RGB0 -> 0x0(t0) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$20, 0x0(t0)	/* RGB0 -> 0x0(t0) (repeat of previous insn) */
+#endif
 	swc2	$21, 0x0(t1)	/* RGB1 -> 0x0(t1) */
 	swc2	$22, 0x0(t2)	/* RGB2 -> 0x0(t2) */
 	j	ra
@@ -452,7 +489,9 @@ ColorDpq:
 	nop
 	CDP	/* CDP: colour (RGBC*IR, BK, LCM) with depth cue (IR0) -> RGB2 */
 	swc2	$22, 0x0(a3)	/* RGB2 -> 0x0(a3) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$22, 0x0(a3)	/* RGB2 -> 0x0(a3) (repeat of previous insn) */
+#endif
 	j	ra
 	nop
 	.end	ColorDpq
@@ -471,7 +510,9 @@ ColorCol:
 	nop
 	CC	/* CC: BK + LCM*IR, times RGBC -> RGB2 */
 	swc2	$22, 0x0(a2)	/* RGB2 -> 0x0(a2) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$22, 0x0(a2)	/* RGB2 -> 0x0(a2) (repeat of previous insn) */
+#endif
 	j	ra
 	nop
 	.end	ColorCol
@@ -493,7 +534,9 @@ NormalClip:
 	nop
 	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
 	mfc2	v0, $24	/* v0 = MAC0 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
+#endif
 	nop
 	j	ra
 	nop
@@ -513,7 +556,9 @@ gte_nclip_packed4:
 	nop
 	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
 	mfc2	v0, $24	/* v0 = MAC0 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
+#endif
 	nop
 	j	ra
 	nop
@@ -533,7 +578,9 @@ gte_nclip_packed8:
 	nop
 	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
 	mfc2	v0, $24	/* v0 = MAC0 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
+#endif
 	nop
 	j	ra
 	nop
@@ -552,7 +599,9 @@ gte_nclip_packed12:
 	nop
 	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
 	mfc2	v0, $24	/* v0 = MAC0 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
+#endif
 	nop
 	j	ra
 	nop
@@ -567,7 +616,9 @@ gte_nclip_packed12:
 gte_nclip:
 	NCLIP	/* NCLIP: MAC0 = signed area of SXY0,SXY1,SXY2 */
 	mfc2	v0, $24	/* v0 = MAC0 */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
+#endif
 	nop
 	j	ra
 	nop
@@ -587,7 +638,9 @@ AverageSZ3:
 	nop
 	AVSZ3	/* AVSZ3: OTZ = (ZSF3*(SZ1+SZ2+SZ3)) >> 12 */
 	mfc2	v0, $7	/* v0 = OTZ */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	v0, $7	/* v0 = OTZ (repeat of previous insn) */
+#endif
 	j	ra
 	nop
 	.end	AverageSZ3
@@ -601,7 +654,9 @@ AverageSZ3:
 gte_avsz3:
 	AVSZ3	/* AVSZ3: OTZ = (ZSF3*(SZ1+SZ2+SZ3)) >> 12 */
 	mfc2	v0, $7	/* v0 = OTZ */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	v0, $7	/* v0 = OTZ (repeat of previous insn) */
+#endif
 	j	ra
 	nop
 	.end	gte_avsz3
@@ -620,7 +675,9 @@ AverageSZ4:
 	nop
 	AVSZ4	/* AVSZ4: OTZ = (ZSF4*(SZ0+SZ1+SZ2+SZ3)) >> 12 */
 	mfc2	v0, $7	/* v0 = OTZ */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	v0, $7	/* v0 = OTZ (repeat of previous insn) */
+#endif
 	j	ra
 	nop
 	.end	AverageSZ4
@@ -634,7 +691,9 @@ AverageSZ4:
 gte_avsz4:
 	AVSZ4	/* AVSZ4: OTZ = (ZSF4*(SZ0+SZ1+SZ2+SZ3)) >> 12 */
 	mfc2	v0, $7	/* v0 = OTZ */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	mfc2	v0, $7	/* v0 = OTZ (repeat of previous insn) */
+#endif
 	j	ra
 	nop
 	.end	gte_avsz4
@@ -666,7 +725,9 @@ OuterProduct12:
 	nop
 	OP(1)	/* OP: outer product (R11,R22,R33) x IR -> MAC, IR (>>12) */
 	swc2	$25, 0x0(a2)	/* MAC1 -> 0x0(a2) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$25, 0x0(a2)	/* MAC1 -> 0x0(a2) (repeat of previous insn) */
+#endif
 	swc2	$26, 0x4(a2)	/* MAC2 -> 0x4(a2) */
 	swc2	$27, 0x8(a2)	/* MAC3 -> 0x8(a2) */
 	ctc2	t5, $0	/* restore R11R12 */
@@ -698,7 +759,9 @@ OuterProduct0:
 	nop
 	OP(0)	/* OP: outer product (R11,R22,R33) x IR -> MAC, IR (no shift) */
 	swc2	$25, 0x0(a2)	/* MAC1 -> 0x0(a2) */
+#ifndef SHELL_JP10	/* (v1.0: not repeated) */
 	swc2	$25, 0x0(a2)	/* MAC1 -> 0x0(a2) (repeat of previous insn) */
+#endif
 	swc2	$26, 0x4(a2)	/* MAC2 -> 0x4(a2) */
 	swc2	$27, 0x8(a2)	/* MAC3 -> 0x8(a2) */
 	ctc2	t5, $0	/* restore R11R12 */
