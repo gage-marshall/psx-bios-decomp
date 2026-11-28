@@ -153,10 +153,9 @@ int dev_sio_in_out(struct FCB *f, int mode)
     return _ioabort("siocons bad function");
 }
 
-/* NON_MATCHING: the ROM's frame is 8 bytes bigger and it keeps the shadow values in $v0
-   ($v1 here); the logic is the same. */
 int dev_sio_ioctl(struct FCB *f, int cmd, int arg)
 {
+    int unused[2];
     int r;
     int c;
 
@@ -191,11 +190,16 @@ int dev_sio_ioctl(struct FCB *f, int cmd, int arg)
             siocons_regs->ctrl = siocons_ctrl &= ~0x20;
         break;
     case 0x7408:                /* character length (5..8) and stop bits */
-        if ((c = arg & 0xF) < 9)
-            siocons_ctrl = (siocons_ctrl & ~0xCC) | ((c - 5) << 2) | (((arg >> 16) & 3) << 6);
+        if ((arg & 0xF) < 9) {
+            siocons_ctrl &= ~0xCC;
+            siocons_ctrl |= ((arg & 0xF) - 5) << 2;
+            arg >>= 16;
+            siocons_ctrl |= (arg & 3) << 6;
+        }
         break;
     case 0x7409:                /* parity */
-        siocons_ctrl = (siocons_ctrl & ~0x30) | ((arg & 3) << 4);
+        siocons_ctrl &= ~0x30;
+        siocons_ctrl |= (arg & 3) << 4;
         break;
     case 0x7402:
         siocons_ttybuf.head = siocons_ttybuf.tail = siocons_ttybuf.buf;

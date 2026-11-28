@@ -615,6 +615,25 @@ variants until one reproduces the ROM; record what it finds here.
   Moving a function-scope local into a later block is a code-free way to slide it below a VREG.
 - **Found:** duart_getc (2026-11-28; 3 -> 0, all 20 images).
 
+### A promoted global updated in place: one statement per step, parameter shifted in place
+- **Symptom:** a file-static shadow word (`siocons_ctrl`) built up in one register in place
+  (`lw $v0; and $v0,$v0,$at; or $v0,$v0,$t9; or $v0,$v0,$t1; sw $v0`) and a parameter shifted in
+  its own register (`sra $a2,$a2,16`); ours combines the terms in fresh temps and only then
+  stores, and a `c = arg & 0xF` local moves the register choice.
+- **Cause:** the source updates the static step by step (`x &= ~m; x |= a; x |= b;`), shifts the
+  parameter itself (`arg >>= 16;`), and writes the masked value at each use instead of keeping it
+  in a local:
+  ```c
+  if ((arg & 0xF) < 9) {
+      siocons_ctrl &= ~0xCC;
+      siocons_ctrl |= ((arg & 0xF) - 5) << 2;
+      arg >>= 16;
+      siocons_ctrl |= (arg & 3) << 6;
+  }
+  ```
+- **Found:** DTL-H2000 kernel dev_sio_ioctl (2026-11-28; 47 -> 0, with a dead `int unused[2]`
+  for the frame: the kernel now builds entirely from C).
+
 ### Frame smaller but save area higher: call-result temps in conditions
 - A call result compared explicitly in an `&&`/`||` chain (`f() != 0`, `f() == 0`) gets a
   ucode temporary (VREG) with its own stack home just below the locals; a bare call used as
