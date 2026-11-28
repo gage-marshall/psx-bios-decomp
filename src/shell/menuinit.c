@@ -183,6 +183,226 @@ void menu_init_bg_polygon(buf)
     grid_init(buf->grid[1], 0x30, 2, 0x3A, -2, 640, 480, menu_grid_color_light);
 }
 
+#elif defined(SHELL_V1X)
+/*
+ * v1.x: 0x96A8-byte buffers. The background is a block fill, a 15x15 grid of six-quad cells and
+ * 64 lines (initialised, never drawn) besides the ring; the two solid images are rendered here
+ * (no genimage.c yet).
+ */
+char menu_ring_color_dark[4] = { 0x00, 0x00, 0x20, 0x00 };      /* r, g, b, (code) */
+char menu_ring_color_light[12] = { 0x80, 0x80, 0xFF, 0x00 };
+char menu_ring_color_blue[16] = { 0x01, 0x01, 0x8C, 0x00 };    /* (unused) */
+extern void gfx_set_hires_flag();
+extern void gen_noise_image();
+extern void gen_ring_image();
+extern void ring_init();
+extern void SetBackColor(), SetFarColor(), SetGeomOffset(), SetGeomScreen();
+extern void DrawPrim(), StoreImage(), SetDispMask();
+extern void PutDrawEnv();
+extern void PutDispEnv();
+extern void SetDefDispEnv();
+extern void SetDefDrawEnv();
+extern void SetPolyF4(), SetBlockFill(), SetLineF2();
+extern void menu_init_stub();
+extern void menu_init_bg_polygon();
+
+typedef struct {
+    short x, y, w, h;
+} RECT;
+
+typedef struct {                /* libgpu DRAWENV */
+    RECT clip;
+    short ofs[2];
+    RECT tw;
+    unsigned short tpage;
+    unsigned char dtd, dfe;
+    unsigned char isbg, r0, g0, b0;
+    unsigned long dr_env[16];
+} DRAWENV;
+
+typedef struct {                /* libgpu BLK_FILL */
+    unsigned long tag;
+    unsigned char r0, g0, b0, code;
+    short x0, y0, w, h;
+} BLK_FILL;
+
+typedef struct {
+    long id;                    /* 0x10: a TIM */
+    long flag;                  /* 2: 16-bit direct colour */
+    unsigned long bnum;         /* the pixel block: its size, VRAM position and size */
+    short dx, dy, w, h;
+    unsigned short data[1];
+} IMAGE;
+
+#define BUF_SIZE        0x96A8
+#define setRGB0(p, r, g, b)     (p)->r0 = (r), (p)->g0 = (g), (p)->b0 = (b)
+
+void menu_init_display_buffers(buf)
+    char *buf;
+{
+    int unused;
+    char col[3];
+    char col2[3];
+    DRAWENV env;
+    BLK_FILL fill;
+    IMAGE *img;
+    RECT rect;
+
+    SetGeomOffset(0x140, 0xF0);
+    SetGeomScreen(0x200);
+    SetBackColor(0, 0, 0);
+    SetFarColor(0x80, 0x80, 0xFF);
+    menu_init_stub();
+    gfx_set_hires_flag(1);
+    SetDefDispEnv(buf, 0, 0, 0x280, 0x1E0);
+    SetDefDispEnv(buf + BUF_SIZE, 0, 0, 0x280, 0x1E0);
+    SetDefDrawEnv(buf + 0x5C, 0, 0, 0x280, 0x1E0);
+    SetDefDrawEnv(buf + BUF_SIZE + 0x5C, 0, 0, 0x280, 0x1E0);
+    *(char *)(buf + BUF_SIZE + 0x17) = 1;
+    *(char *)(buf + 0x17) = 1;
+    PutDrawEnv(buf);
+    PutDrawEnv(buf + BUF_SIZE);
+    PutDispEnv(buf + 0x5C);
+    PutDispEnv(buf + BUF_SIZE + 0x5C);
+    SetDispMask(1);
+    gen_noise_image(MENU_IMAGES + 0x8800, 0x6C, 0x23, 0xEC);
+    gen_noise_image(MENU_IMAGES + 0xA800, 0x6C, 0x23, 0xEC);
+    gen_noise_image(MENU_IMAGES + 0xC800, 0x6C, 0x23, 0xEC);
+    gen_noise_image(MENU_IMAGES + 0xE800, 0x6C, 0x23, 0xEC);
+    gen_noise_image(MENU_IMAGES + 0x10800, 0x6C, 0x23, 0xEC);
+    gen_noise_image(MENU_IMAGES + 0x12800, 0x6C, 0x23, 0xEC);
+    gen_ring_image(MENU_IMAGES + 0x16800, 0x80, 0x78, 0x78, 0x3C, 0x3C, 0x3B, -0xC, -0xC, menu_ring_color_dark, menu_ring_color_light);
+    col[0] = 1; col[1] = 0x1A; col[2] = 0xD;
+    col2[0] = 2; col2[1] = 0xFF; col2[2] = 0x8F;
+    gen_ring_image(MENU_IMAGES + 0x1E800, 0x100, 0x38, 0x38, 0x1C, 0x1C, 0x1A, -0xA, -0xA, col, col2);
+    col[0] = 1; col[1] = 1; col[2] = 0x8C;
+    col2[0] = 1; col2[1] = 1; col2[2] = 0xFF;
+    gen_ring_image(MENU_IMAGES + 0x20800, 0x100, 0x38, 0x38, 0x1C, 0x1C, 0x1A, -0xA, -0xA, menu_ring_color_dark, menu_ring_color_light);
+    col[0] = 0x2D; col[1] = 1; col[2] = 1;
+    col2[0] = 0xFF; col2[1] = 1; col2[2] = 1;
+    gen_ring_image(MENU_IMAGES + 0x22800, 0x100, 0x38, 0x38, 0x1C, 0x1C, 0x1A, -0xA, -0xA, col, col2);
+    col[0] = 0x2D; col[1] = 0x1E; col[2] = 1;
+    col2[0] = 0xFF; col2[1] = 0xCC; col2[2] = 1;
+    gen_ring_image(MENU_IMAGES + 0x24800, 0x100, 0x38, 0x38, 0x1C, 0x1C, 0x1A, -0xA, -0xA, col, col2);
+    col[0] = 0x2D; col[1] = 0x2D; col[2] = 1;
+    col2[0] = 0xFF; col2[1] = 0xFF; col2[2] = 1;
+    gen_ring_image(MENU_IMAGES + 0x26800, 0x100, 0x38, 0x38, 0x1C, 0x1C, 0x1A, -0xA, -0xA, col, col2);
+    col[0] = 0x17; col[1] = 5; col[2] = 0x2D;
+    col2[0] = 0x99; col2[1] = 0x25; col2[2] = 0xFF;
+    gen_ring_image(MENU_IMAGES + 0x28800, 0x80, 0x58, 0x58, 0x2C, 0x2C, 0x2B, -0xC, -0xC, col, col2);
+
+    /* two solid images: fill a rectangle right of the screen in VRAM and read it back */
+    SetDefDispEnv(&env, 0, 0, 0x500, 0x1E0);
+    env.dfe = 1;
+    PutDrawEnv(&env);
+    rect.x = 0x280;
+    rect.y = 0;
+    rect.w = 4;
+    rect.h = 0x35;
+    SetBlockFill(&fill);
+    fill.x0 = rect.x;
+    fill.y0 = rect.y;
+    fill.w = rect.w;
+    fill.h = rect.h;
+    setRGB0(&fill, 10, 2, 20);
+    DrawPrim(&fill);
+    img = (IMAGE *)(MENU_IMAGES + 0x2C800);
+    StoreImage(&rect, img->data);
+    img->id = 0x10;
+    img->flag = 2;
+    img->dx = 0x280;
+    img->dy = 0;
+    img->w = rect.w;
+    img->h = rect.h;
+    img->bnum = rect.w * rect.h * sizeof(short) + 12;
+    rect.x = 0x280;
+    rect.y = 0;
+    rect.w = 0x8C;
+    rect.h = 0x1C;
+    SetBlockFill(&fill);
+    fill.x0 = rect.x;
+    fill.y0 = rect.y;
+    fill.w = rect.w;
+    fill.h = rect.h;
+    setRGB0(&fill, 0x3E, 0x3E, 0x8C);
+    DrawPrim(&fill);
+    img = (IMAGE *)(MENU_IMAGES + 0x2CA00);
+    StoreImage(&rect, img->data);
+    img->id = 0x10;
+    img->flag = 2;
+    img->dx = 0x280;
+    img->dy = 0;
+    img->w = rect.w;
+    img->h = rect.h;
+    img->bnum = rect.w * rect.h * sizeof(short) + 12;
+
+    menu_init_bg_polygon(buf);
+    menu_init_bg_polygon(buf + BUF_SIZE);
+    PutDrawEnv(buf);
+    DrawPrim(buf + 0x1070);
+    PutDrawEnv(buf + BUF_SIZE);
+    DrawPrim(buf + BUF_SIZE + 0x1070);
+    *(char *)(buf + BUF_SIZE + 0x17) = 0;
+    *(char *)(buf + 0x17) = 0;
+    PutDrawEnv(buf);
+    PutDrawEnv(buf + BUF_SIZE);
+}
+
+void menu_init_stub()
+{
+}
+
+typedef struct {                /* libgpu POLY_F4 */
+    unsigned long tag;
+    unsigned char r0, g0, b0, code;
+    short x0, y0, x1, y1, x2, y2, x3, y3;
+} POLY_F4;
+
+typedef struct {                /* libgpu LINE_F2 */
+    unsigned long tag;
+    unsigned char r0, g0, b0, code;
+    short x0, y0, x1, y1;
+} LINE_F2;
+
+typedef struct {
+    RECT clip;
+    char env[0x5C - 8];
+    char disp[0x14];
+    unsigned long ot[0x400];
+    BLK_FILL bg;                /* 0x1070 */
+    POLY_F4 cell[15][15][6];    /* 0x1080 */
+    char ring[0x398];           /* 0x8F10 */
+    LINE_F2 line[64];           /* 0x92A8 */
+} DBUF;
+
+void menu_init_bg_polygon(buf)
+    DBUF *buf;
+{
+    int i, j, k;
+    unsigned short y;
+
+    SetBlockFill(&buf->bg);
+    buf->bg.r0 = 0;
+    buf->bg.g0 = 0;
+    buf->bg.x0 = buf->clip.x;
+    y = buf->clip.y;
+    buf->bg.y0 = y;
+    buf->bg.w = 0x280;
+    buf->bg.h = 0x1E0;
+    buf->bg.b0 = 0x20;
+    for (j = 0; j < 64; j++) {
+        SetLineF2(&buf->line[j]);
+        buf->line[j].r0 = 0xFF;
+        buf->line[j].g0 = 0x80;
+        buf->line[j].b0 = 0x40;
+    }
+    ring_init(buf->ring, 0x100, 0x140, 0xF0, 0x122, 0x122, 0, 0, menu_ring_color_dark, menu_ring_color_light);
+    for (i = 0; i < 15; i++)
+        for (j = 0; j < 15; j++)
+            for (k = 0; k < 6; k++)
+                SetPolyF4(&buf->cell[i][j][k]);
+}
+
 #else /* !SHELL_EU */
 
 /* this file's .data (ROM 0x42F10) */

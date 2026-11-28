@@ -8,8 +8,10 @@
   vram: 0x80030000
   bss_size: 0
   subsegments:
-    - [0x18000, asm, jp11/shell/main]
-    - [0x189D0, asm, jp11/shell/menu]
+    - [0x18000, c, shell/main]
+    - [0x189D0, c, shell/menu]
+    - [0x18DB0, c, shell/menuinit]
+    - [0x19660, c, shell/dispbuf]
     - [0x19850, c, shell/cdplayer]
     - [0x1CDC0, c, shell/cdctrl]
     - [0x21370, c, shell/memcard]
@@ -107,7 +109,10 @@
     - [0x412F0, .rodata, shell/libgte/regmat]
     - [0x41320, rodata, jp11/shell/libgpu/sys]
     - [0x41330, .rodata, shell/libcd/cdrom]
-    - [0x41350, data, jp11/shell/main]
+    - [0x41350, .data, shell/main]
+    - [0x41400, .data, shell/menu]
+    - [0x41420, .data, shell/menuinit]
+    - [0x41440, data, jp11/shell/menudata]
     - [0x4DF70, .data, shell/cdctrl]
     - [0x4E070, .data, shell/memcard]
     - [0x4E280, .data, shell/framequeue]
