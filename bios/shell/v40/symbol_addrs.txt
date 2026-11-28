@@ -1247,3 +1247,4 @@ logo_build_sprites = 0x8004D6EC; // type:func
 shell_sprite_pool = 0x80151900;
 notps_build_text_sprites = 0x8004C264; // type:func
 notps_draw_text = 0x8004C6E8; // type:func
+not_a_symbol_B0000000 = 0xB0000000; // ignore:True  a data word, not an address (the fonts segment is code in KSEG1)

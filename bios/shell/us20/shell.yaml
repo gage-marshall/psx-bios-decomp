@@ -155,4 +155,11 @@
     - [0x616A0, .data, shell/libetc/intr]
     - [0x61730, .data, shell/libetc/intr_vb]
     - [0x61740, .data, shell/libetc/intr_dma]
-- [0x64000, bin, fonts]
+# The ROM font, read in place (src/font/font.s: the glyphs, and this BIOS's version text).
+- name: fonts
+  type: code
+  start: 0x64000
+  vram: 0xBFC64000
+  bss_size: 0
+  subsegments:
+    - [0x64000, asm, font/font]

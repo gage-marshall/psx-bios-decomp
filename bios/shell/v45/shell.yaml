@@ -148,4 +148,11 @@
     - [0x788B0, .data, shell/libetc/intr]
     - [0x78940, .data, shell/libetc/intr_vb]
     - [0x78950, .data, shell/libetc/intr_dma]
-- [0x78990, bin, fonts]
+# The ROM font, read in place (src/font/font.s: the glyphs, and this BIOS's version text).
+- name: fonts
+  type: code
+  start: 0x78990
+  vram: 0xBFC64000
+  bss_size: 0
+  subsegments:
+    - [0x78990, asm, font/font]

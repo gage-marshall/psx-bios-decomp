@@ -145,4 +145,11 @@
     - [0x72C60, .data, shell/libetc/intr]
     - [0x72CF0, .data, shell/libetc/intr_vb]
     - [0x72D00, .data, shell/libetc/intr_dma]
-- [0x72D40, bin, fonts]
+# The ROM font, read in place (src/font/font.s: the glyphs, and this BIOS's version text).
+- name: fonts
+  type: code
+  start: 0x72D40
+  vram: 0xBFC64000
+  bss_size: 0
+  subsegments:
+    - [0x72D40, asm, font/font]

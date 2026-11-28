@@ -307,3 +307,12 @@ dispatch first, `buf[1]` via a base register, `&~4` via `addiu $at,-5; and`): 5 
 exactly, 3 match except the frame. Still wrong in 3.11: string literals in .data (the ROM: .rdata),
 and functions saving only $ra get an 8-byte larger frame than the ROM's ($ra at out-area+4 there).
 So the module's compiler is a 3.x later than 3.11 (or a 3.11 ugen with those two changes).
+
+## The ROM font in every BIOS
+
+The font area is the same glyphs in every BIOS (src/font/font_[a-e].inc); the Japanese shells'
+data run past 0x64000, so their font piece starts at 0x66000. What differs is the version text at
+0x7FF32: the version and copyright strings in a zero-filled 0x60-byte block written over the
+glyphs (v1.0J has none, so the glyphs show). v3.0J's longer copyright took 0x70 bytes, and v4.0J's
+block was written over v3.0J's: its tail still holds v3.0J's "Inc.". src/font/font.s has the
+table, keyed by BIOS ID. (The v1.0J/v1.1J font pieces come with their shells' port.)

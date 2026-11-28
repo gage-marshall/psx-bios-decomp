@@ -194,7 +194,7 @@ def write_derived_yaml(bios):
                 if not m or m.group(1) in seen or int(m.group(2), 16) in seen:
                     continue                    # (nor two names at one address)
                 seen.update((m.group(1), int(m.group(2), 16)))
-                attrs = " ".join(_re.findall(r"\b(?:type|absolute|size):\S+", m.group(3)))
+                attrs = " ".join(_re.findall(r"\b(?:type|absolute|size|ignore):\S+", m.group(3)))
                 out.append(f"{m.group(1)} = {m.group(2)};" + (f" // {attrs}" if attrs else ""))
             return "\n".join(reversed(out)) + "\n"
         put("splat_symbols.txt", for_splat(merged))
