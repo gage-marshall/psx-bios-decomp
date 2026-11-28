@@ -234,10 +234,11 @@ which `vcd_main` clears.
 - Its own objects (0x80010000-0x800122E0) were built by a **MIPS cc 3.x at -O1**: moves are `or`,
   temporaries start at $t6, every variable lives in its frame slot, parameters are homed and
   reloaded, `register` locals sit in $s0. IDO 4.1's cc (MIPS 3.10, in tools/irix4cc with
-  ref/ido41-root) at -O1 reproduces the frames and the homing exactly, but puts a switch's compare
-  chain or jump-table dispatch after the cases and string literals in .data; the ROM has the
-  dispatch first and literals in .rdata, as later 3.x releases (IDO 5.x) do. No such compiler is
-  in the tree.
+  ref/ido41-root) at -O1 reproduces the frames, the homing and the prologues exactly, but puts a
+  switch's compare chain or jump-table dispatch after the cases, string literals in .data, folds
+  `buf[1]` into `0x45($sp)` and narrows `c & ~4` to `andi 0xFB`; the ROM has the dispatch first,
+  literals in .rdata, `addiu $t7, $sp, 0x44; lbu 1($t7)` and `addiu $at, $zero, -5; and`: a later
+  3.x code generator (IDO 5.x-like). No such compiler is in the tree.
 - The Sony libraries (0x800122E0 on) are the **PsyQ SDK's**, built with GCC and SN's assembler:
   `sw $ra, 16($sp)` with $s0 lowest (GCC frames), temporaries in $v0/$v1/$a*, never $t6-$t9;
   intra-function `j` instead of `b` (146 of them; 2.11 code has none: an ASPSX trait), string
