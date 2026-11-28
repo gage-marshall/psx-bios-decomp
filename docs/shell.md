@@ -193,3 +193,34 @@ build takes them from SCPH-5000's (`from_bios: scph5000`, tools/frombios.py). Th
 the Video CD control module from ROM 0xD0000 to 0x80010000 and calls it (checks, play): compiled
 with MIPS cc 2.11 against newer Sony libraries (libetc intr.c 1.73, libgpu sys.c 1.120, 1996),
 still a binary piece.
+
+## The v4.x shells (2026-11-27)
+
+Packed in the ROM (stub, payload, decompressor: src/shellpack/, docs/shell-porting.md "Packed
+shells"); configure splits the unpacked image, so their shell.yaml offsets are unpacked-image
+offsets. Six descriptions cover the nine BIOSes: v40 (SCPH-7000), v41 (SCPH-7001, 7002 and the Net
+Yaroze's 7000W, whose libmcrd functions are only in another order), v43 (SCPH-100), v44
+(SCPH-101/102 v4.4), v45 (SCPH-101/102 v4.5); the three PS one shells have one layout (v4.3J 0x20
+lower and v4.5 0x10 higher than v4.4). All nine build byte-exact.
+
+From C so far: the libraries (libgte, libgpu, libsnd, libspu, libcd, libetc, the libapi stubs:
+five new ones for libmcrd), disccheck, jingle, font, kanji, genimage, vram, swdraw, bgfx, median,
+fixmath/transform (hand-written), tim, sprite, shape everywhere; also menuinit, intro, display,
+object, logo, notps (v4.0J), ring/bitmap (v4.0J, v4.1), object (v4.1). Still listings: main, menu,
+dispbuf, cdplayer, cdctrl, memcard, framequeue, pointer, the new code after pointer, notps/logo/
+intro/display (v4.1 on), object and the reordered ring/bitmap code (PS one), and a new libgte
+object (CORDIC sin/cos with a 0x9B7 gain constant, log/exp helpers, a RotMatrix variant).
+
+What is new or different from SCPH-5501's code:
+- Sony's libmcrd (memory card library: "libmcrd: event overflow", "Access Denied. : ..."), about
+  36 KB after pointer.c, is MIPS **3.x**-built (moves are `or rd,rs,$zero`, tools/fingerprint.py):
+  it cannot come from the 2.11 compiler and stays a listing. The code around it is 2.x-built.
+- No heap: InitHeap/malloc stubs are gone; obj_init_from_packed_image builds its TIM in a fixed
+  buffer (0x801CFA00); the menu images are built 64 KB higher (0x801B0000, v4.0J).
+- libgte gains ratan2 (its own object) with an atan table in .data before transform.s's data.
+- v4.1 on: PAL screen offsets (objects' y scaled 512/440 - 28, a PAL card-icon grid, shapes
+  centred on a screen-height variable), a new VRAM page split, "VRAM is Full!!!", STP bits set in
+  the TIM before upload (also v4.0J), a restructured display layer (display.c shrinks; notps and
+  the menus call new buffer functions).
+- v4.0J: its own grey boot logos (each TIM followed by a zero word), spr_init_from_tim mode 0 for
+  the logo and NotPS images.
