@@ -42,6 +42,8 @@
     - [0x42420, c, shell/libgte/regmat]
     - [0x432B0, c, shell/libgte/ratan]
     - [0x433C0, asm, shell/libgte/transform]
+    - [0x441C0, asm, shell/libgte/rottrans]
+    - [0x447C0, asm, shell/libgte/rotnclip]
     - [0x45110, c, shell/libgpu/sys]
     - [0x47830, c, shell/libgpu/prim]
     - [0x48130, c, shell/libgpu/env]

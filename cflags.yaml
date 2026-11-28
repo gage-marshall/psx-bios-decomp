@@ -84,3 +84,4 @@ dtlh2000/rom/dis: -signed
 dtlh2000/kernel/siocons: -signed
 dtlh2000/rom/srec: -signed
 scph1002/shell/grid: -signed
+shell/libspu/siv: -signed

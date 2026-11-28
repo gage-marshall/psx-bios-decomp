@@ -30,6 +30,58 @@ char disc_shell_opened_msg[] = "Shell Opened !!\n";
 extern int disc_poll_status();
 extern int disc_read_sector();
 
+#ifdef SHELL_V1X
+/*
+ * (v1.x: the licence text is read from LBA 4 and copied whole, the licence image is always
+ * compared, the region byte is stored as read)
+ */
+int disc_check_license()
+{
+    int unused[4];
+    char *src, *ref;
+    int i, r;
+    unsigned char info[8];
+    unsigned char sp44;
+
+    shell_set_post_code(0);
+    disc_sector_buffer = (char *)0xA0010000;
+    if (disc_read_sector(1, 4, disc_sector_buffer) <= 0)
+        return -1;
+    for (i = 0; i < 0x40; i++)
+        disc_license_text[i] = disc_sector_buffer[i];
+    disc_license_text[0x40] = '\0';
+    if (disc_read_sector(7, 5, disc_sector_buffer) <= 0)
+        return -1;
+    src = disc_sector_buffer;
+    ref = disc_license_ref;
+    i = 0;
+    do {
+        if (*src++ != *ref++) {
+            shell_set_post_code(7);
+            func_8005ABA0(0x42, 0x38D);
+        }
+        i++;
+    } while (i != 0x3278);
+    for (i = 0; i < 8; i++)
+        info[i] = 0;
+    r = disc_poll_status(&info[0], &sp44);
+    if (r < 0) {
+        if ((info[0] & 0x80) && (sp44 & 0x80))
+            func_8005A950(disc_not_ps_disk_msg);
+        else if ((info[0] & 0x80) && (sp44 & 0x10))
+            func_8005A950(disc_audio_disk_msg);
+        if (info[0] & 0x10)
+            func_8005A950(disc_shell_opened_msg);
+        return r;
+    }
+    disc_region_id = info[4];
+    D_80079F1D = info[5];
+    D_80079F1E = info[6];
+    D_80079F1F = info[7];
+    D_80079F20 = 0;
+    return 1;
+}
+#else
 /* NON_MATCHING: 131/149; right frame/locals, ROM keeps the loop counter in $s2 across the copy loops and uses different pointer regs */
 int disc_check_license(arg0)
     int arg0;
@@ -95,6 +147,7 @@ int disc_check_license(arg0)
         disc_region_id = 0x20;
     return 1;
 }
+#endif
 
 /* NON_MATCHING: second loop is exact (test at top: if/break, falls off the end). The ROM lays the empty poll loop as `jal; beqz body; b exit; body: jal; beqz body` where we emit `bnez exit; nop` (size 0x8c vs 0x94); tried do/while, if+do/while, for(;;)+break, goto, assignments */
 int disc_poll_status(a, b)

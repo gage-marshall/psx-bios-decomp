@@ -45,7 +45,7 @@ extern void cd_toc_start_gettd();
 extern void cd_toc_end_result();
 extern void cd_toc_gettn_result();
 extern void cd_toc_gettd_result();
-#ifdef SHELL_V20
+#if defined(SHELL_V20) || defined(SHELL_V1X)
 extern void cd_cmd18_result();
 #endif
 extern void cdlib_dma_start();
@@ -59,7 +59,7 @@ extern void cd_int5_handler();
 
 /* The register pointers and the driver state are file-local (static) in the original: the
  * compiler then keeps them in registers across stores through other pointers. */
-#ifndef SHELL_V20     /* (for cd_ack_irq_flags to cd_cmd_readtoc) */
+#if !defined(SHELL_V20) && !defined(SHELL_V1X)     /* (for cd_ack_irq_flags to cd_cmd_readtoc) */
 static volatile unsigned char *cd_reg0 = (volatile unsigned char *)0x1F801800;  /* CD index */
 static volatile unsigned char *cd_reg1 = (volatile unsigned char *)0x1F801801;
 static volatile unsigned char *cd_reg2 = (volatile unsigned char *)0x1F801802;
@@ -94,7 +94,7 @@ static int cd_read_sector_words;
 static int cd_unused_800deecc;            /* unreferenced */
 static unsigned char *cd_getlocl_out;
 static unsigned char *cd_toc_out;
-#ifdef SHELL_V20
+#if defined(SHELL_V20) || defined(SHELL_V1X)
 static unsigned char *cd_cmd18_out;       /* (v2.0) read only, by cd_cmd18_result */
 #endif
 static unsigned char *cd_getid_out;
@@ -107,7 +107,7 @@ static unsigned char cd_toc_cur_track;
 static int cd_init_result;
 static int cd_toc_busy;
 static int cd_unused_800deef0;
-#ifndef SHELL_V20
+#if !defined(SHELL_V20) && !defined(SHELL_V1X)
 static int cd_unused_800deef4;            /* unreferenced */
 #endif
 static unsigned char cd_report_buf[8];
@@ -115,7 +115,7 @@ static unsigned char cd_last_stat;
 static unsigned char *cd_getlocp_out;
 
 /* (cd_ack_irq_flags to cd_cmd_readtoc came after v2.0) */
-#ifndef SHELL_V20
+#if !defined(SHELL_V20) && !defined(SHELL_V1X)
 void cd_ack_irq_flags()
 {
     int i;
@@ -866,7 +866,9 @@ int cd_irq_handler()
 {
     int unused[4];
     struct IntrRegs *regs = cd_intr_regs;
+#ifndef SHELL_V1X
     unsigned char saved;
+#endif
     volatile int i;
     unsigned char irq;
 
@@ -877,7 +879,9 @@ int cd_irq_handler()
     if (!(cd_irq_stat & 4)) {
         return 0;
     }
+#ifndef SHELL_V1X   /* (v1.x: the index register is not saved and restored) */
     saved = *cd_reg0_b & 3;
+#endif
     *cd_reg0_b = 1;
     irq = *cd_reg3_b & 7;
     regs->stat = -5;
@@ -903,7 +907,9 @@ int cd_irq_handler()
     for (i = 0; i < 4; i++) {
         *(volatile int *)0 = i;
     }
+#ifndef SHELL_V1X
     *cd_reg0_b = saved;
+#endif
     return 1;
 }
 
@@ -1010,7 +1016,7 @@ void cd_int3_handler()
         case 0x14:
             cd_toc_gettd_result(r);
             break;
-#ifdef SHELL_V20
+#if defined(SHELL_V20) || defined(SHELL_V1X)
         case 0x18:
             cd_cmd18_result(r);
             break;
@@ -1452,7 +1458,7 @@ void cd_toc_gettd_result()
     *cd_reg1_b = 0x14;
 }
 
-#ifdef SHELL_V20
+#if defined(SHELL_V20) || defined(SHELL_V1X)
 /* (v2.0) the 7 result bytes of command 0x18 */
 void cd_cmd18_result()
 {

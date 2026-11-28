@@ -80,6 +80,7 @@ extern void SetPolyFT4();
 extern void SetSprt();
 extern void spr_init_from_image();
 extern void spr_set_color();
+extern void func_8005A950();    /* printf */
 
 void spr_init_from_tim(spr, tim, mode)
     struct Sprite *spr;
@@ -103,6 +104,18 @@ void spr_init_from_tim(spr, tim, mode)
     }
     if (tim_upload_to_vram(tim, &img, &info) == 0)
         spr_init_from_image(spr, &img, &info, mode);
+#elif defined(SHELL_V1X)
+    if (tim_upload_to_vram(tim, &img, &info) != 0) {
+        func_8005A950("Texture Load Error.\n");    /* printf */
+        return;
+    }
+    if (mode == 2) {
+        p = img.paddr;
+        for (y = img.py; y < img.py + img.ph; y++)
+            for (x = img.px; x < img.px + img.pw / 2; x++)
+                *p++ |= 0x80008000;
+    }
+    spr_init_from_image(spr, &img, &info, mode);
 #else
     if (tim_upload_to_vram(tim, &img, &info) == 0) {
         if (mode == 2) {
@@ -116,6 +129,9 @@ void spr_init_from_tim(spr, tim, mode)
 #endif
 }
 
+#ifdef SHELL_JP10
+/* NON_MATCHING: (v1.0 only) the same code with $t9 and $t0 exchanged from the tpage stores on */
+#endif
 void spr_init_from_image(spr, img_in, info_in, type)
     struct Sprite *spr;
     struct TimImage *img_in;

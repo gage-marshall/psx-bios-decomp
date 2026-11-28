@@ -1,0 +1,33 @@
+// Link-only symbols (tools/mkexterns.py; not for splat).
+// libspu's reverb.c calls memcpy; v1.x shells have no A(2Ah) memcpy stub, the link took main.c's
+// own copy routine (util_copy_bytes_b) for it.
+func_8005A990 = 0x80030994;
+// D_<address> names (SCPH-5501's addresses) the shell C code uses in the bss/commons
+D_800EA904 = 0x8010B2B4; // (disp_buffers + 0x5C)
+D_800EBD24 = 0x8010F6CC; // (disp_buffer1 + 0x5C)
+D_80079F1D = 0x8007C4F9; // (the disc's region bytes after disc_region_id)
+D_80079F1E = 0x8007C4FA;
+D_80079F1F = 0x8007C4FB;
+D_80079F20 = 0x8007C4FC;
+D_80138278 = 0x80141CB8; // (shell_sprite_pool + 0x70)
+D_801382E8 = 0x80141D28; // (shell_sprite_pool + 0xE0)
+D_80138C94 = 0x801426D4; // (logo_mesh_quad + 0xC)
+D_80138CE8 = 0x80142728; // (logo_mesh_tri_left + 0xC)
+D_80138D3C = 0x8014277C; // (logo_mesh_tri_right + 0xC)
+D_80079EE1 = 0x8007C4C1; // (cdp_position_buf + 1..4)
+D_80079EE2 = 0x8007C4C2;
+D_80079EE3 = 0x8007C4C3;
+D_80079EE4 = 0x8007C4C4;
+D_800DFFB4 = 0x80100964; // (menu button sprite and object buffers)
+D_800E37B4 = 0x80104164;
+D_800E86E8 = 0x80109098;
+D_800E8BB8 = 0x80109568;
+D_800EA834 = 0x8010B1E4;
+D_800ED134 = 0x8011DFF4;
+D_8007A213 = 0x80085E3B; // (memory card manager buffers)
+D_8007A5D8 = 0x8007C7B0;
+D_8007A818 = 0x8007C9F0;
+D_8007A888 = 0x8007CA60;
+D_800EE144 = 0x8011EE84;
+D_800F0ED0 = 0x80121C10;
+D_800F0EE4 = 0x80121C24;

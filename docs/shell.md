@@ -343,3 +343,40 @@ scope graphics block, rsin/rcos and the sprite pool) is out of this project's sc
 BIOS toolchain's output, and the PsyQ libraries are their own subject. Those pieces are kept as
 objects in the link (splat listings with their own names and data), which is an honest
 description of what they are. tools/fingerprint.py identifies them by their intra-function `j`.
+
+## The v1.x shells: SCPH-1000 (v1.0J) and SCPH-3000 (v1.1J) (2026-11-28)
+
+Both are described piece by piece and build byte-exact: v1.1J in bios/shell/jp11 (configure.py
+SHELLS), v1.0J in the base target's own bios/scph1000/ files (SHELLS maps scph1000 to the shell id
+jp10, so its NON_MATCHING files are `*.jp10.s` and never shadow the derived shells' lookups).
+Macros: SHELL_JP11, SHELL_JP10, SHELL_V1X (both; part of SHELL_JP). Where v1.x behaves like v2.0
+the SHELL_V20/SHELL_US20 conditions read `|| defined(SHELL_V1X)`.
+
+Layout: the Japanese v2.1 link order (no pointer.c, tim.c after object.c, pad.c before sio.c), no
+genimage.c, a 16-byte card/memset difference in the libapi stubs (v1.1: an A(2Bh) memset stub;
+v1.0: B(3Fh) puts and seven uncached-jump wrappers for the card calls at 0x80059160, which the
+5501 names func_8005AB50/func_8005A9E0/func_8005AB40 denote there). libgte's transform.s is three
+objects (transform, rottrans, rotnclip): v1.1 links rotnclip before rottrans; v1.0 has an older
+libgte (transform, regs, rottrans, regmat, rotnclip in that order, older code) and an older
+fixmath. After the shell's .data (v1.1: to 0x64410, v1.0: to 0x64C00) the image holds stale bytes
+up to the font (an earlier build's libraries; `bin` pieces for now). Data quirks: the license
+TMD sits after logo.c's data (intro's object or one of its own), memcard's button names are in
+cdctrl.c's data, several files order their data differently.
+
+From C (both unless noted): font, kanji, tim, shape, ring, vram, bitmap, bgfx, swdraw, median, the
+hand-written GTE code (v1.1), libgte regs/regmat (v1.1), libspu (all, siv.c split from spu.c),
+libsnd mvol, libcd (v1.1), libetc sio, the libapi stubs (v1.1), sprite, display, jingle, logo,
+memcard, and in v1.1 also cdplayer, cdctrl, framequeue, disccheck. NON_MATCHING per shell:
+gfx_dump_queued_packets and cdp_recheck_disc (v1.x-only functions, one register each),
+sio_init_port (v1.x, scheduling), spr_init_from_image (v1.0, $t9/$t0 exchanged).
+
+Still listings: main, menu/menuinit/dispbuf (one piece), notps, intro, object (both), cdplayer,
+cdctrl, framequeue/disccheck, libcd, libgte, fixmath (v1.0), and the older libraries in both:
+libgpu sys.c 1.16 / ext.c / prim.c 1.15 / font.c 1.15 (FntPrint), libsnd's voice code, libetc
+pad.c 1.10 (PadInit) and intr.c 1.21. These need their own sources (src/scph1000/shell/), not
+#ifdefs.
+
+Behaviour differences found so far (v1.x): no PAL handling anywhere; display buffers with a
+4096-entry OT and a block-fill background; a stopped CD player re-reads the disc after the lid
+was opened; the card manager initialises the pad with PadInit; v1.0 clears freed directory
+entries by value (no effect) and keys off the voices through a wrong SPU base (0x801F1C00).

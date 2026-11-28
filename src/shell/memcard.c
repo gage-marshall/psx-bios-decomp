@@ -58,8 +58,8 @@ typedef struct {
 
 extern int disp_cur_buffer;
 typedef struct { s16 x, y; } Pt;
-#ifdef SHELL_V40
-/* (declared first: v4.0J's data starts with them) */
+#if defined(SHELL_V40) || defined(SHELL_V1X)
+/* (declared first: v1.x's and v4.0J's data start with them) */
 extern int mc_last_button;
 extern int mc_selected_entry;
 extern int mc_state;
@@ -107,9 +107,11 @@ char mc_tmp_name_write_err[] = "__tmp_file";
 char mc_tmp_name_done[] = "__tmp_file";
 char mc_delete_card0_prefix[] = "bu00:";
 char mc_delete_card1_prefix[] = "bu10:";
+#ifndef SHELL_V1X   /* (v1.x: after mc_unused_6c6c; the button names are in cdctrl.c) */
 int mc_card_status_table[2] = { 0, -2 };
 int mc_unused_6ba0[5] = { -1, -2, 0, 0, 0 };
 char *mc_button_labels[4] = { "EXIT", "COPY", "COPY ALL", "DELETE" };    /* (not read) */
+#endif
 int mc_last_button = 0;
 int mc_selected_entry = 0;
 int mc_state = 0;
@@ -139,6 +141,10 @@ Pt mc_icon_positions[2][15] = {      /* icon slots of each card: 3 columns x 5 r
 #endif
 };
 int mc_unused_6c6c[3] = { 0, 30, 60 };
+#ifdef SHELL_V1X
+int mc_card_status_table[2] = { 0, -2 };
+int mc_unused_6ba0[4] = { -1, -2, 0, 0 };
+#endif
 extern int mc_card_icon_count[];
 extern int disp_buffer_index;
 extern int mc_input_lock, mc_fly_slot, mc_copy_group_id, mc_copy_slot;
@@ -192,6 +198,13 @@ extern int ptr_set_bounds_card2_list();
 extern int font_render_string();
 extern int util_copy_bytes();
 extern int util_clear_bytes();
+#ifdef SHELL_JP10
+/* (v1.0: this file has its own copies of font.c's byte helpers, at its end) */
+#define util_copy_bytes mc_copy_bytes
+#define util_clear_bytes mc_clear_bytes
+extern void mc_copy_bytes();
+extern void mc_clear_bytes();
+#endif
 extern int spr_init_from_tim();
 extern int spr_set_position();
 extern int spr_set_size();
@@ -275,6 +288,10 @@ extern void ptr_debug_stub_12(), ptr_debug_stub_13(), ptr_debug_stub_14();
 /* (no mc_refresh_cursor here: the cursors of both cards are redrawn) */
 #define mc_refresh_cursor(mode) (mc_select_entry(1), mc_select_entry(0))
 #endif
+#ifdef SHELL_V1X
+/* (v1.x: no mc_refresh_cursor function yet: the cursor is redrawn directly) */
+#define mc_refresh_cursor(mode) ((mode) == 0 ? mc_select_entry(0) : (void)0)
+#endif
 
 /* per-frame update of the memory card screen */
 void mc_update_screen(pad)
@@ -294,7 +311,9 @@ void mc_update_screen(pad)
         if (mc_init_frame == 0) {
             mc_read_directory(0);
             mc_read_directory(1);
+#ifndef SHELL_V1X
             mc_refresh_flag = 1;
+#endif
 #ifndef SHELL_JP
             ptr_set_bounds_center_panel();
 #endif
@@ -336,32 +355,46 @@ void mc_update_screen(pad)
                 break;
             }
 #else
+#ifdef SHELL_V1X
+            spr_set_depth(obj_get_sprite(0xA), 1);
+            spr_set_depth(obj_get_sprite(0xB), 1);
+            spr_set_depth(obj_get_sprite(0x10), 2);
+            spr_set_depth(obj_get_sprite(0x6E), 2);
+            spr_set_depth(obj_get_sprite(0x6F), 2);
+            spr_set_depth(D_800E86E8 + disp_buffer_index * 0x1C00, 3);
+#else
             spr_set_depth(obj_get_sprite(0xA), 2);
             spr_set_depth(obj_get_sprite(0xB), 2);
             spr_set_depth(obj_get_sprite(0x11), 3);
             spr_set_depth(obj_get_sprite(0x6E), 3);
             spr_set_depth(obj_get_sprite(0x6F), 3);
             spr_set_depth(D_800E86E8 + disp_buffer_index * 0x1C00, 4);
+#endif
             spr_set_depth(obj_get_sprite(4), 0x3FE);
             spr_set_depth(obj_get_sprite(5), 0x3FE);
             obj_push_selection();
+#ifdef SHELL_V1X
+#define MC_BTN_DEPTH 1
+#else
+#define MC_BTN_DEPTH 3
+#endif
             switch (mc_state) {
             case 4:
-                spr_set_depth(obj_get_sprite(0xC), 3);
+                spr_set_depth(obj_get_sprite(0xC), MC_BTN_DEPTH);
 #if !defined(SHELL_JP) && !defined(SHELL_V40)
                 spr_set_depth(obj_get_sprite(0x12), 3);
 #endif
                 obj_select(0xA);
                 break;
             case 5:
-                spr_set_depth(obj_get_sprite(0xC), 3);
+                spr_set_depth(obj_get_sprite(0xC), MC_BTN_DEPTH);
 #if !defined(SHELL_JP) && !defined(SHELL_V40)
                 spr_set_depth(obj_get_sprite(0x13), 3);
 #endif
                 obj_select(0xA);
                 break;
             case 6:
-                spr_set_depth(obj_get_sprite(0xD), 3);
+                spr_set_depth(obj_get_sprite(0xD), MC_BTN_DEPTH);
 #if !defined(SHELL_JP) && !defined(SHELL_V40)
                 spr_set_depth(obj_get_sprite(0x12), 3);
 #endif
@@ -417,7 +450,9 @@ void mc_read_directory(slot)
     if (func_8005AA70(pattern, d) == (int)d) {
         do {
             A_strcpy(mc_dir_entries[slot][n + 1].name, d);
+#ifndef SHELL_V1X   /* (v1.x: the block counts are not kept) */
             mc_dir_entries[slot][n + 1].blocks = *(int *)(d + 0x18) / 0x2000;
+#endif
             n++;
         } while (func_8005AA80(d) == (int)d);
     }
@@ -1005,7 +1040,11 @@ void mc_remove_file_from_list(card)
         if (func_8005A940(mc_copy_name, mc_dir_entries[card][i].name) == 0) {
             for (j = i; j < 0xF; j++)
                 util_copy_bytes(&mc_dir_entries[card][j + 1], &mc_dir_entries[card][j], 0x5C);
+#ifdef SHELL_JP10
+            util_clear_bytes(mc_dir_entries[card][15], 0x5C);  /* (v1.0: the entry is passed by value) */
+#else
             util_clear_bytes(D_800EE144 + card * 0x5C0, 0x5C);
+#endif
             return;
         }
     }
@@ -1054,7 +1093,7 @@ int mc_render_label_sprite(tex, text, x)
     return mc_label_count++;
 }
 
-#ifndef SHELL_EU
+#if !defined(SHELL_EU) && !defined(SHELL_V1X)
 void mc_refresh_cursor(mode)
     int mode;
 {
@@ -1184,8 +1223,8 @@ void mc_select_entry(sel)
 /* NON_MATCHING: same logic and frame as the ROM, but uopt allocates $s1 (name, -1, &mc_copy_dst_prefix) where the ROM keeps name/nblk in memory and uses only $s0 (364 vs 339 instructions). The ROM also routes every `mc_src_fd = 0` / `mc_dst_fd = 0` through the promoted global's temp ($v1/$a3: `addu $v1,$zero; sw $v1`), ours stores $zero; for(;;){ if (f() != -1) break; ... } loops drop the $s1 -1 but give a different loop shape */
 /* copy a file between the cards: name != NULL opens source and creates the destination and reads the first
    0x80-byte header; later calls (name == NULL) copy one 0x80-byte sector per call, alternating read and write */
-#ifdef SHELL_US20
-/* (v2.0: no block count argument; the count comes from the file's header) */
+#if defined(SHELL_US20) || defined(SHELL_V1X)
+/* (v2.0 and older: no block count argument; the count comes from the file's header) */
 int mc_copy_file_step(slot, name)
     int slot;
     char *name;
@@ -1234,7 +1273,7 @@ int mc_copy_file_step(slot, name, nblk)
             }
         }
         retry = 0;
-#ifndef SHELL_US20
+#if !defined(SHELL_US20) && !defined(SHELL_V1X)
         D_8007A213 = nblk;
 #endif
         B_erase(tmp);
@@ -1335,8 +1374,8 @@ void mc_continue_copy(void)
                 if (mc_copy_wait != 0) { VSync(0); mc_copy_wait = 0; } else mc_copy_wait++;
             }
 #endif
-#ifdef SHELL_V20
-            r = mc_copy_file_step(0, NULL);  /* (v2.0: no block count passed) */
+#if defined(SHELL_V20) || defined(SHELL_V1X)
+            r = mc_copy_file_step(0, NULL);  /* (v2.0 and older: no block count passed) */
 #else
             r = mc_copy_file_step(0, NULL, 0);
 #endif
@@ -1388,7 +1427,11 @@ void mc_delete_selected_file(void)
         mc_card_blocks_used[card] -= mc_dir_entries[card][idx + 1].blocks;
         for (i = idx; i < 0xE; i++)
             util_copy_bytes(&mc_dir_entries[card][i + 2], &mc_dir_entries[card][i + 1], 0x5C);
+#ifdef SHELL_JP10
+        util_clear_bytes(mc_dir_entries[card][15], 0x5C);      /* (v1.0: the entry is passed by value) */
+#else
         util_clear_bytes(D_800EE144 + card * 0x5C0, 0x5C);
+#endif
         obj_set_flags(mc_selected_entry, 0x10);
         mc_selected_entry = 0;
         mc_refresh_cursor(0);
@@ -1584,6 +1627,16 @@ int mc_poll_card_event(slot)
         if (mc_card_file_count[slot] != 0) {
             spr_set_depth(obj_get_sprite(0xA, slot), 0x3FE);
             spr_set_depth(obj_get_sprite(0xB), 0x3FE);
+#ifdef SHELL_V1X
+            spr_set_depth(obj_get_sprite(0xC), 0x3FE);
+            spr_set_depth(obj_get_sprite(0xD), 0x3FE);
+            spr_set_depth(obj_get_sprite(0x10), 0x3FE);
+            spr_set_depth(obj_get_sprite(0x6E), 0x3FE);
+            spr_set_depth(obj_get_sprite(0x6F), 0x3FE);
+            spr_set_depth(D_800E86E8 + disp_buffer_index * 0x1C00, 0x3FE);
+            spr_set_depth(obj_get_sprite(4), 4);
+            spr_set_depth(obj_get_sprite(5), 5);
+#else
             spr_set_depth(obj_get_sprite(0x6E), 0x3FE);
             spr_set_depth(obj_get_sprite(0x6F), 0x3FE);
 #ifndef SHELL_EU
@@ -1597,6 +1650,7 @@ int mc_poll_card_event(slot)
             spr_set_depth(D_800E86E8 + disp_buffer_index * 0x1C00, 0x3FE);
             spr_set_depth(obj_get_sprite(4), 4);
             spr_set_depth(obj_get_sprite(5), 5);
+#endif
 #endif
             mc_remove_card_entry_objects(period);
             while (obj_pop_selection() != -1)
@@ -1618,7 +1672,9 @@ int mc_poll_card_event(slot)
         mc_close_card_events(r, slot);
         ClearOTagR(disp_cur_buffer + 0x70, 0x400);
         menu_setup_screen(1);
+#ifndef SHELL_V1X
         mc_refresh_flag = 1;
+#endif
         return -2;
     }
     return 0;
@@ -1680,4 +1736,27 @@ void mc_close_card_events(void)
 
 #ifdef SHELL_V40
 #include "mcselect.c"     /* (v4.0J: the last function) */
+#endif
+
+#ifdef SHELL_JP10
+void mc_copy_bytes(src, dst, n)
+    char *src, *dst;
+    int n;
+{
+    while (n--) {
+        *dst = *src;
+        src++;
+        dst++;
+    }
+}
+
+void mc_clear_bytes(dst, n)
+    char *dst;
+    int n;
+{
+    while (n--) {
+        *dst = 0;
+        dst++;
+    }
+}
 #endif

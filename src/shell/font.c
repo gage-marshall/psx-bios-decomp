@@ -10,7 +10,13 @@ typedef struct {
     u16 index;  /* glyph index of the first code */
 } SjisRun;
 
+#if defined(SHELL_JP11)
+int font_unused_80d0[4] = { 0, 0, 0, 0 };
+#elif defined(SHELL_JP10)
+int font_unused_80d0[4] = { 0, -0x20, 0x1400, 0 };
+#else
 int font_unused_80d0[4] = { -0x154, 0x1700, 0, 0 };
+#endif
 char font_bad_sjis_fmt[] = "bad sjis code 0x%x\n";
 char font_bad_sjis_fmt_b[] = "bad sjis code 0x%x\n";
 SjisRun font_sjis_symbol_runs[19] = {   /* symbol rows 0x81-0x84: runs of codes with glyphs */

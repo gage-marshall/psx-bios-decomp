@@ -40,6 +40,8 @@
     - [0x32980, asm, shell/libgte/regs]   # 5501 0x33EA0 -0x1520
     - [0x32C20, c, shell/libgte/regmat]   # 5501 0x34140 -0x1520
     - [0x33AB0, asm, shell/libgte/transform]   # 5501 0x34FD0 -0x1520
+    - [0x348B0, asm, shell/libgte/rottrans]
+    - [0x34EB0, asm, shell/libgte/rotnclip]
     - [0x35800, c, shell/libgpu/sys]   # 5501 0x36D20 -0x1520
     - [0x37F20, c, shell/libgpu/env]   # 5501 0x39440 -0x1520
     - [0x38140, c, shell/libgpu/prim]   # 5501 0x39660 -0x1520

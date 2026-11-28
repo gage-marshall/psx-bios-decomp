@@ -1,3 +1,20 @@
 // Link-only symbols: addresses other code refers to that splat must not use as labels.
 // Read by tools/mkexterns.py, not by splat.
 kernel_bss_end = 0x00008940; // end of the kernel bss clear_kernel_bss zeroes
+// The v1.0 shell has no copy routine in main.c: shape.c's copies call the A(2Ah) memcpy stub
+util_copy_bytes_b = 0x800592C0;
+D_80138278 = 0x8011EE30; // (shell_sprite_pool + 0x70)
+D_801382E8 = 0x8011EEA0; // (shell_sprite_pool + 0xE0)
+D_80138C94 = 0x8011F84C; // (logo_mesh_quad + 0xC)
+D_80138CE8 = 0x8011F8A0; // (logo_mesh_tri_left + 0xC)
+D_80138D3C = 0x8011F8F4; // (logo_mesh_tri_right + 0xC)
+D_800EA904 = 0x80108284; // (disp_buffers + 0x5C)
+D_800EBD24 = 0x8010C69C; // (disp_buffer1 + 0x5C)
+D_8007A5D8 = 0x80086660;
+D_8007A818 = 0x8007CE58;
+D_8007A888 = 0x8007CEC8;
+D_8007A213 = 0x800862A3;
+D_800E86E8 = 0x8010605C;
+D_800EE144 = 0x8011BFFC;
+D_800F0ED0 = 0x8011ED88;
+D_800F0EE4 = 0x8011ED9C;

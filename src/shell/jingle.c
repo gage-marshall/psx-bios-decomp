@@ -89,6 +89,17 @@ SndEvent jingle_script1[] = {                 /* the boot jingle */
     { 265, 3, 64, 0, 0 },
     { 0x270F, 0, 0, 0, 0 },
 };
+#ifdef SHELL_V1X
+SndEvent jingle_script1_tail[] = {            /* (v1.x: unreferenced; an earlier ending of the boot jingle?) */
+    { 250, 3, 67, 70, 72 },
+    { 260, 3, 62, 40, 56 },
+    { 265, 3, 67, 0, 0 },
+    { 270, 3, 64, 50, 40 },
+    { 275, 3, 62, 0, 0 },
+    { 285, 3, 64, 0, 0 },
+    { 0x270F, 0, 0, 0, 0 },
+};
+#endif
 SndEvent jingle_script2[] = {                 /* the second (intro) jingle */
     { 0, 0, 31, 80, 64 },
     { 12, 3, 48, 50, 40 },
@@ -111,8 +122,20 @@ SndEvent jingle_script2[] = {                 /* the second (intro) jingle */
     { 50, 3, 72, 0, 64 },
     { 0x270F, 0, 0, 0, 64 },
 };
+#ifdef SHELL_V1X
+short jingle_flag = 1;      /* (v1.x: set by jingle_reset_scripts and the boot code, never read) */
+
+void jingle_set_flag(flag)
+    short flag;
+{
+    jingle_flag = flag;
+}
+
+int jingle_catch_up_script1()
+#else
 
 int jingle_catch_up_script1(int flag)
+#endif
 {
     audio_set_master_volume(0x5E);
     if (jingle_script1[jingle_script1_index].time != 0x270F) {
@@ -122,10 +145,14 @@ int jingle_catch_up_script1(int flag)
             jingle_script1_next_time = jingle_script1[jingle_script1_index].time;
         }
         SsUtFlush();
+#ifdef SHELL_V1X
+        jingle_script1_tick = 0x59;
+#else
         if (flag)
             jingle_script1_tick = 0x4A;
         else
             jingle_script1_tick = 0x59;
+#endif
         return 1;
     }
     return 0;
@@ -181,6 +208,9 @@ void jingle_reset_scripts(void)
     jingle_script2_index = 0;
     jingle_script2_tick = 0;
     jingle_script2_next_time = jingle_script2[0].time;
+#ifdef SHELL_V1X
+    jingle_set_flag(1);
+#endif
 }
 
 typedef struct {
@@ -196,21 +226,51 @@ typedef struct {
 #define SPU ((SpuRegs *)0x1F801C00)
 
 /* clear the 24 SPU voice volumes, set master volume and key off every voice */
+#ifdef SHELL_JP10
+/* (v1.0: no voice volumes; the key-off goes to 0x801F1C00 + 0x18C, not to the SPU) */
+void audio_silence_voices(void)
+{
+    SsSetMVol(0x7F, 0x7F);
+    spu_set_input_volume(0, 0x3FFF, 0x3FFF);
+    ((SpuRegs *)0x801F1C00)->koffLo = 0xFFFF;
+    ((SpuRegs *)0x801F1C00)->koffHi = 0xFFFF;
+}
+#else
 void audio_silence_voices(void)
 {
     SpuRegs *spu = SPU;
     int i;
 
+#ifdef SHELL_V1X    /* (v1.x: the voices are faded out with an exponential sweep) */
+    SsSetMVol(0x7F, 0x7F);
+    for (i = 0; i < 24; i++) {
+        spu->voice[i].volL = 0xA039;
+        spu->voice[i].volR = 0xA039;
+    }
+#else
     for (i = 0; i < 24; i++) {
         spu->voice[i].volL = 0;
         spu->voice[i].volR = 0;
     }
     SsSetMVol(0x7F, 0x7F);
+#endif
     spu_set_input_volume(0, 0x7FFF, 0x7FFF);
     spu->koffLo = 0xFFFF;
     spu->koffHi = 0xFFFF;
 }
+#endif
 
+#ifdef SHELL_V1X
+void audio_init_mixer()
+{
+    jingle_reset_scripts();
+    audio_set_reverb_mode();
+    SsSetMVol(0x7F, 0x6F);
+    spu_set_input_volume(0, 0, 0);
+    spu_set_input_volume(1, 0, 0);
+    spu_set_input_flag(0, 0, 1);
+    spu_set_input_flag(1, 0, 0);
+#else
 void audio_init_mixer(int init)
 {
     if (init)
@@ -222,6 +282,7 @@ void audio_init_mixer(int init)
     spu_set_input_flag(0, 0, 1);
     spu_set_input_flag(0, 1, 1);
     spu_set_input_flag(1, 0, 0);
+#endif
     audio_tone_a_on = 0;
     audio_tone_b_on = 0;
     audio_tone_c_on = 0;
@@ -240,6 +301,27 @@ void audio_open_sound_bank(void)
     audio_vab_id = SsVabOpen(audio_vab_header, 0);
 }
 
+#ifdef SHELL_V1X
+/* (v1.x: no modes) clear the reverb work area in SPU RAM and switch reverb 6 on */
+void audio_set_reverb_mode()
+{
+    int i;
+    int addr = 0xE000;
+    int buf[0x400];
+    int mask = 0;
+
+    for (i = 0; i < 0x400; i++)
+        buf[i] = 0;
+    spu_ioctl(0, 0x21, &mask);
+    for (i = 0; i < 16; i++) {
+        addr = 0xE000 + i * 0x200;
+        spu_ioctl(0, 0x20, &addr);
+        spu_write_block(buf, 0x1000);
+    }
+    SsUtSetReverbType(6);
+    SsUtReverbOn();
+}
+#else
 /* select the reverb mode (0..5) or, for 6, clear the reverb work area in SPU RAM */
 void audio_set_reverb_mode(mode)
     int mode;
@@ -325,6 +407,7 @@ void audio_set_reverb_mode(mode)
 #endif
     SsUtReverbOn();
 }
+#endif
 
 void audio_set_master_volume(s16 v)
 {
@@ -393,6 +476,7 @@ void audio_tone_set_c_off(void)
     }
 }
 
+#ifndef SHELL_V1X
 void jingle_scale_timing_for_pal(scale)
 int scale;
 {
@@ -415,3 +499,4 @@ int scale;
         }
     }
 }
+#endif

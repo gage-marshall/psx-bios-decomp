@@ -67,10 +67,19 @@ extern int gfx_queue_unused;
 extern char gfx_packet_buffer[2][0x10000];
 
 void gfx_send_queued_frame() {
+#ifndef SHELL_V1X
     int n;
+#endif
 
     if (gfx_queue_pending != 0) {
-#ifdef SHELL_V20
+#ifdef SHELL_V1X
+        /* (v1.x: root counter 1, a fixed 30 lines) */
+        sio_clear_status(0xF2000001);
+        sio_enable_port(0xF2000001);
+        while (sio_get_status(0xF2000001) < 0x1E)
+            ;
+        sio_disable_port(0xF2000001);
+#elif defined(SHELL_V20)
         /* (v2.0: counted on root counter 1, the line counter) */
         sio_clear_status(0xF2000001);
         sio_enable_port(0xF2000001);
@@ -120,7 +129,7 @@ void gfx_start_frame_queue() {
     func_8005AA20(gfx_queue_event);
     sio_init_port(0xF2000003, 1, 0x1000);
     sio_enable_port(0xF2000003);
-#ifndef SHELL_V20
+#if !defined(SHELL_V20) && !defined(SHELL_V1X)
     sio_init_port(0xF2000002, 0xFFFF, 0x2000);
     sio_enable_port(0xF2000002);
 #endif
@@ -140,7 +149,7 @@ void gfx_start_frame_queue() {
 }
 
 void gfx_stop_frame_queue() {
-#ifdef SHELL_V20
+#if defined(SHELL_V20) || defined(SHELL_V1X)
     func_8005AB70(gfx_queue_event);
 #elif defined(SHELL_FQ_NOFLAG)
     func_8005AB70(gfx_queue_event);
@@ -311,6 +320,25 @@ void gfx_copy_packet_chain(src, dst)
     p->addr = 0xFFFFFF;
 }
 
+#ifdef SHELL_V1X
+extern void FntPrint();
+
+/* (v1.x) debug: print the length and link of each packet in the queued buffer */
+/* NON_MATCHING: the ROM keeps p in $s0 and loads the tag into a temporary; this keeps the tag in $s0 (one more saved register) */
+void gfx_dump_queued_packets()
+{
+    int i;
+    struct Tag *p;
+
+    for (i = 0;; i += p->len + 1) {
+        p = (struct Tag *)gfx_packet_buffer[gfx_queue_index] + i;
+        FntPrint("NUM=%d, PTR=%x\n", p->len, p->addr);
+        if (p->addr == 0xFFFFFF)
+            break;
+    }
+}
+
+#endif
 void gfx_copy_words(dst, src, n)
     int *dst;
     int *src;

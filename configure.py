@@ -93,6 +93,8 @@ SHELLS = {
     "scph3500": "jp21", "scph5000": "jp21",
     "dtlh1100": "dtlh1100",
     "scph5500": "jp30",
+    "scph3000": "jp11",
+    "scph1000": "jp10",     # (a base target: its shell is described in bios/scph1000/ itself)
     # v4.x: stored packed (`packed:` in shell.yaml; write_unpacked)
     "scph7000": "v40",
     "scph7001": "v41", "scph7002": "v41",

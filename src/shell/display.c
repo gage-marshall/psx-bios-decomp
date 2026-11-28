@@ -65,6 +65,9 @@ extern int PadRead();
 extern void util_copy_bytes_b();
 
 extern char *disp_cur_buffer;
+#ifdef SHELL_JP10
+extern int disp_pad_last;               /* (v1.0: first in the data) */
+#endif
 int disp_overlay_enabled = 0;
 int disp_fade_r = 0;
 int disp_fade_g = 0;
@@ -85,8 +88,22 @@ extern int disp_height;
 typedef struct { short x, y, w, h; } BUFRECT;
 typedef struct { unsigned long tag; unsigned char r0, g0, b0, code;
                  short x0, y0, x1, y1, x2, y2, x3, y3; } BUFPOLY4;
+#ifdef SHELL_V1X
+/* (v1.x: a 4096-entry ordering table and a block fill for the background) */
+#define DISP_OTLEN 0x1000
+typedef struct { unsigned long tag; unsigned char r0, g0, b0, code;
+                 short x0, y0, w, h; } BUFBLKFILL;
 typedef struct { BUFRECT clip; char env[0x5C - 8]; char disp[0x14];
-                 unsigned long ot[0x400]; BUFPOLY4 bg; } BUF;
+                 unsigned long ot[DISP_OTLEN]; BUFBLKFILL bg; } BUF;
+extern void SetBlockFill();
+#else
+#define DISP_OTLEN 0x400
+typedef struct { BUFRECT clip; char env[0x5C - 8]; char disp[0x14];
+                 unsigned long ot[DISP_OTLEN]; BUFPOLY4 bg; } BUF;
+#endif
+#define DISP_OT     0x70                        /* offsets in a buffer: the ordering table, */
+#define DISP_OT_END (DISP_OT + DISP_OTLEN * 4 - 4)  /* its last entry, */
+#define DISP_BG     (DISP_OT + DISP_OTLEN * 4)      /* the background primitive */
 extern BUF disp_buffers, disp_buffer1;
 #define setXYWH(p, _x0, _y0, _w, _h) \
     (p)->x0 = (_x0), (p)->y0 = (_y0), (p)->x1 = (_x0) + (_w), (p)->y1 = (_y0), \
@@ -105,6 +122,49 @@ extern short D_800EBD32;
 extern char D_800EBD36;
 
 /* set up both buffers for interlaced (arg != 0) or non-interlaced video */
+#ifdef SHELL_V1X
+#ifdef SHELL_JP10
+extern void B_puts();
+#endif
+
+void disp_set_video_mode(arg)
+    short arg;
+{
+#ifdef SHELL_JP10
+    B_puts("GPU Initialize\n");
+#endif
+    if (disp_video_refcount == 0 || gfx_get_hires_flag() != arg) {
+        ResetGraph(0);
+        gfx_set_hires_flag(arg);
+        if (arg != 0) {
+            disp_width = 640;
+            disp_height = 480;
+            SetDefDispEnv(&disp_buffers, 0, 0, 640, 480);
+            SetDefDispEnv(&disp_buffer1, 0, 0, disp_width, disp_height);
+            SetDefDrawEnv(D_800EA904, 0, 0, disp_width, disp_height);
+            SetDefDrawEnv(D_800EBD24, 0, 0, disp_width, disp_height);
+        } else {
+            disp_width = 640;
+            disp_height = 240;
+            SetDefDispEnv(&disp_buffers, 0, 0, 640, 240);
+            SetDefDispEnv(&disp_buffer1, 0, 240, disp_width, disp_height);
+            SetDefDrawEnv(D_800EA904, 0, 240, disp_width, disp_height);
+            SetDefDrawEnv(D_800EBD24, 0, 0, disp_width, disp_height);
+        }
+        SetBlockFill(&disp_buffers.bg);
+        disp_buffers.bg.x0 = disp_buffers.clip.x;
+        disp_buffers.bg.y0 = disp_buffers.clip.y;
+        disp_buffers.bg.w = disp_width;
+        disp_buffers.bg.h = disp_height;
+        SetBlockFill(&disp_buffer1.bg);
+        disp_buffer1.bg.x0 = disp_buffer1.clip.x;
+        disp_buffer1.bg.y0 = disp_buffer1.clip.y;
+        disp_buffer1.bg.w = disp_width;
+        disp_buffer1.bg.h = disp_height;
+        disp_video_refcount++;
+    }
+}
+#else
 void disp_set_video_mode(arg)
     short arg;
 {
@@ -177,6 +237,7 @@ void disp_set_video_mode(arg)
         disp_video_refcount++;
     }
 }
+#endif
 
 void disp_release_video()
 {
@@ -195,7 +256,9 @@ void disp_release_video_sync()
         disp_video_refcount--;
     }
     if (disp_video_refcount == 0) {
+#ifndef SHELL_JP10
         VSync(0);
+#endif
         ResetGraph(3);
     }
 }
@@ -210,7 +273,7 @@ short disp_swap_buffer()
     } else {
         disp_cur_buffer = (char *)&disp_buffers;
     }
-    ClearOTagR(disp_cur_buffer + 0x70, 0x400);
+    ClearOTagR(disp_cur_buffer + DISP_OT, DISP_OTLEN);
     if (disp_cur_buffer == (char *)&disp_buffers) {
         v = 0;
     } else {
@@ -225,7 +288,7 @@ void disp_end_frame()
     VSync(0);
     PutDrawEnv(disp_cur_buffer);
     PutDispEnv(disp_cur_buffer + 0x5C);
-    DrawOTag(disp_cur_buffer + 0x106C);
+    DrawOTag(disp_cur_buffer + DISP_OT_END);
     if (disp_buffer_index == 0) {
         disp_buffer_index = 1;
     } else {
@@ -235,10 +298,10 @@ void disp_end_frame()
 
 void disp_apply_fade_color()
 {
-    disp_cur_buffer[0x1074] = disp_fade_r;
-    disp_cur_buffer[0x1075] = disp_fade_g;
-    disp_cur_buffer[0x1076] = disp_fade_b;
-    AddPrim(disp_cur_buffer + 0x106C, disp_cur_buffer + 0x1070);
+    disp_cur_buffer[DISP_BG + 4] = disp_fade_r;
+    disp_cur_buffer[DISP_BG + 5] = disp_fade_g;
+    disp_cur_buffer[DISP_BG + 6] = disp_fade_b;
+    AddPrim(disp_cur_buffer + DISP_OT_END, disp_cur_buffer + DISP_BG);
 }
 
 int pad_read_filtered(arg)
