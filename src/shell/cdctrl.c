@@ -135,12 +135,18 @@ extern unsigned char cdp_first_track;
 extern unsigned char cdp_last_track;
 extern int cdp_play_settle_count;
 extern int cdp_ui_ready;
+#ifndef SHELL_V40
 extern int cdp_event_ack;
+#endif
 extern int cdp_event_complete;
+#ifndef SHELL_V40
 extern int cdp_event_report;
+#endif
 extern int cdp_event_data_end;
 extern int cdp_event_error;
+#ifndef SHELL_V40
 extern int cdp_event_0200;
+#endif
 extern unsigned char cdp_position_buf[];
 extern int cdp_cd_mode;
 extern int cdp_track_index;
@@ -149,12 +155,26 @@ extern unsigned char cdp_status_byte;
 extern int cdp_play_track_bcd;
 extern int cdp_resume_restart;
 extern int cdp_unused_f00;
+#ifndef SHELL_V40
 extern Hook *cdp_event_hooks;
+#endif
 #ifdef SHELL_EU
 extern int cdp_fade_volume_step();
 #endif
+#ifdef SHELL_V40
+/* this file's .bss (0x8008BF70): v4.0J keeps the events and the command buffers here */
+static int cdp_event_ack;
+static int cdp_event_report;
+static int cdp_event_0200;
+static unsigned char cdp_toc[100][3];
+static char cdp_seekp_msf[4];
+static char cdp_test_param[16];
+static unsigned char cdp_test_result[16];
+static char cdp_getlocp_buf[8];
+#else
 /* this file's .bss (0x80079FF0) */
 static unsigned char cdp_toc[101][3];
+#endif
 static unsigned char cdp_cmd_queue[32];
 static unsigned char cdp_getid_result[8];
 /* static: the two byte stores in cdp_init_state share one lui */
@@ -177,9 +197,11 @@ extern char D_800EA834[];
 extern char D_800ED12C;
 extern int cdp_track_order[];
 extern int D_800ED134;
+#ifndef SHELL_V40
 extern char cdp_test_param[];
 extern char D_800ED2C1;
 extern unsigned char cdp_test_result[];
+#endif
 extern int mc_init_screen();
 extern int mc_refresh_cursor();
 extern int mc_delete_selected_file();
@@ -292,8 +314,10 @@ extern void cdc_get_media_status();
 extern void cdc_get_position();
 extern void cdc_send_cmd_23();
 extern void cdc_test_command();
+#ifndef SHELL_V40
 extern char cdp_seekp_msf[];
 extern char cdp_getlocp_buf[];
+#endif
 extern int cdp_bcd_to_int();
 extern int func_8005A9F0();
 extern void cdp_handle_pad_buttons();
@@ -599,6 +623,35 @@ int cdp_check_disc_status(arg0)
 
 /* (matched only when compiled alone until the file's other functions settled: uopt CSE'd
  * cdp_event_hooks after the ++ in the joined file, where the ROM reloads it) */
+#ifdef SHELL_V40
+/* (no heap: the caller passes the two hooks) */
+void cdp_install_event_handlers(hooks)
+    Hook *hooks;
+{
+    hooks->a = 0;
+    hooks->f1 = cd_irq_return;
+    hooks->f2 = cd_irq_handler;
+    func_8005AA00(0, hooks);
+    hooks++;
+    hooks->a = 0;
+    hooks->f1 = cd_irq_return2;
+    hooks->f2 = cd_dma_irq_handler;
+    func_8005AA00(0, hooks);
+    cdp_event_ack = func_8005AA10(0xF0000003, 0x10, 0x2000, 0);
+    cdp_event_complete = func_8005AA10(0xF0000003, 0x20, 0x2000, 0);
+    cdp_event_report = func_8005AA10(0xF0000003, 0x40, 0x2000, 0);
+    cdp_event_data_end = func_8005AA10(0xF0000003, 0x80, 0x2000, 0);
+    cdp_event_error = func_8005AA10(0xF0000003, 0x8000, 0x2000, 0);
+    cdp_event_0200 = func_8005AA10(0xF0000003, 0x200, 0x2000, 0);
+    func_8005AA20(cdp_event_ack);
+    func_8005AA20(cdp_event_complete);
+    func_8005AA20(cdp_event_report);
+    func_8005AA20(cdp_event_data_end);
+    func_8005AA20(cdp_event_error);
+    func_8005AA20(cdp_event_0200);
+    CD_init();
+}
+#else
 void cdp_install_event_handlers()
 {
     cdp_event_hooks = (Hook *)func_8005A970(0x20);
@@ -632,6 +685,7 @@ void cdp_install_event_handlers()
         CD_init();
     }
 }
+#endif
 
 void cdp_init_state()
 {
@@ -722,6 +776,14 @@ int cdp_check_controller_firmware()
 #endif
 }
 
+#ifdef SHELL_V40
+void cdp_remove_event_handlers(hooks)
+    Hook *hooks;
+{
+    func_8005AA30(0, hooks + 1);
+    func_8005AA30(0, hooks);
+}
+#else
 void cdp_remove_event_handlers()
 {
 #if defined(SHELL_CDHOOKS_ONCE) || defined(SHELL_VCD22)
@@ -736,6 +798,7 @@ void cdp_remove_event_handlers()
     func_8005AA30(0, cdp_event_hooks);
 #endif
 }
+#endif
 
 void cdp_set_report_mode(arg0)
     int arg0;
@@ -1730,12 +1793,14 @@ void cdc_pause()
 
 void cdc_unused_cmd()
 {
+#ifndef SHELL_V40                       /* (v4.0J: emptied) */
     int i;
 
     i = 0xa;
     SYS_ExitCriticalSection();
     while (--i > 0 && cd_cmd_resume_read() == 0) {
     }
+#endif
 }
 
 void cdc_stop_cmd()
