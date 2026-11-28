@@ -280,7 +280,7 @@ extern int mc_get_card_status();
 extern int mc_wait_card_event();
 extern void mc_clear_card_events();
 extern void mc_close_card_events();
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
 extern int func_8005A950();
 #endif
 #ifdef SHELL_EU
@@ -1216,7 +1216,7 @@ void mc_select_entry(sel)
     LABEL(second)->v2 = LABEL(second)->v3 = cur->f0C + 0xF;
     mc_cursor_entry_id = cur->id;
 }
-#elif !defined(SHELL_V40)
+#elif !defined(SHELL_V4X)
 #include "mcselect.c"
 #endif
 
@@ -1734,8 +1734,8 @@ void mc_close_card_events(void)
     SYS_ExitCriticalSection();
 }
 
-#ifdef SHELL_V40
-#include "mcselect.c"     /* (v4.0J: the last function) */
+#ifdef SHELL_V4X
+#include "mcselect.c"     /* (v4.x: the last function) */
 #endif
 
 #ifdef SHELL_JP10

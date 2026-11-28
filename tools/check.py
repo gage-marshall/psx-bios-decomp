@@ -154,6 +154,13 @@ def main():
         cfg, syms = configure.TARGETS[a.bios][:2]
         ROM = os.path.join(ROOT, yaml.safe_load(open(os.path.join(ROOT, cfg)))["options"]["target_path"])
         SYMS = os.path.join(ROOT, syms)
+        # a packed (v4.x) shell: the listings' offsets are in the unpacked image
+        unpacked = os.path.join(ROOT, "build", a.bios, "unpacked.bin")
+        if os.path.exists(unpacked):
+            ROM = unpacked
+        built = os.path.join(ROOT, "build", a.bios, "symbol_addrs.txt")
+        if os.path.exists(built):
+            SYMS = built
 
     if a.draft:
         m2c = os.path.join(ROOT, ".venv/bin/m2c")
@@ -199,6 +206,9 @@ def main():
         rom = open(ROM, "rb").read()
         pad_ok = len(code) < size and not any(rom[off + len(code):off + size])  # trailing nop padding
         size_note = "" if len(code) == size or pad_ok else f" (size {len(code):#x} vs {size:#x})"
+        if symbad and os.environ.get("CHECK_ALLSYMS"):
+            for so, ours, want in symbad:
+                print(f"           +{so:#x}: {ours} where the ROM has {want}")
         if bad == 0 and not size_note:
             total_ok += 1
             print(f"  MATCH    {name}")

@@ -178,6 +178,23 @@ static int cdp_last_button;
 static int cdp_shuffle_on;
 static int cdp_digit_entry_state;
 static int cdp_unused_v1g, cdp_unused_v1h;                  /* unreferenced */
+#elif defined(SHELL_V41ON)
+/* (v4.1 on: without the unreferenced and European-only words) */
+static int cdp_time_mode;
+static int cdp_repeat_mode;
+static int cdp_last_button;
+static int cdp_shuffle_on;
+static int cdp_digit_entry_state;
+static int cdp_program_on;
+static int cdp_program_count;
+static int cdp_highlighted_button;
+static int cdp_entry_tens;
+static int cdp_entry_ones;
+static int cdp_prev_shuffle_on;
+static int cdp_prev_program_on;
+static int cdp_prev_repeat_mode;
+static int cdp_program_min;
+static int cdp_program_sec;
 #else
 static int cdp_unused_a0;              /* unreferenced */
 static int cdp_time_mode;
@@ -354,10 +371,16 @@ extern int cd_irq_handler();
 extern int cd_dma_irq_handler();
 extern int cd_irq_return();
 extern int cd_irq_return2();
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
 extern void scope_enable(), scope_build_sprites();
 /* (no heap: the decoded menu image is built here) */
 #define PACKED_TIM      ((char *)0x801DFA00)
+#endif
+#ifdef SHELL_V41ON
+extern int shell_is_pal, shell_screen_height;
+/* v4.1 on: heights stretched to the PAL screen's 512 lines (from NTSC's 440 visible) */
+#define PAL_H(h)        (shell_is_pal ? (h) * 512 / 440 : (h))
+#define PAL_Y(y)        (shell_is_pal ? (y) * 512 / 440 - 28 : (y))
 #endif
 
 void menu_draw_pointer_sprite(arg0, arg1)
@@ -379,7 +402,7 @@ void menu_set_screen_id(arg0)
     menu_current_screen = arg0;
 }
 
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
 /* NON_MATCHING: v4.0J (no heap: the TIM is built in a fixed buffer); same size and flow, but the
  * ROM computes src before the first call and spills it (ours spills spr and adds 0x40 after), so
  * the temporaries are numbered differently throughout */
@@ -632,7 +655,7 @@ void menu_setup_screen(n)
 #ifndef SHELL_JP
     ptr_reset_bounds_full_screen();
 #endif
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
     if (n == 3) {
         scope_build_sprites();
     }
@@ -694,7 +717,7 @@ void menu_setup_screen(n)
     menu_current_screen = n;
     if (scr == &menu_screens[3]) {
         cdp_ui_ready = 0;
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
         scope_enable(0);
 #endif
     }
@@ -709,6 +732,10 @@ void menu_setup_screen(n)
 }
 #endif
 
+#ifdef SHELL_V41ON
+/* NON_MATCHING: v4.1 on (positions and sizes stretched on PAL): the code matches, but the ROM
+ * saves the five registers of the loop 4 bytes higher (0x2C-0x3C) in the same 0x60 frame */
+#endif
 int menu_build_buttons(def, buf, save)
     Btn *def;
     char *buf;
@@ -734,14 +761,22 @@ int menu_build_buttons(def, buf, save)
             } else {
                 func_8005A990(sp, buf + b->src * 0x70, 0x70);
             }
+#ifdef SHELL_V41ON
+            spr_set_position(sp, b->x, PAL_Y(b->y));
+#else
             spr_set_position(sp, b->x, b->y);
+#endif
             spr_set_semi_trans(sp, 0);
             spr_set_shade_tex(sp, 1);
             if (b->mode == 2) {
                 spr_set_semi_trans(sp, 1);
             }
             if (b->mode != 0 || b->sw != 0) {
+#ifdef SHELL_V41ON
+                spr_set_size(sp, b->sw, PAL_H(b->sh));
+#else
                 spr_set_size(sp, b->sw, b->sh);
+#endif
             }
             sp->f6C = b->f0C;
             if (first == 0 && b->order >= 0) {
@@ -761,12 +796,16 @@ int menu_build_buttons(def, buf, save)
     }
     menu_button_first = cnt;
     menu_button_count = idx - cnt;
+#ifdef SHELL_V41ON
+    return cnt >= 0 ? cnt : idx;
+#else
     if (cnt >= 0) {
         ret = cnt;
     } else {
         ret = idx;
     }
     return ret;
+#endif
 }
 
 void menu_enter_card_manager(arg0)
@@ -970,6 +1009,38 @@ void cdp_highlight_transport_button(arg0)
         cdp_highlighted_button = arg0;
     }
 }
+#elif defined(SHELL_V41ON)
+/* (v4.1 on: the button icons stretched to the PAL screen's aspect) */
+/* NON_MATCHING: as SCPH-5501's: the ROM keeps the `slti i,208` loop tests, ours become `bne i,s2`
+ * against a hoisted 0xD0 (one more saved register) */
+void cdp_highlight_transport_button(arg0)
+    int arg0;
+{
+    int i;
+    int unused[2];
+
+    if (arg0 != cdp_highlighted_button || arg0 == 0xCC) {
+        for (i = 0xC9; i < 0xD0; i++) {
+            if (i != arg0) {
+                spr_set_color(obj_get_sprite(i), 0xA, 0xA, 0xA);
+                spr_set_size(obj_get_sprite(i + 0x64), 0x30, PAL_H(0x30));
+            }
+        }
+        spr_set_color(obj_get_sprite(arg0), 0xC8, 0xC8, 0xC8);
+        spr_set_size(obj_get_sprite(arg0 + 0x64), 0x3C, PAL_H(0x3C));
+        disp_buffer_index = disp_buffer_index == 0;
+        for (i = 0xC9; i < 0xD0; i++) {
+            if (i != arg0) {
+                spr_set_color(obj_get_sprite(i), 0xA, 0xA, 0xA);
+                spr_set_size(obj_get_sprite(i + 0x64), 0x30, PAL_H(0x30));
+            }
+        }
+        spr_set_color(obj_get_sprite(arg0), 0xC8, 0xC8, 0xC8);
+        spr_set_size(obj_get_sprite(arg0 + 0x64), 0x3C, PAL_H(0x3C));
+        disp_buffer_index = disp_buffer_index == 0;
+        cdp_highlighted_button = arg0;
+    }
+}
 #else
 /* NON_MATCHING: 10 non-offset diffs (was 18); registers and frame now match. Only the loop test differs: the ROM keeps `slti i,208`
  * in both loops, uopt still strength-reduces it to `bne i,s2` against a hoisted 0xD0 (size +1). A trailing compiled-out
@@ -1102,6 +1173,10 @@ void cdp_set_display_digit(arg0, arg1)
     spr_set_depth(b, 3);
 }
 
+#ifdef SHELL_V41ON
+/* NON_MATCHING: v4.1 on: the code matches; the ROM's frame is 0x28 with t at 0x1C, ours 0x30
+ * with t at 0x24 (a 12-byte local always gets a 0x18-byte area here) */
+#endif
 void cdp_update_time_display()
 {
     struct {
@@ -1137,6 +1212,20 @@ void cdp_update_time_display()
             return;
         }
         spr_set_depth(obj_get_sprite(0x1E), 0x3FE);
+#elif defined(SHELL_V41ON)
+        idx = 0;
+        if (menu_current_screen == 3) {
+            idx = 2;
+        }
+        if (t.f2 == 0) {
+            spr_set_position(D_800DFFB4 + disp_buffer_index * 0x3800 + idx * 0x70, 0xB8, PAL_Y(0x5E));
+            return;
+        }
+        if (t.f0 != 0) {
+            spr_set_position(D_800DFFB4 + disp_buffer_index * 0x3800 + idx * 0x70, 0xB8, PAL_Y(0x5E));
+            return;
+        }
+        spr_set_position(D_800DFFB4 + disp_buffer_index * 0x3800 + idx * 0x70, 0xDA, PAL_Y(0x5E));
 #else
         idx = menu_current_screen != 3 ? t.f8 : 2;
         if (t.f2 == 0) {
@@ -1152,12 +1241,18 @@ void cdp_update_time_display()
     }
 }
 
+#ifdef SHELL_V41ON
+/* NON_MATCHING: v4.1 on: the code matches; the ROM has ptr_x/ptr_y/btn at 0x24/0x20/0x18 in a
+ * 0x38 frame, ours at 0x28/0x24/0x1C (no declaration order or padding tried gives the ROM's) */
+#endif
 void cdp_update_transport_highlight()
 {
     int sel;
     int pressed;
-#ifdef SHELL_JP
+#if defined(SHELL_JP)
     int btn;
+#elif defined(SHELL_V41ON)
+    struct { int btn, u0, ptr_y, ptr_x, u1; } v;
 #else
     struct { int btn, ptr_y, ptr_x, u1, u2; } v;
 #endif
@@ -1250,7 +1345,9 @@ void cdp_handle_number_key(arg0)
 {
     int i;
     int v;
-    char buf[0x78];
+#ifndef SHELL_V41ON
+    char buf[0x78];             /* (unused) */
+#endif
 
     cdp_handle_pad_buttons(arg0);
 #if defined(SHELL_US20) || defined(SHELL_V1X)
@@ -1428,10 +1525,17 @@ void cdp_set_track_button_scale(arg0, arg1)
 {
     if (arg0 < 0x15) {
         if (menu_current_screen == 3) {
+#ifdef SHELL_V41ON
+            disp_buffer_index = disp_buffer_index == 0;
+            spr_set_size(obj_get_sprite(arg0 + 0x64), arg1, PAL_H(arg1));
+            disp_buffer_index = disp_buffer_index == 0;
+            spr_set_size(obj_get_sprite(arg0 + 0x64), arg1, PAL_H(arg1));
+#else
             disp_buffer_index = disp_buffer_index == 0;
             spr_set_size(obj_get_sprite(arg0 + 0x64), arg1, arg1);
             disp_buffer_index = disp_buffer_index == 0;
             spr_set_size(obj_get_sprite(arg0 + 0x64), arg1, arg1);
+#endif
         }
     }
 }
@@ -1698,6 +1802,66 @@ void cdp_enable_shuffle()
 /* NON_MATCHING: 183/199 insns; the ROM gives i to s0 and the strength-reduced cdp_track_order walker to s1 (ours the reverse) and
  * saves s1 lazily; declaration order of the scalars makes no difference (500 random permutations). size 0x314 vs 0x31c */
 /* shuffle the program list between the first and last track: random keys, then selection */
+#ifdef SHELL_V41ON
+/* (v4.1 on: the track range read where it is used, not kept in locals) */
+/* NON_MATCHING: the ROM keeps n in $a0 (not live across the call) and saves $s1 only around the
+ * three loops that use it; ours keeps n in $s1, saved for the whole function */
+void cdp_shuffle_tracks(arg0)
+    int arg0;
+{
+    int rnd[100];
+    int out[100];
+    int i;
+    int j;
+    int best;
+    unsigned int n;
+
+    for (i = 1; i < cdp_first_track; i++) {
+        cdp_track_order[i] = 0;
+        cdp_set_track_button_scale(i, TRACK_SCALE_MIN);
+        spr_set_depth(obj_get_sprite(i), 0x3FE);
+    }
+    for (i = cdp_first_track; i <= cdp_last_track; i++) {
+        cdp_track_order[i] = i;
+        if (i < 0x15) {
+            cdp_set_track_button_scale(i, TRACK_SCALE_ON);
+            spr_set_depth(obj_get_sprite(i), 3);
+        }
+    }
+    spr_set_depth(obj_get_sprite(0x16), 0x3FE);
+    n = cdp_last_track - cdp_first_track + 1;
+    for (i = 0; i < n; i++) {
+        rnd[i] = func_8005A930(n);
+        n = cdp_last_track - cdp_first_track + 1;
+    }
+    for (j = cdp_first_track; j <= cdp_last_track; j++) {
+        best = 0;
+        for (i = 1; i < n; i++) {
+            if (rnd[i] - rnd[best] > 0) {
+                best = i;
+            }
+        }
+        out[j] = cdp_track_order[best + cdp_first_track];
+        rnd[best] = 0;
+    }
+    if (arg0 == 0 && (cdp_play_state == 0x33 || cdp_play_state == 0x34)) {
+        for (i = cdp_first_track; i <= cdp_last_track; i++) {
+            if (cdp_cur_track == out[i]) {
+                out[i] = out[cdp_first_track];
+                out[cdp_first_track] = cdp_cur_track;
+                break;
+            }
+        }
+        cdp_play_index = cdp_first_track;
+    } else {
+        cdp_play_index = 0;
+    }
+    for (i = cdp_first_track; i <= cdp_last_track; i++) {
+        cdp_track_order[i] = out[i];
+    }
+    cdp_update_time_display();
+}
+#else
 void cdp_shuffle_tracks(arg0)
     int arg0;
 {
@@ -1758,6 +1922,7 @@ void cdp_shuffle_tracks(arg0)
     }
     cdp_update_time_display();
 }
+#endif
 
 void cdp_cycle_time_display()
 {
@@ -1983,7 +2148,7 @@ void cdp_handle_pad_buttons(arg0)
                     } else {
                         cdp_play_track(0);
                     }
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
                 } else if (arg0 & 0x01000100) {     /* (SELECT: the sound scope) */
                     if (menu_current_screen == 3) {
                         scope_enable(1);

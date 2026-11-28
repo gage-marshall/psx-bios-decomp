@@ -25,8 +25,12 @@ extern void DrawSync(), VSync(), PutDrawEnv(), PutDispEnv(), DrawOTag();
 #define BUF_SIZE 0x1420
 #endif
 extern void gfx_wait_frame_queue(), gfx_queue_frame();
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
 extern int menu_current_screen;
+#endif
+#ifdef SHELL_V41ON
+extern int shell_is_pal;
+extern void dbuf_flip(), dbuf_add_prim(), dbuf_submit();
 #endif
 #ifdef SHELL_JP
 extern SPRITE menu_btn_c_sprites[];
@@ -43,6 +47,17 @@ void gfx_flip_display_buffer(cur, pbuf, arg2)
 #endif
     int i;
 
+#ifdef SHELL_V41ON
+    dbuf_flip(cur, pbuf);
+    disp_buffer_index = 0;
+    if (shell_is_pal == 0) {
+        ring_add_to_ot(*pbuf + 0x1088, *pbuf + 0x1064);
+        dbuf_add_prim(*pbuf, 3);
+    } else {
+        ring_add_to_ot(*pbuf + 0x1088, *pbuf + 0x1064);
+        dbuf_add_prim(*pbuf, 3);
+    }
+#else
     if (cur == *pbuf) {
         *pbuf = cur + BUF_SIZE;
         disp_buffer_index = 0;
@@ -65,6 +80,7 @@ void gfx_flip_display_buffer(cur, pbuf, arg2)
 #else
     AddPrim(*pbuf + 0x106C, *pbuf + 0x1070);
     ring_add_to_ot(*pbuf + 0x1088, *pbuf + 0x1064);
+#endif
 #endif
     if (menu_pending_screen == -1) {
         for (i = 0; i < menu_btn_a_count; i++) {
@@ -95,6 +111,16 @@ void gfx_submit_buffer(sp)
     PutDrawEnv(sp);
     PutDispEnv(sp + 0x5C);
     DrawOTag(sp + 0x106C);
+#elif defined(SHELL_V41ON)
+    int mode;
+
+    if (menu_current_screen == 1 || menu_current_screen == -1) {
+        mode = 0;
+    } else {
+        mode = 2;
+    }
+    gfx_wait_frame_queue(1);
+    dbuf_submit(sp, mode);
 #elif defined(SHELL_V40)
     int mode;
 

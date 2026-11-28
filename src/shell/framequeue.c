@@ -25,19 +25,29 @@ extern void SYS_ExitCriticalSection();
 extern void SYS_EnterCriticalSection();
 extern void func_8005AB70();
 
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
 extern void ResetGraph();
 extern void gfx_capture_spu();
 /* v4.0J: the sound scope's SPU capture (a DMA from sound RAM, started with the next frame) */
 char *gfx_capture_buf = 0;
 int gfx_queue_event = 0;
 int gfx_queue_active = 0;
+#ifdef SHELL_V41ON
+/* (v4.1 on: the registers by their addresses) */
+#define gfx_spu_regs    ((volatile unsigned short *)0x1F801C00)
+#define gfx_spu_delay   ((volatile unsigned short *)0x1F801014)
+#define gfx_dma_dpcr    ((volatile unsigned short *)0x1F8010F0)
+#define gfx_dma4_madr   ((volatile int *)0x1F8010C0)
+#define gfx_dma4_bcr    ((volatile int *)0x1F8010C4)
+#define gfx_dma4_chcr   ((volatile int *)0x1F8010C8)
+#else
 static volatile unsigned short *gfx_spu_regs = (unsigned short *)0x1F801C00;
 static volatile unsigned short *gfx_spu_delay = (unsigned short *)0x1F801014;
 static volatile unsigned short *gfx_dma_dpcr = (unsigned short *)0x1F8010F0;
 static volatile int *gfx_dma4_madr = (int *)0x1F8010C0;
 static volatile int *gfx_dma4_bcr = (int *)0x1F8010C4;
 static volatile int *gfx_dma4_chcr = (int *)0x1F8010C8;
+#endif
 #elif defined(SHELL_FQ_NOFLAG)
 extern int gfx_queue_event;             /* (v2.2: uninitialised, and no active flag) */
 #elif defined(SHELL_VCD22)
@@ -48,7 +58,7 @@ int gfx_queue_event = 0;
 int gfx_queue_active = 0;
 #endif
 extern int shell_is_pal;
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
 /* this file's .bss (0x800B5C50) */
 static int gfx_queued_mode[2];          /* bit 0: the list is drawn in place; bit 1: ResetGraph(1) first */
 static struct Env1 gfx_queued_draw_env[2];
@@ -90,7 +100,7 @@ void gfx_send_queued_frame() {
         while (sio_get_status(0xF2000001) < n)
             ;
         sio_disable_port(0xF2000001);
-#elif defined(SHELL_V40)
+#elif defined(SHELL_V4X)
         if (shell_is_pal != 0)
             n = 0x4A;
         else
@@ -113,7 +123,7 @@ void gfx_send_queued_frame() {
 #endif
         PutDrawEnv(&gfx_queued_draw_env[gfx_queue_index]);
         PutDispEnv(&gfx_queued_disp_env[gfx_queue_index]);
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
         if (gfx_queued_mode[gfx_queue_index] & 1)
             DrawOTag(gfx_queued_list[gfx_queue_index]);
         else
@@ -122,6 +132,28 @@ void gfx_send_queued_frame() {
         gfx_queue_pending--;
     }
 }
+
+#ifdef SHELL_V41ON
+/* v4.1 on: the frame switch on its own, for the sound scope's frames */
+void gfx_present_queued_frame() {
+    if (gfx_queued_mode[gfx_queue_index] & 2)
+        ResetGraph(1);
+    PutDrawEnv(&gfx_queued_draw_env[gfx_queue_index]);
+    PutDispEnv(&gfx_queued_disp_env[gfx_queue_index]);
+    if (gfx_queued_mode[gfx_queue_index] & 1)
+        DrawOTag(gfx_queued_list[gfx_queue_index]);
+    else
+        DrawOTag(gfx_packet_buffer[gfx_queue_index]);
+}
+
+void gfx_reset_frame_queue() {
+    gfx_queue_pending = 0;
+    gfx_queue_unused = 0;
+    gfx_queue_index = 0;
+    gfx_queued_mode[0] = 0;
+    gfx_queued_mode[1] = 0;
+}
+#endif
 
 void gfx_start_frame_queue() {
     SYS_EnterCriticalSection();
@@ -134,12 +166,16 @@ void gfx_start_frame_queue() {
     sio_enable_port(0xF2000002);
 #endif
     SYS_ExitCriticalSection();
+#ifdef SHELL_V41ON
+    gfx_reset_frame_queue();
+#else
     gfx_queue_pending = 0;
     gfx_queue_unused = 0;
     gfx_queue_index = 0;
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
     gfx_queued_mode[0] = 0;
     gfx_queued_mode[1] = 0;
+#endif
 #endif
 #ifdef SHELL_VCD22
     gfx_queue_stopped = 0;
@@ -172,7 +208,7 @@ void gfx_stop_frame_queue() {
 #endif
 }
 
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
 void gfx_queue_frame(list, env1, env2, mode)
     unsigned *list;
     struct Env1 env1;
@@ -200,7 +236,7 @@ void gfx_queue_frame(list, env1, env2)
 #endif
     gfx_queued_draw_env[i] = env1;
     gfx_queued_disp_env[i] = env2;
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
     gfx_queue_index ^= 1;
 #else
     gfx_queue_index = i;
@@ -223,7 +259,7 @@ struct Tag {
     unsigned len : 8;
 };
 
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
 /* NON_MATCHING: v4.0J: the word copy written in place, the end tag keeps its length; 65/72
  * instructions: the ROM keeps 0xFFFFFF in $s0 and one more pointer live in the loop (the copy's
  * count goes through three registers, ours two) */
