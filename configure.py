@@ -514,7 +514,7 @@ def main():
         w("rule sha1\n  command = echo 'NON_MATCHING build: $in (SHA1 not checked)' && touch $out\n"
           "  description = NON_MATCHING $in\n\n")
     else:
-        w(f"rule sha1\n  command = echo '{SHA1}  $in' | shasum -a 1 -c - && touch $out\n"
+        w(f"rule sha1\n  command = python3 tools/sha1check.py {SHA1} $in && touch $out\n"
           "  description = SHA1 $in\n\n")
     w(f"rule configure\n  command = ./configure.py --bios {a.bios} --toolchain {a.toolchain} --builddir {B}"
       f"{' --non-matching' if a.non_matching else ''}{' --nm-files ' + a.nm_files if a.nm_files else ''}\n"
