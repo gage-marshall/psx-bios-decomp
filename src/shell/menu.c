@@ -67,6 +67,11 @@ int menu_poll_frame()
  * menu_current_screen in $a0 and reloads it on every edge into the last check, where the ROM
  * reloads it at each use (as in the other shells); the rest is the same */
 #endif
+#ifdef SHELL_US20
+/* NON_MATCHING: v2.0 only: the code matches, but 8 bytes of padding follow it (an object
+ * boundary: v2.0's menu.c ended here, menu_init_display_buffers began another file); the
+ * splice takes them with the function */
+#endif
 void menu_poll_card_status()
 {
     if ((menu_current_screen == 0 || menu_current_screen == 3) && menu_disc_poll_counter++ > 0x3C) {
@@ -87,10 +92,16 @@ void menu_poll_card_status()
             if (cdp_lid_open == 0 && cdp_disc_unidentified == 0 && cdp_disc_handled == 0 && cdp_check_disc_status(1) > 0) {
                 if (menu_current_screen == 0) {
                     if (cdp_licensed_disc != 0) {
+#ifdef SHELL_US20
+                        VSync(0);
+                        ResetGraph(3);
+                        if (shell_check_disc_and_show_logo(0) > 0) {
+#else
                         if (cdp_firmware_ok != 0)
                             cd_cmd_readtoc();
                         if (cdp_check_disc_status(1) > 0 && cdp_licensed_disc != 0
                             && (VSync(0), ResetGraph(3), shell_check_disc_and_show_logo(0) > 0)) {
+#endif
                             PadStop();
                             cdp_disc_handled = 1;
                             cdp_lid_open = 0;
@@ -98,7 +109,9 @@ void menu_poll_card_status()
                             VSync(0);
                             ResetGraph(3);
                             cdp_remove_event_handlers();
+#ifndef SHELL_US20
                             gfx_stop_frame_queue();
+#endif
                             shell_exit_flag = 1;
                             return;
                         }
@@ -161,6 +174,22 @@ void menu_init_display_buffers(buf)
     SetDefDispEnv(buf + 0x1420, 0, 0, 0x280, 0x1E0);
     SetDefDrawEnv(buf + 0x5C, 0, 2, 0x280, 0x1DE);
     SetDefDrawEnv(buf + 0x147C, 0, 2, 0x280, 0x1DE);
+#ifdef SHELL_US20
+    if (shell_is_pal != 0) {            /* (v2.0: the PAL screen two lines higher, height 240) */
+        *(short *)(buf + 0x68) = 0;
+        *(short *)(buf + 0x1488) = 0;
+        *(short *)(buf + 0x64) = 2;
+        *(short *)(buf + 0x1484) = 2;
+        *(short *)(buf + 0x66) = 0x1C;
+        *(short *)(buf + 0x1486) = 0x1C;
+        *(short *)(buf + 0x6A) = 0xEF;
+        *(short *)(buf + 0x148A) = 0xEF;
+        *(char *)(buf + 0x148E) = 1;
+        *(char *)(buf + 0x6E) = 1;
+    }
+    *(char *)(buf + 0x1437) = 1;
+    *(char *)(buf + 0x17) = 1;
+#else
     if (shell_is_pal != 0) {
         *(short *)(buf + 0x1488) = 0;
         *(short *)(buf + 0x68) = 0;
@@ -175,10 +204,14 @@ void menu_init_display_buffers(buf)
     *(short *)(buf + 0x148A) = 0xEF;
     *(short *)(buf + 0x6A) = 0xEF;
     *(char *)(buf + 0x17) = 1;
+#endif
     PutDrawEnv(buf);
     PutDrawEnv(buf + 0x1420);
     PutDispEnv(buf + 0x5C);
     PutDispEnv(buf + 0x147C);
+#ifdef SHELL_US20
+    SetDispMask(1);
+#endif
     gen_noise_image(0x801A8800, 0x6C, 0x23, 0xEC);
     gen_noise_image(0x801AA800, 0x6C, 0x23, 0xEC);
     gen_noise_image(0x801AC800, 0x6C, 0x23, 0xEC);

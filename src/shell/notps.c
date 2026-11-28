@@ -10,6 +10,8 @@
  * divides now match; the remaining difference is register allocation.
  * notps_fade_in: sets up the two draw/display environments and fades the screen in.
  */
+#include "version.h"
+
 extern void kanji_render_string();    /* render a string into a buffer (kanji) */
 extern void spr_init_from_tim();    /* sprite from TIM */
 extern void spr_set_position();    /* sprite position */
@@ -62,6 +64,20 @@ void notps_fade_in()
     SetDefDispEnv(disp_buffer1, 0, 2, 0x280, 0x1DE);
     SetDefDrawEnv(D_800EA904, 0, 2, 0x280, 0x1DE);
     SetDefDrawEnv(D_800EBD24, 0, 2, 0x280, 0x1DE);
+#ifdef SHELL_US20
+    if (shell_is_pal) {                 /* (v2.0: only PAL sets the screen) */
+        D_800EA90C = 2;
+        D_800EA90E = 0x1C;
+        D_800EA910 = 0;
+        D_800EA912 = 0xEF;
+        D_800EBD2C = 2;
+        D_800EBD2E = 0x1C;
+        D_800EBD30 = 0;
+        D_800EBD32 = 0xEF;
+        D_800EBD36 = 1;
+        D_800EA916 = 1;
+    }
+#else
     if (shell_is_pal) {
         D_800EBD2C = 3;
         D_800EA90C = 3;
@@ -74,6 +90,7 @@ void notps_fade_in()
     }
     D_800EBD32 = 0xEF;
     D_800EA912 = 0xEF;
+#endif
     for (fade = 0, frame = 0; frame < 0x1E; frame++) {
         buf = disp_swap_buffer();
         disp_buffer_index = buf;

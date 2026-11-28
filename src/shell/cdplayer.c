@@ -728,7 +728,11 @@ void cdp_handle_transport_button(arg0)
 
     cdp_handle_pad_buttons(arg0);
     if (arg0 & 0xF000F0) {
+#ifdef SHELL_US20
+        if (cdp_lid_open == 0 && cdp_disc_unidentified == 0) {
+#else
         if (cdp_lid_open == 0 && cdp_disc_unidentified == 0 && cdp_ui_ready != 0) {
+#endif
             v = obj_get_selected_id();
             cdp_highlight_transport_button(v);
             switch (v % 100) {
@@ -927,7 +931,11 @@ void cdp_handle_number_key(arg0)
     char buf[0x78];
 
     cdp_handle_pad_buttons(arg0);
+#ifdef SHELL_US20
+    if (arg0 & 0xF000F0) {
+#else
     if ((arg0 & 0xF000F0) && cdp_lid_open == 0 && cdp_disc_unidentified == 0) {
+#endif
         v = obj_get_selected_id();
         if (v < 0x15) {
             if (cdp_digit_entry_state != 0) {
@@ -1125,6 +1133,17 @@ void cdp_update_ui()
         }
         if (cdp_repeat_mode != cdp_prev_repeat_mode) {
             switch (cdp_repeat_mode) {
+#ifdef SHELL_US20
+            case 1:
+                cdp_set_display_digit(0x34, 0x35);
+                break;
+            case 2:
+                cdp_set_display_digit(0x34, 0x36);
+                break;
+            case 0:
+                cdp_set_display_digit(0x34, 0x32);
+                break;
+#else
             case 1:
                 cdp_set_display_digit(0x34, 0x35);
                 cdp_set_display_digit(0x37, 0x22);
@@ -1137,6 +1156,7 @@ void cdp_update_ui()
                 cdp_set_display_digit(0x34, 0x32);
                 cdp_set_display_digit(0x37, 0x32);
                 break;
+#endif
             }
         }
         cdp_prev_shuffle_on = cdp_shuffle_on;
@@ -1233,7 +1253,11 @@ void cdp_handle_mode_button(arg0)
     int v;
 
     cdp_handle_pad_buttons(arg0);
+#ifdef SHELL_US20
+    if (arg0 & 0xF000F0) {
+#else
     if ((arg0 & 0xF000F0) && cdp_lid_open == 0 && cdp_disc_unidentified == 0 && cdp_ui_ready != 0) {
+#endif
         v = obj_get_selected_id();
         cdp_last_button = v;
         switch (v) {
@@ -1476,11 +1500,15 @@ void cdp_cycle_repeat_mode()
     case 1:
         if (cdp_shuffle_on != 0 || cdp_program_on != 0) {
             cdp_set_display_digit(0x34, 0x36);
+#ifndef SHELL_US20     /* (the repeat icon, 0x37, came after v2.0) */
             cdp_set_display_digit(0x37, 0x22);
+#endif
             cdp_repeat_mode = 2;
         } else {
             cdp_set_display_digit(0x34, 0x35);
+#ifndef SHELL_US20
             cdp_set_display_digit(0x37, 0x22);
+#endif
         }
         cdp_set_report_mode(1);
         break;
@@ -1489,7 +1517,9 @@ void cdp_cycle_repeat_mode()
             cdp_set_report_mode(0);
         }
         cdp_set_display_digit(0x34, 0x36);
+#ifndef SHELL_US20
         cdp_set_display_digit(0x37, 0x22);
+#endif
         break;
     case 0:
     default:
@@ -1498,7 +1528,9 @@ void cdp_cycle_repeat_mode()
             cdp_set_report_mode(0);
         }
         cdp_set_display_digit(0x34, 0x32);
+#ifndef SHELL_US20
         cdp_set_display_digit(0x37, 0x32);
+#endif
         break;
     }
 }
@@ -1545,7 +1577,9 @@ void cdp_handle_pad_buttons(arg0)
 {
     if (cdp_lid_open == 0) {
         if (cdp_disc_unidentified == 0) {
+#ifndef SHELL_US20
             if (cdp_ui_ready != 0) {
+#endif
                 if (arg0 & 0x08000800) {
                     if (cdp_play_state == 0x33) {
                         cdp_toggle_pause();
@@ -1563,7 +1597,9 @@ void cdp_handle_pad_buttons(arg0)
                 } else if (arg0 & 0x10001) {
                     cdp_start_rewind();
                 }
+#ifndef SHELL_US20
             }
+#endif
         }
     }
 }
@@ -1581,10 +1617,17 @@ void cdp_reset_ui_for_no_disc()
         }
         spr_set_depth(obj_get_sprite(0x15), 0x3FE);
         spr_set_depth(obj_get_sprite(0x16), 0x3FE);
+#ifdef SHELL_US20
+    }
+    cdp_play_index = 0;
+    cdp_reset_display_state();
+    cdp_update_time_display();
+#else
         cdp_play_index = 0;
         cdp_reset_display_state();
         cdp_update_time_display();
     }
+#endif
 }
 
 /* Adjusts the time-display offsets cdp_program_min/FE4 by the difference between track arg0 and
@@ -1644,6 +1687,10 @@ int cdp_get_program_minutes()
     return cdp_program_min;
 }
 
+#ifdef SHELL_US20
+/* NON_MATCHING: v2.0 only: the code matches, but 8 bytes of padding follow it (an object
+ * boundary: v2.0 had the rest of this file in another one); the splice takes them along */
+#endif
 int cdp_get_program_seconds()
 {
     return cdp_program_sec;
@@ -1868,7 +1915,9 @@ void cdp_set_no_disc_state()
     cdp_audio_disc = 0;
     cdp_disc_handled = 0;
     cdp_left_player = 0;
+#ifndef SHELL_US20
     cdp_unused_f00 = 0;
+#endif
 }
 
 int cdp_check_disc_status(arg0)
@@ -1947,7 +1996,7 @@ void cdp_install_event_handlers()
         func_8005AA00(0, cdp_event_hooks);
 #ifdef SHELL_VCD22
         cdp_event_hooks--;              /* (back on the first, as cdp_run_vcd_helper wants it) */
-#elif !defined(SHELL_US21)
+#elif !defined(SHELL_US21) && !defined(SHELL_US20)
         cdp_event_hooks++;
 #endif
         cdp_event_ack = func_8005AA10(0xF0000003, 0x10, 0x2000, 0);
@@ -2013,7 +2062,9 @@ int cdp_check_controller_firmware()
 {
     int i;
 
+#ifndef SHELL_US20
     *(int *)0xA000DFFC = 0;
+#endif
     cdp_test_param[0] = 0x20;
     cdp_test_param[1] = 0;
     cdp_test_result[0] = 0;
@@ -2034,6 +2085,9 @@ int cdp_check_controller_firmware()
         break;
     } while (1);
     func_8005A950(cdp_controller_version_fmt, cdp_test_result[0], cdp_test_result[2], cdp_test_result[3], cdp_test_result[4]);
+#ifdef SHELL_US20
+    return 0;                           /* (v2.0: any controller version will do) */
+#else
     if (cdp_test_result[0] < 0x95) {
         return -1;
     }
@@ -2047,11 +2101,12 @@ int cdp_check_controller_firmware()
     }
     *(int *)0xA000DFFC = 1;
     return 0;
+#endif
 }
 
 void cdp_remove_event_handlers()
 {
-#if defined(SHELL_US21) || defined(SHELL_VCD22)
+#if defined(SHELL_US21) || defined(SHELL_VCD22) || defined(SHELL_US20)
     /* (the hooks pointer was advanced once in cdp_install_event_handlers: it ends on the second) */
     func_8005AA30(0, cdp_event_hooks);
     cdp_event_hooks++;
@@ -3218,7 +3273,9 @@ int cdp_wait_state(want, limit)
 {
     int i;
 
+#ifndef SHELL_US20
     cdp_error_flag = 0;
+#endif
     for (i = 0; i < limit; i++) {
         cdp_poll_events();
         VSync(0);

@@ -25,7 +25,7 @@ extern void SYS_ExitCriticalSection();
 extern void SYS_EnterCriticalSection();
 extern void func_8005AB70();
 
-#ifdef SHELL_US21
+#if defined(SHELL_US21) || defined(SHELL_US20)
 extern int gfx_queue_event;             /* (v2.2: uninitialised, and no active flag) */
 #elif defined(SHELL_VCD22)
 extern int gfx_queue_event;
@@ -46,6 +46,18 @@ void gfx_send_queued_frame() {
     int n;
 
     if (gfx_queue_pending != 0) {
+#ifdef SHELL_US20
+        /* (v2.0: counted on root counter 1, the line counter) */
+        sio_clear_status(0xF2000001);
+        sio_enable_port(0xF2000001);
+        if (shell_is_pal != 0)
+            n = 0x4A;
+        else
+            n = 0x16;
+        while (sio_get_status(0xF2000001) < n)
+            ;
+        sio_disable_port(0xF2000001);
+#else
         if (shell_is_pal != 0)
             n = 0x4A;
         else
@@ -53,6 +65,7 @@ void gfx_send_queued_frame() {
         sio_clear_status(0xF2000002);
         while (sio_get_status(0xF2000002) < n * 0x108)
             ;
+#endif
         PutDrawEnv(&gfx_queued_draw_env[gfx_queue_index]);
         PutDispEnv(&gfx_queued_disp_env[gfx_queue_index]);
         DrawOTag(gfx_packet_buffer[gfx_queue_index]);
@@ -66,21 +79,25 @@ void gfx_start_frame_queue() {
     func_8005AA20(gfx_queue_event);
     sio_init_port(0xF2000003, 1, 0x1000);
     sio_enable_port(0xF2000003);
+#ifndef SHELL_US20
     sio_init_port(0xF2000002, 0xFFFF, 0x2000);
     sio_enable_port(0xF2000002);
+#endif
     SYS_ExitCriticalSection();
     gfx_queue_pending = 0;
     gfx_queue_unused = 0;
     gfx_queue_index = 0;
 #ifdef SHELL_VCD22
     gfx_queue_stopped = 0;
-#elif !defined(SHELL_US21)
+#elif !defined(SHELL_US21) && !defined(SHELL_US20)
     gfx_queue_active = 1;
 #endif
 }
 
 void gfx_stop_frame_queue() {
-#ifdef SHELL_US21
+#ifdef SHELL_US20
+    func_8005AB70(gfx_queue_event);
+#elif defined(SHELL_US21)
     func_8005AB70(gfx_queue_event);
     sio_init_port(0xF2000002, 0, 0x2000);
     sio_disable_port(0xF2000002);

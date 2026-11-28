@@ -35,7 +35,9 @@ typedef struct {
 
 /* declared in ROM order, the cursor image last: the data follows the order of first declaration,
    and menu_btn_common refers to the cursor before its definition */
+#ifndef SHELL_US20
 extern unsigned long menu_main_btn_tim[];
+#endif
 extern unsigned long menu_main_image[];
 extern unsigned long menu_card_btn_tim[];
 extern unsigned long menu_card_image[];
@@ -65,12 +67,17 @@ extern char obj_malloc_fail_pixels_fmt[];
 extern int menu_button_obj_header[];
 extern int menu_card_lib_ready;
 extern unsigned long menu_cursor_tim[];
+#ifdef SHELL_US20
+extern unsigned long menu_main_btn_tim[];       /* (v2.0: after the cursor) */
+#endif
 
 extern int cdp_exit_to_main_menu(), cdp_handle_mode_button(), cdp_handle_number_key(), cdp_handle_transport_button(), mc_handle_confirm_dialog(), mc_handle_pad_file_list(), mc_handle_pad_no_card(), menu_enter_card_manager(), menu_enter_cd_player();
 
+#ifndef SHELL_US20
 unsigned long menu_main_btn_tim[] = {
 #include "assets/menu_main_btn_tim.h"
 };
+#endif
 unsigned long menu_main_image[] = {
 #include "assets/menu_main_image.h"
 };
@@ -84,7 +91,11 @@ unsigned long menu_cdp_btn_tim[] = {
 #include "assets/menu_cdp_btn_tim.h"
 };
 unsigned long menu_cdp_image[] = {
+#ifdef SHELL_US20
+#include "assets/menu_cdp_image_v1.h"
+#else
 #include "assets/menu_cdp_image.h"
+#endif
 };
 unsigned long menu_nodisc_image[] = {
 #include "assets/menu_nodisc_image.h"
@@ -112,7 +123,11 @@ MenuItem menu_items_card[16] = {
     { 0x64, 0x13, { 0, 0x16D, 0xC8, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0xF0, 0xF0 },
     { 0, 0, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0 }, 0, 0xF0, 0xF0 },
 };
+#ifdef SHELL_US20
+MenuItem menu_items_cdp[49] = {         /* (v2.0: no repeat icon, 0x37) */
+#else
 MenuItem menu_items_cdp[50] = {
+#endif
     { 0, 1, { 0, 0x192, 0x88, 0x20, 0x20, 0xCA, 2, 0, 6, 0, 0 }, cdp_handle_number_key, 0x9FF, 0x9FF },
     { 0, 2, { 0, 0x1C2, 0x88, 0x20, 0x20, 1, 3, 0, 7, 0, 0 }, cdp_handle_number_key, 0x9FF, 0x9FF },
     { 0, 3, { 0, 0x1F2, 0x88, 0x20, 0x20, 2, 4, 0, 8, 0, 0 }, cdp_handle_number_key, 0x9FF, 0x9FF },
@@ -143,10 +158,16 @@ MenuItem menu_items_cdp[50] = {
     { 0, 0x26, { 0, 0x1E0, 0x19A, 0xDC, 0x3C, 0x23, 0xCF, 0x12, 0, 0, 0 }, cdp_exit_to_main_menu, 0x9FF, 0x9FF },
     { 0, 0x32, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
     { 0, 0x33, { 0, 0xA4, 0x114, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
+#ifdef SHELL_US20
+    { 0, 0x34, { 0, 0x122, 0x114, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
+    { 0x64, 0x35, { 0, 0x21C, 0x43, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
+    { 0x64, 0x36, { 0, 0x21C, 0x43, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
+#else
     { 0, 0x34, { 0, 0x144, 0x114, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
     { 0x64, 0x35, { 0, 0x144, 0x114, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
     { 0x64, 0x36, { 0, 0x144, 0x114, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
     { 0x64, 0x37, { 0, 0x110, 0x114, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
+#endif
     { 0, 0x29, { 0, 0x78, 0x5E, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
     { 0, 0x2A, { 0, 0x88, 0x5E, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
     { 0, 0x2B, { 0, 0xD9, 0x5E, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
@@ -341,7 +362,11 @@ MenuRect menu_rects_card[15] = {
     { 176, 0, 48, 19, 44, 0 },
     { 0, 5, 72, 19, 0, 5 },
 };
+#ifdef SHELL_US20
+MenuRect menu_rects_cdp[48] = {
+#else
 MenuRect menu_rects_cdp[49] = {
+#endif
     { 16, 0, 16, 18, 4, 0 },
     { 32, 0, 16, 18, 8, 0 },
     { 48, 0, 16, 18, 12, 0 },
@@ -373,9 +398,14 @@ MenuRect menu_rects_cdp[49] = {
     { 104, 95, 88, 13, 26, 95 },
     { 104, 95, 88, 13, 26, 95 },
     { 104, 95, 88, 13, 26, 95 },
+#ifdef SHELL_US20
+    { 64, 82, 96, 13, 16, 82 },
+    { 160, 82, 96, 13, 40, 82 },
+#else
     { 96, 82, 32, 13, 24, 82 },
     { 64, 82, 32, 13, 16, 82 },
     { 108, 82, 96, 13, 27, 82 },
+#endif
     { 0, 0, 16, 18, 0, 0 },
     { 0, 0, 16, 18, 0, 0 },
     { 0, 0, 16, 18, 0, 0 },
@@ -411,3 +441,8 @@ int menu_card_lib_ready = 0;
 unsigned long menu_cursor_tim[] = {
 #include "assets/menu_cursor_tim.h"
 };
+#ifdef SHELL_US20
+unsigned long menu_main_btn_tim[] = {
+#include "assets/menu_main_btn_tim.h"
+};
+#endif

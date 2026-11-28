@@ -105,7 +105,7 @@ int mc_unused_6c6c[3] = { 0, 30, 60 };
 extern int mc_card_icon_count[];
 extern int disp_buffer_index;
 extern int mc_input_lock, mc_fly_slot, mc_copy_group_id, mc_copy_slot;
-#if defined(SHELL_US21) || defined(SHELL_VCD22)
+#if defined(SHELL_US21) || defined(SHELL_VCD22) || defined(SHELL_US20)
 extern int shell_strict_license_check;
 extern int mc_copy_wait;                /* (v2.2) alternates: wait a frame on every other copy step */
 extern int VSync();
@@ -1006,11 +1006,19 @@ void mc_select_entry(sel)
 /* NON_MATCHING: same logic and frame as the ROM, but uopt allocates $s1 (name, -1, &mc_copy_dst_prefix) where the ROM keeps name/nblk in memory and uses only $s0 (364 vs 339 instructions). The ROM also routes every `mc_src_fd = 0` / `mc_dst_fd = 0` through the promoted global's temp ($v1/$a3: `addu $v1,$zero; sw $v1`), ours stores $zero; for(;;){ if (f() != -1) break; ... } loops drop the $s1 -1 but give a different loop shape */
 /* copy a file between the cards: name != NULL opens source and creates the destination and reads the first
    0x80-byte header; later calls (name == NULL) copy one 0x80-byte sector per call, alternating read and write */
+#ifdef SHELL_US20
+/* (v2.0: no block count argument; the count comes from the file's header) */
+int mc_copy_file_step(slot, name)
+    int slot;
+    char *name;
+{
+#else
 int mc_copy_file_step(slot, name, nblk)
     int slot;
     char *name;
     int nblk;
 {
+#endif
     char dst[0x40];
     char tmp[0x40];
     char path[8];
@@ -1048,7 +1056,9 @@ int mc_copy_file_step(slot, name, nblk)
             }
         }
         retry = 0;
+#ifndef SHELL_US20
         D_8007A213 = nblk;
+#endif
         B_erase(tmp);
         fd = func_8005AAF0(tmp, (D_8007A213 << 16) | 0x200);
         if (fd == -1) {
@@ -1141,13 +1151,17 @@ void mc_continue_copy(void)
 
     if (mc_copy_group_id != -1) {
         if (mc_copy_slot != -1) {
-#if defined(SHELL_US21) || defined(SHELL_VCD22)
+#if defined(SHELL_US21) || defined(SHELL_VCD22) || defined(SHELL_US20)
             if (shell_strict_license_check) {   /* slow the copy down */
                 /* (on one line: as1 then fills the branch delay slot as the ROM has it) */
                 if (mc_copy_wait != 0) { VSync(0); mc_copy_wait = 0; } else mc_copy_wait++;
             }
 #endif
+#ifdef SHELL_US20
+            r = mc_copy_file_step(0, NULL);
+#else
             r = mc_copy_file_step(0, NULL, 0);
+#endif
             if (mc_copy_group_id < 0x3C)
                 card = 0;
             else

@@ -48,7 +48,7 @@
 /*
  * Split %hi/%lo pairs are spelled out as words (the assembler has no %lo): their low halves are
  * this shell's data addresses (the US v2.1/v2.2 shell's data sits 0x40 lower, SCPH-5903's 0x110
- * higher).
+ * higher, the US v2.0 shell's 0x690 lower).
  */
 #ifdef SHELL_US21
 #define ADDIU_A0_PUSH_ERROR_MSG	0x24849160
@@ -58,6 +58,10 @@
 #define ADDIU_A0_PUSH_ERROR_MSG	0x248492B0
 #define ADDIU_T7_MATRIX_STACK	0x25EF9030
 #define ADDIU_A0_POP_ERROR_MSG	0x248492E1
+#elif defined(SHELL_US20)	/* (0x690 lower) */
+#define ADDIU_A0_PUSH_ERROR_MSG	0x24848B10
+#define ADDIU_T7_MATRIX_STACK	0x25EF8890
+#define ADDIU_A0_POP_ERROR_MSG	0x24848B41
 #else
 #define ADDIU_A0_PUSH_ERROR_MSG	0x248491A0
 #define ADDIU_T7_MATRIX_STACK	0x25EF8F20

@@ -34,12 +34,22 @@ extern void util_clear_bytes();
 #ifdef SHELL_VCD22
 extern void cdp_check_video_cd();
 #endif
+#ifdef SHELL_US20
+extern void func_8005ABA0(), SetDefDrawEnv(), PutDispEnv(), PadStop(), obj_stub();
+extern short D_800EA904[], D_800EA90C, D_800EA90E, D_800EA910, D_800EA912;
+extern short D_800EBD24[], D_800EBD2C, D_800EBD2E, D_800EBD30, D_800EBD32;
+extern char D_800EA916, D_800EBD36;
+#endif
 
 int menu_prev_pad = 0;
 int main_unused_ae54 = 0;
+#ifndef SHELL_US20      /* (v2.0 checks no license text) */
 int shell_license_check_arg = 0;
+#endif
 char *disp_cur_buffer = 0;
+#ifndef SHELL_US20
 char shell_license_ref_text[] = "          Licensed  by          Sony Computer Entertainment Inc.";
+#endif
 char shell_default_version_text[] = "System ROM Version 1.0\n";
 char shell_default_copyright_text[] = "Copyright 1993,1994 (C) Sony Computer Entertainment Inc.\n";
 char shell_version_line_fmt[] = "%s\n";
@@ -56,6 +66,84 @@ int shell_check_disc_and_show_logo();
 void shell_set_post_code();
 int shell_format_bios_version();
 
+#ifdef SHELL_US20
+/* v2.0: no firmware flag (a bad controller is a SystemError) and no TOC read; the display is set
+ * up here, and the pad and CD are shut down after the menu loop */
+void shell_main()
+{
+    func_8005A900();
+    shell_exit_flag = 0;
+    func_8005A910(0x80140000, 0x20000);
+    shell_is_pal = shell_format_bios_version();
+    disc_license_lba = 4;
+    obj_select_scale_off = 0;
+    shell_strict_license_check = 0;
+    jingle_scale_timing_for_pal(shell_is_pal);
+    SetGraphDebug(0);
+    audio_init_mixer(1);
+    audio_open_sound_bank();
+    jingle_catch_up_script1(shell_is_pal);
+    logo_run_until_done(0);
+    shell_set_post_code(0);
+    VSync(0);
+    ResetGraph(3);
+    cdp_install_event_handlers();
+    shell_set_post_code(1);
+    cdp_init_state();
+    cdp_disc_unidentified = 1;
+    cdp_lid_open = 1;
+    cdp_licensed_disc = 0;
+    cdp_audio_disc = 0;
+    shell_exit_flag = 0;
+    cdp_left_player = 0;
+    if (cdp_check_controller_firmware() < 0) {
+        func_8005ABA0(0x42, 0x39A);     /* SystemError */
+    }
+    shell_set_post_code(2);
+    if (cdp_check_disc_status(1) >= 0 && cdp_licensed_disc != 0) {
+        audio_send_startup_notes();
+        if (shell_check_disc_and_show_logo(1) < 0) {
+            cdp_licensed_disc = 0;
+            cdp_lid_open = 1;
+            cdp_disc_unidentified = 1;
+            cdp_audio_disc = 0;
+        } else {
+            cdp_remove_event_handlers();
+            shell_set_post_code(5);
+            return;
+        }
+    }
+    menu_pad = 0x02000200;
+    menu_prev_pad = 0x04000400;
+    ptr_init();
+    sio_init_port(0xF2000002, 0x1000, 0x1000);
+    sio_enable_port(0xF2000002);
+    ResetGraph(1);
+    SetDefDrawEnv(D_800EA904, 0, 2, 640, 478);
+    SetDefDrawEnv(D_800EBD24, 0, 2, 640, 478);
+    if (shell_is_pal != 0) {
+        D_800EA90C = 2;
+        D_800EA90E = 28;
+        D_800EA910 = 0;
+        D_800EA912 = 239;
+        D_800EBD2C = 2;
+        D_800EBD2E = 28;
+        D_800EBD30 = 0;
+        D_800EBD32 = 239;
+        D_800EA916 = D_800EBD36 = 1;
+    }
+    PutDispEnv(D_800EA904);
+    PutDispEnv(D_800EBD24);
+    fx_init_gte();
+    mc_card_icon_count = 0;
+    D_80079E54 = 0;
+    shell_run_frame_loop();
+    PadStop();
+    VSync(0);
+    ResetGraph(3);
+    cdp_remove_event_handlers();
+}
+#else
 void shell_main()
 {
     func_8005A900();
@@ -152,13 +240,16 @@ void shell_main()
     func_8005A920(0x20000001, 0);       /* PAD_init2 (added after v2.2) */
 #endif
 }
+#endif
 
 void shell_run_frame_loop()
 {
     int unused;
     int n, i;
 
+#ifndef SHELL_US20
     gfx_reset_vram_pages();
+#endif
     n = sio_get_status(0xF2000002);
     while (n-- != 0) {
         func_8005A930();
@@ -226,11 +317,21 @@ void shell_run_frame_loop()
             gfx_submit_buffer(disp_cur_buffer);
         }
     }
+#ifdef SHELL_US20
+    gfx_stop_frame_queue();
+    obj_stub();
+#endif
 }
 
 int shell_check_disc_and_show_logo(arg0)
     int arg0;
 {
+#ifdef SHELL_US20
+    if (disc_check_license() < 0) {     /* (v2.0: no license text check) */
+        return -1;
+    }
+    notps_build_text_sprites(1);
+#else
     if (disc_check_license(&shell_license_check_arg) < 0) {
         return -1;
     }
@@ -243,6 +344,7 @@ int shell_check_disc_and_show_logo(arg0)
     } else {
         notps_build_text_sprites(1);
     }
+#endif
     gfx_stop_frame_queue();
     SetGraphDebug(1);
     if (arg0 == 0) {
@@ -272,8 +374,10 @@ int shell_format_bios_version()
     int i;
 
     p = (unsigned char *)0xBFC7FF32;
+#ifndef SHELL_US20
     util_clear_bytes(a, 0x40);
     util_clear_bytes(b, 0x40);
+#endif
     i = 0;
     for (;;) {
         if (*p == 0) {

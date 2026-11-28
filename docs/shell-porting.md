@@ -68,6 +68,12 @@ tools/fdiff.py roms/3.0a_SCPH-5501.bin <addr> roms/<this>.bin <addr> <len>   # w
   macros at the top of the file.
 - A NON_MATCHING marker for one shell only goes inside an `#ifdef SHELL_<ID>` right above the
   function (splicecc skips the preprocessor lines between the comment and the definition).
+- Older shells were linked from other files: a run of functions found elsewhere (v2.0: the TIM
+  loader after object.c) becomes its own source file that the later file `#include`s
+  (src/shell/tim.c); 8 bytes of padding inside a file (an old file boundary) can ride along with
+  the function before it, made NON_MATCHING for that shell.
+- Check the .data too: a file that includes asset headers, initialised tables or rcsid strings
+  may differ (link with a high bss address and compare each data symbol with the symbol file).
 - Last words that differ: line layout (as1 won't fill a delay slot across source lines: see
   docs/codegen-patterns.md), a variable's address, register allocation. A function that can't be
   matched in a reasonable time: NON_MATCHING for that shell only, with a note.
