@@ -22,3 +22,19 @@ D_80079F1D = 0x8007CCE1; // (the disc's region bytes after disc_region_id)
 D_80079F1E = 0x8007CCE2;
 D_80079F1F = 0x8007CCE3;
 D_80079F20 = 0x8007CCE4;
+// absolute addresses the sources use by address name (splat's undefined_*_auto entries, committed for ROM-free builds)
+D_1F801010 = 0x1F801010;
+D_1F801040 = 0x1F801040;
+D_1F80104A = 0x1F80104A;
+D_1F801060 = 0x1F801060;
+D_1F801070 = 0x1F801070;
+D_1F801074 = 0x1F801074;
+D_80000004 = 0x80000004;
+D_A0000000 = 0xA0000000;
+D_A0000500 = 0xA0000500;
+D_A0000510 = 0xA0000510;
+D_A0000540 = 0xA0000540;
+D_A000C160 = 0xA000C160;
+D_BFC10000 = 0xBFC10000;
+// absolute addresses the sources use by address name (splat's undefined_*_auto entries, committed for ROM-free builds)
+D_80079E54 = 0x8007CC1C;

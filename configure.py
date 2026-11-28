@@ -106,6 +106,8 @@ SHELLS = {
 # A shell that is another one with a few words changed looks up NON_MATCHING files of that one
 # after its own (the DTL-H1100's is the Japanese v2.2 shell with the license checks patched out).
 SHELL_BASES = {"dtlh1100": "jp21"}
+ROM_SIZES = {"scph5903": 0x100000}    # BIOS images other than 512 KB (SCPH-5903's ROM is 1 MB)
+
 # Segments that are programs of their own (linked against their own libraries, e.g. the shell's
 # libapi stubs printf, malloc, ...): a name they define is theirs, and the ROM/kernel's is the BIOS's
 # (tools/mkexterns.py resolves names within the program first).
@@ -143,7 +145,10 @@ def write_derived_yaml(bios):
     """build/<id>/splat.yaml: the base target's layout up to the shell, then one binary piece."""
     base, rom, sha1, title = DERIVED[bios]
     cfg = yaml.safe_load(open(os.path.join(ROOT, TARGETS[base][0])))
-    size = os.path.getsize(os.path.join(ROOT, "roms", rom))
+    rom_path = os.path.join(ROOT, "roms", rom)
+    size = ROM_SIZES.get(bios, 0x80000)      # (from the layout: a build without the ROM needs no file)
+    if os.path.exists(rom_path) and os.path.getsize(rom_path) != size:
+        sys.exit(f"roms/{rom}: {os.path.getsize(rom_path):#x} bytes, expected {size:#x}")
     o = cfg["options"]
     o.update(basename=bios, target_path=f"roms/{rom}", base_path="../..", asm_path=f"asm/{bios}",
              asset_path=f"assets/{bios}", build_path=f"build/{bios}", ld_script_path=f"linker/{bios}/{bios}.ld",
@@ -164,13 +169,17 @@ def write_derived_yaml(bios):
         packed = next((s for s in shell if isinstance(s, dict) and s.get("packed")), None)
         if packed:
             # stored compressed (v4.x): splat splits the unpacked image instead of the ROM
-            image, n = write_unpacked(bios, packed)
             nxt = shell[shell.index(packed) + 1]
-            if (nxt["start"] if isinstance(nxt, dict) else nxt[0]) != 0x18000 + n:
-                sys.exit(f"bios/shell/{SHELLS[bios]}/shell.yaml: the unpacked shell ends at {0x18000 + n:#x}: "
-                         "the next piece starts there")
+            nxt_start = nxt["start"] if isinstance(nxt, dict) else nxt[0]
             o["target_path"] = f"build/{bios}/unpacked.bin"
-            size, sha1 = len(image), hashlib.sha1(image).hexdigest()   # (the ROM's: DERIVED)
+            if os.path.exists(rom_path):
+                image, n = write_unpacked(bios, packed)
+                if nxt_start != 0x18000 + n:
+                    sys.exit(f"bios/shell/{SHELLS[bios]}/shell.yaml: the unpacked shell ends at {0x18000 + n:#x}: "
+                             "the next piece starts there")
+                size, sha1 = len(image), hashlib.sha1(image).hexdigest()   # (the ROM's: DERIVED)
+            else:       # no ROM (nothing left for splat): the unpacked layout's size, from the layout
+                size = nxt_start + size - packed["packed"]
         cfg.update(name=title, sha1=sha1, segments=segs + shell + [[size]])
     else:
         cfg.update(name=title, sha1=sha1, segments=segs + [[0x18000, "bin", f"{bios}/shell_fonts"], [size]])
@@ -254,6 +263,9 @@ def newscc_platform():
 def use_prebuilt_newscc(prefix):
     """Point build/newscc at a prebuilt newscc prefix (--newscc, or the release's bundled
     newscc-bin/<platform>/); False when the toolchain is to be built from the disc packages."""
+    link = os.path.join(ROOT, NEWSDIR)
+    if prefix is None and os.path.islink(link) and os.path.exists(os.path.join(link, "usr/bin/cc2.11")):
+        return True                         # (chosen by an earlier --newscc: kept on reconfiguring)
     if prefix is None:
         bundled = os.path.join(ROOT, "newscc-bin", newscc_platform())
         if not os.path.isdir(bundled):

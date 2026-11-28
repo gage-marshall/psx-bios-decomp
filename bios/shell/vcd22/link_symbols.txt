@@ -51,3 +51,5 @@ D_800F0EE4 = 0x800F0FF4;
 D_80110F44 = 0x80111054;
 D_80111024 = 0x80111134;
 D_801112C4 = 0x801113D4;
+// absolute addresses the sources use by address name (splat's undefined_*_auto entries, committed for ROM-free builds)
+D_80079FF1 = 0x80079FF1;
