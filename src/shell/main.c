@@ -115,7 +115,9 @@ void shell_main()
     mc_card_icon_count = 0;
     D_80079E54 = 0;
     shell_run_frame_loop();
-    func_8005A920(0x20000001, 0);
+#ifndef SHELL_US21
+    func_8005A920(0x20000001, 0);       /* PAD_init2 (added after v2.2) */
+#endif
 }
 
 void shell_run_frame_loop()

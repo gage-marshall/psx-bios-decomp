@@ -1945,7 +1945,9 @@ void cdp_install_event_handlers()
         cdp_event_hooks->f1 = cd_irq_return2;
         cdp_event_hooks->f2 = cd_dma_irq_handler;
         func_8005AA00(0, cdp_event_hooks);
+#ifndef SHELL_US21
         cdp_event_hooks++;
+#endif
         cdp_event_ack = func_8005AA10(0xF0000003, 0x10, 0x2000, 0);
         cdp_event_complete = func_8005AA10(0xF0000003, 0x20, 0x2000, 0);
         cdp_event_report = func_8005AA10(0xF0000003, 0x40, 0x2000, 0);
@@ -2047,10 +2049,17 @@ int cdp_check_controller_firmware()
 
 void cdp_remove_event_handlers()
 {
+#ifdef SHELL_US21
+    /* (the hooks pointer was advanced once in cdp_install_event_handlers: it ends on the second) */
+    func_8005AA30(0, cdp_event_hooks);
+    cdp_event_hooks++;
+    func_8005AA30(0, cdp_event_hooks);
+#else
     cdp_event_hooks--;
     func_8005AA30(0, cdp_event_hooks);
     cdp_event_hooks--;
     func_8005AA30(0, cdp_event_hooks);
+#endif
 }
 
 void cdp_set_report_mode(arg0)

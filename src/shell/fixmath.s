@@ -19,6 +19,19 @@
  * FLAG. The return value is unused as far as is known.
  */
 #include "regdef.h"
+#include "version.h"
+
+/*
+ * Split %hi/%lo pairs are spelled out as words (the assembler has no %lo): their low halves are
+ * this shell's data addresses (the US v2.1/v2.2 shell's data sits 0x40 lower).
+ */
+#ifdef SHELL_US21
+#define LH_T5_FX_SQRT_TABLE	0x85AD83C4
+#define LH_T5_FX_RSQRT_TABLE	0x85AD8544
+#else
+#define LH_T5_FX_SQRT_TABLE	0x85AD8404
+#define LH_T5_FX_RSQRT_TABLE	0x85AD8584
+#endif
 #include "gte.h"
 
 	.set	noreorder
@@ -454,7 +467,7 @@ L8004BC04:
 	sll	t4, t4, 1	/* halfword table: byte offset */
 	.word	0x3C0D8008		/* lui t5, %hi(fx_sqrt_table); split pair */
 	addu	t5, t5, t4
-	.word	0x85AD8404		/* lh t5, %lo(fx_sqrt_table)(t5); split pair */
+	.word	LH_T5_FX_SQRT_TABLE		/* lh t5, %lo(fx_sqrt_table)(t5); split pair */
 	nop
 	sll	t5, t5, t1	/* table entry << t1 */
 	srl	v0, t5, 12	/* v0 = (entry << t1) >> 12 */
@@ -502,7 +515,7 @@ L8004BC88:
 	sll	t4, t4, 1	/* halfword table: byte offset */
 	.word	0x3C0D8008		/* lui t5, %hi(fx_sqrt_table); split pair */
 	addu	t5, t5, t4
-	.word	0x85AD8404		/* lh t5, %lo(fx_sqrt_table)(t5); split pair */
+	.word	LH_T5_FX_SQRT_TABLE		/* lh t5, %lo(fx_sqrt_table)(t5); split pair */
 	nop
 	bltz	t1, L8004BCB4	/* negative shift: right-shift path */
 	nop
@@ -557,7 +570,7 @@ L8004BD24:
 	sll	t4, t4, 1	/* halfword table: byte offset */
 	.word	0x3C0D8008		/* lui t5, %hi(fx_rsqrt_table); split pair */
 	addu	t5, t5, t4
-	.word	0x85AD8584		/* lh t5, %lo(fx_rsqrt_table)(t5); split pair */
+	.word	LH_T5_FX_RSQRT_TABLE		/* lh t5, %lo(fx_rsqrt_table)(t5); split pair */
 	sw	t1, 0x0(a2)	/* *shift = t1 */
 	sw	t5, 0x0(a1)	/* *mantissa = table[m - 0x40] */
 	li	v0, 0x1

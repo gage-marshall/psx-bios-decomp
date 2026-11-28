@@ -134,7 +134,7 @@ def function_addresses():
         if "/data/" in f:
             continue
         for m in lab.finditer(open(f, errors="replace").read()):
-            out[int(m.group(2), 16)] = m.group(1)
+            out.setdefault(int(m.group(2), 16), m.group(1))   # (symbol_addrs.txt names first)
     return out
 
 

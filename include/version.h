@@ -20,4 +20,13 @@
 #define ROM_V21
 #endif
 
+/*
+ * Which shell (ROM 0x18000 on: the boot logos, menus, memory card manager and CD player). Each
+ * BIOS has its own build of it, but several share one (identical bytes); SCPH-5501's is the
+ * default (none of these).
+ */
+#if defined(BIOS_SCPH1001_V21) || defined(BIOS_SCPH1001_V22)
+#define SHELL_US21      /* US v2.1/v2.2 */
+#endif
+
 #endif

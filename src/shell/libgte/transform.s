@@ -43,6 +43,21 @@
  * OuterProduct12. Most of the other routines have no caller in the decompiled shell C.
  */
 #include "regdef.h"
+#include "version.h"
+
+/*
+ * Split %hi/%lo pairs are spelled out as words (the assembler has no %lo): their low halves are
+ * this shell's data addresses (the US v2.1/v2.2 shell's data sits 0x40 lower).
+ */
+#ifdef SHELL_US21
+#define ADDIU_A0_PUSH_ERROR_MSG	0x24849160
+#define ADDIU_T7_MATRIX_STACK	0x25EF8EE0
+#define ADDIU_A0_POP_ERROR_MSG	0x24849191
+#else
+#define ADDIU_A0_PUSH_ERROR_MSG	0x248491A0
+#define ADDIU_T7_MATRIX_STACK	0x25EF8F20
+#define ADDIU_A0_POP_ERROR_MSG	0x248491D1
+#endif
 #include "gte.h"
 
 	.set	noreorder
@@ -1027,7 +1042,7 @@ PushMatrix:
 	sw	ra, gte_saved_ra	/* save ra in a static (in bnez delay slot) */
 	.word	0x3C048008		/* lui a0, %hi(gte_push_error_msg); split pair */
 	jal	func_8005A950	/* printf hook: error message */
-	.word	0x248491A0		/* addiu a0, a0, %lo(gte_push_error_msg); split pair */
+	.word	ADDIU_A0_PUSH_ERROR_MSG		/* addiu a0, a0, %lo(gte_push_error_msg); split pair */
 	lw	ra, gte_saved_ra
 	nop
 	j	ra
@@ -1035,7 +1050,7 @@ PushMatrix:
 L8004DBF4:
 	.word	0x3C0F8008		/* lui t7, %hi(gte_matrix_stack); split pair */
 	addu	t7, t7, t6
-	.word	0x25EF8F20		/* addiu t7, t7, %lo(gte_matrix_stack); split pair */
+	.word	ADDIU_T7_MATRIX_STACK		/* addiu t7, t7, %lo(gte_matrix_stack); split pair */
 	cfc2	t0, $0	/* t0 = R11R12 */
 	cfc2	t1, $1	/* t1 = R13R21 */
 	sw	t0, 0x0(t7)
@@ -1074,7 +1089,7 @@ PopMatrix:
 	sw	ra, gte_saved_ra	/* save ra in a static (in bnez delay slot) */
 	.word	0x3C048008		/* lui a0, %hi(gte_pop_error_msg); split pair */
 	jal	func_8005A950	/* printf hook: error message */
-	.word	0x248491D1		/* addiu a0, a0, %lo(gte_pop_error_msg); split pair */
+	.word	ADDIU_A0_POP_ERROR_MSG		/* addiu a0, a0, %lo(gte_pop_error_msg); split pair */
 	lw	ra, gte_saved_ra
 	nop
 	j	ra
@@ -1084,7 +1099,7 @@ L8004DC90:
 	sw	t6, gte_matrix_sp
 	.word	0x3C0F8008		/* lui t7, %hi(gte_matrix_stack); split pair */
 	addu	t7, t7, t6
-	.word	0x25EF8F20		/* addiu t7, t7, %lo(gte_matrix_stack); split pair */
+	.word	ADDIU_T7_MATRIX_STACK		/* addiu t7, t7, %lo(gte_matrix_stack); split pair */
 	lw	t0, 0x0(t7)
 	lw	t1, 0x4(t7)
 	ctc2	t0, $0	/* R11R12 = t0 */

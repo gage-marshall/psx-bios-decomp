@@ -105,6 +105,11 @@ int mc_unused_6c6c[3] = { 0, 30, 60 };
 extern int mc_card_icon_count[];
 extern int disp_buffer_index;
 extern int mc_input_lock, mc_fly_slot, mc_copy_group_id, mc_copy_slot;
+#ifdef SHELL_US21
+extern int shell_strict_license_check;
+extern int mc_copy_wait;                /* (v2.2) alternates: wait a frame on every other copy step */
+extern int VSync();
+#endif
 extern int mc_event_error, mc_event_timeout, mc_event_0200, mc_init_done, mc_init_frame, mc_poll_timer;
 extern char mc_target_path[];
 extern int mc_card_blocks_used[];
@@ -1136,6 +1141,12 @@ void mc_continue_copy(void)
 
     if (mc_copy_group_id != -1) {
         if (mc_copy_slot != -1) {
+#ifdef SHELL_US21
+            if (shell_strict_license_check) {   /* slow the copy down */
+                /* (on one line: as1 then fills the branch delay slot as the ROM has it) */
+                if (mc_copy_wait != 0) { VSync(0); mc_copy_wait = 0; } else mc_copy_wait++;
+            }
+#endif
             r = mc_copy_file_step(0, NULL, 0);
             if (mc_copy_group_id < 0x3C)
                 card = 0;
