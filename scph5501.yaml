@@ -323,9 +323,9 @@ segments:
       - [0x4EBA0, data, shell/framequeue]
       - [0x4EC90, .data, shell/pointer]
       - [0x4EF50, data, shell/disccheck]
-      - [0x4EFA0, data, shell/notps]
-      - [0x51000, data, shell/jingle]
-      - [0x5CBD0, data, shell/logo]
+      - [0x4EFA0, .data, shell/notps]
+      - [0x51000, .data, shell/jingle]
+      - [0x5CC70, .data, shell/logo]     # jingle_script2 runs to 0x5CC68
       - [0x60070, data, shell/intro]
       - [0x600D0, data, shell/font]
       - [0x60240, .data, shell/kanji]

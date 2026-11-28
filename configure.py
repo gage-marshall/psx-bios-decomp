@@ -242,7 +242,7 @@ def main():
             for s in cfg["segments"] if isinstance(s, dict) or len(s) >= 3]
     rom_end = next(s[0] for s in cfg["segments"] if isinstance(s, list) and len(s) == 1)
     symaddrs = read_symbol_addrs()
-    defs = f"-DBIOS_{a.bios.upper()}"
+    defs = f"-DBIOS_{a.bios.upper()} -I{B}/include"
 
     n = []
     w = n.append
@@ -291,6 +291,12 @@ def main():
     cflags = "-O2 -G 0" if a.toolchain == "news" else CFLAGS
     w(f"rule mcc\n  command = {CC_CMD} -c -EL {cflags} {defs} $extra -Iinclude -o $out $in\n  description = CC $in\n\n")
     rom_file = opts["target_path"]
+    # the shell's assets (TIM images, VAB, TMD) as C initializers made from the ROM, which the C
+    # files that own them #include (tools/shell/assets.py --headers): no ROM data in the repository
+    asset_stamp = f"{B}/include/assets.stamp"
+    w(f"rule assethdr\n  command = python3 tools/shell/assets.py {rom_file} --headers {B}/include --symbols {SYMS}"
+      f" && touch $out\n  description = ASSETS {B}/include\n\n")
+    w(f"build {asset_stamp}: assethdr | tools/shell/assets.py tools/shell/unpack.py {SYMS} {rom_file}\n\n")
     listings = "" if a.bios == DEFAULT else f" --listings 'asm/{a.bios}/**/*.s'"
     w(f"rule scc\n  command = python3 tools/splicecc.py --cc '{CC_CMD}' --rom {rom_file} --symbols {SYMS}{listings} "
       f"--base $base --end $end $rodata "
@@ -375,7 +381,7 @@ def main():
                     data_only.add(name)
                     obj = f"{B}/obj/{name}.o"
                     extra = file_cflags.get(name, '') or ("-unsigned" if a.toolchain == "news" else "")
-                    w(f"build {obj}: mcc src/{name}.c | {tool_dep} cflags.yaml\n  extra = {extra}\n")
+                    w(f"build {obj}: mcc src/{name}.c | {tool_dep} cflags.yaml {asset_stamp}\n  extra = {extra}\n")
                     pending.setdefault(prev_owner, []).append(obj)
                 if kind != ".bss":
                     prev_owner = name
@@ -397,11 +403,11 @@ def main():
                 if splicecc.hand_written(ctext) or (splicecc.marked(ctext) and not drafts):
                     ro = rodata_of.get(name)
                     ro = f"--rodata {ro[0]:#x}:{ro[1]:#x}:{ro[2]:#x}" if ro else ""
-                    w(f"build {obj}: scc src/{name}.c | {tool_dep} cflags.yaml tools/splicecc.py {SYMS}\n"
+                    w(f"build {obj}: scc src/{name}.c | {tool_dep} cflags.yaml tools/splicecc.py {SYMS} {asset_stamp}\n"
                       f"  extra = {extra}\n  base = {lo:#x}:{sub_start:#x}\n  end = {hi:#x}\n"
                       f"  rodata = {ro}{' --drafts ' + funcs if funcs and a.non_matching else ''}\n")
                 else:
-                    w(f"build {obj}: mcc src/{name}.c | {tool_dep} cflags.yaml\n  extra = {extra}\n")
+                    w(f"build {obj}: mcc src/{name}.c | {tool_dep} cflags.yaml {asset_stamp}\n  extra = {extra}\n")
                 c_syms.update({k: v for k, v in symaddrs.items() if lo <= v < hi})
             else:
                 src = asm_path(kind, name)

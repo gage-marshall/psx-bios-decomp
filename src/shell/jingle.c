@@ -9,8 +9,6 @@ typedef struct {
     s8 a, b, c, d;  /* arguments for SpuVmSeKeyOn */
 } SndEvent;
 
-extern SndEvent jingle_script1[];
-extern SndEvent jingle_script2[];
 extern int jingle_script1_index;
 extern u32 jingle_script1_tick;
 extern u32 jingle_script1_next_time;
@@ -23,7 +21,6 @@ extern s16 audio_tone_b_on;
 extern s16 audio_tone_c_on;
 extern s16 audio_unused_f2a;
 extern s16 audio_unused_f2c;
-extern char audio_vab_header[];
 
 extern void SpuVmInit();
 extern void SpuVmSeKeyOn();
@@ -42,6 +39,78 @@ extern void spu_ioctl();
 extern void VSync();
 extern void audio_set_reverb_mode();
 extern void audio_set_master_volume();
+
+/* the sound bank was compiled in as a C array; its initializer is made from the ROM */
+long audio_vab_header[] = {
+#include "audio_vab_header.h"
+};
+
+/* event scripts: { tick, SpuVmSeKeyOn arguments }, tick 0x270F ends a script */
+SndEvent jingle_script1[] = {                 /* the boot jingle */
+    { 0, 1, 36, 127, 80 },
+    { 0, 1, 48, 50, 48 },
+    { 30, 1, 36, 0, 0 },
+    { 30, 1, 48, 0, 0 },
+    { 90, 3, 50, 35, 40 },
+    { 100, 3, 55, 45, 56 },
+    { 105, 3, 50, 0, 0 },
+    { 110, 3, 60, 50, 72 },
+    { 115, 3, 55, 0, 0 },
+    { 120, 3, 62, 60, 88 },
+    { 125, 3, 60, 0, 0 },
+    { 130, 3, 67, 80, 72 },
+    { 135, 3, 62, 0, 0 },
+    { 140, 3, 60, 55, 56 },
+    { 145, 3, 67, 0, 0 },
+    { 150, 3, 62, 60, 40 },
+    { 155, 3, 60, 0, 0 },
+    { 160, 3, 67, 95, 56 },
+    { 165, 3, 62, 0, 0 },
+    { 169, 1, 29, 127, 48 },
+    { 170, 1, 41, 127, 80 },
+    { 170, 3, 62, 55, 72 },
+    { 175, 3, 67, 0, 0 },
+    { 180, 3, 64, 60, 88 },
+    { 185, 3, 62, 0, 0 },
+    { 190, 3, 67, 90, 72 },
+    { 195, 3, 64, 0, 0 },
+    { 199, 1, 29, 0, 0 },
+    { 200, 3, 62, 45, 56 },
+    { 200, 1, 41, 0, 0 },
+    { 205, 3, 67, 0, 0 },
+    { 210, 3, 64, 50, 40 },
+    { 215, 3, 62, 0, 0 },
+    { 220, 3, 67, 80, 56 },
+    { 225, 3, 64, 0, 0 },
+    { 230, 3, 62, 30, 72 },
+    { 235, 3, 67, 0, 0 },
+    { 240, 3, 64, 45, 80 },
+    { 245, 3, 62, 0, 0 },
+    { 265, 3, 64, 0, 0 },
+    { 0x270F, 0, 0, 0, 0 },
+};
+SndEvent jingle_script2[] = {                 /* the second (intro) jingle */
+    { 0, 0, 31, 80, 64 },
+    { 12, 3, 48, 50, 40 },
+    { 16, 3, 58, 55, 56 },
+    { 20, 3, 63, 65, 72 },
+    { 22, 3, 58, 0, 64 },
+    { 24, 3, 65, 70, 88 },
+    { 25, 3, 48, 0, 64 },
+    { 26, 3, 63, 0, 64 },
+    { 28, 3, 70, 80, 72 },
+    { 30, 3, 60, 60, 56 },
+    { 31, 3, 65, 0, 64 },
+    { 34, 3, 65, 74, 40 },
+    { 36, 3, 60, 0, 64 },
+    { 38, 3, 70, 0, 64 },
+    { 40, 3, 67, 78, 56 },
+    { 41, 3, 65, 0, 64 },
+    { 44, 3, 72, 70, 72 },
+    { 48, 3, 67, 0, 64 },
+    { 50, 3, 72, 0, 64 },
+    { 0x270F, 0, 0, 0, 64 },
+};
 
 int jingle_catch_up_script1(int flag)
 {

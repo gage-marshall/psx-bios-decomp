@@ -16,14 +16,7 @@ typedef struct {
 } SVECTOR;
 typedef struct { long vx, vy, vz, pad; } VECTOR;
 
-extern short gte_sin_table[];      /* quarter-wave sine table */
-extern short D_8007970E[];      /* the same table, read backwards */
-extern short D_80077710[];
-extern short D_8007A70E[];
-extern short D_80078F0E[];
-extern short D_80077F10[];
-extern short D_80079F0E[];
-extern short D_80076F10[];
+extern short gte_sin_table[];      /* quarter-wave sine table (0x400 entries), read forwards or backwards */
 
 extern void gte_lddqa();
 extern void gte_lddqb();
@@ -200,11 +193,11 @@ int rsin_lookup(int a)
     if (a >= 0 && a < 0x400)
         return gte_sin_table[a];
     if (a >= 0x400 && a < 0x800)
-        return *(short *)((char *)D_8007970E + -2 * a);
+        return gte_sin_table[0x7FF - a];
     if (a >= 0x800 && a < 0xC00)
-        return -D_80077710[a];
+        return -gte_sin_table[a - 0x800];
     if (a >= 0xC00 && a < 0x1000)
-        return -*(short *)((char *)D_8007A70E + -2 * a);
+        return -gte_sin_table[0xFFF - a];
 }
 
 /* rcos: cosine of a 4096-unit angle, result scaled by 4096 */
@@ -214,13 +207,13 @@ int rcos(int a)
         a = -a;
     a %= 4096;
     if (a >= 0 && a < 0x400)
-        return *(short *)((char *)D_80078F0E + -2 * a);
+        return gte_sin_table[0x3FF - a];
     if (a >= 0x400 && a < 0x800)
-        return -D_80077F10[a];
+        return -gte_sin_table[a - 0x400];
     if (a >= 0x800 && a < 0xC00)
-        return -*(short *)((char *)D_80079F0E + -2 * a);
+        return -gte_sin_table[0xBFF - a];
     if (a >= 0xC00 && a < 0x1000)
-        return D_80076F10[a];
+        return gte_sin_table[a - 0xC00];
 }
 
 /* SetFogNear-style depth cue setup (DQA = -a * 64 / b, DQB = 0x01400000) */

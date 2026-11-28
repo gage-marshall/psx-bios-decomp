@@ -39,8 +39,6 @@ extern void logo_build_sprites(), logo_build_mesh_objects();
 extern int logo_step_mesh_slide(), logo_fade_palettes();
 
 extern char *disp_cur_buffer;
-extern char logo_tim_0[], logo_tim_1[], logo_tim_2[];
-extern short logo_mesh_width, logo_mesh_brightness, logo_video_mode, logo_fade_from_white;
 extern int shell_is_pal, disp_buffer_index;
 extern RECT logo_clut_rects[3];
 extern short logo_clut_src[3][16], logo_clut_cur[3][16];
@@ -48,6 +46,21 @@ extern short logo_slide_step, logo_slide_dx, logo_slide_dy, logo_slide_left_x, l
 extern int logo_slide_scale_start, logo_slide_scale_delta, logo_slide_length, logo_fade_step, logo_fade_total;
 extern SET shell_sprite_pool[], D_80138278[], D_801382E8[];
 extern SET logo_mesh_quad[], D_80138C94[], logo_mesh_tri_left[], D_80138CE8[], logo_mesh_tri_right[], D_80138D3C[];
+
+/* the images were compiled in as C arrays; their initializers are made from the ROM */
+long logo_tim_0[] = {                   /* drawn at (0x140, 0x50) */
+#include "logo_tim_0.h"
+};
+long logo_tim_1[] = {                   /* drawn at (0x140, 0x19C) */
+#include "logo_tim_1.h"
+};
+long logo_tim_2[] = {                   /* drawn at (0x160, 0x16D) */
+#include "logo_tim_2.h"
+};
+short logo_mesh_width = 0;              /* (initialised shorts take a word each) */
+short logo_mesh_brightness = 0;
+short logo_video_mode = 1;
+short logo_fade_from_white = 1;
 
 int logo_run_until_done(arg0)
     short arg0;

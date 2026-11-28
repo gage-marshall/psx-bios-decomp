@@ -20,9 +20,8 @@ extern void spr_set_color();    /* sprite colour */
 extern void spr_set_size();    /* sprite size/offset */
 extern int func_8005A960();     /* strlen */
 extern int shell_strict_license_check;
-extern long notps_logo_tim_a[], notps_logo_tim_b[], notps_small_tim[];   /* TIMs */
 extern char disc_license_text[];       /* message */
-extern char notps_blank_text[], notps_label_text[], disc_region_id[];
+extern char disc_region_id[];
 extern char shell_sprite_pool[2][12][0x70];    /* sprites, double-buffered */
 
 extern void ResetGraph();
@@ -39,6 +38,19 @@ extern char disp_buffers[], disp_buffer1[], D_800EA904[], D_800EBD24[];
 extern short D_800EA90C, D_800EA90E, D_800EA910, D_800EA912;
 extern short D_800EBD2C, D_800EBD2E, D_800EBD30, D_800EBD32;
 extern char D_800EA916, D_800EBD36;
+
+/* the images were compiled in as C arrays; their initializers are made from the ROM */
+long notps_logo_tim_a[] = {             /* top logo when shell_strict_license_check */
+#include "notps_logo_tim_a.h"
+};
+long notps_logo_tim_b[] = {             /* top logo otherwise */
+#include "notps_logo_tim_b.h"
+};
+long notps_small_tim[] = {              /* the small image below (20x8) */
+#include "notps_small_tim.h"
+};
+char notps_blank_text[] = " ";
+char notps_label_text[] = "NotPS";
 
 void notps_fade_in()
 {
