@@ -23,7 +23,9 @@ shell's obj_init_from_packed_image (shell/cdplayer.c), in one of two forms: 2 bi
 (exactly half the stated size: each byte holds four pixels, values 0-3) or run-length coded (each
 byte: pixel value in the high nibble, run length in the low nibble, 0 = 16). The stored data ends
 where the next image starts. The files keep the bytes as stored; the previews are decoded (the
-form is the one whose decode uses exactly the stored bytes).
+form is the one whose decode fits the stored bytes; which one the shell uses is a property of
+the call site: its mode argument, 1 for 2bpp). Like the decoder, 2bpp reads (block length &
+0xFFF3) / 2 bytes, which for some images runs a few bytes into the next one.
 """
 import argparse
 import hashlib
@@ -98,11 +100,14 @@ def pixels(sh, t):
     want, src = t["iw"] * 2 * t["ih"], sh[t["pix"]:t["end"]]
     if len(src) == want:
         return "raw", src
-    if len(src) * 2 == want:                    # 2 bits per pixel: four pixels per byte
-        out = bytearray()
-        for b in src:
+    def unpack2():                              # 2 bits per pixel: four pixels per byte. Like the decoder,
+        n = struct.unpack_from("<I", sh, t["pix"] - 12)[0] & 0xFFF3    # read (block length & 0xFFF3) / 2
+        out = bytearray()                       # bytes, even past the stored data (into the next image)
+        for b in sh[t["pix"]:t["pix"] + n // 2]:
             out += bytes((((b & 0xC0) >> 2) | ((b & 0x30) >> 4), ((b & 0xC) << 2) | (b & 3)))
-        return "2bpp", bytes(out)
+        return "2bpp", bytes(out[:want])
+    if len(src) * 2 == want:
+        return unpack2()
     out, p = bytearray(), 0                     # run-length: value << 4 | run (0 = 16), one nibble per pixel
     nib = []
     while len(nib) < want * 2 and p < len(src):
@@ -110,7 +115,9 @@ def pixels(sh, t):
         nib += [src[p] >> 4] * run
         p += 1
     if len(nib) != want * 2:                    # the runs must end exactly at the image's last pixel
-        return None, None                       # (other data may follow: the stored size is to the next image)
+        # (other data may follow: the stored size is to the next image). Not run-length: 2bpp if the
+        # stored data holds half the pixels, give or take the decoder's over-read
+        return unpack2() if len(src) * 2 >= want - 16 else (None, None)
     for i in range(want):
         out.append(nib[2 * i] << 4 | nib[2 * i + 1])
     return "rle", bytes(out)

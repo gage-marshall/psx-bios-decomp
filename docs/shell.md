@@ -41,8 +41,9 @@ sheet with each label twice (normal and highlighted, by palette).
 Across all 25 BIOSes (2026-11-27): 18 distinct shells, 89 distinct assets: 87 TIMs, one VAB (the
 jingle, the same in every shell) and one TMD (337 vertices, 560 flat triangles: the intro's 3D
 model, stored in every Japanese shell and the PS one shells, built by code in the US/European
-v2.0-v4.1 ones). A few large images of the Japanese shells fit neither packed form yet (SCPH-1000's
-obj_init_from_packed_image differs from SCPH-5501's).
+v2.0-v4.1 ones). Every image decodes; which form is the
+call site's choice (mode 1 = 2bpp). The 2bpp decoder reads (block length & 0xFFF3) / 2 bytes,
+which for a few images runs into the next image's header: their last pixels come from there.
 
 ## Other BIOS versions (2026-11-27)
 
