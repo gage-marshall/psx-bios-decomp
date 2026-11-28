@@ -2,6 +2,7 @@ shell:
   vram: 0x80090960   # right after the shell's .data
   end: 0x80119F00    # commons follow
   owners:
+    - [0x80090AC0, 0x50, shell/cdplayer]
     - [0x80090B10, 0x1A0, shell/cdctrl]
     - [0x800BA6A0, 0xF4, shell/framequeue]
     - [0x800BAA90, 0xC0, shell/libmcrd/mcrd]

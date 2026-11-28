@@ -11,7 +11,11 @@
   bss_size: 0
   packed: 0x64000
   subsegments:
-    - [0x18000, asm, v45/shell/text_18000]   # main, menu, menuinit, dispbuf, cdplayer
+    - [0x18000, c, shell/main]
+    - [0x18BF0, c, shell/menu]
+    - [0x19090, c, shell/menuinit]   # (the European one, sized by the screen height)
+    - [0x198E0, c, shell/dispbuf]
+    - [0x19AB0, c, shell/cdplayer]
     - [0x1D360, c, shell/cdctrl]
     - [0x21A30, c, shell/memcard]
     - [0x25AD0, c, shell/framequeue]
@@ -125,7 +129,7 @@
     - [0x51040, asm, shell/libapi/setjmp]
     - [0x51050, asm, shell/libapi/HookEntryInt]
     - [0x51060, asm, shell/libapi/ChangeClearRCnt]
-    - [0x51070, rodata, v45/shell/text_18000]   # cdplayer
+    - [0x51070, .rodata, shell/cdplayer]
     - [0x510E0, .rodata, shell/cdctrl]
     - [0x511E0, .rodata, shell/libmcrd/mcrd]
     - [0x51200, .rodata, shell/scope]
@@ -136,7 +140,10 @@
     - [0x51300, .rodata, shell/libgte/regmat]
     - [0x51330, .rodata, shell/libgpu/sys]
     - [0x51340, .rodata, shell/libcd/cdrom]
-    - [0x51360, data, v45/shell/text_18000]   # main .. cdplayer, the menus
+    - [0x51360, .data, shell/main]
+    - [0x54720, .data, shell/menu]
+    - [0x54730, .data, shell/menuinit]
+    - [0x54740, .data, scph100/shell/menudata]   # the PS one menus
     - [0x621C0, .data, shell/cdctrl]
     - [0x62280, .data, shell/memcard]
     - [0x62500, .data, shell/framequeue]

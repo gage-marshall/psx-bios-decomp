@@ -57,9 +57,24 @@ extern int cdp_hook_buf[];      /* (no heap: the CD player's two hooks are in .b
 #ifdef SHELL_V41ON
 extern int shell_screen_height; /* 480, or 512 on PAL */
 #endif
+#ifdef SHELL_PSONE
+extern void SsSetMVol(), jingle_step_script1(), dbuf_draw_background(), menu_init_bg_polygon_alt();
+extern short D_800EA90E, D_800EA912, D_800EBD2E, D_800EBD32;
+extern char disp_buffer1[];
+typedef struct {                /* menudata.c's MenuScreen */
+    char *items;
+    char *btnA, *btnB, *btnC;
+    int arg;
+    int f14[2];
+    int f1C[2];
+    char *rects;
+} MENUSCREEN;
+extern MENUSCREEN menu_screens[];
+extern char menu_items_main[], menu_items_main_pal[], menu_rects_nodisc[], menu_rects_nodisc_pal[];
+#endif
 
 #if (!defined(SHELL_JP) && !defined(SHELL_EU)) || defined(SHELL_V1X)
-#ifdef SHELL_V40
+#if defined(SHELL_V40) || defined(SHELL_PSONE)
 /* the intro model (a TMD, src/shell/assets/), compared with the disc's sector 5 in the strict
    license check (disc_check_license) */
 unsigned long disc_license_ref[] = {
@@ -72,6 +87,10 @@ int main_unused_ae54 = 0;
 int shell_license_check_arg = 0;
 #endif
 char *disp_cur_buffer = 0;
+#endif
+#ifdef SHELL_PSONE
+char shell_license_ref_text_eu[] = "          Licensed  by          Sony Computer Entertainment Euro pe   ";
+char shell_license_ref_text_eu2[] = "          Licensed  by          Sony Computer Entertainment(Europe)";
 #endif
 #ifndef SHELL_V20
 char shell_license_ref_text[] = "          Licensed  by          Sony Computer Entertainment Inc.";
@@ -310,6 +329,19 @@ void shell_main()
 #endif
 #ifdef SHELL_V41ON
     pal = shell_format_bios_version();
+#ifdef SHELL_PSONE
+    if (pal == 1) {                 /* the main menu and the no-disc screen have PAL layouts */
+        shell_screen_height = 512;
+        menu_screens[0].items = menu_items_main_pal;
+        menu_screens[4].rects = menu_rects_nodisc_pal;
+    } else {
+        shell_screen_height = 480;
+        menu_screens[0].items = menu_items_main;
+        menu_screens[4].rects = menu_rects_nodisc;
+    }
+    disc_license_lba = 4;
+    obj_select_scale_off = 1;
+#else
     if (pal == 1) {
         shell_screen_height = 512;
     } else {
@@ -317,6 +349,7 @@ void shell_main()
     }
     disc_license_lba = 4;
     shell_strict_license_check = 0;
+#endif
     shell_is_pal = pal;
 #else
     shell_is_pal = shell_format_bios_version();
@@ -465,6 +498,10 @@ void shell_run_frame_loop()
         menu_btn_b_sprites.count = 0;
         menu_btn_a_count = 0;
         menu_pending_screen = 4;
+#ifdef SHELL_PSONE
+        menu_init_bg_polygon_alt(disp_buffers);
+        menu_init_bg_polygon_alt(disp_buffer1);
+#endif
     } else if (cdp_audio_disc != 0) {
         if (cdp_read_toc() != 0) {
             menu_btn_b_sprites.count = 0;
@@ -539,7 +576,7 @@ void shell_run_frame_loop()
 {
 #if defined(SHELL_EU)
     int unused[2];
-#elif !defined(SHELL_V41ON)
+#elif !defined(SHELL_V41ON) || defined(SHELL_PSONE)
     int unused;
 #endif
     int n, i;
@@ -547,7 +584,7 @@ void shell_run_frame_loop()
 #if !defined(SHELL_JP) && !defined(SHELL_US20)
     gfx_reset_vram_pages();
 #endif
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
     i = sio_get_status(0xF2000002);
     while (i-- != 0) {
         A_2F();
@@ -560,8 +597,11 @@ void shell_run_frame_loop()
 #endif
     sio_init_port(0xF2000002, 0, 0x2000);
     sio_disable_port(0xF2000002);
+#ifdef SHELL_PSONE
+    shell_screen_height = 480;
+#endif
     menu_init_display_buffers(disp_buffers);
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
     /* fade the sound out over 1.6 seconds */
     i = 0;
     if (shell_is_pal)
@@ -575,6 +615,14 @@ void shell_run_frame_loop()
     }
     audio_set_master_volume(0);
 #endif
+#ifdef SHELL_PSONE
+    if (shell_is_pal == 1) {        /* the PAL screen: both buffers' display areas */
+        D_800EA912 = D_800EBD32 = (shell_screen_height - 2) / 2;
+        D_800EBD2E = 0x1B;
+        D_800EA90E = 0x1B;
+    }
+    dbuf_draw_background(disp_buffers);
+#endif
     if (cdp_disc_unidentified != 0 || cdp_lid_open != 0) {
         if (cdp_lid_open != 0) {
             cdp_unused_e44 = 0;
@@ -586,6 +634,10 @@ void shell_run_frame_loop()
         menu_btn_b_sprites.count = 0;
         menu_btn_a_count = 0;
         menu_pending_screen = 4;
+#ifdef SHELL_PSONE
+        menu_init_bg_polygon_alt(disp_buffers);
+        menu_init_bg_polygon_alt(disp_buffer1);
+#endif
     } else if (cdp_audio_disc != 0) {
         if (cdp_read_toc() != 0) {
             menu_btn_b_sprites.count = 0;
@@ -697,8 +749,21 @@ int shell_check_disc_and_show_logo(arg0)
         return -1;
     }
     if (shell_strict_license_check != 0) {
-#ifdef SHELL_DTLH1100
+#if defined(SHELL_DTLH1100)
         notps_build_text_sprites(1);
+#elif defined(SHELL_PSONE)
+        if (shell_is_pal == 1) {        /* a European disc: either of SCEE's texts */
+            if (strcmp(disc_license_text, shell_license_ref_text_eu) == 0 ||
+                strcmp(disc_license_text, shell_license_ref_text_eu2) == 0) {
+                notps_build_text_sprites(1);
+            } else {
+                return -1;
+            }
+        } else if (strcmp(disc_license_text, shell_license_ref_text) == 0) {
+            notps_build_text_sprites(1);
+        } else {
+            return -1;
+        }
 #else
         if (strcmp(disc_license_text, shell_license_ref_text) == 0) {
             notps_build_text_sprites(1);
@@ -795,9 +860,19 @@ int shell_format_bios_version()
         printf(shell_version_line_fmt, a);
         printf(shell_copyright_line_fmt, b);
     }
+#ifdef SHELL_PSONE
+    shell_strict_license_check = 1;     /* (PS one: the strict check, except on the American "A" ROMs) */
     if (a[strlen(a) - 1] == 0x45) {
         return 1;
     }
+    if (a[strlen(a) - 1] == 0x41) {
+        shell_strict_license_check = 0;
+    }
+#else
+    if (a[strlen(a) - 1] == 0x45) {
+        return 1;
+    }
+#endif
     return 0;
 }
 #endif

@@ -15,9 +15,14 @@
 #define MENU_IMAGES 0x801A0000  /* the menu images built at boot */
 #endif
 
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
+#ifdef SHELL_PSONE
+unsigned char menu_grid_color_dark[4] = { 0x10, 0x10, 0x10, 0x00 };     /* r, g, b, (code) */
+unsigned char menu_grid_color_light[12] = { 0xC8, 0xC8, 0xC8, 0x00 };
+#else
 char menu_grid_color_dark[4] = { 0x10, 0x10, 0x10, 0x00 };     /* r, g, b, (code) */
 char menu_grid_color_light[12] = { 0xC8, 0xC8, 0xC8, 0x00 };
+#endif
 extern int shell_is_pal;
 
 extern void SetBackColor(), SetFarColor(), SetGeomOffset(), SetGeomScreen();
@@ -28,6 +33,93 @@ extern void menu_init_bg_polygon();
 
 #define BUF_SIZE 0x20F0         /* one display buffer */
 
+#ifdef SHELL_PSONE
+extern int shell_screen_height;
+extern void dbuf_init_env();
+
+/* the PS one shells: v4.1's environments (dbuf.c, sized by the screen height) with the European
+   images, some in other colours and places, and six more solid images */
+void menu_init_display_buffers(buf)
+    char *buf;
+{
+    char col[3];
+    char col2[3];
+
+    SetGeomOffset(0x140, shell_screen_height / 2);
+    SetGeomScreen(0x200);
+    SetBackColor(0, 0, 0);
+    SetFarColor(0x80, 0x80, 0xFF);
+    dbuf_init_env(buf);
+    col[0] = 8; col[1] = 8; col[2] = 8;
+    gfx_make_solid_image(MENU_IMAGES + 0x8800, 8, 8, col);
+    col[0] = 0xAE;
+    col[1] = 0xAE;
+    col[2] = 0xAE;
+    col2[0] = 0x56;
+    col2[1] = 0x56;
+    col2[2] = 0x56;
+    gfx_make_bevel_image(MENU_IMAGES + 0x8900, 0x60, 0x14, col, col2, 0xC8, 0x10);
+    col[0] = 0x3B; col[1] = 0x1E; col[2] = 0x8D;
+    gfx_make_solid_image(MENU_IMAGES + 0x9900, 8, 8, col);
+    col[0] = 0x23; col[1] = 0x92; col[2] = 0x81;
+    gfx_make_solid_image(MENU_IMAGES + 0x9A00, 8, 8, col);
+    col[0] = 0x35; col[1] = 0x3D; col[2] = 0xB4;
+    gfx_make_solid_image(MENU_IMAGES + 0x9B00, 8, 8, col);
+    col[0] = 0x91; col[1] = 0; col[2] = 0;
+    gfx_make_solid_image(MENU_IMAGES + 0x9C00, 8, 8, col);
+    col[0] = 0xAE;
+    col[1] = 0xAE;
+    col[2] = 0xAE;
+    col2[0] = 0x56;
+    col2[1] = 0x56;
+    col2[2] = 0x56;
+    gfx_make_bevel_image(MENU_IMAGES + 0x9D00, 0x30, 0x16, col, col2, 0xC8, 0x10);
+    col[0] = 0x3C; col[1] = 0x3C; col[2] = 0x3C;
+    gfx_make_solid_image(MENU_IMAGES + 0xAF00, 8, 8, col);
+    col[0] = 0xAE;
+    col[1] = 0xAE;
+    col[2] = 0xAE;
+    col2[0] = 0x56;
+    col2[1] = 0x56;
+    col2[2] = 0x56;
+    gfx_make_bevel_image(MENU_IMAGES + 0xB000, 0x30, 0x16, col2, col, 0x10, 0xC8);
+    col[0] = 0xAE;
+    col[1] = 0xAE;
+    col[2] = 0xAE;
+    col2[0] = 0x56;
+    col2[1] = 0x56;
+    col2[2] = 0x56;
+    gfx_make_bevel_image(MENU_IMAGES + 0xC200, 0x90, 0x18, col, col2, 0xC8, 0x10);
+    col[0] = 0xAE;
+    col[1] = 0xAE;
+    col[2] = 0xAE;
+    col2[0] = 0x56;
+    col2[1] = 0x56;
+    col2[2] = 0x56;
+    gfx_make_bevel_image(MENU_IMAGES + 0xFA00, 0x90, 0x30, col2, col, 0x10, 0xC8);
+    col[0] = 0xAE;
+    col[1] = 0xAE;
+    col[2] = 0xAE;
+    col2[0] = 0x56;
+    col2[1] = 0x56;
+    col2[2] = 0x56;
+    gfx_make_bevel_image(MENU_IMAGES + 0x13200, 0x60, 0x14, col2, col, 0x10, 0xC8);
+    col[0] = 0xC8; col[1] = 0xAF; col[2] = 0x23;
+    gfx_make_solid_image(MENU_IMAGES + 0x14400, 8, 8, col);
+    col[0] = 0x2A; col[1] = 0x2A; col[2] = 0x2A;
+    gfx_make_solid_image(MENU_IMAGES + 0x14500, 8, 8, col);
+    col[0] = 0xC8; col[1] = 0xAF; col[2] = 0x23;
+    gfx_make_solid_image(MENU_IMAGES + 0x14600, 8, 8, col);
+    col[0] = 0x23; col[1] = 0x92; col[2] = 0x81;
+    gfx_make_solid_image(MENU_IMAGES + 0x14700, 8, 8, col);
+    col[0] = 0xD2; col[1] = 0xB4; col[2] = 0x14;
+    gfx_make_solid_image(MENU_IMAGES + 0x14800, 8, 8, col);
+    col[0] = 0x91; col[1] = 0; col[2] = 0;
+    gfx_make_solid_image(MENU_IMAGES + 0x14900, 8, 8, col);
+    menu_init_bg_polygon(buf);
+    menu_init_bg_polygon(buf + BUF_SIZE);
+}
+#else
 void menu_init_display_buffers(buf)
     char *buf;
 {
@@ -143,6 +235,7 @@ void menu_init_display_buffers(buf)
     PutDrawEnv(buf);
     PutDrawEnv(buf + BUF_SIZE);
 }
+#endif
 
 typedef struct {                /* libgpu POLY_G4 */
     unsigned long tag;
@@ -172,6 +265,45 @@ typedef struct {
     (p)->x0 = (_x0), (p)->y0 = (_y0), (p)->x1 = (_x1), (p)->y1 = (_y1), \
     (p)->x2 = (_x2), (p)->y2 = (_y2), (p)->x3 = (_x3), (p)->y3 = (_y3)
 
+#ifdef SHELL_PSONE
+/* (the PS one shells: the screen height's, 480 or 512) */
+void menu_init_bg_polygon(buf)
+    DBUF *buf;
+{
+    SetPolyG4(&buf->bg[0]);
+    setXY4(&buf->bg[0], 0, 0, 400, 0, 0, shell_screen_height, 400, shell_screen_height); setRGB0(&buf->bg[0], 0x5A, 0x5F, 0x5D); setRGB1(&buf->bg[0], 0xB4, 0xB4, 0xB4); setRGB2(&buf->bg[0], 0x5A, 0x5F, 0x5D); setRGB3(&buf->bg[0], 0xB4, 0xB4, 0xB4);
+    SetPolyG4(&buf->bg[1]);
+    setXY4(&buf->bg[1], 400, 0, 640, 0, 400, shell_screen_height, 640, shell_screen_height); setRGB0(&buf->bg[1], 0xB4, 0xB4, 0xB4); setRGB1(&buf->bg[1], 0x8C, 0x8F, 0x8E); setRGB2(&buf->bg[1], 0xB4, 0xB4, 0xB4); setRGB3(&buf->bg[1], 0x8C, 0x8F, 0x8E);
+    grid_init(buf->grid[0], 0x30, 2, 0x38, -4, 640, shell_screen_height, menu_grid_color_dark);
+    grid_init(buf->grid[1], 0x30, 2, 0x3A, -2, 640, shell_screen_height, menu_grid_color_light);
+}
+
+/* the no-disc screen's background: red, the grids in red too */
+void menu_init_bg_polygon_alt(buf)
+    DBUF *buf;
+{
+    SetPolyG4(&buf->bg[0]);
+    setXY4(&buf->bg[0], 0, 0, 400, 0, 0, shell_screen_height, 400, shell_screen_height);
+    setRGB0(&buf->bg[0], 0xE6, 0xB4, 0xB4);
+    setRGB1(&buf->bg[0], 0xA0, 0, 0);
+    setRGB2(&buf->bg[0], 0xE6, 0xB4, 0xB4);
+    setRGB3(&buf->bg[0], 0xA0, 0, 0);
+    SetPolyG4(&buf->bg[1]);
+    setXY4(&buf->bg[1], 400, 0, 640, 0, 400, shell_screen_height, 640, shell_screen_height);
+    setRGB0(&buf->bg[1], 0xA0, 0, 0);
+    setRGB1(&buf->bg[1], 0x96, 0, 0);
+    setRGB2(&buf->bg[1], 0xA0, 0, 0);
+    setRGB3(&buf->bg[1], 0x96, 0, 0);
+    menu_grid_color_dark[0] = 0x42;
+    menu_grid_color_dark[1] = 0x10;
+    menu_grid_color_dark[2] = 0x10;
+    menu_grid_color_light[0] = 0x96;
+    menu_grid_color_light[1] = 0x32;
+    menu_grid_color_light[2] = 0x32;
+    grid_init(buf->grid[0], 0x30, 2, 0x38, -4, 640, shell_screen_height, menu_grid_color_dark);
+    grid_init(buf->grid[1], 0x30, 2, 0x3A, -2, 640, shell_screen_height, menu_grid_color_light);
+}
+#else
 void menu_init_bg_polygon(buf)
     DBUF *buf;
 {
@@ -182,6 +314,7 @@ void menu_init_bg_polygon(buf)
     grid_init(buf->grid[0], 0x30, 2, 0x38, -4, 640, 480, menu_grid_color_dark);
     grid_init(buf->grid[1], 0x30, 2, 0x3A, -2, 640, 480, menu_grid_color_light);
 }
+#endif
 
 #elif defined(SHELL_V1X)
 /*

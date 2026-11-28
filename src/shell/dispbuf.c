@@ -15,7 +15,7 @@ extern int menu_btn_a_count;
 extern char menu_btn_b_sprites[];
 extern SPRITE menu_btn_a_sprites[][0x40];
 extern void ClearOTagR(), AddPrim(), ring_add_to_ot(), spr_add_to_ot_by_depth();
-#if defined(SHELL_EU)
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
 extern void grid_add_to_ot();
 #define BUF_SIZE 0x20F0         /* (two gouraud quads and two line grids, no ring) */
 #elif defined(SHELL_V1X)
@@ -47,7 +47,14 @@ void gfx_flip_display_buffer(cur, pbuf, arg2)
 #endif
     int i;
 
-#ifdef SHELL_V41ON
+#if defined(SHELL_PSONE)
+    dbuf_flip(cur, pbuf);
+    disp_buffer_index = 0;
+    AddPrim(*pbuf + 0x106C, *pbuf + 0x1088);     /* (the European background) */
+    AddPrim(*pbuf + 0x106C, *pbuf + 0x10AC);
+    grid_add_to_ot(*pbuf + 0x10D0, *pbuf + 0x1068);
+    grid_add_to_ot(*pbuf + 0x18E0, *pbuf + 0x1064);
+#elif defined(SHELL_V41ON)
     dbuf_flip(cur, pbuf);
     disp_buffer_index = 0;
     if (shell_is_pal == 0) {

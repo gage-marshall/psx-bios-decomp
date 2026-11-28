@@ -82,6 +82,9 @@ extern char menu_nodisc_image[];
 extern char menu_cdp_image_scph1002[];
 extern int obj_create_from_tim();
 extern void ptr_debug_stub_13(), obj_set_level(), mc_select_entry();
+#endif
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
+#define CDP_REVERB      /* the European CD player's reverb buttons and volume fade-in (also PS one) */
 extern void ptr_debug_stub_3(), ptr_debug_stub_4(), audio_set_reverb_mode(), audio_set_master_volume();
 #endif
 extern Screen menu_screens[];
@@ -92,7 +95,7 @@ extern int menu_card_lib_ready;
 /* the track number buttons' sizes: an available track's, a played or missing one's (_MIN: the
    European shells shrink these further) */
 #define TRACK_SCALE_OFF 8
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
 #define TRACK_SCALE_ON  0x2C
 #define TRACK_SCALE_MIN 4
 #else
@@ -178,6 +181,25 @@ static int cdp_last_button;
 static int cdp_shuffle_on;
 static int cdp_digit_entry_state;
 static int cdp_unused_v1g, cdp_unused_v1h;                  /* unreferenced */
+#elif defined(SHELL_PSONE)
+/* (the PS one shells: the European words, not the unreferenced ones) */
+static int cdp_time_mode;
+static int cdp_repeat_mode;
+static int cdp_last_button;
+static int cdp_shuffle_on;
+static int cdp_digit_entry_state;
+static int cdp_program_on;
+static int cdp_program_count;
+static int cdp_highlighted_button;
+static int cdp_reverb_button;          /* the reverb mode chosen */
+static int cdp_entry_tens;
+static int cdp_entry_ones;
+static int cdp_prev_shuffle_on;
+static int cdp_prev_program_on;
+static int cdp_prev_repeat_mode;
+static int cdp_program_min;
+static int cdp_program_sec;
+static int cdp_fade_limit;             /* end of the volume fade-in */
 #elif defined(SHELL_V41ON)
 /* (v4.1 on: without the unreferenced and European-only words) */
 static int cdp_time_mode;
@@ -374,13 +396,23 @@ extern int cd_irq_return2();
 #ifdef SHELL_V4X
 extern void scope_enable(), scope_build_sprites();
 /* (no heap: the decoded menu image is built here) */
+#ifdef SHELL_PSONE
+#define PACKED_TIM      ((char *)0x801C4A00)
+#else
 #define PACKED_TIM      ((char *)0x801DFA00)
+#endif
 #endif
 #ifdef SHELL_V41ON
 extern int shell_is_pal, shell_screen_height;
 /* v4.1 on: heights stretched to the PAL screen's 512 lines (from NTSC's 440 visible) */
+#ifdef SHELL_PSONE
+/* (the PS one shells: the PAL menus have their own layouts, the scale is 1) */
+#define PAL_H(h)        (shell_is_pal ? (h) * 1 : (h))
+#define PAL_Y(y)        (shell_is_pal ? (y) * 1 : (y))
+#else
 #define PAL_H(h)        (shell_is_pal ? (h) * 512 / 440 : (h))
 #define PAL_Y(y)        (shell_is_pal ? (y) * 512 / 440 - 28 : (y))
+#endif
 #endif
 
 void menu_draw_pointer_sprite(arg0, arg1)
@@ -532,7 +564,120 @@ int obj_init_from_packed_image(dst, spr, mode)
 }
 #endif
 
-#ifdef SHELL_EU
+#ifdef SHELL_PSONE
+extern char menu_cdp_image_scph1002[], menu_nodisc_image_psone[], menu_nodisc_shadow_psone[];
+extern void DrawSync();
+extern int obj_create_from_tim();
+
+/*
+ * The PS one shells: the European way (one image per item), the no-disc screen cut from a 2bpp
+ * sheet by its Rect table like the CD player's (its PAL sheet a taller one), the sound scope's
+ * sprites built for the CD player and the scope reset when it is entered.
+ */
+/* NON_MATCHING: as the European shells' (the decoded-image branch's registers) */
+void menu_setup_screen(n)
+    int n;
+{
+    Screen *scr;
+    int i;
+    Sprite spr;
+    Item *it;
+    struct {
+        short a, b, c, pad;
+        int d;
+        short e, f, g, h;
+        int pad2;
+        short i, j, k, l;
+    } t;
+    Rect6 *r;
+    Sprite *s;
+
+    ptr_reset_bounds_full_screen();
+    if (n == 3) {
+        scope_build_sprites();
+    }
+    vram_init(menu_screens[n].f14, menu_screens[n].f1C);
+    obj_reset_all();
+    if (n == 3) {
+        obj_init_from_packed_image(&spr, menu_cdp_image_scph1002, 1);
+    } else if (n == 4) {
+        if (shell_is_pal == 1) {
+            obj_init_from_packed_image(&spr, menu_nodisc_shadow_psone, 1);
+        } else {
+            obj_init_from_packed_image(&spr, menu_nodisc_image_psone, 1);
+        }
+    }
+    scr = &menu_screens[n];
+    i = 0;
+    if (scr->items->id != 0) {
+        it = scr->items;
+        do {
+            if (n == 3 || n == 4) {
+                t.d = 0;
+                r = &scr->rects[i];
+                t.e = r->a;
+                t.f = r->b;
+                t.g = r->c / 4;
+                t.h = r->d;
+                t.i = spr.c0;
+                t.j = spr.c1;
+                t.k = spr.c2;
+                t.l = spr.c3;
+                t.a = spr.f40;
+                t.b = r->e * 4;
+                t.c = r->f;
+                obj_create_from_image(it, &t.d, &t);
+            } else if (obj_init_from_packed_image(&spr, ((char **)it)[2], 0) != 0) {
+                obj_create_from_tim(&scr->items[i]);
+            } else {
+                t.d = 0;
+                t.e = spr.px;
+                t.f = spr.py;
+                t.h = spr.ph;
+                t.i = spr.c0;
+                t.j = spr.c1;
+                t.k = spr.c2;
+                t.l = spr.c3;
+                t.a = spr.f40;
+                t.g = spr.pw / 4;
+                t.b = spr.px % 64;
+                t.c = spr.py % 256;
+                obj_create_from_image(&scr->items[i], &t.d, &t);
+                DrawSync(0);
+            }
+            it = &scr->items[i];
+            if (it->type == 0x64 || it->type >= 0x1F4) {
+                disp_buffer_index = disp_buffer_index == 0;
+                spr_set_depth(obj_get_sprite(it->id), 0x3FE);
+                disp_buffer_index = disp_buffer_index == 0;
+                spr_set_depth(obj_get_sprite(scr->items[i].id), 0x3FE);
+            }
+            it = &scr->items[i];
+            i++;
+            it++;
+        } while (it->id != 0);
+    }
+    if (n == 1) {
+        mc_init_screen(0);
+        mc_init_screen(1);
+        ptr_set_bounds_center_panel();
+    }
+    obj_select(scr->arg);
+    s = obj_get_sprite(obj_get_selected_id());
+    ptr_set_position(s->x - 0xC, s->y - 0xC);
+    menu_current_screen = n;
+    if (scr == &menu_screens[3]) {
+        cdp_ui_ready = 0;
+        scope_enable(0);
+    }
+    menu_btn_a_count = menu_build_buttons(scr->btnA, menu_btn_a_sprites, D_800E8BB8);
+    menu_btn_b_sprites = menu_build_buttons(scr->btnB, D_800DFFB4, D_800E37B4);
+    menu_build_buttons(scr->btnC, menu_btn_c_sprites, D_800EA834);
+    spr_set_semi_trans(menu_btn_c_sprites, 1);
+    spr_set_semi_trans(D_800EA834, 1);
+    ptr_init_cursor_sprites();
+}
+#elif defined(SHELL_EU)
 /*
  * The European menus are built from one image per item (the item's w[0]): run-length coded ones
  * are decoded and placed where the image says, plain TIMs made into objects as they are; only
@@ -732,10 +877,6 @@ void menu_setup_screen(n)
 }
 #endif
 
-#ifdef SHELL_V41ON
-/* NON_MATCHING: v4.1 on (positions and sizes stretched on PAL): the code matches, but the ROM
- * saves the five registers of the loop 4 bytes higher (0x2C-0x3C) in the same 0x60 frame */
-#endif
 int menu_build_buttons(def, buf, save)
     Btn *def;
     char *buf;
@@ -747,7 +888,9 @@ int menu_build_buttons(def, buf, save)
     int first;
     int idx;
     int cnt;
-    int ret;
+#ifndef SHELL_V41ON
+    int ret;            /* (v4.1 on: not declared; its stack slot moves the saved registers) */
+#endif
 
     first = 0;
     cnt = -1;
@@ -886,6 +1029,13 @@ void mc_handle_confirm_dialog(arg0)
 #ifndef SHELL_JP
         ptr_set_bounds_center_panel();
 #endif
+#ifdef SHELL_PSONE
+        /* (the PS one shells: no buttons to hide; with no file chosen, back to the copy button) */
+        if (mc_selected_entry == 0) {
+            obj_select(4);
+            return;
+        }
+#else
         spr_set_depth(obj_get_sprite(0xA), 0x3FE);
         spr_set_depth(obj_get_sprite(0xB), 0x3FE);
         spr_set_depth(obj_get_sprite(0xC), 0x3FE);
@@ -904,6 +1054,7 @@ void mc_handle_confirm_dialog(arg0)
         spr_set_depth(D_800E86E8 + disp_buffer_index * 0x1C00, 0x3FE);
         spr_set_depth(obj_get_sprite(4), 4);
         spr_set_depth(obj_get_sprite(5), 5);
+#endif
 #endif
         obj_pop_selection();
         v = obj_get_selected_id();
@@ -965,7 +1116,13 @@ void cdp_reset_display_state()
     if (cdp_play_state == 0) {
         cdp_play_state = 0x32;
     }
-#ifdef SHELL_EU
+#if defined(SHELL_PSONE)
+    audio_set_reverb_mode(0);
+    cdp_unused_f00 = 0;                 /* (no fade-in) */
+    cdp_fade_limit = 0;
+    cdp_reverb_button = 0x41;           /* OFF */
+    ptr_debug_stub_4(0xA5);
+#elif defined(SHELL_EU)
     audio_set_reverb_mode(0);
     cdp_reverb_button = 0x41;           /* OFF */
     ptr_debug_stub_4(0xA5);
@@ -983,7 +1140,35 @@ int cdp_get_time_mode()
     return cdp_time_mode;
 }
 
-#ifdef SHELL_EU
+#if defined(SHELL_PSONE)
+/* (the PS one shells: the European buttons, the others dimmed; the pointer marks the highlighted one) */
+/* NON_MATCHING: as SCPH-5501's: the ROM keeps the `slti i,208` loop tests, ours become `bne i,s1`
+ * against a hoisted 0xD0 (an extra saved register) */
+void cdp_highlight_transport_button(arg0)
+    int arg0;
+{
+    int i;
+
+    if (arg0 != cdp_highlighted_button || arg0 == 0xCC) {
+        for (i = 0xC9; i < 0xD0; i++) {
+            if (i != arg0) {
+                spr_set_color(obj_get_sprite(i), 0xA, 0xA, 0xA);
+                spr_set_size(obj_get_sprite(i + 0x64), 0x30, 0x18);
+            }
+        }
+        ptr_debug_stub_3(arg0 + 0x64);
+        disp_buffer_index = disp_buffer_index == 0;
+        for (i = 0xC9; i < 0xD0; i++) {
+            if (i != arg0) {
+                spr_set_color(obj_get_sprite(i), 0xA, 0xA, 0xA);
+                spr_set_size(obj_get_sprite(i + 0x64), 0x30, 0x18);
+            }
+        }
+        disp_buffer_index = disp_buffer_index == 0;
+        cdp_highlighted_button = arg0;
+    }
+}
+#elif defined(SHELL_EU)
 /* (the European transport buttons have no colour change: the pointer marks the highlighted one) */
 /* NON_MATCHING: as SCPH-5501's: the ROM keeps the `slti i,208` loop tests, ours become `bne i,s1`
  * against a hoisted 0xD0 (an extra saved register, frame 0x28 vs 0x20) */
@@ -1173,9 +1358,9 @@ void cdp_set_display_digit(arg0, arg1)
     spr_set_depth(b, 3);
 }
 
-#ifdef SHELL_V41ON
-/* NON_MATCHING: v4.1 on: the code matches; the ROM's frame is 0x28 with t at 0x1C, ours 0x30
- * with t at 0x24 (a 12-byte local always gets a 0x18-byte area here) */
+#ifdef SHELL_V41
+/* NON_MATCHING: v4.1: the code matches; the ROM's frame is 0x28 with t at 0x1C, ours 0x30
+ * with t at 0x24 (idx's slot; the PS one shells, without idx, match) */
 #endif
 void cdp_update_time_display()
 {
@@ -1183,7 +1368,9 @@ void cdp_update_time_display()
         unsigned char f0, f1, f2, f3, f4, pad[3];
         int f8;
     } t;
+#ifndef SHELL_PSONE
     int idx;                    /* (unused in the European shells) */
+#endif
 
     if (menu_current_screen == 3) {
         cdp_build_time_display(&t, cdp_time_mode);
@@ -1201,7 +1388,7 @@ void cdp_update_time_display()
         cdp_set_display_digit(0x2C, t.f3 & 0xF);
         cdp_set_display_digit(0x2D, t.f4 >> 4);
         cdp_set_display_digit(0x2E, t.f4 & 0xF);
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
         /* the minus sign of a remaining time */
         if (t.f2 == 0) {
             spr_set_depth(obj_get_sprite(0x1E), 3);
@@ -1607,8 +1794,14 @@ void cdp_update_ui()
         }
         if (cdp_ui_ready == 0) {
             if (cdp_last_track < 0x15) {
+#ifdef SHELL_PSONE
+                spr_set_depth(obj_get_sprite(0x79), 0x3FE);
+#endif
                 spr_set_depth(obj_get_sprite(0x15), 0x3FE);
             } else {
+#ifdef SHELL_PSONE
+                spr_set_depth(obj_get_sprite(0x79), 3);
+#endif
                 spr_set_depth(obj_get_sprite(0x15), 3);
             }
             if (cdp_just_entered != 0) {
@@ -2198,6 +2391,9 @@ void cdp_reset_ui_for_no_disc()
             cdp_set_track_button_scale(i, TRACK_SCALE_MIN);
             spr_set_depth(obj_get_sprite(i), 0x3FE);
         }
+#ifdef SHELL_PSONE
+        spr_set_depth(obj_get_sprite(0x79), 0x3FE);    /* (track 21's button) */
+#endif
         spr_set_depth(obj_get_sprite(0x15), 0x3FE);
         spr_set_depth(obj_get_sprite(0x16), 0x3FE);
 #if defined(SHELL_US20) || defined(SHELL_V1X)
@@ -2275,7 +2471,7 @@ int cdp_get_program_seconds()
     return cdp_program_sec;
 }
 
-#ifdef SHELL_EU
+#ifdef CDP_REVERB
 /*
  * The European CD player's reverb buttons (DOME, HALL, CHURCH, STUDIO, OFF: item ids 0x3D-0x41).
  * Choosing one restarts the volume fade-in (cdp_fade_volume_step), done by cdp_unused_f00.

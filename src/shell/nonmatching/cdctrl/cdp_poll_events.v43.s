@@ -1252,7 +1252,7 @@ L80036ACC:
 	.word	0x00000000	# nop
 	.word	0x11000006	# beqz        $t0, . + 4 + (0x6 << 2)
 	.word	0x8FBF001C	# lw          $ra, 0x1C($sp)
-	jal	cdp_func_800352A8
+	jal	cdp_fade_volume_step
 	.word	0x00000000	# nop
 	.word	0x3C018009	# lui         $at, 0x8009
 	.word	0xAC2209C0	# sw          $v0, 0x9C0($at)

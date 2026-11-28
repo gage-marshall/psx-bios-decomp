@@ -7,7 +7,7 @@
 #include "common.h"
 
 extern int menu_prev_pad;
-#ifdef SHELL_V41
+#ifdef SHELL_V41ON
 extern int menu_nodisc_ui_done;    /* (v4.1: first in the data) */
 #endif
 int menu_unused_af00 = 0;
@@ -48,10 +48,14 @@ extern void menu_poll_card_status();
 #ifdef SHELL_V1X
 extern void printf();
 #endif
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
 extern void audio_set_reverb_mode();
 #endif
-#if defined(SHELL_V40) || defined(SHELL_V41)
+#ifdef SHELL_PSONE
+extern void menu_init_bg_polygon_alt();
+extern char disp_buffers[], disp_buffer1[];
+#endif
+#ifdef SHELL_V4X
 extern int scope_active;
 extern int cdp_hook_buf[];
 #endif
@@ -63,7 +67,7 @@ int menu_poll_frame()
     menu_pad = PadRead(0);
 #endif
     menu_poll_card_status();
-#if defined(SHELL_V40) || defined(SHELL_V41)
+#ifdef SHELL_V4X
     if (menu_current_screen == 3 && scope_active != 0) {
         return 0;                       /* (the sound scope reads the pad itself) */
     }
@@ -104,7 +108,7 @@ void menu_poll_card_status()
             if (cdp_lid_open != 0 && menu_nodisc_ui_done == 0) {
                 cdp_reset_ui_for_no_disc();
                 cdp_disc_handled = 0;
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
                 audio_set_reverb_mode(0);   /* (the CD player's reverb off) */
 #endif
                 menu_nodisc_ui_done = 1;
@@ -136,7 +140,7 @@ void menu_poll_card_status()
                             cdp_disc_unidentified = 0;
                             VSync(0);
                             ResetGraph(3);
-#if defined(SHELL_V40) || defined(SHELL_V41)
+#ifdef SHELL_V4X
                             cdp_remove_event_handlers(cdp_hook_buf);
 #else
                             cdp_remove_event_handlers();
@@ -147,12 +151,18 @@ void menu_poll_card_status()
                             shell_exit_flag = 1;
                             return;
                         }
-#ifdef SHELL_VCD22
+#if defined(SHELL_VCD22)
                     } else if ((cdp_check_video_cd(), cdp_licensed_disc == 0) && cdp_audio_disc == 0) {
+#elif defined(SHELL_V45)
+                    } else if (cdp_lid_open == 0 && cdp_licensed_disc == 0 && cdp_audio_disc == 0) {
 #else
                     } else if (cdp_licensed_disc == 0 && cdp_audio_disc == 0) {
 #endif
                         menu_pending_screen = 4;
+#ifdef SHELL_PSONE
+                        menu_init_bg_polygon_alt(disp_buffers);
+                        menu_init_bg_polygon_alt(disp_buffer1);
+#endif
                         return;
                     } else if (cdp_audio_disc != 0 && cdp_left_player == 0 && cdp_read_toc() != 0) {
                         cdp_unused_e44 = 0;
@@ -176,6 +186,12 @@ void menu_poll_card_status()
     {
         cdp_check_video_cd();           /* SCPH-5903: a Video CD? */
         menu_pending_screen = 4;
+    }
+#elif defined(SHELL_PSONE)
+    {
+        menu_pending_screen = 4;
+        menu_init_bg_polygon_alt(disp_buffers);
+        menu_init_bg_polygon_alt(disp_buffer1);
     }
 #else
         menu_pending_screen = 4;
