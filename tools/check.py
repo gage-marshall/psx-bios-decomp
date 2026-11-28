@@ -173,8 +173,16 @@ def main():
     if not compile_c(a.src, obj, a.cflags):
         return 2
     if a.diff:
-        off = next(o for n, o, _ in funcs if n == a.diff)
-        return subprocess.call([sys.executable, os.path.join(ROOT, "tools/fdiff.py"), obj, a.diff, hex(off)])
+        import nmstatus
+        hit = [(o, sz) for n, o, sz in funcs if n == a.diff]
+        if not hit:
+            sys.exit(f"{a.diff}: not a function of {a.asm}")
+        off, size = hit[0]
+        code, _ = load_function(obj, a.diff)
+        rom = open(ROM, "rb").read()[off:off + size]
+        nmstatus.print_aligned(list(struct.unpack(f"<{len(rom) // 4}I", rom)),
+                               list(struct.unpack(f"<{len(code) // 4}I", code)))
+        return 0
     total_ok = 0
     refs = asm_symbol_refs(a.asm)
     for name, off, size in funcs:

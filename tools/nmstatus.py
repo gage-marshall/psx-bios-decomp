@@ -123,21 +123,28 @@ def dis(w):
     return rabbitizer.Instruction(w).disassemble()
 
 
+def print_aligned(rom, draft):
+    """ROM and draft side by side, aligned by opcode (* = registers/immediates differ)."""
+    dr, ops, edits, regs = compare(rom, draft)
+    print(f"ROM {len(rom)}, draft {len(dr)}, edits {edits}, regs {regs}")
+    print(f"{'ROM':48s} | draft")
+    for t, i1, i2, j1, j2 in ops:
+        for k in range(max(i2 - i1, j2 - j1)):
+            a = rom[i1 + k] if i1 + k < i2 else None
+            b = dr[j1 + k] if j1 + k < j2 else None
+            mark = " " if t == "equal" and norm(a) == norm(b) else "*" if t == "equal" else {"replace": "r", "delete": "-", "insert": "+"}[t]
+            print(f"{mark} {dis(a) if a is not None else '':46s} | {dis(b) if b is not None else ''}")
+    return edits, regs
+
+
 def show(func):
     for src, extra in entries():
         if func not in splicecc.marked(open(os.path.join(ROOT, src)).read()):
             continue
         path = words_file(src, func)
         rom = rom_words(path)
-        dr, ops, edits, regs = compare(rom, compile_funcs(src, extra)[func])
-        print(f"{func} ({src}): ROM {len(rom)}, draft {len(dr)}, edits {edits}, regs {regs}")
-        print(f"{'ROM':48s} | draft")
-        for t, i1, i2, j1, j2 in ops:
-            for k in range(max(i2 - i1, j2 - j1)):
-                a = rom[i1 + k] if i1 + k < i2 else None
-                b = dr[j1 + k] if j1 + k < j2 else None
-                mark = " " if t == "equal" and norm(a) == norm(b) else "*" if t == "equal" else {"replace": "r", "delete": "-", "insert": "+"}[t]
-                print(f"{mark} {dis(a) if a is not None else '':46s} | {dis(b) if b is not None else ''}")
+        print(f"{func} ({src}):", end=" ")
+        print_aligned(rom, compile_funcs(src, extra)[func])
         return
     sys.exit(f"{func}: not a NON_MATCHING function of the default build")
 
