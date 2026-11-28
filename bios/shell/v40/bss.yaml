@@ -6,6 +6,7 @@ shell:
     - [0x8008BF70, 0x1A0, shell/cdctrl]
     - [0x800B5C50, 0xF4, shell/framequeue]
     - [0x800B5E30, 0x10, shell/pointer]
+    - [0x800B8A70, 0x110, shell/libmcrd/mcrd]
     - [0x800BEE60, 0x10, shell/object]
     - [0x80102EA0, 0x10030, shell/vram]
     - [0x80113A40, 0xD0, shell/libgpu/sys]
