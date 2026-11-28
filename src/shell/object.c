@@ -94,6 +94,10 @@ typedef struct {
 #ifdef SHELL_V1X
 #define NOBJ 0x50
 #define OBJ_END ((OBJ *)obj_selection_stack)   /* (v1.x: 80 objects, followed by the selection stack) */
+#elif defined(SHELL_V41ON)
+#define NOBJ 0x60
+#define OBJ_END ((OBJ *)scope_buffer)          /* (v4.1 on: followed by the sound scope's buffers) */
+extern char scope_buffer[];
 #else
 #define NOBJ 0x60
 #define OBJ_END ((OBJ *)shell_sprite_pool)     /* the table is followed by the sprite buffers */

@@ -26,7 +26,7 @@
     - [0x326C0, asm, v41/shell/text_326c0]   # the sound scope
     - [0x345C0, c, shell/dbuf]
     - [0x34A10, c, shell/disccheck]   # 5501 0x26C40 +0xDDD0
-    - [0x34F90, asm, v41/shell/text_34f90]   # notps
+    - [0x34F90, c, shell/notps]
     - [0x35660, c, shell/jingle]   # 5501 0x27940 +0xDD20
     - [0x361E0, asm, v41/shell/text_361e0]   # logo, intro
     - [0x37BF0, c, shell/font]   # 5501 0x2A460 +0xD790
@@ -34,7 +34,7 @@
     - [0x396C0, c, shell/tim]   # 5501 0x2BF30 +0xD790
     - [0x39AC0, c, shell/sprite]   # 5501 0x2C320 +0xD7A0
     - [0x3A3F0, c, shell/object]   # 5501 0x2CC40 +0xD7B0
-    - [0x3CA90, asm, v41/shell/text_3ca90]   # display (smaller here)
+    - [0x3CA90, c, shell/display]   # (v4.1: six functions)
     - [0x3D030, c, shell/shape]   # 5501 0x2FFA0 +0xD090
     - [0x3DB00, c, shell/genimage]   # 5501 0x30990 +0xD170
     - [0x3DF90, c, shell/ring]
@@ -147,7 +147,7 @@
     - [0x5CE40, .data, shell/libmcrd/mcrdstep]
     - [0x5CE60, data, v41/shell/text_29840]   # the sound scope
     - [0x5DB00, .data, shell/disccheck]
-    - [0x5DB50, data, v41/shell/text_34f90]   # notps
+    - [0x5DB50, .data, shell/notps]
     - [0x5FBB0, .data, shell/jingle]
     - [0x6B820, data, v41/shell/text_361e0]   # logo, intro
     - [0x70780, .data, shell/font]
