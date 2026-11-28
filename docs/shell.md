@@ -515,11 +515,31 @@ cdp_play_track (play_state/play_index registers swapped), cdp_poll_events (an em
 the ROM keeps, frame 8 bytes bigger); as in every shell gte_matrix_orthonormalize and
 cd_toc_gettn_result.
 
-Still listings (v1.0): the menu background and display buffer code (ROM 0x18D00-0x1ABE0:
-menuinit.c with a lit 3D background grid, dispbuf.c with its animation, and a small animation
-object), cdplayer (0x1ABE0-0x1E850; it starts with an extra function, and about 35 of its 64
-functions differ from v1.1's) and the data from 0x417D0 to cdctrl's (menuinit's colour table,
-menudata, cdplayer's data: `data` pieces).
+v1.0 from C since (2026-11-28, third pass), so the v1.0 shell has no listings left:
+menuinit.c and dispbuf.c (shared, `SHELL_JP10`): the lit background grid's set-up (the cube's
+corners and face normals, menu_set_light, the grid colours from a 16x16 table, the fog distance,
+and menu_init_stub's v1.0 body, which v1.1 emptied) and the grid's drawing helpers after
+gfx_submit_buffer (menu_init_cube_prims, the only one called; a height-map scroll, a debugging
+line list, a lit cube of flat or textured quads), split at 16-byte padding from a small animation
+object (src/scph1000/shell/anim.c, initialised by menu_init_stub, never stepped). The menu work
+area at 0x800FCC50 is one struct, MENUWORK (main.c, menu.c, menuinit.c, dispbuf.c, cdplayer.c):
+matrices, per-point wave amplitudes, the cube (corners, normals, face colours), the grid's
+rotation/translation, flags (bg_mode, bg_phase, lit, fog_far), the 15x15 cell colours, the
+animation, then the B buttons' sprites at +0xCD4. cdplayer is an own revision,
+src/scph1000/shell/cdplayer.c (it starts with menu_bg_step, writes status-line messages through
+an empty cdp_show_message, shows the program step, has 0x34-byte Items, eight empty left-over
+functions and its own byte copy; the old L_ "functions" were jump-table case labels and
+cdp_clear_display the head of cdp_reset_display_state), and the data from 0x421F0 to cdctrl's is
+src/scph1000/shell/menudata.c (the status-line texts interleaved with the images, the tables,
+menu_screens; two image headers are two bytes shorter than their TIMs: the next text starts
+there, assets.py `size:`).
+
+NON_MATCHING added (v1.0): gfx_flip_display_buffer (the ROM keeps the sprite tables' addresses
+and 0x3FE out of registers), menu_add_line (register numbering), menu_bg_step (one scheduling
+slot), cdp_handle_number_key (v kept in $v1 and spilled), cdp_cycle_time_display (switch
+layout; the same-shaped cdp_cycle_repeat_mode matches), cdp_handle_pad_buttons (cdp_play_state
+reloaded per test), and, as in the other shells, menu_setup_screen,
+cdp_highlight_transport_button, cdp_shuffle_tracks, cdp_recheck_disc.
 
 Behaviour differences found so far (v1.x): no PAL handling anywhere; display buffers with a
 4096-entry OT and a block-fill background; a stopped CD player re-reads the disc after the lid

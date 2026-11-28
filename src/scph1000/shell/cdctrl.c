@@ -243,7 +243,7 @@ extern int B_OpenEvent();
 extern int B_EnableEvent();
 extern int C_SysDeqIntRP();
 extern int SYS_ExitCriticalSection();
-extern void cdp_reset_display_state(), cdp_clear_display();
+extern void cdp_reset_display_state();
 extern void cdp_set_report_mode();
 extern void cdp_cycle_time_display();
 extern void cdp_clear_play_mode_if_set();
@@ -1125,7 +1125,7 @@ int cdp_read_toc()
     cdp_requested_state = 0;
     cdp_play_track_bcd = 0;
     cdp_play_settle_count = 0;
-    cdp_clear_display();
+    cdp_reset_display_state();
     cdp_cmd_state = 0;
     cdp_next_cmd = 0xF;
     if (cdp_wait_state(0x36, 0x258) == 0) {
