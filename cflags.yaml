@@ -85,6 +85,7 @@ shell/libgte/regmat: -signed
 shell/cdplayer: -signed
 shell/cdctrl: -signed
 scph1000/shell/cdctrl: -signed
+scph1000/shell/cdplayer: -signed
 shell/libgpu/otag: -signed
 shell/libsnd/voice: -signed
 rom/nullcon: -signed
