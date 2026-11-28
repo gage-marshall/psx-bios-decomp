@@ -319,7 +319,7 @@ segments:
       - [0x42E30, .rodata, shell/libcd/cdrom]
       - [0x42E50, .data, shell/main]
       - [0x42F00, .data, shell/menu]
-      - [0x42F20, data, shell/data_42f20]    # data-only object (CD player graphics?) before the CD player's data
+      - [0x42F20, .data, shell/menudata]     # data-only object: the menu screens (src/shell/menudata.c)
       - [0x4E970, .data, shell/cdplayer]
       - [0x4EA30, .data, shell/memcard]
       - [0x4EC80, .data, shell/framequeue]  # memcard's data runs to 0x4EC80

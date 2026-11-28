@@ -78,16 +78,9 @@ extern char menu_card_image[];
 extern char menu_cdp_image[];
 extern char menu_nodisc_image[];
 extern Screen menu_screens[];
-extern int D_80066604;
-extern char D_80066608;
-extern char D_80066610;
-extern int D_8006662C;
-extern char D_8006666C;
-extern int D_8006667C;
 extern char obj_malloc_fail_hdr_fmt[];
 extern char obj_malloc_fail_pixels_fmt[];
 extern char menu_button_obj_header[];
-extern int D_800666F0;
 extern int menu_card_lib_ready;
 /* this file's .data (ROM 0x4E970) */
 int cdp_cmd_state = 50;
@@ -537,7 +530,7 @@ int menu_build_buttons(def, buf, save)
                 first = 1;
             }
             if (first != 0) {
-                D_800666F0 = b->order;
+                ((int *)menu_button_obj_header)[1] = b->order;
                 obj_create_from_sprite(menu_button_obj_header, sp);
             }
             util_copy_bytes(sp, dst, 0x70);
@@ -561,7 +554,7 @@ void menu_enter_card_manager(arg0)
     int arg0;
 {
     if (arg0 & 0xF000F0) {
-        D_8006662C = 3;
+        menu_screens[1].arg = 3;
         menu_pending_screen = 1;
         if (menu_card_lib_ready == 0) {
             func_8005A9A0(1);
@@ -592,7 +585,7 @@ void menu_enter_cd_player(arg0)
         cdp_just_entered = 1;
         cdp_left_player = 0;
         cdp_reset_display_state();
-        D_8006667C = 0xCB;
+        menu_screens[3].arg = 0xCB;
         menu_pending_screen = 3;
     }
 }
@@ -601,7 +594,7 @@ void menu_return_to_main(arg0)
     int arg0;
 {
     if (arg0 & 0xF000F0) {
-        D_80066604 = 2;
+        menu_screens[0].arg = 2;
         menu_pending_screen = 0;
         mc_stub_b();
     }
@@ -1515,7 +1508,7 @@ void cdp_exit_to_main_menu(arg0)
 {
     cdp_handle_pad_buttons(arg0);
     if (arg0 & 0xF000F0) {
-        D_80066604 = 3;
+        menu_screens[0].arg = 3;
         menu_pending_screen = 0;
         cdp_stop();
         cdp_poll_events();

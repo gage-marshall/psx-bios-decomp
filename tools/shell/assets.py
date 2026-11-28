@@ -177,18 +177,21 @@ def write(sh, r, out, name):
 
 
 def write_headers(rom_path, out, syms_path):
-    names = {}
+    names, sizes = {}, {}
     for line in open(syms_path):
-        m = re.match(r"\s*([A-Za-z_]\w*)\s*=\s*(0x[0-9A-Fa-f]+)\s*;", line)
+        m = re.match(r"\s*([A-Za-z_]\w*)\s*=\s*(0x[0-9A-Fa-f]+)\s*;(.*)", line)
         if m:
             names.setdefault(int(m.group(2), 16), m.group(1))
+            z = re.search(r"size:(0x[0-9A-Fa-f]+)", m.group(3))
+            if z:       # the stored size where the bytes can't tell (e.g. a 2bpp image whose call site
+                sizes[m.group(1)] = int(z.group(1), 16)    # says so, followed by other data)
     sh, where = shell_bytes(open(rom_path, "rb").read())
     os.makedirs(out, exist_ok=True)
     for r in find(sh):
         name = names.get(SHELL_VRAM + r["off"])
         if not name:
             continue
-        data = sh[r["off"]:r["stored"]]
+        data = sh[r["off"]:r["off"] + sizes[name]] if name in sizes else sh[r["off"]:r["stored"]]
         data += bytes(-len(data) % 4)
         ws = struct.unpack(f"<{len(data) // 4}I", data)
         lines = [f"/* {name}: {r['kind'].upper()} {describe(sh, r)}, {len(data):#x} bytes at shell "
