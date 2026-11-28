@@ -37,6 +37,7 @@ shell/libgpu/env: -signed
 shell/libgpu/prim: -signed
 shell/sprite: -signed
 shell/main: -signed
+scph1000/shell/main: -signed
 shell/swdraw: -signed
 shell/display: -signed
 shell/libspu/mute: -signed
@@ -60,6 +61,7 @@ shell/libetc/intr_dma: -signed
 shell/vram: -signed
 shell/logo: -signed
 shell/menu: -signed
+scph1000/shell/menu: -signed
 shell/menuinit: -signed
 shell/jingle: -signed
 shell/memcard: -signed

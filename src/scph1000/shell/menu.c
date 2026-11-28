@@ -1,0 +1,121 @@
+/*
+ * shell (v1.0J): main-menu housekeeping, the v1.0 shell's revision of menu.c (see
+ * src/shell/menu.c). menu_poll_frame polls the pad (holding a button on the CD player's track
+ * button 0xFB repeats it every other frame), menu_poll_card_status is the once-a-second disc
+ * state machine; v1.0 also switches the menu background (menu_cube_shown, menu_bg_mode,
+ * menu_bg_phase: menuinit.c) when it changes screens, and prints a line before a game starts.
+ */
+#include "common.h"
+
+int menu_hold_count = 0;
+int menu_unused_af00 = 0;
+int menu_nodisc_ui_done = 0;
+
+extern int menu_prev_pad, menu_pad, cdp_play_state;
+extern int cdp_disc_unidentified, cdp_lid_open, cdp_licensed_disc, cdp_audio_disc, cdp_unused_e44;
+extern int cdp_left_player, shell_exit_flag, menu_current_screen, cdp_just_entered;
+extern int menu_disc_poll_counter, cdp_disc_handled;
+extern int menu_pending_screen, menu_cube_shown, menu_bg_mode, menu_bg_phase;
+
+extern int PadRead(), obj_get_selected_id(), cdp_check_disc_status(), cdp_read_toc();
+extern int shell_check_disc_and_show_logo();
+extern void cdp_hold_track_button(), obj_handle_keys(), cdp_set_ui_ready();
+extern void cdp_reset_ui_for_no_disc(), cdp_remove_event_handlers(), ResetGraph(), PadStop();
+extern void SetGraphDebug(), printf();
+void menu_poll_card_status();
+
+int menu_poll_frame()
+{
+    menu_prev_pad = menu_pad;
+    menu_pad = PadRead(0);
+    menu_poll_card_status();
+    if (menu_pad == menu_prev_pad) {
+        if (menu_pad & 0x50005000) {
+            if (menu_current_screen == 3 && obj_get_selected_id() == 0xFB) {
+                if (++menu_hold_count >= 2) {
+                    cdp_hold_track_button(menu_pad);
+                    menu_hold_count = 0;
+                }
+            }
+        } else {
+            obj_handle_keys(0);
+        }
+    } else if (menu_prev_pad == 0) {
+        obj_handle_keys(menu_pad);
+    }
+    return 0;
+}
+
+/* NON_MATCHING: uopt keeps menu_current_screen in $a0 from the first test to the last block (the
+ * ROM reloads it): the v1.1 code, whose logo call is an if, compiles to the reloads, this one's
+ * unconditional call (no path from it to the last block) does not; no other change found */
+void menu_poll_card_status()
+{
+    if ((menu_current_screen == 0 || menu_current_screen == 3) && menu_disc_poll_counter++ > 0x3C) {
+        if (menu_current_screen == 3 && cdp_play_state != 0x32) {
+            menu_nodisc_ui_done = 0;
+            return;
+        } else {
+            menu_disc_poll_counter = 0;
+            cdp_check_disc_status(0);
+            if (cdp_lid_open != 0 && menu_nodisc_ui_done == 0) {
+                cdp_reset_ui_for_no_disc();
+                cdp_disc_handled = 0;
+                menu_nodisc_ui_done = 1;
+            } else if (cdp_disc_unidentified != 0) {
+                menu_nodisc_ui_done = 0;
+                cdp_check_disc_status(1);
+            }
+            if (cdp_lid_open == 0 && cdp_disc_unidentified == 0 && cdp_disc_handled == 0 && cdp_check_disc_status(1) > 0) {
+                if (menu_current_screen == 0) {
+                    if (cdp_licensed_disc != 0) {
+                        printf("Game!! Game !!\n");
+                        PadStop();
+                        ResetGraph(3);
+                        shell_check_disc_and_show_logo(0);
+                        cdp_disc_handled = 1;
+                        cdp_lid_open = 0;
+                        cdp_disc_unidentified = 0;
+                        ResetGraph(3);
+                        cdp_remove_event_handlers();
+                        shell_exit_flag = 1;
+                        return;
+                    } else if (cdp_licensed_disc == 0 && cdp_audio_disc == 0) {
+                        SetGraphDebug(1);
+                        menu_pending_screen = 4;
+                        menu_cube_shown = 0;
+                        menu_bg_phase = 0;
+                        return;
+                    } else if (cdp_audio_disc != 0 && cdp_left_player == 0) {
+                        SetGraphDebug(1);
+                        if (cdp_read_toc() != 0) {
+                            cdp_unused_e44 = 0;
+                            menu_pending_screen = 3;
+                            menu_cube_shown = 0;
+                            menu_bg_phase = 0;
+                            menu_bg_mode = 3;
+                            cdp_set_ui_ready(0);
+                            cdp_just_entered = 1;
+                            return;
+                        }
+                    }
+                } else if (menu_current_screen == 3) {
+                    SetGraphDebug(1);
+                    if (cdp_read_toc() != 0) {
+                        cdp_unused_e44 = 0;
+                        cdp_set_ui_ready(0);
+                        cdp_just_entered = 1;
+                        return;
+                    }
+                }
+            }
+        }
+    }
+    if (menu_current_screen == 0 && cdp_licensed_disc == 0 && cdp_audio_disc == 0 && cdp_lid_open == 0
+        && cdp_disc_unidentified == 0 && cdp_left_player != 0) {
+        SetGraphDebug(1);
+        menu_pending_screen = 4;
+        menu_cube_shown = 0;
+        menu_bg_phase = 0;
+    }
+}

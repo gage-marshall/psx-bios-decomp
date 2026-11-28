@@ -219,8 +219,9 @@ segments:
     vram: 0x80030000
     bss_size: 0
     subsegments:
-      - [0x18000, asm, jp10/shell/main]
-      - [0x18D00, asm, jp10/shell/menu]
+      - [0x18000, c, scph1000/shell/main]
+      - [0x18870, c, scph1000/shell/menu]
+      - [0x18D00, asm, jp10/shell/menuinit]
       - [0x1ABE0, asm, jp10/shell/cdplayer]
       - [0x1E850, asm, jp10/shell/cdctrl]
       - [0x22880, c, shell/memcard]
@@ -315,7 +316,9 @@ segments:
       - [0x416A0, .rodata, shell/libgte/regmat]
       - [0x416D0, .rodata, scph1000/shell/libgpu/sys]
       - [0x416E0, .rodata, scph1000/shell/libcd/cdrom]
-      - [0x41700, data, jp10/shell/main]
+      - [0x41700, .data, scph1000/shell/main]
+      - [0x417B0, .data, scph1000/shell/menu]
+      - [0x417D0, data, jp10/shell/menuinit]
       - [0x4F2D0, .data, shell/memcard]
       - [0x4F4E0, .data, shell/disccheck]
       - [0x4F5B0, .data, shell/notps]
