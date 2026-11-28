@@ -48,6 +48,25 @@ extern SET shell_sprite_pool[], D_80138278[], D_801382E8[];
 extern SET logo_mesh_quad[], D_80138C94[], logo_mesh_tri_left[], D_80138CE8[], logo_mesh_tri_right[], D_80138D3C[];
 
 /* the images were compiled in as C arrays; initializers in src/shell/assets/ */
+#ifdef SHELL_V40
+long logo_tim_0[] = {                   /* drawn at (0x140, 0x50) (v4.0J: smaller, grey) */
+#include "assets/logo_tim_0_scph7000.h"
+    0                                   /* (each image followed by a zero word) */
+};
+long logo_tim_1[] = {                   /* drawn at (0x140, 0x19C) */
+#include "assets/logo_tim_1_scph7000.h"
+    0                                   /* (each image followed by a zero word) */
+};
+long logo_tim_2[] = {                   /* drawn at (0x160, 0x16D) */
+#include "assets/logo_tim_2_scph7000.h"
+    0                                   /* (each image followed by a zero word) */
+};
+#define LOGO_TIM_MODE 0
+#define LOGO_Y0 0x54                    /* positions (y in frame lines, halved for the 240-line mode) */
+#define LOGO_Y1 0x190
+#define LOGO_X2 0x1B4
+#define LOGO_Y2 0x1A1
+#else
 long logo_tim_0[] = {                   /* drawn at (0x140, 0x50) */
 #include "assets/logo_tim_0.h"
 };
@@ -57,6 +76,12 @@ long logo_tim_1[] = {                   /* drawn at (0x140, 0x19C) */
 long logo_tim_2[] = {                   /* drawn at (0x160, 0x16D) */
 #include "assets/logo_tim_2.h"
 };
+#define LOGO_TIM_MODE 1                 /* spr_init_from_tim's mode */
+#define LOGO_Y0 0x50                    /* positions (y in frame lines, halved for the 240-line mode) */
+#define LOGO_Y1 0x19C
+#define LOGO_X2 0x160
+#define LOGO_Y2 0x16D
+#endif
 short logo_mesh_width = 0;              /* (initialised shorts take a word each) */
 short logo_mesh_brightness = 0;
 short logo_video_mode = 1;
@@ -121,15 +146,15 @@ void logo_build_sprites(arg0)
 {
     gfx_reset_vram_pages();
     for (disp_buffer_index = 0; disp_buffer_index < 2; disp_buffer_index++) {
-        spr_init_from_tim(&shell_sprite_pool[disp_buffer_index], logo_tim_0, 1);
-        spr_init_from_tim(&D_80138278[disp_buffer_index], logo_tim_1, 1);
-        spr_init_from_tim(&D_801382E8[disp_buffer_index], logo_tim_2, 1);
+        spr_init_from_tim(&shell_sprite_pool[disp_buffer_index], logo_tim_0, LOGO_TIM_MODE);
+        spr_init_from_tim(&D_80138278[disp_buffer_index], logo_tim_1, LOGO_TIM_MODE);
+        spr_init_from_tim(&D_801382E8[disp_buffer_index], logo_tim_2, LOGO_TIM_MODE);
         spr_set_color(&shell_sprite_pool[disp_buffer_index], 0x80, 0x80, 0x80);
         spr_set_color(&D_80138278[disp_buffer_index], 0x80, 0x80, 0x80);
         spr_set_color(&D_801382E8[disp_buffer_index], 0x80, 0x80, 0x80);
-        spr_set_position(&shell_sprite_pool[disp_buffer_index], 0x140, 0x50 / (arg0 ? 1 : 2));
-        spr_set_position(&D_80138278[disp_buffer_index], 0x140, 0x19C / (arg0 ? 1 : 2));
-        spr_set_position(&D_801382E8[disp_buffer_index], 0x160, 0x16D / (arg0 ? 1 : 2));
+        spr_set_position(&shell_sprite_pool[disp_buffer_index], 0x140, LOGO_Y0 / (arg0 ? 1 : 2));
+        spr_set_position(&D_80138278[disp_buffer_index], 0x140, LOGO_Y1 / (arg0 ? 1 : 2));
+        spr_set_position(&D_801382E8[disp_buffer_index], LOGO_X2, LOGO_Y2 / (arg0 ? 1 : 2));
     }
 }
 

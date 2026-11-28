@@ -1243,3 +1243,7 @@ gpu_nop2 = 0x8005EC5C; // type:func
 cdlib_nop = 0x80067464; // type:func
 spu_transfer_idle = 0x8008BEE8;
 obj_stub = 0x80051B4C; // type:func
+logo_build_sprites = 0x8004D6EC; // type:func
+shell_sprite_pool = 0x80151900;
+notps_build_text_sprites = 0x8004C264; // type:func
+notps_draw_text = 0x8004C6E8; // type:func

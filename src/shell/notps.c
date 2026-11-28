@@ -14,6 +14,11 @@
 
 extern void kanji_render_string();    /* render a string into a buffer (kanji) */
 extern void spr_init_from_tim();    /* sprite from TIM */
+#ifdef SHELL_V40
+#define NOTPS_TIM_MODE 0                /* spr_init_from_tim's mode */
+#else
+#define NOTPS_TIM_MODE 1
+#endif
 extern void spr_set_position();    /* sprite position */
 extern void func_8005A980();    /* free */
 
@@ -119,8 +124,8 @@ void notps_build_text_sprites(int show)
     c = shell_sprite_pool[0][2];
     for (k = 0; k < 2; k++) {
         i = 0;
-        spr_init_from_tim(a, shell_strict_license_check ? notps_logo_tim_a : notps_logo_tim_b, 1);
-        spr_init_from_tim(b, notps_small_tim, 1);
+        spr_init_from_tim(a, shell_strict_license_check ? notps_logo_tim_a : notps_logo_tim_b, NOTPS_TIM_MODE);
+        spr_init_from_tim(b, notps_small_tim, NOTPS_TIM_MODE);
         spr_set_color(a, 0x80, 0x80, 0x80);
         spr_set_color(b, 0x80, 0x80, 0x80);
         spr_set_position(a, 0x148, 0x122 / (hires ? 1 : 2));
@@ -164,7 +169,7 @@ void notps_draw_text(sprite, str, x, y, size)
 {
     if (*str != '\0') {
         kanji_render_string(str, 0x801E0000, 0x280, 0, 0x280, 0x1E0, 0xDAD6, 0, 1);
-        spr_init_from_tim(sprite, 0x801E0000, 1);
+        spr_init_from_tim(sprite, 0x801E0000, NOTPS_TIM_MODE);
         spr_set_position(sprite, x, y);
         func_8005A980(0x801E0000);
     }

@@ -14,9 +14,9 @@
     - [0x18DC0, c, shell/menuinit]
     - [0x19470, asm, v40/shell/text_19470]   # dispbuf .. pointer, new code (libmcrd: MIPS 3.x-built)
     - [0x33A90, c, shell/disccheck]
-    - [0x34010, asm, v40/shell/text_34010]   # notps
+    - [0x34010, c, shell/notps]   # 5501 0x271C0 +0xCE50
     - [0x34790, c, shell/jingle]
-    - [0x35310, asm, v40/shell/text_35310]   # logo
+    - [0x35310, c, shell/logo]   # 5501 0x284C0 +0xCE50
     - [0x36960, c, shell/intro]
     - [0x372B0, c, shell/font]
     - [0x380E0, c, shell/kanji]
@@ -123,9 +123,9 @@
     - [0x53AC0, .data, shell/menuinit]
     - [0x53AD0, data, v40/shell/text_19470]   # the menus, cdctrl, memcard, pointer
     - [0x619B0, .data, shell/disccheck]
-    - [0x61A00, data, v40/shell/text_34010]   # notps
+    - [0x61A00, .data, shell/notps]
     - [0x63A60, .data, shell/jingle]
-    - [0x6F6D0, data, v40/shell/text_35310]   # logo
+    - [0x6F6D0, .data, shell/logo]
     - [0x71770, .data, shell/intro]
     - [0x717D0, .data, shell/font]
     - [0x71940, .data, shell/kanji]
