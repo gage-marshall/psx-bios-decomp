@@ -72,6 +72,31 @@
 #define SHELL_JP
 #endif
 /*
+ * The v4.x shells (stored packed in the ROM): v4.0J, v4.1 (US/Europe; the Net Yaroze's has the
+ * same code), v4.3J, v4.4 and v4.5 (PS one). They add Sony's libmcrd (memory card library).
+ */
+#if defined(BIOS_SCPH7001) || defined(BIOS_SCPH7002) || defined(BIOS_SCPH7000W)
+#define SHELL_V41       /* v4.1 USA/Europe */
+#endif
+#if defined(BIOS_SCPH7000)
+#define SHELL_V40       /* Japanese v4.0 */
+#endif
+#if defined(BIOS_SCPH100)
+#define SHELL_V43       /* Japanese v4.3 (PS one) */
+#endif
+#if defined(BIOS_SCPH101_V44) || defined(BIOS_SCPH102_V44)
+#define SHELL_V44       /* v4.4 USA/Europe (PS one) */
+#endif
+#if defined(BIOS_SCPH101_V45) || defined(BIOS_SCPH102_V45)
+#define SHELL_V45       /* v4.5 USA/Europe (PS one) */
+#endif
+#if defined(SHELL_V41) || defined(SHELL_V43) || defined(SHELL_V44) || defined(SHELL_V45)
+#define SHELL_V41ON     /* v4.1 and the PS one shells: the PAL screen's offsets, the new VRAM split */
+#endif
+#if defined(SHELL_V40) || defined(SHELL_V41ON)
+#define SHELL_V4X       /* any v4.x shell: libgte with ratan2 */
+#endif
+/*
  * Behaviours several shells share (v2.x builds, before SCPH-5501's changes):
  *   SHELL_CDHOOKS_ONCE  the CD player's hook pointer advanced once at install, removed in order
  *   SHELL_FQ_NOFLAG     the frame queue's event in bss, no active flag

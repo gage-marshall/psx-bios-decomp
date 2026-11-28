@@ -293,6 +293,12 @@ void shape_quad_scale_vertices(p, s)
     p->v[3].y = p->v[3].y * s / 0x1000;
 }
 
+#ifdef SHELL_V41ON
+extern int shell_screen_height;     /* 480, or 512 on PAL */
+#define SHAPE_CENTRE_Y  (shell_screen_height / 2)
+#else
+#define SHAPE_CENTRE_Y  0xF0
+#endif
 void shape_tri_transform(s, master, work)
     struct Shape *s;
     struct PolyG4 *master;
@@ -301,11 +307,11 @@ void shape_tri_transform(s, master, work)
     util_copy_bytes_b(work, master, 0x1C);
     shape_tri_scale_vertices(work, s->scale);
     work->v[0].x = work->v[0].x + s->x + 0x140;
-    work->v[0].y = work->v[0].y + s->y + 0xF0;
+    work->v[0].y = work->v[0].y + s->y + SHAPE_CENTRE_Y;
     work->v[1].x = work->v[1].x + s->x + 0x140;
-    work->v[1].y = work->v[1].y + s->y + 0xF0;
+    work->v[1].y = work->v[1].y + s->y + SHAPE_CENTRE_Y;
     work->v[2].x = work->v[2].x + s->x + 0x140;
-    work->v[2].y = work->v[2].y + s->y + 0xF0;
+    work->v[2].y = work->v[2].y + s->y + SHAPE_CENTRE_Y;
 }
 
 void shape_quad_transform(s, master, work)
@@ -316,11 +322,11 @@ void shape_quad_transform(s, master, work)
     util_copy_bytes_b(work, master, 0x24);
     shape_quad_scale_vertices(work, s->scale);
     work->v[0].x = work->v[0].x + s->x + 0x140;
-    work->v[0].y = work->v[0].y + s->y + 0xF0;
+    work->v[0].y = work->v[0].y + s->y + SHAPE_CENTRE_Y;
     work->v[1].x = work->v[1].x + s->x + 0x140;
-    work->v[1].y = work->v[1].y + s->y + 0xF0;
+    work->v[1].y = work->v[1].y + s->y + SHAPE_CENTRE_Y;
     work->v[2].x = work->v[2].x + s->x + 0x140;
-    work->v[2].y = work->v[2].y + s->y + 0xF0;
+    work->v[2].y = work->v[2].y + s->y + SHAPE_CENTRE_Y;
     work->v[3].x = work->v[3].x + s->x + 0x140;
-    work->v[3].y = work->v[3].y + s->y + 0xF0;
+    work->v[3].y = work->v[3].y + s->y + SHAPE_CENTRE_Y;
 }
