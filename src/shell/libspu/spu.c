@@ -126,11 +126,9 @@ void spu_delay()
  * pitch 0x3FFF, start address 0x200), key-off. The voice loop index is `n << 3`: written `n * 8` it
  * gets strength-reduced, the ROM computes each voice address from n. spu_regs is used directly
  * (no local copy; uopt keeps it in $s0 and reloads it after calls). */
-/* NON_MATCHING: 158/159; the ROM stores the poll count register (not $zero) on the already-ready path */
 int _spu_init()
 {
     volatile unsigned short *v;
-    int i;
     int n;
 
     spu_transfer_mode_arg = 0;
@@ -139,21 +137,11 @@ int _spu_init()
     *spu_dpcr_reg |= 0xB0000;
     spu_regs[0xD5] = 0x8000;
     spu_delay();
-    i = 0;
-    if ((spu_regs[0xD7] & 0x7FF) == 0) {
-        spu_poll_count = i;
-    } else {
-        for (;;) {
-            i++;
-            if (i >= SPU_POLL_LIMIT) {
-                spu_poll_count = i;
-                func_8005A950(spu_timeout_fmt_reset, spu_wait_reset);
-                break;
-            }
-            if ((spu_regs[0xD7] & 0x7FF) == 0) {
-                spu_poll_count = i;
-                break;
-            }
+    spu_poll_count = 0;
+    while ((spu_regs[0xD7] & 0x7FF) != 0) {
+        if (++spu_poll_count >= SPU_POLL_LIMIT) {
+            func_8005A950(spu_timeout_fmt_reset, spu_wait_reset);
+            break;
         }
     }
     spu_regs[0xC0] = 0;
