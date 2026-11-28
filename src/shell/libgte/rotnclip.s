@@ -27,7 +27,7 @@
 RotTransPersN:
 	lw	t0, 0x10(sp)
 	nop
-L8004E3D8:
+RotTransPersN_loop:
 	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
 	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
 	nop
@@ -44,7 +44,7 @@ L8004E3D8:
 	addi	a2, a2, 0x4
 	addi	a3, a3, 0x4
 	addi	t0, t0, -0x1
-	bgtz	t0, L8004E3D8	/* loop while --n > 0 */
+	bgtz	t0, RotTransPersN_loop	/* loop while --n > 0 */
 	nop
 	j	ra
 	nop
@@ -63,7 +63,7 @@ L8004E3D8:
 RotTransPers3N:
 	lw	t0, 0x10(sp)
 	nop
-L8004E428:
+RotTransPers3N_loop:
 	lwc2	$0, 0x0(a0)	/* VXY0 (vx,vy) <- 0x0(a0) */
 	lwc2	$1, 0x4(a0)	/* VZ0 (vz) <- 0x4(a0) */
 	lwc2	$2, 0x8(a0)	/* VXY1 (vx,vy) <- 0x8(a0) */
@@ -86,7 +86,7 @@ L8004E428:
 	addi	a2, a2, 0x4
 	addi	a3, a3, 0x4
 	addi	t0, t0, -0x1
-	bgtz	t0, L8004E428	/* loop while --n > 0 */
+	bgtz	t0, RotTransPers3N_loop	/* loop while --n > 0 */
 	nop
 	j	ra
 	nop
@@ -294,11 +294,11 @@ gte_RotNclip3:
 	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
 #endif
 	nop
-	bgtz	v0, L8004E68C	/* MAC0 > 0: visible, store results */
+	bgtz	v0, gte_RotNclip3_visible	/* MAC0 > 0: visible, store results */
 	nop
-	b	L8004E6AC
+	b	gte_RotNclip3_return
 	nop
-L8004E68C:
+gte_RotNclip3_visible:
 	swc2	$12, 0x0(a3)	/* SXY0 -> 0x0(a3) */
 	swc2	$13, 0x0(t0)	/* SXY1 -> 0x0(t0) */
 	swc2	$14, 0x0(t1)	/* SXY2 -> 0x0(t1) */
@@ -307,7 +307,7 @@ L8004E68C:
 	lw	t1, 0x1C(sp)
 	sra	t0, t0, 2	/* otz = SZ3 >> 2 */
 	sw	t0, 0x0(t1)
-L8004E6AC:
+gte_RotNclip3_return:
 	j	ra
 	nop
 	.end	gte_RotNclip3
@@ -348,11 +348,11 @@ gte_RotNclip4:
 	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
 #endif
 	nop
-	bgtz	v0, L8004E718	/* MAC0 > 0: visible, continue with v3 */
+	bgtz	v0, gte_RotNclip4_visible	/* MAC0 > 0: visible, continue with v3 */
 	nop
-	b	L8004E768
+	b	gte_RotNclip4_return
 	nop
-L8004E718:
+gte_RotNclip4_visible:
 	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) */
 	swc2	$13, 0x0(t1)	/* SXY1 -> 0x0(t1) */
 	swc2	$14, 0x0(t2)	/* SXY2 -> 0x0(t2) */
@@ -375,7 +375,7 @@ L8004E718:
 	sw	t4, 0x0(t2)
 	or	v0, v0, v1	/* combined FLAG (also left in v0 as return) */
 	sw	v0, 0x0(t3)
-L8004E768:
+gte_RotNclip4_return:
 	j	ra
 	nop
 	.end	gte_RotNclip4
@@ -414,11 +414,11 @@ RotAverageNclip3:
 	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
 #endif
 	nop
-	bgtz	v0, L8004E7D0	/* MAC0 > 0: visible */
+	bgtz	v0, RotAverageNclip3_visible	/* MAC0 > 0: visible */
 	nop
-	b	L8004E7FC
+	b	RotAverageNclip3_return
 	nop
-L8004E7D0:
+RotAverageNclip3_visible:
 	swc2	$12, 0x0(a3)	/* SXY0 -> 0x0(a3) */
 	swc2	$13, 0x0(t0)	/* SXY1 -> 0x0(t0) */
 	swc2	$14, 0x0(t1)	/* SXY2 -> 0x0(t1) */
@@ -432,7 +432,7 @@ L8004E7D0:
 #endif
 	nop
 	sw	t0, 0x0(t1)
-L8004E7FC:
+RotAverageNclip3_return:
 	j	ra
 	nop
 	.end	RotAverageNclip3
@@ -471,11 +471,11 @@ gte_RotAverageNclip3Cull:
 	lw	t0, 0x1C(sp)
 	nop
 	sw	t1, 0x0(t0)
-	bltz	t1, L8004E860	/* MAC0 < 0: drawn (opposite sense to the others) */
+	bltz	t1, gte_RotAverageNclip3Cull_drawn	/* MAC0 < 0: drawn (opposite sense to the others) */
 	nop
 	li	v0, -0x1	/* culled: return -1 */
-	b	L8004E8A8
-L8004E860:
+	b	gte_RotAverageNclip3Cull_return
+gte_RotAverageNclip3Cull_drawn:
 	swc2	$12, 0x0(a3)	/* SXY0 -> 0x0(a3) */
 	lw	t0, 0x10(sp)
 	nop
@@ -496,7 +496,7 @@ L8004E860:
 	nop
 	sw	t0, 0x0(t1)
 	li	v0, 0x0	/* drawn: return 0 */
-L8004E8A8:
+gte_RotAverageNclip3Cull_return:
 	j	ra
 	nop
 	.end	gte_RotAverageNclip3Cull
@@ -536,11 +536,11 @@ RotAverageNclip4:
 	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
 #endif
 	nop
-	bgtz	v0, L8004E910	/* MAC0 > 0: visible */
+	bgtz	v0, RotAverageNclip4_visible	/* MAC0 > 0: visible */
 	nop
-	b	L8004E968
+	b	RotAverageNclip4_return
 	nop
-L8004E910:
+RotAverageNclip4_visible:
 	swc2	$12, 0x0(t0)	/* SXY0 -> 0x0(t0) */
 	swc2	$13, 0x0(t1)	/* SXY1 -> 0x0(t1) */
 	swc2	$14, 0x0(t2)	/* SXY2 -> 0x0(t2) */
@@ -567,7 +567,7 @@ L8004E910:
 #endif
 	nop
 	sw	t0, 0x0(t1)
-L8004E968:
+RotAverageNclip4_return:
 	j	ra
 	nop
 	.end	RotAverageNclip4
@@ -704,10 +704,10 @@ RotAverageNclipColorDpq3:
 	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
 #endif
 	nop
-	bgtz	v0, L8004EAC8	/* MAC0 > 0: visible */
+	bgtz	v0, RotAverageNclipColorDpq3_visible	/* MAC0 > 0: visible */
 	nop
-	b	L8004EB3C
-L8004EAC8:
+	b	RotAverageNclipColorDpq3_return
+RotAverageNclipColorDpq3_visible:
 	lwc2	$0, 0x0(a3)	/* VXY0 (vx,vy) <- 0x0(a3) */
 	lwc2	$1, 0x4(a3)	/* VZ0 (vz) <- 0x4(a3) */
 	lwc2	$2, 0x0(t0)	/* VXY1 (vx,vy) <- 0x0(t0) */
@@ -741,7 +741,7 @@ L8004EAC8:
 #endif
 	nop
 	sw	t0, 0x0(t1)
-L8004EB3C:
+RotAverageNclipColorDpq3_return:
 	j	ra
 	nop
 	.end	RotAverageNclipColorDpq3
@@ -779,10 +779,10 @@ RotAverageNclipColorCol3:
 	mfc2	v0, $24	/* v0 = MAC0 (repeat of previous insn) */
 #endif
 	nop
-	bgtz	v0, L8004EBA0	/* MAC0 > 0: visible */
+	bgtz	v0, RotAverageNclipColorCol3_visible	/* MAC0 > 0: visible */
 	nop
-	b	L8004EC14
-L8004EBA0:
+	b	RotAverageNclipColorCol3_return
+RotAverageNclipColorCol3_visible:
 	lwc2	$0, 0x0(a3)	/* VXY0 (vx,vy) <- 0x0(a3) */
 	lwc2	$1, 0x4(a3)	/* VZ0 (vz) <- 0x4(a3) */
 	lwc2	$2, 0x0(t0)	/* VXY1 (vx,vy) <- 0x0(t0) */
@@ -816,7 +816,7 @@ L8004EBA0:
 #endif
 	nop
 	sw	t0, 0x0(t1)
-L8004EC14:
+RotAverageNclipColorCol3_return:
 	j	ra
 	nop
 	.end	RotAverageNclipColorCol3
@@ -849,10 +849,10 @@ RotColorMatDpq:
 	nop
 	MVMVA(1, 1, 0, 3, 1)	/* MVMVA: LLM*V0 -> MAC1-3, IR1-3 >>12, IR >= 0 */
 	lw	t0, 0x14(sp)
-L8004EC54:
+RotColorMatDpq_loop:
 	SQR(1)	/* SQR: IR1-3 = IR1-3 squared (>>12) */
 	addi	t0, t0, -0x1
-	bgtz	t0, L8004EC54	/* do-while: SQR n times (at least once) */
+	bgtz	t0, RotColorMatDpq_loop	/* do-while: SQR n times (at least once) */
 	nop
 	lwc2	$6, 0x0(a2)	/* RGBC <- 0x0(a2) */
 	nop
@@ -882,10 +882,10 @@ ColorMatDpq:
 	nop
 	MVMVA(1, 1, 0, 3, 1)	/* MVMVA: LLM*V0 -> MAC1-3, IR1-3 >>12, IR >= 0 */
 	lw	t0, 0x10(sp)
-L8004ECA4:
+ColorMatDpq_loop:
 	SQR(1)	/* SQR: IR1-3 = IR1-3 squared (>>12) */
 	addi	t0, t0, -0x1
-	bgtz	t0, L8004ECA4	/* do-while: SQR n times (at least once) */
+	bgtz	t0, ColorMatDpq_loop	/* do-while: SQR n times (at least once) */
 	nop
 	lwc2	$6, 0x0(a1)	/* RGBC <- 0x0(a1) */
 	mtc2	a2, $8	/* IR0 = a2 */
@@ -912,10 +912,10 @@ ColorMatCol:
 	nop
 	MVMVA(1, 1, 0, 3, 1)	/* MVMVA: LLM*V0 -> MAC1-3, IR1-3 >>12, IR >= 0 */
 	move	t0, a3
-L8004ECE8:
+ColorMatCol_loop:
 	SQR(1)	/* SQR: IR1-3 = IR1-3 squared (>>12) */
 	addi	t0, t0, -0x1
-	bgtz	t0, L8004ECE8	/* do-while: SQR n times (at least once) */
+	bgtz	t0, ColorMatCol_loop	/* do-while: SQR n times (at least once) */
 	nop
 	lwc2	$6, 0x0(a1)	/* RGBC <- 0x0(a1) */
 	nop
