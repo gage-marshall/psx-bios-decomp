@@ -374,6 +374,9 @@ def main():
         w("\n")
     w(f"rule asm2mips\n  command = python3 tools/asm2mips.py $in $out --syms $syms $flags\n"
       "  description = CONVERT $in\n\n")
+    w("rule frombios\n  command = python3 tools/frombios.py $bios $lo $hi $out\n"
+      "  description = FROM $bios ${lo}-${hi}\n  restat = 1\n  pool = console\n\n")
+    w("build always: phony\n\n")
     w("rule objsyms\n  command = python3 tools/objsyms.py $in $base $out\n  description = SYMS $in\n\n")
     w(f"rule mas\n  command = {CC_CMD} -c -EL -G 0 -o $out $in\n  description = AS $in\n\n")
     w(f"rule sas\n  command = {CC_CMD} -c -EL -G 0 {defs} -Iinclude -o $out $in\n  description = AS $in\n\n")
@@ -429,6 +432,14 @@ def main():
     for i, seg in enumerate(segs):
         start = seg["start"]
         end = segs[i + 1]["start"] if i + 1 < len(segs) else rom_end
+        if seg["type"] == "bin" and seg.get("from_bios"):
+            # bytes another BIOS has identically (SCPH-5903's first half is SCPH-5000's): taken from
+            # that BIOS's own build, which checks its SHA1 first
+            other = seg["from_bios"]
+            part = f"{B}/from_{other}_{start:x}.bin"
+            w(f"build {part}: frombios | always\n  bios = {other}\n  lo = {start:#x}\n  hi = {end:#x}\n")
+            rom_parts.append(part)
+            continue
         if seg["type"] == "bin":
             rom_parts.append(f"{ASSETS}/{seg['name']}.bin")
             continue

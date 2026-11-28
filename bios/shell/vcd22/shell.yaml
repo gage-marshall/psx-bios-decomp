@@ -1,10 +1,13 @@
 # The SCPH-5903 (v2.2 Video CD) shell: SCPH-5501's ROM and kernel load it from ROM 0x80000 (run_shell
-# copies 0x4DFF0 bytes from 0xBFC80000). ROM 0x18000-0x64000 holds the Video CD player and 0xD0000-0xDB000
-# a helper the shell copies to 0x80010000 and calls (cdplayer.c): both binary. Pieces as SCPH-5501's
+# copies 0x4DFF0 bytes from 0xBFC80000). ROM 0x0-0x80000 is SCPH-5000's v2.2J image byte for byte (but the
+# 5-byte patch): its shell at 0x18000 is still there, unused, and comes from SCPH-5000's build; 0xD0000-0xDB000
+# is the Video CD control module the shell copies to 0x80010000 and calls (cdplayer.c), binary. Pieces as SCPH-5501's
 # (comments: their SCPH-5501 start and the shift); the code is the US v2.1/v2.2 shell's (us21) plus the
 # Video CD hooks, the data 0x110 above SCPH-5501's.
-- [0x18000, bin, vcd]
-- [0x64000, bin, fonts]
+- name: scph5000_half    # ROM 0x18000-0x80000: SCPH-5000's (v2.2J) shell, font and version text, byte
+  type: bin             # for byte (the image the 5-byte patch was made on; nothing loads it any more)
+  start: 0x18000
+  from_bios: scph5000
 - name: shell
   type: code
   start: 0x80000
