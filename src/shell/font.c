@@ -10,10 +10,8 @@ typedef struct {
     u16 index;  /* glyph index of the first code */
 } SjisRun;
 
-#if defined(SHELL_JP11)
-/* (v1.1: the four words before the strings are intro.c's last variables and padding) */
-#elif defined(SHELL_JP10)
-int font_unused_80d0[4] = { 0, -0x20, 0x1400, 0 };
+#if defined(SHELL_V1X)
+/* (v1.x: the four words before the strings are intro.c's last variable(s) and padding) */
 #else
 int font_unused_80d0[4] = { -0x154, 0x1700, 0, 0 };
 #endif

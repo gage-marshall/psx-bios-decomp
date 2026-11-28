@@ -366,15 +366,36 @@ cdctrl.c's data, several files order their data differently.
 From C (both unless noted): font, kanji, tim, shape, ring, vram, bitmap, bgfx, swdraw, median, the
 hand-written GTE code (v1.1), libgte regs/regmat (v1.1), libspu (all, siv.c split from spu.c),
 libsnd mvol, libcd (v1.1), libetc sio, the libapi stubs (v1.1), sprite, display, jingle, logo,
-memcard, and in v1.1 also cdplayer, cdctrl, framequeue, disccheck. NON_MATCHING per shell:
+memcard, notps, intro, object, libetc pad.c 1.10 and intr.c 1.21 (own sources in
+src/scph1000/shell/libetc/: the same code in both shells), and in v1.1 also main, menu,
+menuinit, dispbuf, cdplayer, cdctrl, framequeue, disccheck. NON_MATCHING per shell:
 gfx_dump_queued_packets and cdp_recheck_disc (v1.x-only functions, one register each),
-sio_init_port (v1.x, scheduling), spr_init_from_image (v1.0, $t9/$t0 exchanged).
+sio_init_port (v1.x, scheduling), spr_init_from_image (v1.0, $t9/$t0 exchanged),
+notps_build_text_sprites (v1.x: register allocation, as in the later shells), and, as in every
+shell, intro_unpack_model, obj_update_and_draw_all and obj_duplicate_group.
 
-Still listings: main, menu/menuinit/dispbuf (one piece), notps, intro, object (both), cdplayer,
-cdctrl, framequeue/disccheck, libcd, libgte, fixmath (v1.0), and the older libraries in both:
-libgpu sys.c 1.16 / ext.c / prim.c 1.15 / font.c 1.15 (FntPrint), libsnd's voice code, libetc
-pad.c 1.10 (PadInit) and intr.c 1.21. These need their own sources (src/scph1000/shell/), not
-#ifdefs.
+v1.1's application code (2026-11-28): shell_main has no PAL or license options (heap at
+0x80166000, SystemError for a bad controller, returns int); the frame loop draws the
+not-a-PlayStation-disc screen twice, stops the CD and hangs there; shell_format_bios_version reads
+fixed 32/59-character fields. 0x96A8-byte display buffers: OT, a block-fill background, a 15x15
+grid of six POLY_F4 cells, the ring and 64 LINE_F2s (initialised, never drawn); the two solid
+images are rendered inline in menu_init_display_buffers (no genimage.c), and gfx_submit_buffer
+draws directly (no frame queue). The object table has 80 objects of 0x680 bytes (no u14/u18
+header words), followed by the selection stack, which is the third argument of the update
+callbacks (OBJ_END). intro keeps its polygons in the display buffers (two 0x3F60-byte buffers)
+and moves the camera in steps (intro_camera_step); its data holds the licence model as the
+disc's seven sectors (the TMD, then 0xFF), and its last variables are the four words that font.c
+used to hold (the other shells' font_unused_80d0 is the end of intro.c's translation vector too).
+
+v1.0 differs again: intro calls SetGraphDebug and prints "ps_logo_1();" around the scene, its data
+order is matrices, model, strings, then rotation/translation; main.c (shell_main, the frame loop,
+the disc check, an empty shell_set_post_code, then menu.c's two functions in the same listing
+piece) prints debugging text and has no version banner, menu_poll_frame has a 0xFB hold timer.
+
+Still listings: main/menu, menuinit/dispbuf (inside v1.0's "menu" piece, with the CD player
+code), cdplayer, cdctrl, framequeue/disccheck, libcd, libgte, fixmath (v1.0), and in both the
+older libraries: libgpu sys.c 1.16 / ext.c / prim.c 1.15 / font.c 1.15 (FntPrint) and libsnd's
+voice code (an older voice.c: src/shell/libsnd/voice.c matches 10 of its 24 functions as is).
 
 Behaviour differences found so far (v1.x): no PAL handling anywhere; display buffers with a
 4096-entry OT and a block-fill background; a stopped CD player re-reads the disc after the lid
