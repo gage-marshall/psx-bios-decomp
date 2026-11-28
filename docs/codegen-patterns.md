@@ -992,6 +992,18 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   both were declaration order: the local sitting 8 bytes high was declared too early (cmd_dir's
   `path` goes last; CdromIoIrqFunc1's `volatile int i` after `st` and `irq`).
 
+- **Unused uopt homes (atoi, bp_cmd, card_mount; open, 2026-11-28):** with `cc2.11 -K` the x.O
+  u-code shows uopt's `DEF M` and every `RSTR/RLOD` home. Each shrink-wrapped callee-saved
+  register gets a home (the `REGS 0 1 <reg>` lines are the shrink-wrapped ones, `REGS 0 2` the
+  prologue-saved), but some *prologue-saved* registers get a home too, which is then never used
+  and still costs a frame word. atoi: homes for $s0..$s4 where only $s1/$s3/$s4 are used (the ROM
+  has exactly those three: frame 8 smaller); bp_cmd: one unused home ahead of $s0/$s3; card_mount:
+  three unused homes ahead of the &dir[i] spill (-104 vs the ROM's -96). An unreferenced extra
+  local changes which registers get these homes without changing the code (atoi `int c;` drops
+  $s2's, bp_cmd `int unused;` drops its one: every slot then matches, but the frame is 8 too big),
+  so the choice depends on the frame layout, not on the instructions. Declaration permutations,
+  block scoping and dead locals did not find the ROM's set at the ROM's frame size.
+
 ## Data layout: first declaration order
 A file's `.data` follows the order in which each name is **first declared**, extern declarations
 included, not the order of the definitions. A definition of a name that an earlier `extern`
