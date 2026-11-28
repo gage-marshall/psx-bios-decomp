@@ -280,9 +280,14 @@ display (v4.1 on), the reordered ring/bitmap code (PS one), and a new libgte
 object (CORDIC sin/cos with a 0x9B7 gain constant, log/exp helpers, a RotMatrix variant).
 
 What is new or different from SCPH-5501's code:
-- Sony's libmcrd (memory card library: "libmcrd: event overflow", "Access Denied. : ..."), about
-  36 KB after pointer.c, is MIPS **3.x**-built (moves are `or rd,rs,$zero`, tools/fingerprint.py):
-  it cannot come from the 2.11 compiler and stays a listing. The code around it is 2.x-built.
+- Sony's libmcrd (memory card library: "libmcrd: event overflow", "Access Denied. : ...") is
+  0x8003F510-0x80041840 (v4.1 addresses) and **2.x code**: func_8003F510/F534/F55C match NEWS-OS
+  2.11 at -O2, so it can come from C. After it, 0x80041840-0x8004A690 is new graphics code (rsin/
+  rcos, a sprite pool) that tools/fingerprint.py calls "3.x" for its `or` moves but which is
+  PsyQ GCC-built (intra-function `j`, temporaries in $v0/$v1/$a*, $ra at 0x10 of a 0x18 frame,
+  leaf functions saving s-registers at 0($sp)): an SN assembler that emits `or` for move, a newer
+  SDK than the Video CD module's (`addu`). Neither MIPS 3.10 nor 3.11 comes near it; it stays a
+  listing. From 0x8004A6C0 on it is 2.x code again.
 - No heap: InitHeap/malloc stubs are gone; obj_init_from_packed_image builds its TIM in a fixed
   buffer (0x801CFA00); the menu images are built 64 KB higher (0x801B0000, v4.0J).
 - libgte gains ratan2 (its own object) with an atan table in .data before transform.s's data.
@@ -292,3 +297,13 @@ What is new or different from SCPH-5501's code:
   the menus call new buffer functions).
 - v4.0J: its own grey boot logos (each TIM followed by a zero word), spr_init_from_tim mode 0 for
   the logo and NotPS images.
+
+### MIPS cc 3.11 (RISC/os 5.01) and the Video CD module (smoke test, 2026-11-28)
+
+tools/irix4cc runs RISC/os 5.01's cc 3.11 (`IRIX4_OS=riscos5`: rld replaced by mapping the
+quickstarted libc/libbsd/libmld at their fixed addresses; see tools/irix4cc README). On drafts of
+the module's own functions at -O1 it fixes three of IDO 4.1's (3.10) four differences (switch
+dispatch first, `buf[1]` via a base register, `&~4` via `addiu $at,-5; and`): 5 of 8 drafts match
+exactly, 3 match except the frame. Still wrong in 3.11: string literals in .data (the ROM: .rdata),
+and functions saving only $ra get an 8-byte larger frame than the ROM's ($ra at out-area+4 there).
+So the module's compiler is a 3.x later than 3.11 (or a 3.11 ugen with those two changes).
