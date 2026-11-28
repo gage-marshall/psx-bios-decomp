@@ -11,7 +11,11 @@
   bss_size: 0
   packed: 0x64000
   subsegments:
-    - [0x18000, asm, v44/shell/text_18000]   # main .. pointer, new code (libmcrd: MIPS 3.x-built)
+    - [0x18000, asm, v44/shell/text_18000]   # main .. pointer
+    - [0x27A80, c, shell/libmcrd/mcrd]
+    - [0x29C80, c, shell/libmcrd/mcrdstep]
+    - [0x29DB0, c, shell/scopecap]
+    - [0x29DE0, asm, v44/shell/text_29de0]   # the sound scope, its graphics (PsyQ GCC)
     - [0x34F90, c, shell/disccheck]
     - [0x35510, asm, v44/shell/text_35510]   # notps
     - [0x35BC0, c, shell/jingle]
@@ -112,7 +116,9 @@
     - [0x51030, asm, shell/libapi/setjmp]
     - [0x51040, asm, shell/libapi/HookEntryInt]
     - [0x51050, asm, shell/libapi/ChangeClearRCnt]
-    - [0x51060, rodata, v44/shell/text_18000]   # cdplayer, cdctrl, the new code's jump tables
+    - [0x51060, rodata, v44/shell/text_18000]   # cdplayer, cdctrl
+    - [0x511D0, .rodata, shell/libmcrd/mcrd]
+    - [0x511F0, rodata, v44/shell/text_29de0]   # the sound scope's jump tables
     - [0x512A0, .rodata, shell/jingle]
     - [0x512C0, .rodata, shell/font]
     - [0x512D0, .rodata, shell/shape]
@@ -120,6 +126,9 @@
     - [0x51320, .rodata, shell/libgpu/sys]
     - [0x51330, .rodata, shell/libcd/cdrom]
     - [0x51350, data, v44/shell/text_18000]   # main .. pointer, the menus
+    - [0x627D0, .data, shell/libmcrd/mcrd]
+    - [0x62A80, .data, shell/libmcrd/mcrdstep]
+    - [0x62AA0, data, v44/shell/text_29de0]   # the sound scope
     - [0x63740, .data, shell/disccheck]
     - [0x63790, data, v44/shell/text_35510]   # notps
     - [0x657F0, .data, shell/jingle]

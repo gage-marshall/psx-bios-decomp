@@ -5,9 +5,10 @@
  * synchronously through the BIOS file calls. The card's events: four "software" ones for the
  * BIOS card driver (0xF4000001) and four "hardware" ones (0xF0000011).
  *
- * Built with the MIPS compiler like the shell (2.x code: one object; the shell's own card code
- * and the sound scope sit around it). Its card initialisation is shared with the card manager
- * (menu_card_lib_ready).
+ * Built with the MIPS compiler like the shell (2.x code). Two objects: this one and the step
+ * stack (mcrdstep.c); as a library, their sections are padded to 8 bytes, not 16 (the gaps
+ * that remain here at 16 are the original's alignment). The card initialisation is shared with
+ * the card manager (menu_card_lib_ready).
  */
 #include "common.h"
 
@@ -72,10 +73,17 @@ void _mcrd_push_step();
 void _mcrd_run_step();
 long _mcrd_steps_done();
 
-/* this object's .data starts with two unreferenced words (0x800792D0 in v4.0J) */
-static long mcrd_unused_2d0[2] = { 0x13187350, 0x5037DAE3 };
+#ifdef SHELL_V40
+/*
+ * v4.0J links libmcrd after the PsyQ GCC objects, whose data ends 8 bytes into a 16-byte line
+ * (at 0x800792D8; the ROM's libmcrd data starts there). Here every object's data is padded to 16,
+ * so those last two words of the GCC data (unreferenced) are kept at the start of this file's.
+ * (v4.1 links libmcrd after pointer.c: its data starts on a 16-byte line.)
+ */
+static long mcrd_gcc_data_tail[2] = { 0x13187350, 0x5037DAE3 };
+#endif
 
-/* this object's .bss (0x800B8A70 in v4.0J) */
+/* this object's .bss (0x800B8A70 in v4.0J, 0x800B4D80 in v4.1) */
 static long mcrd_ev_sw_ioe, mcrd_ev_sw_error, mcrd_ev_sw_timeout, mcrd_ev_sw_newcard;
 static long mcrd_ev_hw_ioe, mcrd_ev_hw_error, mcrd_ev_hw_timeout, mcrd_ev_hw_newcard;
 static volatile long mcrd_sw_ioe, mcrd_sw_error, mcrd_sw_timeout, mcrd_sw_newcard;
@@ -108,9 +116,6 @@ static long mcrd_exist_status;
 static long mcrd_accept_retry;
 static long mcrd_accept_status;
 static long mcrd_accept_new;
-static long mcrd_unused_b24, mcrd_unused_b28, mcrd_unused_b2c;     /* unreferenced */
-static long mcrd_step_state[4][4];
-static long (*mcrd_step_func[4])();
 
 void _mcrd_hold_callback()
 {
@@ -1009,49 +1014,5 @@ long _mcrd_test_hw()
     long r;
 
     r = mcrd_hw_ioe + mcrd_hw_error * 2 + mcrd_hw_timeout * 4 + mcrd_hw_newcard * 8;
-    return r;
-}
-
-static long mcrd_unused_584 = 0;        /* unreferenced */
-static long mcrd_unused_588 = 0;
-static long mcrd_unused_58c = 0;
-static long mcrd_step = -1;             /* the top of the step stack */
-
-void _mcrd_reset_steps()
-{
-    mcrd_step = -1;
-}
-
-void _mcrd_push_step(func)
-    long (*func)();
-{
-    int i;
-
-    if (mcrd_step >= 3) {
-        func_8005A950("libmcrd: event overflow\n");
-        return;
-    }
-    mcrd_step++;
-    mcrd_step_func[mcrd_step] = func;
-    for (i = 0; i < 4; i++)
-        mcrd_step_state[mcrd_step][i] = 0;
-}
-
-void _mcrd_run_step()
-{
-    if (mcrd_step >= 0) {
-        if (mcrd_step_func[mcrd_step](mcrd_step_state[mcrd_step]) != 0)
-            mcrd_step--;
-    }
-}
-
-long _mcrd_steps_done()
-{
-    long r;
-
-    if (mcrd_step < 0)
-        r = 1;
-    else
-        r = 0;
     return r;
 }
