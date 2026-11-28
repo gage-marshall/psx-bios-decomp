@@ -534,9 +534,18 @@ void set_tty_flag(int flag)
 
 #ifndef BIOS_DTLH2000   /* no shell or expansion ROM on the DTL-H2000 */
 /* copy the shell from ROM to RAM and run it */
+#ifdef BIOS_SCPH5903
+/* NON_MATCHING: SCPH-5903's ROM is SCPH-5501's v2.2 build patched by hand (5 bytes: the ROM size in
+   reset and this memcpy's immediates), leaving `lui a1, 0xBFC8; ori a1, a1, 0`, which the compiler
+   never emits for 0xBFC80000. */
+#endif
 void run_shell(int arg)
 {
+#ifdef BIOS_SCPH5903
+    memcpy((void *)0x80030000, (void *)0xBFC80000, 0x4DFF0);   /* the second half of the 1 MB ROM */
+#else
     memcpy((void *)0x80030000, (void *)0xBFC18000, 0x67FF0);
+#endif
     FlushCache();
     ((void (*)(int))0x80030000)(arg);
 }

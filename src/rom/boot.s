@@ -267,8 +267,8 @@ LBFC003B8:
 	j	boot_main		/* C boot (rom/main.c); the SPU was muted above */
 	sw	t0, 0x68(zero)
 #else
-#ifdef ROM_V1
-	li	t0, 0xB80		/* RAM_SIZE value (0xB88 from v2.1 on, as in reset) */
+#if defined(ROM_V1) || defined(ROM_V21)
+	li	t0, 0xB80		/* RAM_SIZE value (0xB88 from v2.2 on, as in reset) */
 #else
 	li	t0, 0xB88		/* RAM_SIZE value (as in reset) */
 #endif

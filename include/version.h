@@ -8,11 +8,16 @@
  * then shipped with several shells:
  *   DTL-H2000          the development board's ROM (BIOS_DTLH2000)
  *   ROM_V1             v1.0J, v1.1J, v2.0A, v2.0E (the same bytes in all four)
- *   (neither)          v2.1 to v4.5, e.g. SCPH-5501
+ *   ROM_V21            v2.1A, v2.1E, v2.1J: SCPH-5501's code but for v1.0's RAM_SIZE setup
+ *   (none of these)    v2.2 to v4.5, e.g. SCPH-5501 (v3.0J and v4.0J differ in reset only)
  * Code that differs between these builds tests the macros below.
  */
-#if defined(BIOS_SCPH1000)
+#if defined(BIOS_SCPH1000) || defined(BIOS_SCPH3000) || defined(BIOS_SCPH1001_V20) || \
+    defined(BIOS_SCPH1002_V20)
 #define ROM_V1
+#endif
+#if defined(BIOS_SCPH1001_V21) || defined(BIOS_SCPH1002_V21) || defined(BIOS_SCPH3500)
+#define ROM_V21
 #endif
 
 #endif

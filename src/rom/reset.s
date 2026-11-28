@@ -26,12 +26,17 @@
 	.ent	reset
 	.globl	reset
 reset:
-	lui	t0, (0x13243F >> 16)		/* BIOS ROM delay/size value 0x0013243F */
-	ori	t0, t0, (0x13243F & 0xFFFF)
+#if defined(BIOS_SCPH7000) || defined(BIOS_SCPH5903)
+#define BIOS_ROM_TIMING	0x14243F	/* size field (bits 16-20) 2^20: a 1 MB ROM window */
+#else
+#define BIOS_ROM_TIMING	0x13243F	/* size field (bits 16-20) 2^19: 512 KB */
+#endif
+	lui	t0, (BIOS_ROM_TIMING >> 16)		/* BIOS ROM delay/size value */
+	ori	t0, t0, (BIOS_ROM_TIMING & 0xFFFF)
 	sw	t0, D_1F801010		/* BIOS_ROM (0x1F801010): ROM access timing */
 	nop
-#if defined(BIOS_DTLH2000) || defined(ROM_V1)
-	nop		/* RAM_SIZE is set later, in boot_init (from v2.1 on, here as well) */
+#if defined(BIOS_DTLH2000) || defined(ROM_V1) || defined(ROM_V21)
+	nop		/* RAM_SIZE is set later, in boot_init (from v2.2 on, here as well) */
 	nop
 	nop
 #else
@@ -39,6 +44,17 @@ reset:
 	sw	t0, D_1F801060		/* RAM_SIZE (0x1F801060) */
 #endif
 	nop		/* nops from here on: let the bus-timing change take effect */
+#ifdef BIOS_SCPH5500
+	li	a0, 0		/* v3.0J only: a short delay loop, then clear the word at 0x86A24 */
+	li	a1, 0xFF
+reset_delay:
+	addi	a0, a0, 1
+	slt	$at, a0, a1
+	bnez	$at, reset_delay
+	nop
+	li	t0, 0
+	sw	t0, 0x86A24
+#else
 	nop
 	nop
 	nop
@@ -48,6 +64,7 @@ reset:
 	nop
 	nop
 	nop
+#endif
 	nop
 	nop
 	nop
