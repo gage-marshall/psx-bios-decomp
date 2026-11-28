@@ -398,14 +398,12 @@ void cmd_help(c)
     printf("Control-i\ttaburation\n");
 }
 
-/* NON_MATCHING: the ROM keeps a dead `i = 0` and ends the strength-reduced loop with `sltu`; ours ends it with `bne` (one instruction shorter) */
 void cmd_help2(c)
     struct cmdline *c;
 {
     int i;
-    char **p;
 
-    for (i = 0; i < 9; i++)
+    for (i = 0; &help2msg[i] < &help2msg[9]; i++)   /* compared as addresses */
         printf("%s\n", help2msg[i]);
 }
 

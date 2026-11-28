@@ -634,6 +634,19 @@ variants until one reproduces the ROM; record what it finds here.
 - **Found:** DTL-H2000 kernel dev_sio_ioctl (2026-11-28; 47 -> 0, with a dead `int unused[2]`
   for the frame: the kernel now builds entirely from C).
 
+### Dead `i = 0` plus an `sltu` loop end: an index loop tested on addresses
+- **Symptom:** a strength-reduced table loop that starts with a dead `move $v0,$zero` and ends
+  with `sltu $at,ptr,end; bnez` where ours (`i < 9`) ends with `bne ptr,end` one instruction
+  shorter.
+- **Cause:** the loop counts with `i` and indexes the table, but its test compares addresses;
+  uopt replaces an integer test with `!=` on the pointer, an address test stays `<`:
+  ```c
+  for (i = 0; &help2msg[i] < &help2msg[9]; i++)
+      printf("%s\n", help2msg[i]);
+  ```
+  (`help2msg + i < help2msg + 9` is the same.) A pointer loop drops the dead `i = 0`.
+- **Found:** DTL-H2000 monitor cmd_help2 (2026-11-28).
+
 ### Frame smaller but save area higher: call-result temps in conditions
 - A call result compared explicitly in an `&&`/`||` chain (`f() != 0`, `f() == 0`) gets a
   ucode temporary (VREG) with its own stack home just below the locals; a bare call used as
