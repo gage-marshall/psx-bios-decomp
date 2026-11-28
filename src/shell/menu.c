@@ -12,12 +12,17 @@ extern int menu_nodisc_ui_done;    /* (v4.1: first in the data) */
 #endif
 int menu_unused_af00 = 0;
 int menu_nodisc_ui_done = 0;
+#ifndef SHELL_V1X
 int menu_unused_af08[2] = { 0, 0 };
+#endif
 extern int cdp_play_state;
 extern int shell_is_pal, cdp_firmware_ok, cdp_disc_unidentified, cdp_lid_open, cdp_licensed_disc, cdp_audio_disc, cdp_unused_e44;
 extern int cdp_left_player, shell_exit_flag, menu_current_screen, cdp_just_entered, menu_disc_poll_counter, cdp_disc_handled;
 extern int menu_pending_screen;
-#ifdef SHELL_JP
+#if defined(SHELL_V1X)
+extern int menu_pad;
+extern int PadRead();
+#elif defined(SHELL_JP)
 extern volatile int menu_pad;
 extern int PadRead();
 #else
@@ -40,6 +45,9 @@ extern void cd_cmd_readtoc();
 extern void VSync();
 extern void PadStop();
 extern void menu_poll_card_status();
+#ifdef SHELL_V1X
+extern void func_8005A950();
+#endif
 #ifdef SHELL_EU
 extern void audio_set_reverb_mode();
 #endif
@@ -61,10 +69,15 @@ int menu_poll_frame()
     }
 #endif
     if (menu_pad == menu_prev_pad) {
+#ifdef SHELL_V1X
+        if (!(menu_pad & 0x50005000))
+            obj_handle_keys(0);
+#else
         if (menu_current_screen != 1) {
             if (!(menu_pad & 0x50005000))
                 obj_handle_keys(0);
         }
+#endif
     } else if (menu_prev_pad == 0) {
         obj_handle_keys(menu_pad);
     }
@@ -102,7 +115,12 @@ void menu_poll_card_status()
             if (cdp_lid_open == 0 && cdp_disc_unidentified == 0 && cdp_disc_handled == 0 && cdp_check_disc_status(1) > 0) {
                 if (menu_current_screen == 0) {
                     if (cdp_licensed_disc != 0) {
-#ifdef SHELL_V20
+#if defined(SHELL_V1X)
+                        func_8005A950("Game!! Game !!\n");     /* printf */
+                        VSync(0);
+                        ResetGraph(3);
+                        if (shell_check_disc_and_show_logo(0) > 0) {
+#elif defined(SHELL_V20)
                         VSync(0);
                         ResetGraph(3);
                         if (shell_check_disc_and_show_logo(0) > 0) {
@@ -123,7 +141,7 @@ void menu_poll_card_status()
 #else
                             cdp_remove_event_handlers();
 #endif
-#ifndef SHELL_US20
+#if !defined(SHELL_US20) && !defined(SHELL_V1X)
                             gfx_stop_frame_queue();
 #endif
                             shell_exit_flag = 1;

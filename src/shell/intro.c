@@ -38,6 +38,7 @@ typedef struct {
     (p)->x0 = (_x0), (p)->y0 = (_y0), (p)->x1 = (_x0) + (_w), (p)->y1 = (_y0), \
     (p)->x2 = (_x0), (p)->y2 = (_y0) + (_h), (p)->x3 = (_x0) + (_w), (p)->y3 = (_y0) + (_h)
 
+#ifndef SHELL_V1X
 typedef struct {            /* per-buffer drawing state */
     RECT clip;
     char env[0x5C - 8];
@@ -45,7 +46,256 @@ typedef struct {            /* per-buffer drawing state */
     u_long ot[0x400];
     POLY4 bg;
 } BUF;
+#endif
 
+#ifdef SHELL_V1X
+/*
+ * v1.x: the polygons live in the display buffers (two 0x3F60-byte buffers), the camera moves
+ * in steps (intro_camera_step) until frame 0x5B, and the licence model is this file's data
+ */
+typedef struct {            /* BLK_FILL */
+    u_long tag;
+    unsigned char r0, g0, b0, code;
+    short x0, y0, w, h;
+} FILL;
+
+typedef struct {            /* per-buffer drawing state */
+    RECT clip;
+    char env[0x5C - 8];
+    char disp[0x14];
+    u_long ot[0x400];
+    FILL bg;
+    POLY3 poly[600];
+} BUF;
+
+extern FACE intro_faces[];
+extern BUF disp_buffers[2];
+extern BUF *disp_cur_buffer;
+extern char *intro_work_buf;
+extern char intro_matrix[];
+extern int *disc_sector_buffer;
+extern void SetBlockFill(), SetPolyF3();
+extern void audio_tone_set_c_on(), audio_tone_set_c_off(), disp_fade_out(), fx_init_gte();
+extern void SetBackColor(), SetFarColor(), SetGeomOffset(), SetGeomScreen(), SetFogFar();
+extern void RotMatrix(), TransMatrix(), ScaleMatrix();
+extern void SetRotMatrix(), SetLightMatrix(), SetColorMatrix(), SetTransMatrix();
+extern void NormalColorDpq();
+extern int RotAverageNclip3();
+extern void DrawSync(), VSync(), ClearOTagR(), DrawOTag(), PutDrawEnv(), PutDispEnv(), AddPrim();
+extern void SetDefDispEnv(), SetDefDrawEnv();
+extern int intro_unpack_model(), intro_camera_step();
+extern void intro_init_buffer_bg();
+#ifdef SHELL_JP10
+extern void SetGraphDebug(), shell_set_post_code(), func_8005A950();
+#endif
+
+#ifdef SHELL_JP10
+/* (v1.0: the matrices and counters first, the model, then the two strings in
+   intro_run_scene, then the camera's rotation and translation after it) */
+short intro_light_matrix[16] = { 0, 0, 0xFA0, 0, -0xFA0, 0, -0xFA0, 0, 0 };
+short intro_color_matrix[16] = { 0xFA0, 0xBB8, 0xFA0, 0xFA0, 0xBB8, 0xFA0, 0xFA0, 0xBB8, 0xFA0 };
+long intro_scale_vector[4] = { 0x23E8, 0x1000, 0x1000, 0 };
+int intro_unused_c78 = 0;
+int intro_unused_c7c = 0;
+int intro_cam_reset = 0;        /* 0: start close up, 1: start far away */
+int intro_cam_moving = 0;       /* the camera swings in during frames 1-0x3B */
+int intro_frame = 0;
+/* the intro model (a TMD, src/shell/assets/) as the disc's sectors 5-11 hold it: the strict
+   license check compares them with this (disc_check_license) */
+unsigned long disc_license_ref[0xE00] = {
+#include "assets/intro_logo_tmd.h"
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF
+};
+#else
+/* the intro model (a TMD, src/shell/assets/) as the disc's sectors 5-11 hold it: the strict
+   license check compares them with this (disc_check_license) */
+unsigned long disc_license_ref[0xE00] = {
+#include "assets/intro_logo_tmd.h"
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF
+};
+short intro_rotation[4] = { 0xA0, 0x40, 0, 0 };
+long intro_translation[4] = { 0, -0x20, 0x1400, 0 };
+short intro_light_matrix[16] = { 0, 0, 0xFA0, 0, -0xFA0, 0, -0xFA0, 0, 0 };
+short intro_color_matrix[16] = { 0xFA0, 0xBB8, 0xFA0, 0xFA0, 0xBB8, 0xFA0, 0xFA0, 0xBB8, 0xFA0 };
+long intro_scale_vector[4] = { 0x23E8, 0x1000, 0x1000, 0 };
+int intro_unused_c78 = 0;
+int intro_unused_c7c = 0;
+int intro_cam_reset = 0;        /* 0: start close up, 1: start far away */
+int intro_cam_moving = 0;       /* the camera swings in during frames 1-0x3B */
+int intro_frame = 0;
+#endif
+
+void intro_run_scene(flag)
+    int flag;
+{
+    int unused[2];              /* (dead locals: the ROM's frame) */
+    long otz, p, flg;
+    int unused2[8];
+    int i, nfaces, cnt;
+
+    intro_work_buf = (char *)0x801C0000;
+    intro_unused_c7c = 0;
+    intro_cam_reset = 0;
+    intro_cam_moving = 0;
+    intro_frame = 0;
+    fx_init_gte();
+    nfaces = intro_unpack_model(disc_sector_buffer);
+    if (flag)
+        disp_fade_out(0xC);
+#ifdef SHELL_JP10
+    SetGraphDebug(1);
+#endif
+    SetDefDispEnv(&disp_buffers[0], 0, 0, 0x280, 0x1E0);
+    SetDefDispEnv(&disp_buffers[1], 0, 0, 0x280, 0x1E0);
+    SetDefDrawEnv(disp_buffers[0].disp, 0, 0, 0x280, 0x1E0);
+    SetDefDrawEnv(disp_buffers[1].disp, 0, 0, 0x280, 0x1E0);
+    disp_buffers[1].env[0x17 - 8] = 0;
+    disp_buffers[0].env[0x17 - 8] = 0;
+    SetGeomOffset(0x140, 0xF0);
+    SetGeomScreen(0x400);
+    SetBackColor(0x64, 0x64, 0x64);
+    SetFarColor(0, 0, 0);
+    SetFogFar(0x2710, 0x400);
+    intro_init_buffer_bg(&disp_buffers[0]);
+    intro_init_buffer_bg(&disp_buffers[1]);
+    SetColorMatrix(intro_color_matrix);
+    SetLightMatrix(intro_light_matrix);
+    ScaleMatrix(intro_matrix, intro_scale_vector);
+    intro_cam_reset = 1;
+    intro_cam_moving = 1;
+    intro_frame = 0x3C;
+#ifdef SHELL_JP10
+    func_8005A950("ps_logo_1();\n");          /* printf */
+    audio_tone_set_c_on();
+    shell_set_post_code(0xB);
+#else
+    audio_tone_set_c_on();
+#endif
+    while (intro_camera_step() == 0) {
+        disp_cur_buffer = disp_cur_buffer == &disp_buffers[0] ? &disp_buffers[1] : &disp_buffers[0];
+        ClearOTagR(disp_cur_buffer->ot, 0x400);
+        AddPrim(&disp_cur_buffer->ot[0x3FF], &disp_cur_buffer->bg);
+        DrawSync(0);
+        VSync(0);
+        if (intro_frame >= 0x3C) {
+            SetRotMatrix(intro_matrix);
+            SetTransMatrix(intro_matrix);
+            SetFogFar(intro_frame * 0x85 - 0x1B44, 0x400);
+            for (i = 0; i < nfaces; i++) {
+                cnt = RotAverageNclip3(&intro_faces[i].v0, &intro_faces[i].v1, &intro_faces[i].v2,
+                                       &disp_cur_buffer->poly[i].x0, &disp_cur_buffer->poly[i].x1,
+                                       &disp_cur_buffer->poly[i].x2, &p, &otz, &flg);
+                NormalColorDpq(&intro_faces[i].n, intro_faces[i].rgb, p, &disp_cur_buffer->poly[i].r0);
+                otz >>= 2;
+                if (otz > 0 && otz < 0x400 && cnt > 0)
+                    AddPrim(disp_cur_buffer->ot + otz, &disp_cur_buffer->poly[i]);
+            }
+            PutDrawEnv(disp_cur_buffer);
+            PutDispEnv(disp_cur_buffer->disp);
+            DrawOTag(&disp_cur_buffer->ot[0x3FF]);
+        }
+        intro_frame++;
+        if (intro_frame >= 0x5B)
+            break;
+    }
+#ifdef SHELL_JP10
+    func_8005A950("ps_logo_1_off();\n");
+#endif
+    audio_tone_set_c_off();
+}
+#ifdef SHELL_JP10
+short intro_rotation[4] = { 0xA0, 0x40, 0, 0 };
+long intro_translation[4] = { 0, -0x20, 0x1400, 0 };
+#endif
+#else
 extern FACE intro_faces[];
 extern POLY3 intro_polys[2][600];
 extern BUF disp_buffers;
@@ -177,6 +427,7 @@ void intro_run_scene(flag)
     } while (intro_frame < 0x5B);
     audio_tone_set_c_off();
 }
+#endif /* SHELL_V1X */
 
 /* NON_MATCHING: 197/205 (size 0x318 vs 0x334). Behaviour is identical to the ROM (the face table is
  * walked with `base` itself, as the ROM does with $a0). Only register allocation differs: the ROM keeps
@@ -253,6 +504,56 @@ int intro_unpack_model(base)
     return n;
 }
 
+#ifdef SHELL_V1X
+void intro_init_buffer_bg(buf)
+    BUF *buf;
+{
+    int i;
+    unsigned short y;
+
+    SetBlockFill(&buf->bg);
+    buf->bg.x0 = buf->clip.x, buf->bg.w = 0x280, buf->bg.r0 = 0, buf->bg.g0 = 0, buf->bg.b0 = 0;
+    y = buf->clip.y;
+    buf->bg.h = 0x1E0, buf->bg.y0 = y;
+    for (i = 0; i < 600; i++)
+        SetPolyF3(&buf->poly[i]);
+}
+
+/* the camera: a swing in over frames 1-0x3B, then the final position (returns 0: go on) */
+int intro_camera_step()
+{
+    if (intro_cam_moving == 1 && intro_frame > 0x3C) {
+        intro_rotation[0] = 0x104;
+        intro_rotation[1] = -0x1E;
+        intro_rotation[2] = 0;
+        intro_translation[0] = 0;
+        intro_translation[1] = -0x154;
+        intro_translation[2] = 0x1700;
+    }
+    if (intro_cam_moving == 1 && intro_frame > 0 && intro_frame < 0x3C) {
+        intro_rotation[1] += 0x44;
+        if (intro_frame > 0x28) {
+            intro_translation[1] = -0x12C;
+            intro_translation[2] = 0x1A00;
+        }
+    }
+    if (intro_cam_reset == 0 && intro_frame == 0) {
+        intro_rotation[0] = 0xD2;
+        intro_rotation[1] = 0x81E;
+        intro_translation[1] = 0;
+        intro_translation[2] = 0x1400;
+    }
+    if (intro_cam_reset == 1 && intro_frame == 0) {
+        intro_rotation[0] = 0xE0;
+        intro_rotation[1] = 0x50;
+        intro_translation[1] = 0;
+        intro_translation[2] = 0x4800;
+    }
+    RotMatrix(intro_rotation, intro_matrix);
+    TransMatrix(intro_matrix, intro_translation);
+    return 0;
+}
+#else
 void intro_init_buffer_bg(buf)
     BUF *buf;
 {
@@ -269,3 +570,4 @@ void intro_init_buffer_bg(buf)
         SetPolyF3(&p[i]);
     }
 }
+#endif /* SHELL_V1X */

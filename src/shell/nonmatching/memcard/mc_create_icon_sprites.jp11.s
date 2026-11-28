@@ -99,7 +99,7 @@ mc_create_icon_sprites:
 	.word	0x00409021	# addu        $s2, $v0, $zero
 	.word	0x26900070	# addiu       $s0, $s4, 0x70
 	.word	0x02402021	# addu        $a0, $s2, $zero
-	jal	func_80044BA8
+	jal	obj_add_anim_frame
 	.word	0x02002821	# addu        $a1, $s0, $zero
 	.word	0x26310001	# addiu       $s1, $s1, 0x1
 	.word	0x1633FFFB	# bne         $s1, $s3, . + 4 + (-0x5 << 2)

@@ -61,7 +61,9 @@ typedef struct {
     int id;             /* 0x04: 0 = free slot */
     int tim;            /* 0x08 */
     int x, y;           /* 0x0C, 0x10 */
+#ifndef SHELL_V1X                       /* (v1.x: a 0x34-byte header, 0x680-byte objects) */
     int u14, u18;
+#endif
     int key_a;          /* 0x1C: handler id on buttons 0x8000 */
     int key_b;          /* 0x20: 0x2000 */
     int key_c;          /* 0x24: 0x1000 */
@@ -89,8 +91,13 @@ typedef struct {
     int dx, dy;                 /* 0x10 step */
 } MOVE;
 
+#ifdef SHELL_V1X
+#define NOBJ 0x50
+#define OBJ_END ((OBJ *)obj_selection_stack)   /* (v1.x: 80 objects, followed by the selection stack) */
+#else
 #define NOBJ 0x60
 #define OBJ_END ((OBJ *)shell_sprite_pool)     /* the table is followed by the sprite buffers */
+#endif
 
 extern char shell_sprite_pool[];
 extern OBJ obj_table[NOBJ];
@@ -244,6 +251,12 @@ extern SaveEnt mc_dir_entries[2][16];
  * 0x10 fade-out/explode into child icons, 0x20 fly-in A (drives mc_fly_slot/F10/F14, loads a
  * sub-menu), 0x40 fly-in B, 0x80 colour alt.
  */
+#ifdef SHELL_V1X
+/* NON_MATCHING: v1.1: register allocation and a few shapes in the card manager's copy/fly
+ * block: the ROM walks obj_move_state[i] and obj_move_done[i] through two pointers set where
+ * the fly starts (this draft keeps the later version's single `done` pointer); 992/1203
+ * instructions differ (same size) */
+#endif
 void obj_update_and_draw_all(layer)
     int layer;
 {
@@ -255,7 +268,7 @@ void obj_update_and_draw_all(layer)
         if (obj_table[i].h.id == 0)
             continue;
         if (obj_table[i].h.update != NULL) {
-            obj_table[i].h.update(obj_selected_id == obj_table[i].h.id, &obj_table[i].spr[disp_buffer_index], shell_sprite_pool);
+            obj_table[i].h.update(obj_selected_id == obj_table[i].h.id, &obj_table[i].spr[disp_buffer_index], OBJ_END);
             continue;
         }
         if (obj_selected_id == obj_table[i].h.id && !(obj_table[i].h.flags & 0xF0)) {
@@ -375,7 +388,7 @@ void obj_update_and_draw_all(layer)
                             first = 0;
                             idx = cur - 0x3C;
                         }
-#ifdef SHELL_US20
+#if defined(SHELL_US20) || defined(SHELL_V1X)
                         if (mc_copy_file_step(first, mc_dir_entries[which][idx + 1].name) != -1) {
 #else
                         if (mc_copy_file_step(first, mc_dir_entries[which][idx + 1].name,
@@ -394,7 +407,7 @@ void obj_update_and_draw_all(layer)
                                 p++;
                             } while (p != OBJ_END);
                             for (j = idx + 1; j < 0x10; j++)
-                                util_clear_bytes(&mc_dir_entries[which][j], 0x5C, shell_sprite_pool);
+                                util_clear_bytes(&mc_dir_entries[which][j], 0x5C, OBJ_END);
                             mc_input_lock = 0;
                             mc_fly_slot = -1;
                             continue;
@@ -478,10 +491,14 @@ void obj_update_and_draw_all(layer)
         if (obj_table[i].h.id != 0 && obj_table[i].spr[disp_buffer_index].f.depth != 0x3FE)
             spr_add_to_ot_by_depth(layer, &obj_table[i].spr[disp_buffer_index]);
     }
+#ifdef SHELL_V1X
+    obj_select_scale = obj_select_scale_big;
+#else
     if (obj_select_scale_off != 0)
         obj_select_scale = 0x1000;
     else
         obj_select_scale = obj_select_scale_big;
+#endif
     obj_blink_level += obj_blink_step;
     if (obj_blink_level >= obj_blink_max || obj_blink_level <= obj_blink_min)
         obj_blink_step = -obj_blink_step;
@@ -719,6 +736,11 @@ int obj_count_by_id_alt(id)
 }
 
 /* NON_MATCHING: 39/98 (was 40); body in ROM order, locals declared slot, i, o, n (puts n at 72 like the ROM). Remaining: the lazily saved $s16/$s22/$s23/$s30 sit 4 bytes lower than the ROM's (ROM has a word free at 48 and 68; a dead local grows the frame to 96), and the loop tail schedules `lw $9/$10` before `addu $2` / `addiu i` after the `lw n` (ours leaves a nop; one instruction longer) */
+#ifdef SHELL_V1X
+/* NON_MATCHING: v1.1: the shrink-wrapped saves sit one word higher in the ROM (an extra frame
+ * word no local layout tried reproduces without growing the frame) and the two move-state
+ * stores are scheduled after both loads; 37/92 instructions differ, size 0x174 vs 0x170 */
+#endif
 int obj_duplicate_group(id, base)
     int id, base;
 {
@@ -731,7 +753,7 @@ int obj_duplicate_group(id, base)
     if (n > 0) {
         do {
             slot = obj_find_slot_by_id(0);
-            obj_copy_bytes(&obj_table[obj_find_nth_slot_by_id(id, i)], o = &obj_table[slot], 0x688);
+            obj_copy_bytes(&obj_table[obj_find_nth_slot_by_id(id, i)], o = &obj_table[slot], sizeof(OBJ));
             if (id < 0x3C) {
                 o->h.type = 4;
                 o->h.id = base + 0x3C;

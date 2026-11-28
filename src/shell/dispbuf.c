@@ -15,9 +15,12 @@ extern int menu_btn_a_count;
 extern char menu_btn_b_sprites[];
 extern SPRITE menu_btn_a_sprites[][0x40];
 extern void ClearOTagR(), AddPrim(), ring_add_to_ot(), spr_add_to_ot_by_depth();
-#ifdef SHELL_EU
+#if defined(SHELL_EU)
 extern void grid_add_to_ot();
 #define BUF_SIZE 0x20F0         /* (two gouraud quads and two line grids, no ring) */
+#elif defined(SHELL_V1X)
+#define BUF_SIZE 0x96A8         /* (a grid of quads and 64 lines before the ring) */
+extern void DrawSync(), VSync(), PutDrawEnv(), PutDispEnv(), DrawOTag();
 #else
 #define BUF_SIZE 0x1420
 #endif
@@ -34,6 +37,10 @@ void gfx_flip_display_buffer(cur, pbuf, arg2)
     char *cur;
     char **pbuf;
 {
+#ifdef SHELL_V1X
+    int unused[12];             /* (dead locals: the v1.x frame is 0x30 bytes bigger) */
+    int unused2;
+#endif
     int i;
 
     if (cur == *pbuf) {
@@ -49,6 +56,9 @@ void gfx_flip_display_buffer(cur, pbuf, arg2)
     AddPrim(*pbuf + 0x106C, *pbuf + 0x10AC);
     grid_add_to_ot(*pbuf + 0x10D0, *pbuf + 0x1068);
     grid_add_to_ot(*pbuf + 0x18E0, *pbuf + 0x1064);
+#elif defined(SHELL_V1X)
+    AddPrim(*pbuf + 0x106C, *pbuf + 0x1070);
+    ring_add_to_ot(*pbuf + 0x8F10, *pbuf + 0x1064);
 #elif defined(SHELL_V40)
     ring_add_to_ot(*pbuf + 0x1088, *pbuf + 0x1064);
     AddPrim(*pbuf + 0x1064, *pbuf + 0x1070);
@@ -78,7 +88,14 @@ typedef struct { SPRPART_A a; SPRPART_B b; } SPRPARTS;
 void gfx_submit_buffer(sp)
     char *sp;
 {
-#ifdef SHELL_V40
+#if defined(SHELL_V1X)
+    /* (v1.x: no frame queue, the buffer is drawn here) */
+    DrawSync(0);
+    VSync(0);
+    PutDrawEnv(sp);
+    PutDispEnv(sp + 0x5C);
+    DrawOTag(sp + 0x106C);
+#elif defined(SHELL_V40)
     int mode;
 
     gfx_wait_frame_queue(1);
