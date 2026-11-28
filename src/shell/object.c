@@ -104,6 +104,11 @@ static int obj_selection_depth = 0;
 int obj_explode_scale = 0x1000;
 extern int disp_buffer_index;
 extern int shell_is_pal;
+#ifdef SHELL_V41
+#define PAL_Y(y)        (((y) << 9) / 440 - 28)   /* 480 lines onto the PAL screen's */
+#else
+#define PAL_Y(y)        (y)                       /* (PS one: the same either way) */
+#endif
 extern int obj_selection_stack[];
 
 extern void util_clear_bytes();
@@ -143,8 +148,8 @@ int obj_create_from_tim(src)
         return -1;
     obj_table[n].h = *src;
     spr_init_from_tim(&obj_table[n].spr[0], src->tim, 1);
-#ifdef SHELL_V41
-    spr_set_position(&obj_table[n].spr[0], src->x, shell_is_pal ? (src->y << 9) / 440 - 28 : src->y);
+#ifdef SHELL_V41ON
+    spr_set_position(&obj_table[n].spr[0], src->x, shell_is_pal ? PAL_Y(src->y) : src->y);
 #else
     spr_set_position(&obj_table[n].spr[0], src->x, src->y);
 #endif
@@ -166,8 +171,8 @@ int obj_create_from_image(src, a, b)
         return -1;
     obj_table[n].h = *src;
     spr_init_from_image(&obj_table[n].spr[0], a, b, 1);
-#ifdef SHELL_V41
-    spr_set_position(&obj_table[n].spr[0], src->x, shell_is_pal ? (src->y << 9) / 440 - 28 : src->y);
+#ifdef SHELL_V41ON
+    spr_set_position(&obj_table[n].spr[0], src->x, shell_is_pal ? PAL_Y(src->y) : src->y);
 #else
     spr_set_position(&obj_table[n].spr[0], src->x, src->y);
 #endif
@@ -217,7 +222,7 @@ extern int obj_select();
 extern int mc_last_button;
 typedef struct { short x, y; } Pt;
 extern Pt mc_icon_positions[][15];
-#ifdef SHELL_V41
+#ifdef SHELL_V41ON
 extern Pt mc_icon_positions_pal[][15];
 #endif
 extern int obj_select_scale_off, mc_input_lock, mc_fly_slot, mc_copy_group_id, mc_copy_slot;
@@ -317,7 +322,7 @@ void obj_update_and_draw_all(layer)
                         if (slot == -1)
                             break;
                         obj_table[slot].h.id = j - 1;
-#ifdef SHELL_V41
+#ifdef SHELL_V41ON
                         obj_move_state[slot].x = obj_table[slot].h.x;
                         obj_move_state[slot].y = obj_table[slot].h.y;
                         made = 1;

@@ -205,10 +205,10 @@ lower and v4.5 0x10 higher than v4.4). All nine build byte-exact.
 
 From C so far: the libraries (libgte, libgpu, libsnd, libspu, libcd, libetc, the libapi stubs:
 five new ones for libmcrd), disccheck, jingle, font, kanji, genimage, vram, swdraw, bgfx, median,
-fixmath/transform (hand-written), tim, sprite, shape everywhere; also menuinit, intro, display,
-object, logo, notps (v4.0J), ring/bitmap (v4.0J, v4.1), object (v4.1). Still listings: main, menu,
-dispbuf, cdplayer, cdctrl, memcard, framequeue, pointer, the new code after pointer, notps/logo/
-intro/display (v4.1 on), object and the reordered ring/bitmap code (PS one), and a new libgte
+fixmath/transform (hand-written), tim, sprite, object, shape everywhere; also menuinit, intro,
+display, logo, notps (v4.0J), ring/bitmap (v4.0J, v4.1). Still listings: main, menu, dispbuf,
+cdplayer, cdctrl, memcard, framequeue, pointer, the new code after pointer, notps/logo/intro/
+display (v4.1 on), the reordered ring/bitmap code (PS one), and a new libgte
 object (CORDIC sin/cos with a 0x9B7 gain constant, log/exp helpers, a RotMatrix variant).
 
 What is new or different from SCPH-5501's code:

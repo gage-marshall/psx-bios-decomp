@@ -20,7 +20,8 @@
     - [0x38F60, c, shell/kanji]
     - [0x39C00, c, shell/tim]
     - [0x3A000, c, shell/sprite]
-    - [0x3A930, asm, v43/shell/text_3a930]   # object, display
+    - [0x3A930, c, shell/object]
+    - [0x3CF90, asm, v43/shell/text_3cf90]   # display (smaller here)
     - [0x3D530, c, shell/shape]
     - [0x3E000, c, shell/genimage]
     - [0x3E490, asm, v43/shell/text_3e490]   # ring and bitmap, reordered
@@ -126,7 +127,7 @@
     - [0x763A0, .data, shell/font]
     - [0x76510, .data, shell/kanji]
     - [0x76620, .data, shell/tim]
-    - [0x76650, data, v43/shell/text_3a930]   # object
+    - [0x76650, .data, shell/object]
     - [0x76680, .data, shell/vram]
     - [0x76690, .data, shell/bgfx]
     - [0x766B0, .data, shell/fixmath]
