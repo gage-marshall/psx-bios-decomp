@@ -29,9 +29,9 @@ PlayStation CD-ROM.") and the VAB were not linked in as separate objects by a bu
 - code addresses the images by their start, as it would a C array symbol.
 
 So the originals were `unsigned long` arrays in header files included into the C files that use
-them, and the build does the same: `tools/shell/assets.py --headers` writes each named asset's
-initializer to `build/<bios>/include/<symbol>.h` from the ROM (no ROM data in the repository), and
-the owning C file defines the array around an `#include` (done: pointer.c, notps.c, logo.c,
+them, and the source does the same: each named asset's initializer is a header in
+`src/shell/assets/<symbol>.h` (data as code, so the tree builds without a ROM; `tools/shell/assets.py
+--headers` makes or refreshes them), and the owning C file defines the array around an `#include` (done: pointer.c, notps.c, logo.c,
 jingle.c; the menu images in shell/data_42f20 wait for its Btn/Item tables in C). The same layout
 holds in every BIOS version: assets start at 4, 8 or 12 mod 16 and run back to back or into other
 data. Other tools: `tools/shell/assets.py` alone extracts files

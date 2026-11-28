@@ -39,15 +39,15 @@ extern short D_800EA90C, D_800EA90E, D_800EA910, D_800EA912;
 extern short D_800EBD2C, D_800EBD2E, D_800EBD30, D_800EBD32;
 extern char D_800EA916, D_800EBD36;
 
-/* the images were compiled in as C arrays; their initializers are made from the ROM */
+/* the images were compiled in as C arrays; initializers in src/shell/assets/ */
 long notps_logo_tim_a[] = {             /* top logo when shell_strict_license_check */
-#include "notps_logo_tim_a.h"
+#include "assets/notps_logo_tim_a.h"
 };
 long notps_logo_tim_b[] = {             /* top logo otherwise */
-#include "notps_logo_tim_b.h"
+#include "assets/notps_logo_tim_b.h"
 };
 long notps_small_tim[] = {              /* the small image below (20x8) */
-#include "notps_small_tim.h"
+#include "assets/notps_small_tim.h"
 };
 char notps_blank_text[] = " ";
 char notps_label_text[] = "NotPS";

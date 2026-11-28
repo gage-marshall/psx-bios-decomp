@@ -106,8 +106,8 @@ int ptr_press_anim_timer = 0;
 int ptr_flash_timer = 0;
 int ptr_unused_cb0 = 0x40;
 int ptr_unused_cb4 = 0x40;
-unsigned long ptr_cursor_tim[] = {     /* a TIM image: 4bpp with a CLUT (the header is made from the ROM) */
-#include "ptr_cursor_tim.h"
+unsigned long ptr_cursor_tim[] = {     /* a TIM image: 4bpp with a CLUT (src/shell/assets/) */
+#include "assets/ptr_cursor_tim.h"
 };
 int ptr_wait_release = 0;
 int ptr_center_panel_mode = 0x1;

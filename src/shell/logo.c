@@ -47,15 +47,15 @@ extern int logo_slide_scale_start, logo_slide_scale_delta, logo_slide_length, lo
 extern SET shell_sprite_pool[], D_80138278[], D_801382E8[];
 extern SET logo_mesh_quad[], D_80138C94[], logo_mesh_tri_left[], D_80138CE8[], logo_mesh_tri_right[], D_80138D3C[];
 
-/* the images were compiled in as C arrays; their initializers are made from the ROM */
+/* the images were compiled in as C arrays; initializers in src/shell/assets/ */
 long logo_tim_0[] = {                   /* drawn at (0x140, 0x50) */
-#include "logo_tim_0.h"
+#include "assets/logo_tim_0.h"
 };
 long logo_tim_1[] = {                   /* drawn at (0x140, 0x19C) */
-#include "logo_tim_1.h"
+#include "assets/logo_tim_1.h"
 };
 long logo_tim_2[] = {                   /* drawn at (0x160, 0x16D) */
-#include "logo_tim_2.h"
+#include "assets/logo_tim_2.h"
 };
 short logo_mesh_width = 0;              /* (initialised shorts take a word each) */
 short logo_mesh_brightness = 0;

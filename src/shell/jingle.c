@@ -40,9 +40,9 @@ extern void VSync();
 extern void audio_set_reverb_mode();
 extern void audio_set_master_volume();
 
-/* the sound bank was compiled in as a C array; its initializer is made from the ROM */
+/* the sound bank was compiled in as a C array; initializer in src/shell/assets/ */
 long audio_vab_header[] = {
-#include "audio_vab_header.h"
+#include "assets/audio_vab_header.h"
 };
 
 /* event scripts: { tick, SpuVmSeKeyOn arguments }, tick 0x270F ends a script */

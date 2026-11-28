@@ -3,7 +3,7 @@
 
     tools/shell/assets.py [ROM] [--out assets/shell]      # one BIOS
     tools/shell/assets.py --all [--out assets/shell]      # every BIOS in roms/, deduplicated
-    tools/shell/assets.py ROM --headers DIR --symbols SYMS  # C initializers for the build
+    tools/shell/assets.py ROM --headers src/shell/assets --symbols SYMS   # C initializers (source)
 
 Writes <name>.tim (+ .png preview) for every TIM image, <name>.vab for the sound bank and
 <name>.tmd for the 3D model. The images were C arrays compiled into the shell's objects (they
@@ -21,9 +21,10 @@ and v2.2A) are listed once with all their BIOSes.
 
 --headers writes, for every asset that SYMS (a symbol_addrs.txt) names, DIR/<name>.h: the asset's
 stored bytes as an initializer of unsigned long words. The shell's C files define the arrays and
-include these (`unsigned long ptr_cursor_tim[] = {` / `#include "ptr_cursor_tim.h"` / `};`): the
-assets were compiled in as C arrays (they sit mid-object, 4-aligned, in every version), and the
-build makes the headers from the ROM so no ROM data is kept in the repository.
+include these (`unsigned long ptr_cursor_tim[] = {` / `#include "assets/ptr_cursor_tim.h"` / `};`),
+as the originals evidently did (the assets sit mid-object, 4-aligned, in every version). The
+headers are source: they live in src/shell/assets/ (data as code, so the tree builds without a
+ROM); this mode makes or refreshes them.
 
 Packed images: many TIMs store less pixel data than their header states. They are decoded by the
 shell's obj_init_from_packed_image (shell/cdplayer.c), in one of two forms: 2 bits per pixel
