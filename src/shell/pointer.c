@@ -116,7 +116,7 @@ extern int mc_state;
 #ifdef PTR_EU
 /* (the European shells: c94-ca0 are the CD player's two button markers, in another order) */
 #if !defined(SHELL_EU20) && !defined(SHELL_PSONE)
-int ptr_unused_ca0 = 0;
+int ptr_reverb_marker_y = 0;
 #endif
 int ptr_aux_sprite_shown = 0;
 unsigned short ptr_marker_clut[16] = { 0x77BD, 0x5F67, 0x0842 };   /* the highlighted reverb button's palette */
@@ -124,16 +124,16 @@ unsigned short ptr_marker_clut[16] = { 0x77BD, 0x5F67, 0x0842 };   /* the highli
 #ifndef SHELL_V41ON
 static int ptr_unused_c90 = 0;          /* unreferenced */
 #endif
-int ptr_unused_c94 = 0;
-int ptr_unused_c98 = 0;
-int ptr_unused_c9c = 0;
-int ptr_unused_ca0 = 0;
+int ptr_transport_marker_x = 0;
+int ptr_transport_marker_y = 0;
+int ptr_reverb_marker_x = 0;
+int ptr_reverb_marker_y = 0;
 int ptr_aux_sprite_shown = 0;
 #endif
 int ptr_press_anim_timer = 0;
 int ptr_flash_timer = 0;
-int ptr_unused_cb0 = 0x40;
-int ptr_unused_cb4 = 0x40;
+int ptr_pulse_level3 = 0x40;
+int ptr_pulse_level4 = 0x40;
 unsigned long ptr_cursor_tim[] = {     /* a TIM image: 4bpp with a CLUT (src/shell/assets/) */
 #if defined(SHELL_V4X) && !defined(SHELL_PSONE)
 #include "assets/ptr_cursor_tim_scph7000.h"
@@ -146,13 +146,13 @@ int ptr_wait_release = 0;
 int ptr_center_panel_mode = 0x1;
 int ptr_unused_f00 = 0;
 #if defined(SHELL_V40)
-int ptr_unused_f04[2] = { 0, 0 };
+int ptr_card_toggle_state[2] = { 0, 0 };
 int ptr_unused_f0c = 0;
 #elif !defined(SHELL_PSONE)     /* (not in the PS one shells: no card screen stubs 11-15) */
-int ptr_unused_f04[3] = { 0, 0, 0 };
+int ptr_card_toggle_state[3] = { 0, 0, 0 };
 #endif
 #ifndef SHELL_PSONE
-int ptr_unused_f10 = 0;
+int ptr_card_toggle_index = 0;
 int ptr_debug_flag = 0;
 #endif
 char *ptr_cursor_tims[1] = { (char *)ptr_cursor_tim };
@@ -174,11 +174,11 @@ int ptr_last_dy = 0;
 #ifndef SHELL_PSONE
 int ptr_unused_c90 = 0;                 /* unreferenced */
 #endif
-int ptr_unused_c94 = 0;                 /* the transport button marker's position */
-int ptr_unused_c98 = 0;
-int ptr_unused_c9c = 0;                 /* the reverb button marker's x (y: ptr_unused_ca0) */
+int ptr_transport_marker_x = 0;                 /* the transport button marker's position */
+int ptr_transport_marker_y = 0;
+int ptr_reverb_marker_x = 0;                 /* the reverb button marker's x (y: ptr_reverb_marker_y) */
 #if defined(SHELL_EU20) || defined(SHELL_PSONE)
-int ptr_unused_ca0 = 0;
+int ptr_reverb_marker_y = 0;
 #endif
 #endif
 extern int menu_pad;
@@ -474,9 +474,9 @@ void ptr_debug_stub_2(ot)
     int ot;
 {
     if (menu_current_screen == 3) {
-        spr_set_position(&ptr_marker_sprites[0], ptr_unused_c94, ptr_unused_c98);
+        spr_set_position(&ptr_marker_sprites[0], ptr_transport_marker_x, ptr_transport_marker_y);
         spr_add_to_ot_by_depth(ot, &ptr_marker_sprites[0]);
-        spr_set_position(&ptr_marker_sprites[1], ptr_unused_c9c, ptr_unused_ca0);
+        spr_set_position(&ptr_marker_sprites[1], ptr_reverb_marker_x, ptr_reverb_marker_y);
         spr_add_to_ot_by_depth(ot, &ptr_marker_sprites[1]);
     }
 }
@@ -489,8 +489,8 @@ void ptr_debug_stub_3(id)
 
     b = obj_get_sprite(id);
     if (b != 0) {
-        ptr_unused_c94 = ((struct Sprite *)b)->cx;
-        ptr_unused_c98 = ((struct Sprite *)b)->cy;
+        ptr_transport_marker_x = ((struct Sprite *)b)->cx;
+        ptr_transport_marker_y = ((struct Sprite *)b)->cy;
     }
 }
 
@@ -502,11 +502,11 @@ void ptr_debug_stub_4(id)
 
     b = obj_get_sprite(id);
     if (b != 0) {
-        ptr_unused_c9c = ((struct Sprite *)b)->cx + 2;
+        ptr_reverb_marker_x = ((struct Sprite *)b)->cx + 2;
 #ifdef SHELL_PSONE
-        ptr_unused_ca0 = ((struct Sprite *)b)->cy - 1;
+        ptr_reverb_marker_y = ((struct Sprite *)b)->cy - 1;
 #else
-        ptr_unused_ca0 = ((struct Sprite *)b)->cy;
+        ptr_reverb_marker_y = ((struct Sprite *)b)->cy;
 #endif
     }
 }
@@ -614,9 +614,9 @@ void ptr_debug_stub_11()
     if (menu_current_screen == 1) {
         obj_flip_sprite_horizontal(obj_get_sprite(2));
         for (i = 0; i < 3; i++) {
-            ptr_unused_f04[i] = 0;
+            ptr_card_toggle_state[i] = 0;
         }
-        ptr_unused_f10 = 0;
+        ptr_card_toggle_index = 0;
         ptr_debug_flag = 0;
     }
 }
@@ -625,8 +625,8 @@ void ptr_debug_stub_12(n, v)
     int n;
     int v;
 {
-    ptr_unused_f04[n] = v;
-    ptr_unused_f10 = n;
+    ptr_card_toggle_state[n] = v;
+    ptr_card_toggle_index = n;
 }
 
 void ptr_debug_stub_13(v)
@@ -636,7 +636,7 @@ void ptr_debug_stub_13(v)
     ptr_unused_f00 = v;
 }
 
-/* toggle n (ptr_unused_f10) to state v: flip its arrow, swap the two card icons it moves */
+/* toggle n (ptr_card_toggle_index) to state v: flip its arrow, swap the two card icons it moves */
 void ptr_debug_stub_14(v)
     int v;
 {
@@ -646,9 +646,9 @@ void ptr_debug_stub_14(v)
     short x, y;
     int n;
 
-    n = ptr_unused_f10;
-    if (v != ptr_unused_f04[n]) {
-        ptr_unused_f04[n] = v;
+    n = ptr_card_toggle_index;
+    if (v != ptr_card_toggle_state[n]) {
+        ptr_card_toggle_state[n] = v;
         switch (n) {
         case 0:
             obj_flip_sprite_horizontal(obj_get_sprite(4));
@@ -684,14 +684,14 @@ void ptr_debug_stub_15()
 {
     int n;
 
-    n = ptr_unused_f10;
-    ptr_unused_f10 = 0;
+    n = ptr_card_toggle_index;
+    ptr_card_toggle_index = 0;
     ptr_debug_stub_14(0);
-    ptr_unused_f10 = 1;
+    ptr_card_toggle_index = 1;
     ptr_debug_stub_14(0);
-    ptr_unused_f10 = 2;
+    ptr_card_toggle_index = 2;
     ptr_debug_stub_14(0);
-    ptr_unused_f10 = n;
+    ptr_card_toggle_index = n;
 }
 #endif
 
@@ -1325,27 +1325,27 @@ void ptr_update_press_anim_and_draw(arg)
 
     if (menu_current_screen == 4) {
         /* the no-disc screen: objects 3 and 4 pulse */
-        ptr_unused_cb0 = 0;
-        ptr_unused_cb4 -= 6;
+        ptr_pulse_level3 = 0;
+        ptr_pulse_level4 -= 6;
         s = (struct Sprite *)obj_get_sprite(3);
-        v = 0x80 - ptr_unused_cb0;
+        v = 0x80 - ptr_pulse_level3;
         v = (ABS(v) & 0x7F) + 0xF;
         ptr_hit_sprite = s;
         spr_set_color(s, v, v, v);
         s = (struct Sprite *)obj_get_sprite(4);
-        v = 0x80 - ptr_unused_cb4;
+        v = 0x80 - ptr_pulse_level4;
         v = (ABS(v) & 0x7F) + 0xF;
         ptr_hit_sprite = s;
         spr_set_color(s, v, v, v);
-        if (ptr_unused_cb0 < 2) {
+        if (ptr_pulse_level3 < 2) {
             ptr_hit_sprite = s = (struct Sprite *)obj_get_sprite(3);
             spr_set_color(s, 0x80, 0x80, 0x80);
-            ptr_unused_cb0 = 0xFF;
+            ptr_pulse_level3 = 0xFF;
         }
-        if (ptr_unused_cb4 < 2) {
+        if (ptr_pulse_level4 < 2) {
             ptr_hit_sprite = s = (struct Sprite *)obj_get_sprite(4);
             spr_set_color(s, 0x80, 0x80, 0x80);
-            ptr_unused_cb4 = 0xFF;
+            ptr_pulse_level4 = 0xFF;
         }
     } else
 #else
@@ -1405,21 +1405,21 @@ void ptr_update_press_anim_and_draw(arg)
     }
 }
 
-/* ptr_unused_f04..F0C: one initialised array in the original (shared lui) */
+/* ptr_card_toggle_state..F0C: one initialised array in the original (shared lui) */
 void ptr_reset_state()
 {
     ptr_wait_release = 0;
     ptr_center_panel_mode = 1;
     ptr_unused_f00 = 0;
 #ifndef SHELL_PSONE
-    ptr_unused_f04[0] = 0;
-    ptr_unused_f04[1] = 0;
+    ptr_card_toggle_state[0] = 0;
+    ptr_card_toggle_state[1] = 0;
 #ifdef SHELL_V40
     ptr_unused_f0c = 0;
 #else
-    ptr_unused_f04[2] = 0;
+    ptr_card_toggle_state[2] = 0;
 #endif
-    ptr_unused_f10 = 0;
+    ptr_card_toggle_index = 0;
     ptr_debug_flag = 0;
 #endif
     ptr_cursor_tims[0] = (char *)ptr_cursor_tim;
@@ -1432,15 +1432,15 @@ void ptr_reset_state()
     ptr_cursor_x = 0xA;
     ptr_cursor_y = 0xA;
     ptr_unused_f3c = 0;
-    ptr_unused_c94 = 0;
-    ptr_unused_c98 = 0;
-    ptr_unused_c9c = 0;
-    ptr_unused_ca0 = 0;
+    ptr_transport_marker_x = 0;
+    ptr_transport_marker_y = 0;
+    ptr_reverb_marker_x = 0;
+    ptr_reverb_marker_y = 0;
     ptr_aux_sprite_shown = 0;
     ptr_press_anim_timer = 0;
     ptr_flash_timer = 0;
-    ptr_unused_cb0 = 0x40;
-    ptr_unused_cb4 = 0x40;
+    ptr_pulse_level3 = 0x40;
+    ptr_pulse_level4 = 0x40;
     ptr_aux_sprite_flag = 0x3FE;
 #ifndef SHELL_US20
     ptr_click_ready = 1;

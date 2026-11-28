@@ -157,7 +157,7 @@ extern int cdp_error_flag;
 extern unsigned char cdp_status_byte;
 extern int cdp_play_track_bcd;
 extern int cdp_resume_restart;
-extern int cdp_unused_f00;
+extern int cdp_fade_level;
 extern Hook *cdp_event_hooks;
 /* this file's .bss (0x80079FA0; cdctrl.c's follows at 0x80079FF0) */
 #ifdef SHELL_V1X
@@ -1115,7 +1115,7 @@ void cdp_reset_display_state()
     }
 #if defined(SHELL_PSONE)
     audio_set_reverb_mode(0);
-    cdp_unused_f00 = 0;                 /* (no fade-in) */
+    cdp_fade_level = 0;                 /* (no fade-in) */
     cdp_fade_limit = 0;
     cdp_reverb_button = 0x41;           /* OFF */
     ptr_debug_stub_4(0xA5);
@@ -2471,7 +2471,7 @@ int cdp_get_program_seconds()
 #ifdef CDP_REVERB
 /*
  * The European CD player's reverb buttons (DOME, HALL, CHURCH, STUDIO, OFF: item ids 0x3D-0x41).
- * Choosing one restarts the volume fade-in (cdp_fade_volume_step), done by cdp_unused_f00.
+ * Choosing one restarts the volume fade-in (cdp_fade_volume_step), done by cdp_fade_level.
  */
 void cdp_handle_reverb_button(pad)
     int pad;
@@ -2482,7 +2482,7 @@ void cdp_handle_reverb_button(pad)
     if ((pad & 0xF000F0) && cdp_lid_open == 0 && cdp_disc_unidentified == 0) {
         id = obj_get_selected_id();
         if (id != cdp_reverb_button) {
-            cdp_unused_f00 = 1;
+            cdp_fade_level = 1;
             cdp_fade_limit = 0x7F;
             ptr_debug_stub_4(id + 0x64);
             switch (id) {
@@ -2499,7 +2499,7 @@ void cdp_handle_reverb_button(pad)
                 audio_set_reverb_mode(1);
                 break;
             case 0x41:
-                cdp_unused_f00 = 0;
+                cdp_fade_level = 0;
                 audio_set_reverb_mode(0);
                 cdp_fade_limit = 0;
                 break;
@@ -2512,14 +2512,14 @@ void cdp_handle_reverb_button(pad)
 int cdp_fade_volume_step()
 {
     if (cdp_play_state != 0x32 && cdp_play_state != 0x34) {
-        cdp_unused_f00 += 4;
+        cdp_fade_level += 4;
     }
-    if (cdp_unused_f00 > cdp_fade_limit + 0x28) {
+    if (cdp_fade_level > cdp_fade_limit + 0x28) {
         return 0;
     }
-    if (cdp_unused_f00 > 0x28) {
-        audio_set_master_volume(cdp_unused_f00 - 0x28);
+    if (cdp_fade_level > 0x28) {
+        audio_set_master_volume(cdp_fade_level - 0x28);
     }
-    return cdp_unused_f00;
+    return cdp_fade_level;
 }
 #endif

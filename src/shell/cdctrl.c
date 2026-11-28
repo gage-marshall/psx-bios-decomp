@@ -159,7 +159,7 @@ extern int cdp_error_flag;
 extern unsigned char cdp_status_byte;
 extern int cdp_play_track_bcd;
 extern int cdp_resume_restart;
-extern int cdp_unused_f00;
+extern int cdp_fade_level;
 #ifndef SHELL_V4X
 extern Hook *cdp_event_hooks;
 #endif
@@ -560,7 +560,7 @@ void cdp_set_no_disc_state()
     cdp_disc_handled = 0;
     cdp_left_player = 0;
 #if !defined(SHELL_US20) && !defined(SHELL_V1X)
-    cdp_unused_f00 = 0;
+    cdp_fade_level = 0;
 #endif
 }
 
@@ -734,7 +734,7 @@ void cdp_init_state()
     cdp_prog_elapsed_min = 0;
     cdp_prog_cache_index = 0;
 #ifndef SHELL_V1X
-    cdp_unused_f00 = 0;
+    cdp_fade_level = 0;
 #endif
 }
 
@@ -1294,8 +1294,8 @@ void cdp_poll_events()
         cdp_update_time_display();
     }
 #ifdef SHELL_EU
-    if (cdp_unused_f00 != 0) {
-        cdp_unused_f00 = cdp_fade_volume_step();
+    if (cdp_fade_level != 0) {
+        cdp_fade_level = cdp_fade_volume_step();
     }
 #endif
 }

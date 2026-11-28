@@ -148,7 +148,7 @@ extern int cdp_error_flag;
 extern unsigned char cdp_status_byte;
 extern int cdp_play_track_bcd;
 extern int cdp_resume_restart;
-extern int cdp_unused_f00;
+extern int cdp_fade_level;
 extern Hook *cdp_event_hooks;
 /* this file's .bss (0x80079FF0) */
 static unsigned char cdp_toc[101][3];

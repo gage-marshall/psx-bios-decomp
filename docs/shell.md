@@ -310,7 +310,7 @@ for one v4.5 change): v4.1's code in the European shells' direction.
   sheet (menu_nodisc_image_psone, the PAL one menu_nodisc_shadow_psone), packed images at
   0x801C4A00.
 - pointer.c (PTR_EU = SHELL_EU or SHELL_PSONE): the European debug stubs 1-10 and 16, stub 1
-  empty, 11-15 gone (with ptr_unused_f04/f10 and ptr_debug_flag); the European bounds, the
+  empty, 11-15 gone (with ptr_card_toggle_state/f10 and ptr_debug_flag); the European bounds, the
   confirm dialog's YES/NO at the screen's bottom, the reverb marker one line higher.
 NON_MATCHING in the PS one shells: obj_init_from_packed_image, menu_setup_screen,
 cdp_highlight_transport_button, cdp_shuffle_tracks, cdp_update_transport_highlight,

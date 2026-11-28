@@ -100,7 +100,7 @@ extern char cd_cwd[128];            /* current directory name */
 extern int cd_path_entries;                  /* path table entries */
 /* this file's .bss (0xA0009E00); cd_path_entries, cd_dir_loaded and cd_ff_active are used through
  * their extern names */
-static int bss_A0009E00;                    /* cd_path_entries */
+static int cd_path_entries_space;                    /* cd_path_entries */
 static int cd_dir_entries;                  /* directory entries (file-static: 0xA0009E04) */
 #ifdef BIOS_DTLH2000
 /* the rest of this file's .bss, used through the extern names below (cd_dir_loaded ..
