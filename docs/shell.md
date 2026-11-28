@@ -541,6 +541,15 @@ layout; the same-shaped cdp_cycle_repeat_mode matches), cdp_handle_pad_buttons (
 reloaded per test), and, as in the other shells, menu_setup_screen,
 cdp_highlight_transport_button, cdp_shuffle_tracks, cdp_recheck_disc.
 
+v1.1's menudata from C too (2026-11-28), its last listing, so neither v1.x shell has listings
+left: the data from 0x41440 to cdctrl's is the same src/scph1000/shell/menudata.c (`SHELL_JP10`
+for v1.0's parts). v1.1 has no status-line texts (the images are back to back, the cursor first),
+no CheckShellOpen() format and no unused game strings; its main menu and CD player button sheets
+are new (176x47, the later shells' menu_main_btn_tim_ja/menu_cdp_btn_tim_ja), its card manager
+image stores the same words as v1.0's; the tables are v1.0's except that the card manager's slot
+buttons and file rows moved a few pixels (CARD_SLOT_X1/X2, CARD_FILE_Y1-3, in both the Items and
+the B buttons).
+
 Behaviour differences found so far (v1.x): no PAL handling anywhere; display buffers with a
 4096-entry OT and a block-fill background; a stopped CD player re-reads the disc after the lid
 was opened; the card manager initialises the pad with PadInit; v1.0 clears freed directory
