@@ -1,6 +1,8 @@
-# The v4.1 USA/Europe (SCPH-7001, SCPH-7002) shell. Stored packed in the ROM: offsets are in the unpacked
-# image (build/<bios>/unpacked.bin: the shell at 0x18000, then the ROM from 0x64000); the build packs
+# The v4.1 USA/Europe shell (SCPH-7001 and SCPH-7002 have the same shell bytes; SCPH-7000W the
+# same code with other data). Stored packed in the ROM: offsets are in the unpacked image
+# (build/<bios>/unpacked.bin: the shell at 0x18000, then the ROM from 0x64000); the build packs
 # the linked shell back into ROM 0x18000-0x64000 (src/shellpack/, configure.py write_unpacked).
+# SCPH-5501's files where they reappear; the rest still listings (text_*).
 - name: shell
   type: code
   start: 0x18000
@@ -8,6 +10,131 @@
   bss_size: 0
   packed: 0x64000
   subsegments:
-    - [0x18000, asm, v41/shell/all]
-    - [0x507B0, data, v41/shell/data]
+    - [0x18000, asm, v41/shell/text_18000]   # main .. pointer, new code (libmcrd: MIPS 3.x-built)
+    - [0x34A10, c, shell/disccheck]   # 5501 0x26C40 +0xDDD0
+    - [0x34F90, asm, v41/shell/text_34f90]   # notps
+    - [0x35660, c, shell/jingle]   # 5501 0x27940 +0xDD20
+    - [0x361E0, asm, v41/shell/text_361e0]   # logo, intro
+    - [0x37BF0, c, shell/font]   # 5501 0x2A460 +0xD790
+    - [0x38A20, c, shell/kanji]
+    - [0x396C0, asm, v41/shell/text_396c0]   # tim, sprite, object, display, shape
+    - [0x3DB00, c, shell/genimage]   # 5501 0x30990 +0xD170
+    - [0x3DF90, c, shell/ring]
+    - [0x3E970, c, shell/vram]
+    - [0x3F1B0, c, shell/bitmap]
+    - [0x3FB90, c, shell/bgfx]
+    - [0x40340, c, shell/swdraw]
+    - [0x405A0, c, shell/median]
+    - [0x40890, asm, shell/fixmath]
+    - [0x41010, asm, v41/shell/text_41010]   # libgte regs, regmat
+    - [0x42B10, asm, shell/libgte/transform]   # 5501 0x34FD0 +0xDB40
+    - [0x44860, asm, v41/shell/text_44860]   # libgpu sys
+    - [0x46F80, c, shell/libgpu/prim]   # (prim before env here)
+    - [0x47880, c, shell/libgpu/env]
+    - [0x47AA0, c, shell/libgpu/otag]   # 5501 0x39F60 +0xDB40
+    - [0x47E30, c, shell/libsnd/voice]
+    - [0x49A00, c, shell/libsnd/mvol]
+    - [0x49A80, c, shell/libspu/mute]
+    - [0x49B60, c, shell/libspu/spu]
+    - [0x4B3E0, c, shell/libspu/reverb_on]
+    - [0x4B430, c, shell/libspu/reverb]
+    - [0x4BA40, c, shell/libspu/write]
+    - [0x4BA90, c, shell/libspu/trmode]
+    - [0x4BB00, c, shell/libspu/trstart]
+    - [0x4BB90, c, shell/libspu/malloc]
+    - [0x4C9F0, asm, v41/shell/text_4c9f0]   # libcd cdrom
+    - [0x4F7F0, c, shell/libetc/vsync]   # 5501 0x41CB0 +0xDB40
+    - [0x4F9A0, c, shell/libetc/sio]
+    - [0x4FB30, c, shell/libetc/pad]
+    - [0x4FBD0, c, shell/libetc/intr]
+    - [0x500B0, c, shell/libetc/intr_vb]
+    - [0x501B0, c, shell/libetc/intr_dma]
+    - [0x50440, asm, shell/libapi/_96_remove]   # the BIOS call stubs, in this shell's order
+    - [0x50450, asm, shell/libapi/StopPAD2]
+    - [0x50460, asm, shell/libapi/B_PAD_init2]
+    - [0x50470, asm, shell/libapi/B_InitPAD2]
+    - [0x50480, asm, shell/libapi/A_2F]
+    - [0x50490, asm, shell/libapi/strcmp]
+    - [0x504A0, asm, shell/libapi/printf]
+    - [0x504B0, asm, shell/libapi/strlen]
+    - [0x504C0, asm, shell/libapi/A_memcpy]
+    - [0x504D0, asm, shell/libapi/B_InitCARD2]
+    - [0x504E0, asm, shell/libapi/B_StartCARD2]
+    - [0x504F0, asm, shell/libapi/ChangeClearPAD]
+    - [0x50500, asm, shell/libapi/_bu_init]
+    - [0x50510, asm, shell/libapi/_card_auto]
+    - [0x50520, asm, shell/libapi/abs]
+    - [0x50530, asm, shell/libapi/C_SysEnqIntRP]
+    - [0x50540, asm, shell/libapi/B_OpenEvent]
+    - [0x50550, asm, shell/libapi/B_EnableEvent]
+    - [0x50560, asm, shell/libapi/C_SysDeqIntRP]
+    - [0x50570, asm, shell/libapi/B_TestEvent]
+    - [0x50580, asm, shell/libapi/ExitCriticalSection]
+    - [0x505A0, asm, shell/libapi/firstfile2]
+    - [0x505B0, asm, shell/libapi/nextfile]
+    - [0x505C0, asm, shell/libapi/strcat]
+    - [0x505D0, asm, shell/libapi/strncat]
+    - [0x505E0, asm, shell/libapi/strncmp]
+    - [0x505F0, asm, shell/libapi/undelete]
+    - [0x50600, asm, shell/libapi/EnterCriticalSection]
+    - [0x50620, asm, shell/libapi/B_open]
+    - [0x50630, asm, shell/libapi/B_read]
+    - [0x50640, asm, shell/libapi/B_close]
+    - [0x50650, asm, shell/libapi/B_write]
+    - [0x50660, asm, shell/libapi/rename]
+    - [0x50670, asm, shell/libapi/B__new_card]
+    - [0x50680, asm, shell/libapi/_card_info]
+    - [0x50690, asm, shell/libapi/B_UnDeliverEvent]
+    - [0x506A0, asm, shell/libapi/B_CloseEvent]
+    - [0x506B0, asm, shell/libapi/B_StartPAD2]
+    - [0x506C0, asm, shell/libapi/A_card_write_test]   # (new: libmcrd's calls)
+    - [0x506D0, asm, shell/libapi/A__card_load]
+    - [0x506E0, asm, shell/libapi/B_lseek]
+    - [0x506F0, asm, shell/libapi/B_format]
+    - [0x50700, asm, shell/libapi/B__card_write]
+    - [0x50710, asm, shell/libapi/SystemError]
+    - [0x50720, asm, shell/libapi/free]
+    - [0x50730, asm, shell/libapi/GPU_cw]
+    - [0x50740, asm, shell/libapi/A_28]
+    - [0x50750, asm, shell/libapi/B_DeliverEvent]
+    - [0x50760, asm, shell/libapi/B_ReturnFromException]
+    - [0x50770, asm, shell/libapi/B_PAD_dr]
+    - [0x50780, asm, shell/libapi/setjmp]
+    - [0x50790, asm, shell/libapi/HookEntryInt]
+    - [0x507A0, asm, shell/libapi/ChangeClearRCnt]
+    - [0x507B0, rodata, v41/shell/text_18000]   # cdplayer, cdctrl, the new code's jump tables
+    - [0x509E0, .rodata, shell/jingle]
+    - [0x50A00, .rodata, shell/font]
+    - [0x50A10, rodata, v41/shell/text_396c0]   # shape
+    - [0x50A30, rodata, v41/shell/text_41010]   # regmat
+    - [0x50A60, rodata, v41/shell/text_44860]   # libgpu sys
+    - [0x50A70, rodata, v41/shell/text_4c9f0]   # libcd cdrom
+    - [0x50A90, data, v41/shell/text_18000]   # main .. pointer, the menus
+    - [0x5DB00, .data, shell/disccheck]
+    - [0x5DB50, data, v41/shell/text_34f90]   # notps
+    - [0x5FBB0, .data, shell/jingle]
+    - [0x6B820, data, v41/shell/text_361e0]   # logo, intro
+    - [0x70780, .data, shell/font]
+    - [0x708F0, .data, shell/kanji]
+    - [0x70A00, data, v41/shell/text_396c0]   # tim, object
+    - [0x70A60, .data, shell/vram]
+    - [0x70A70, .data, shell/bgfx]
+    - [0x70A90, .data, shell/fixmath]
+    - [0x70DB0, data, v41/shell/text_41010]
+    - [0x70E20, .data, shell/libgte/transform]
+    - [0x72140, data, v41/shell/text_44860]   # libgpu sys
+    - [0x72260, .data, shell/libgpu/prim]
+    - [0x723B0, .data, shell/libgpu/env]
+    - [0x723E0, .data, shell/libgpu/otag]
+    - [0x72550, .data, shell/libsnd/voice]
+    - [0x726F0, .data, shell/libspu/spu]
+    - [0x72870, .data, shell/libspu/reverb]
+    - [0x72B50, .data, shell/libspu/malloc]
+    - [0x72B70, data, v41/shell/text_4c9f0]   # libcd cdrom
+    - [0x72BB0, .data, shell/libetc/vsync]
+    - [0x72C10, .data, shell/libetc/sio]
+    - [0x72C30, .data, shell/libetc/pad]
+    - [0x72C60, .data, shell/libetc/intr]
+    - [0x72CF0, .data, shell/libetc/intr_vb]
+    - [0x72D00, .data, shell/libetc/intr_dma]
 - [0x72D40, bin, fonts]

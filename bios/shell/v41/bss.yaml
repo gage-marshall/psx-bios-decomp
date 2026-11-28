@@ -1,1 +1,11 @@
-shell: {vram: 0x8008AD40, end: 0x8008AD40, owners: []}   # right after the shell's .data (not mapped yet)
+shell:
+  vram: 0x8008AD40   # right after the shell's .data
+  end: 0x801141F0    # commons follow (SCPH-5501's + 0x34240)
+  owners:
+    - [0x80102070, 0x10030, shell/vram]
+    - [0x80112CE0, 0x3C0, shell/libsnd/voice]
+    - [0x801130A0, 0x20, shell/libspu/spu]
+    - [0x801130C0, 0x10, shell/libspu/malloc]
+    - [0x80113160, 0x1060, shell/libetc/intr]
+    - [0x801141C0, 0x4, shell/libetc/intr_vb]
+    - [0x801141D0, 0x20, shell/libetc/intr_dma]
