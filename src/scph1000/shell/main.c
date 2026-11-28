@@ -33,21 +33,83 @@ extern void intro_run_scene(), notps_fade_in(), VSync();
 extern int disc_check_license(), strcmp(), jingle_step_script2();
 
 int menu_prev_pad = 0;
-int main_unused_ae54 = 0;
+int menu_anim_prev = 0;           /* (anim.c: the animation's previous value) */
 char *disp_cur_buffer = 0;
 
 extern int cdp_disc_unidentified, cdp_lid_open, cdp_licensed_disc, cdp_audio_disc, cdp_unused_e44;
 extern int mc_card_icon_count, D_80079E54, cdp_left_player, menu_pad, disp_buffer_index;
 extern int shell_exit_flag, menu_current_screen;
-/* the menu's work area (menuinit.c: the background's state, then the B buttons' sprites) */
+typedef struct {                /* libgte */
+    short m[3][3];
+    long t[3];
+} MATRIX;
+
 typedef struct {
-    char bg[0xCD4];
-    SPRLIST btn_b;
+    long vx, vy, vz, pad;
+} VECTOR;
+
+typedef struct {
+    short vx, vy, vz, pad;
+} SVECTOR;
+
+typedef struct {
+    unsigned char r, g, b, cd;
+} CVECTOR;
+
+typedef struct {                /* a cube: main.c sets up its corners and face normals */
+    SVECTOR verts[8];
+    SVECTOR normals[6];
+    SVECTOR f70[14];
+    CVECTOR colors[6];          /* its faces' colours */
+    char fF8[0xC];
+} CUBE;
+
+typedef struct {                /* a background animation (anim.c) */
+    int active, loop, count, step, timer;
+} ANIM;
+
+/* the menu's work area: the lit background grid's state, then the B buttons' sprites */
+typedef struct {
+    MATRIX unused0;             /* 0x000 */
+    MATRIX rot;                 /* 0x020: the grid's rotation and translation */
+    MATRIX world;               /* 0x040 */
+    MATRIX light;               /* 0x060: the light directions */
+    MATRIX color;               /* 0x080: the light colours */
+    long wave_x[15][15];        /* 0x0A0: per grid point, the wave's amplitude */
+    long wave_y[15][15];        /* 0x424 */
+    VECTOR scale;               /* 0x7A8 */
+    long ofs_x, ofs_y;          /* 0x7B8 */
+    SVECTOR pos;                /* 0x7C0 */
+    SVECTOR f7C8;               /* 0x7C8 */
+    SVECTOR f7D0;               /* 0x7D0 */
+    int cube_angle_x;           /* 0x7D8 */
+    int cube_angle_y;           /* 0x7DC */
+    CUBE cube;                  /* 0x7E0 */
+    SVECTOR angle;              /* 0x8E4: the grid's rotation angles */
+    VECTOR trans;               /* 0x8EC: and its position */
+    int f8FC;                   /* 0x8FC */
+    int lit;                    /* 0x900: 1: depth-cue the cell colours */
+    int fog_far;                /* 0x904 */
+    int f908;                   /* 0x908 */
+    int f90C;                   /* 0x90C */
+    int f910;                   /* 0x910 */
+    int f914;                   /* 0x914 */
+    int f918;                   /* 0x918 */
+    int f91C;                   /* 0x91C */
+    int bg_mode;                /* 0x920 */
+    int f924;                   /* 0x924 */
+    int f928;                   /* 0x928 */
+    int bg_phase;               /* 0x92C */
+    int f930;                   /* 0x930 */
+    int f934;                   /* 0x934 */
+    int f938;                   /* 0x938 */
+    CVECTOR grid_color[15][15]; /* 0x93C */
+    ANIM anim;                  /* 0xCC0 */
+    SPRLIST btn_b;              /* 0xCD4 */
 } MENUWORK;
+
 extern MENUWORK menu_work;
-extern int menu_btn_a_count, menu_pending_screen, menu_cube_shown;
-extern int menu_cube_angle_x, menu_cube_angle_y, menu_frame_count;
-extern short menu_cube_verts[], menu_cube_light[];
+extern int menu_btn_a_count, menu_pending_screen, menu_cube_shown, menu_frame_count;
 extern char disp_buffers[], disc_license_text[];
 
 void shell_run_frame_loop();
@@ -152,11 +214,11 @@ void shell_run_frame_loop()
         menu_btn_a_count = 0;
         menu_pending_screen = 0;
     }
-    menu_init_cube(menu_cube_verts, 30);
-    menu_init_light_matrix(menu_cube_light);
-    menu_init_cube_prims(disp_buffers, menu_cube_verts);
-    menu_cube_angle_y = 0;
-    menu_cube_angle_x = 0;
+    menu_init_cube(menu_work.cube.verts, 30);
+    menu_init_light_matrix(menu_work.cube.normals);
+    menu_init_cube_prims(disp_buffers, &menu_work.cube);
+    menu_work.cube_angle_y = 0;
+    menu_work.cube_angle_x = 0;
     SetDispMask(1);
     menu_frame_count = 0;
     audio_send_startup_notes();
