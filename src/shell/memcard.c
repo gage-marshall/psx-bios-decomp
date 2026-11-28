@@ -58,6 +58,14 @@ typedef struct {
 
 extern int disp_cur_buffer;
 typedef struct { s16 x, y; } Pt;
+#ifdef SHELL_V40
+/* (declared first: v4.0J's data starts with them) */
+extern int mc_last_button;
+extern int mc_selected_entry;
+extern int mc_state;
+extern Pt mc_icon_positions[2][15];
+extern int mc_unused_6c6c[3];
+#endif
 char mc_card0_dir_pattern[] = "bu00:";
 char mc_card1_dir_pattern[] = "bu10:";
 char mc_card0_path_prefix[] = "bu00:";
@@ -82,6 +90,9 @@ char mc_label_nl_d[] = "\n";
 char mc_label_nl_e[] = "\n";
 char mc_card0_name_prefix[] = "bu00:";
 char mc_card1_name_prefix[] = "bu10:";
+#ifdef SHELL_V40
+char mc_icon_area_err[] = "InitCardIcons; FindFreeArea err\n";
+#endif
 char mc_card1_tmp_path[] = "bu10:__tmp_file";
 char mc_card0_tmp_path[] = "bu00:__tmp_file";
 int mc_src_fd = 0;
@@ -256,6 +267,9 @@ extern int mc_get_card_status();
 extern int mc_wait_card_event();
 extern void mc_clear_card_events();
 extern void mc_close_card_events();
+#ifdef SHELL_V40
+extern int func_8005A950();
+#endif
 #ifdef SHELL_EU
 extern void ptr_debug_stub_12(), ptr_debug_stub_13(), ptr_debug_stub_14();
 /* (no mc_refresh_cursor here: the cursors of both cards are redrawn) */
@@ -334,21 +348,21 @@ void mc_update_screen(pad)
             switch (mc_state) {
             case 4:
                 spr_set_depth(obj_get_sprite(0xC), 3);
-#ifndef SHELL_JP
+#if !defined(SHELL_JP) && !defined(SHELL_V40)
                 spr_set_depth(obj_get_sprite(0x12), 3);
 #endif
                 obj_select(0xA);
                 break;
             case 5:
                 spr_set_depth(obj_get_sprite(0xC), 3);
-#ifndef SHELL_JP
+#if !defined(SHELL_JP) && !defined(SHELL_V40)
                 spr_set_depth(obj_get_sprite(0x13), 3);
 #endif
                 obj_select(0xA);
                 break;
             case 6:
                 spr_set_depth(obj_get_sprite(0xD), 3);
-#ifndef SHELL_JP
+#if !defined(SHELL_JP) && !defined(SHELL_V40)
                 spr_set_depth(obj_get_sprite(0x12), 3);
 #endif
                 obj_select(0xB);
@@ -755,6 +769,10 @@ void mc_init_screen(mode)
     if (vram_alloc_rects(0x40, 0x100, 0x10, 1, &mc_pixel_rects[mode], &mc_clut_rects[mode]) != 0) {
         vram_mark_pixel_rect(&mc_pixel_rects[mode]);
         vram_mark_clut_rect(&mc_clut_rects[mode]);
+#ifdef SHELL_V40
+    } else {
+        func_8005A950(mc_icon_area_err);
+#endif
     }
     if (mc_clut_rects != &mc_clut_rects[mode]) {
         B_erase(mc_card1_tmp_path);
@@ -1159,119 +1177,8 @@ void mc_select_entry(sel)
     LABEL(second)->v2 = LABEL(second)->v3 = cur->f0C + 0xF;
     mc_cursor_entry_id = cur->id;
 }
-#else
-/* NON_MATCHING: 517/518 instructions but registers differ: first/second are spilled instead of
- * living in s1/s2 (we CSE first*0x70 into a temp that outranks `first`). Typing the template
- * sprites as `extern Spr mc_template_sprites[][4]` with TPL(n) = &mc_template_sprites[disp_buffer_index][n] and dropping
- * the `v` local puts first/second in $s1/$s2 as in the ROM (E64 $s3, cur $s4) but the function
- * grows to ~525 instructions and the frame is 128 vs 160 (ROM has ~8 more local words: card at
- * 0x98, rect at 0x70, list at 0x40), so it is not applied */
-/* move the cursor to entry `sel` of the file list and update the highlighted sprites */
-void mc_select_entry(sel)
-    int sel;
-{
-    short rect[4];
-    int card, cardi;
-    int first, second;
-    int idx;
-    SaveEnt *list, *cur;
-    int i;
-    int v;
-    int x, y, u, w;
-
-    if (sel == 0) {
-        card = 1;
-        cardi = 0;
-        idx = 0;
-        first = 0;
-        second = 1;
-        list = mc_dir_entries[0];
-        cur = mc_dir_entries[0];
-    } else if (sel == 1) {
-        card = 0;
-        cardi = 1;
-        idx = 0;
-        first = 2;
-        second = 3;
-        list = mc_dir_entries[1];
-        cur = mc_dir_entries[1];
-    } else {
-        cardi = 1;
-        if (sel < 0x3C) {
-            cardi = 0;
-            card = 1;
-            idx = sel - 0x1D;
-        } else {
-            card = 0;
-            idx = sel - 0x3B;
-        }
-        list = mc_dir_entries[cardi];
-        cur = &list[idx];
-        v = cur->f10;
-        first = (v >> 8) & 0xFF;
-        second = v & 0xFF;
-        if (first == 0 && second == 0) {
-            first = 0;
-            second = 1;
-        }
-    }
-    if (mc_cursor_entry_id != cur->id) {
-        rect[0] = SPR(mc_sprite_count - 2)->r1.x;
-        rect[1] = SPR(mc_sprite_count - 2)->r1.y;
-        rect[2] = SPR(mc_sprite_count - 2)->r1.w;
-        rect[3] = SPR(mc_sprite_count - 2)->r1.h;
-        vram_free_pixel_rect(rect);
-        rect[0] = SPR(mc_sprite_count - 2)->r0.x;
-        rect[1] = SPR(mc_sprite_count - 2)->r0.y;
-        rect[2] = SPR(mc_sprite_count - 2)->r0.w;
-        rect[3] = SPR(mc_sprite_count - 2)->r0.h;
-        vram_free_clut_rect(rect);
-        spr_init_from_tim(TPL(first), first * 0x8040 + 0x80166000, 1);
-        spr_set_position(TPL(first), 0xC0, 0x19B);
-        spr_set_size(TPL(first), 0x100, 0x20);
-        spr_set_shade_tex(TPL(first), 1);
-        rect[0] = SPR(mc_sprite_count - 1)->r1.x;
-        rect[1] = SPR(mc_sprite_count - 1)->r1.y;
-        rect[2] = SPR(mc_sprite_count - 1)->r1.w;
-        rect[3] = SPR(mc_sprite_count - 1)->r1.h;
-        vram_free_pixel_rect(rect);
-        rect[0] = SPR(mc_sprite_count - 1)->r0.x;
-        rect[1] = SPR(mc_sprite_count - 1)->r0.y;
-        rect[2] = SPR(mc_sprite_count - 1)->r0.w;
-        rect[3] = SPR(mc_sprite_count - 1)->r0.h;
-        vram_free_clut_rect(rect);
-        spr_init_from_tim(TPL(second), second * 0x8040 + 0x80166000, 1);
-        spr_set_position(TPL(second), 0x1C0, 0x19B);
-        spr_set_size(TPL(second), 0x100, 0x20);
-        spr_set_shade_tex(TPL(second), 1);
-        if (mc_cursor_entry_id == list->id) {
-            x = list->f08;
-            y = list->f0C;
-        } else {
-            x = mc_dir_entries[card][0].f08;
-            y = mc_dir_entries[card][0].f0C;
-        }
-        for (i = 0; i < 16; i++) {
-            if (mc_cursor_entry_id != mc_dir_entries[cardi][i].id) {
-                mc_dir_entries[cardi][i].f00 = TPL(first)->u0;
-                mc_dir_entries[cardi][i].f04 = TPL(second)->u0;
-                mc_dir_entries[cardi][i].f08 = TPL(first)->v0 + (mc_dir_entries[cardi][i].f08 - x);
-                mc_dir_entries[cardi][i].f0C = TPL(second)->v0 + (mc_dir_entries[cardi][i].f0C - y);
-            }
-        }
-        mc_cursor_entry_id = cur->id;
-    }
-    util_copy_bytes_b(TPL(first), D_8007A818 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
-    util_copy_bytes_b(TPL(second), D_8007A888 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
-    SPR(mc_sprite_count - 2)->u0 = SPR(mc_sprite_count - 2)->u2 = cur->f00;
-    SPR(mc_sprite_count - 1)->u0 = SPR(mc_sprite_count - 1)->u2 = cur->f04;
-    SPR(mc_sprite_count - 2)->u1 = SPR(mc_sprite_count - 2)->u3 = cur->f00 + 0xFF;
-    SPR(mc_sprite_count - 2)->v0 = SPR(mc_sprite_count - 2)->v1 = cur->f08;
-    SPR(mc_sprite_count - 2)->v2 = SPR(mc_sprite_count - 2)->v3 = cur->f08 + 0xF;
-    SPR(mc_sprite_count - 1)->v0 = SPR(mc_sprite_count - 1)->v1 = cur->f0C;
-    SPR(mc_sprite_count - 1)->v2 = SPR(mc_sprite_count - 1)->v3 = cur->f0C + 0xF;
-    SPR(mc_sprite_count - 1)->u1 = SPR(mc_sprite_count - 1)->u3 = cur->f04 + 0xFF;
-}
+#elif !defined(SHELL_V40)
+#include "mcselect.c"
 #endif
 
 /* NON_MATCHING: same logic and frame as the ROM, but uopt allocates $s1 (name, -1, &mc_copy_dst_prefix) where the ROM keeps name/nblk in memory and uses only $s0 (364 vs 339 instructions). The ROM also routes every `mc_src_fd = 0` / `mc_dst_fd = 0` through the promoted global's temp ($v1/$a3: `addu $v1,$zero; sw $v1`), ours stores $zero; for(;;){ if (f() != -1) break; ... } loops drop the $s1 -1 but give a different loop shape */
@@ -1683,7 +1590,7 @@ int mc_poll_card_event(slot)
             spr_set_depth(obj_get_sprite(0xC), 0x3FE);
             spr_set_depth(obj_get_sprite(0xD), 0x3FE);
             spr_set_depth(obj_get_sprite(0x11), 0x3FE);
-#ifndef SHELL_JP
+#if !defined(SHELL_JP) && !defined(SHELL_V40)
             spr_set_depth(obj_get_sprite(0x12), 0x3FE);
             spr_set_depth(obj_get_sprite(0x13), 0x3FE);
 #endif
@@ -1770,3 +1677,7 @@ void mc_close_card_events(void)
     func_8005AB70(mc_event_0200);
     SYS_ExitCriticalSection();
 }
+
+#ifdef SHELL_V40
+#include "mcselect.c"     /* (v4.0J: the last function) */
+#endif

@@ -2,6 +2,8 @@ shell:
   vram: 0x80090980   # right after the shell's .data
   end: 0x80119F20    # commons follow
   owners:
+    - [0x800BAAB0, 0xC0, shell/libmcrd/mcrd]
+    - [0x800BAB70, 0x50, shell/libmcrd/mcrdstep]
     - [0x800C3D90, 0x10, shell/object]
     - [0x800C3DA0, 0x10030, shell/vram]
     - [0x80118940, 0xD0, shell/libgpu/sys]
