@@ -971,12 +971,9 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   register-resident variable; parameters reproduce the macro but get stored (card 5).
 - **Divide order:** 2.11 hoists `mflo` above the checks only in some contexts; checks-first is
   produced by both 2.10 and 2.11, so it is not a compiler fingerprint.
-- **Temporaries area 8 bytes bigger than the ROM's** (DTL-H2000 CdromIoIrqFunc1; cmd_dir turned out
-  to be declaration order, see above):
-  frame size equal once a dead array is shortened, but every local sits 8 bytes higher (the
-  first local at 0x30/0x54 instead of 0x28/0x4C). Local order, types, dead locals in between,
-  and the tail structure don't move it. Both functions have calls with a register live across
-  them (spilled at 0x18) and printf/ternary; candidate for a pattern card.
+- (Solved 2026-11-28) **"Temporaries area 8 bytes bigger"** (DTL-H2000 CdromIoIrqFunc1, cmd_dir):
+  both were declaration order: the local sitting 8 bytes high was declared too early (cmd_dir's
+  `path` goes last; CdromIoIrqFunc1's `volatile int i` after `st` and `irq`).
 
 ## Data layout: first declaration order
 A file's `.data` follows the order in which each name is **first declared**, extern declarations

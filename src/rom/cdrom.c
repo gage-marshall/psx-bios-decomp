@@ -775,20 +775,20 @@ int CdGetReport(unsigned char *buf)
 }
 #endif
 
-#ifdef BIOS_DTLH2000
-/* NON_MATCHING: the ROM's spill area is 8 bytes smaller, so the volatile counter sits at
-   0x28($sp) instead of 0x30 (frame size and code are the same) */
-#endif
 int CdromIoIrqFunc1(void)
 {
 #ifdef BIOS_DTLH2000
     int unused[5];
+    int st;
+    unsigned char irq;
+    volatile int i;     /* declared after st and irq: two words lower than in the retail build */
+    unsigned char bits;
 #else
     int unused[7];
-#endif
     volatile int i;
     int st;
     unsigned char irq, bits;
+#endif
 
     if (!(I_REG[1] & 4))
         return 0;
