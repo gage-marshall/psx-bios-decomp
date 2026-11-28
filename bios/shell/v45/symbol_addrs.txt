@@ -1302,3 +1302,16 @@ D_80138F48 = 0x80158710; // intro_faces+0x20 (SCPH-5501: 0x80138F48)
 notps_fade_in = 0x8004D520; // type:func
 notps_build_text_sprites = 0x8004D79C; // type:func
 notps_draw_text = 0x8004DB34; // type:func
+gfx_capture_stub = 0x8003E2E0; // type:func
+// memory card manager bss (derived)
+mc_refresh_flag = 0x800913DC;
+D_800F0ED0 = 0x8009A6B8; // mc_card_state[0].f10 (SCPH-5501: 0x800F0ED0)
+D_800F0EE4 = 0x8009A6CC; // mc_card_state[1].f10 (SCPH-5501: 0x800F0EE4)
+D_8007A213 = 0x80090D8B; // mc_copy_header_buf+0x3 (SCPH-5501: 0x8007A213)
+D_8007A5D8 = 0x800910C8; // mc_template_sprites+0x70 (SCPH-5501: 0x8007A5D8)
+D_8007A818 = 0x80091300; // (SCPH-5501: 0x8007A818)
+D_8007A888 = 0x80091370; // (SCPH-5501: 0x8007A888)
+D_800EE144 = 0x8012B914; // (SCPH-5501: 0x800EE144)
+mc_update_screen = 0x80039A30; // type:func
+mc_handle_pad_file_list = 0x8003ADF0; // type:func
+mc_stub_a = 0x8003B858; // type:func

@@ -11,7 +11,10 @@
   bss_size: 0
   packed: 0x64000
   subsegments:
-    - [0x18000, asm, v43/shell/text_18000]   # main .. pointer
+    - [0x18000, asm, v43/shell/text_18000]   # main, menu, menuinit, dispbuf, cdplayer, cdctrl
+    - [0x21A20, asm, v43/shell/text_21a20]   # memcard
+    - [0x25AC0, c, shell/framequeue]
+    - [0x262F0, asm, v43/shell/text_262f0]   # pointer
     - [0x27A80, c, shell/libmcrd/mcrd]
     - [0x29C80, c, shell/libmcrd/mcrdstep]
     - [0x29DB0, c, shell/scopecap]
@@ -128,7 +131,10 @@
     - [0x512D0, .rodata, shell/libgte/regmat]
     - [0x51300, .rodata, shell/libgpu/sys]
     - [0x51310, .rodata, shell/libcd/cdrom]
-    - [0x51330, data, v43/shell/text_18000]   # main .. pointer, the menus
+    - [0x51330, data, v43/shell/text_18000]   # main .. cdctrl, the menus
+    - [0x62250, data, v43/shell/text_21a20]   # memcard
+    - [0x624D0, .data, shell/framequeue]
+    - [0x624E0, data, v43/shell/text_262f0]   # pointer
     - [0x627B0, .data, shell/libmcrd/mcrd]
     - [0x62A60, .data, shell/libmcrd/mcrdstep]
     - [0x62A80, data, v43/shell/text_29de0]   # the sound scope
