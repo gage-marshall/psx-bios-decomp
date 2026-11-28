@@ -18,3 +18,10 @@ kernel:
     - [0x00007450, 0xc, kernel/kmem]
     - [0x00007470, 0x4, kernel/io]
     - [0x00007490, 0x11A, kernel/pad]
+
+shell:
+  vram: 0x8007CC00   # right after the shell's .data
+  end: 0x80101000
+  owners:
+    - [0x800EB340, 0x10030, shell/vram]
+    - [0x800FBB30, 0x10, shell/libspu/malloc]
