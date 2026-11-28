@@ -83,6 +83,7 @@ shell/libgpu/sys: -signed
 shell/libgte/regmat: -signed
 shell/cdplayer: -signed
 shell/cdctrl: -signed
+scph1000/shell/cdctrl: -signed
 shell/libgpu/otag: -signed
 shell/libsnd/voice: -signed
 rom/nullcon: -signed

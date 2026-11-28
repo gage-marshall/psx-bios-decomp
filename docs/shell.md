@@ -448,9 +448,28 @@ src/shell/disccheck.c (v1.0's "framequeue" piece: v1.0 has no frame queue object
 NON_MATCHING added: libgpu sys.c _dws, _drs, SetDrawEnv (as the later library's), PutDispEnv
 (frame, a dead clamp); voice.c (13, see above); disc_read_sector (v1.0: frame/locals).
 
-Still listings: v1.0's main/menu (main.c's functions, then menu.c's, menuinit/dispbuf and the
-start of the CD player code in one piece), cdplayer, cdctrl, libcd, libgte (transform, regs,
-rottrans, regmat, rotnclip: older code) and fixmath.
+v1.0 from C since (2026-11-28, second pass): the libapi stubs (A_strcpy and B_puts stubs of their
+own; the seven card calls through uncached-jump wrappers, src/scph1000/shell/libapi/cardcall.s),
+fixmath and libgte (the later code without the repeated GTE reads, `#ifndef SHELL_JP10`, except
+MulMatrix/MulMatrix2/MulRotMatrix's doubled TRX clears; regs.s and regmat.c between rottrans.s
+and rotnclip.s; regmat.c's TransposeMatrix written out and the sine table its .data,
+src/shell/libgte/sintable.h), libcd (src/scph1000/shell/libcd/cdrom.c: before
+cd_clear_param_fifo; CD_init sends CdlInit and waits), and own revisions of the application
+files in src/scph1000/shell/: main.c, menu.c and cdctrl.c (five CD events, CD_init retried, the
+disc-less state set in place, simpler track logic, no firmware check). The menu work area is one
+object at 0x800FCC50 (the background's state, then the B buttons' sprites at +0xCD4: main.c's
+frame loop indexes them from its start).
+
+NON_MATCHING added (v1.0): menu_poll_card_status (uopt keeps menu_current_screen in a register),
+cdp_play_track (play_state/play_index registers swapped), cdp_poll_events (an empty if/else chain
+the ROM keeps, frame 8 bytes bigger); as in every shell gte_matrix_orthonormalize and
+cd_toc_gettn_result.
+
+Still listings (v1.0): the menu background and display buffer code (ROM 0x18D00-0x1ABE0:
+menuinit.c with a lit 3D background grid, dispbuf.c with its animation, and a small animation
+object), cdplayer (0x1ABE0-0x1E850; it starts with an extra function, and about 35 of its 64
+functions differ from v1.1's) and the data from 0x417D0 to cdctrl's (menuinit's colour table,
+menudata, cdplayer's data: `data` pieces).
 
 Behaviour differences found so far (v1.x): no PAL handling anywhere; display buffers with a
 4096-entry OT and a block-fill background; a stopped CD player re-reads the disc after the lid
