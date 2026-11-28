@@ -373,19 +373,23 @@ char *help2msg[] = {
     "stop\t\t\t\tstop CD drive",
 };
 
-/* NON_MATCHING: the ROM tests the loop with `slti i,39`; ours becomes `bne i,$s5` with 39 kept in a sixth saved register (8 bytes longer) */
 void cmd_help(c)
     struct cmdline *c;
 {
     int i;
 
-    for (i = 0; i < 39; i++) {
+    i = 0;
+    for (;;) {
         if (i != 0 && i % 20 == 0) {
             printf("------  Push any key  ------");
             B_getchar();
             printf("\n");
         }
         printf("%s\n", helpmsg[i]);
+        i++;
+        if (i < 39)
+            continue;
+        break;
     }
     if (i % 20 > 16) {
         printf("------  Push any key  ------");

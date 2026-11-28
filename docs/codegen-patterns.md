@@ -647,6 +647,28 @@ variants until one reproduces the ROM; record what it finds here.
   (`help2msg + i < help2msg + 9` is the same.) A pointer loop drops the dead `i = 0`.
 - **Found:** DTL-H2000 monitor cmd_help2 (2026-11-28).
 
+### `slti i,N` loop test kept (no `bne` against a saved constant): `if (i < N) continue; break;`
+- **Symptom:** a counting loop whose counter is used in the body (`i % 20`) ends with
+  `slti $at,i,N; bnez` in the ROM; ours (`for (i = 0; i < N; i++)`) turns the test into
+  `bne i,$sN` and keeps N in one more saved register (8 bytes longer: the extra save/restore).
+- **Cause:** uopt rewrites a `for`/`while` loop's `<` exit test into `!=` against a register
+  constant; a test written as a `continue` at the bottom of an infinite loop stays `<`:
+  ```c
+  i = 0;
+  for (;;) {
+      ...
+      printf("%s\n", helpmsg[i]);
+      i++;
+      if (i < 39)
+          continue;
+      break;
+  }
+  ```
+  (`if (++i < 39) continue; break;` is the same; `do ... while (++i < 39)`, `if (++i >= 39)
+  break;`, cast or `<=` spellings are all rewritten. `(i < 39) != 0` keeps the `slti` but
+  computes it into a temp instead of `$at`.)
+- **Found:** DTL-H2000 monitor cmd_help (2026-11-28).
+
 ### Frame smaller but save area higher: call-result temps in conditions
 - A call result compared explicitly in an `&&`/`||` chain (`f() != 0`, `f() == 0`) gets a
   ucode temporary (VREG) with its own stack home just below the locals; a bare call used as
