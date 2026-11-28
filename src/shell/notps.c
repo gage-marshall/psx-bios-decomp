@@ -190,15 +190,15 @@ void notps_build_text_sprites(show)
     spr_set_size(shell_sprite_pool[0][0], 0xC8, 0x26 / (hires ? 1 : 2));
     spr_set_position(shell_sprite_pool[0][1], 0x16C, 0x193 / (hires ? 1 : 2));
     spr_set_size(shell_sprite_pool[0][1], 0x14, 8 / (hires ? 1 : 2));
-    for (i = 0; i < func_8005A960(disc_license_text); i++)
+    for (i = 0; i < strlen(disc_license_text); i++)
         str[i] = disc_license_text[i];
     str[i] = '\0';
     if (show) {
         n = 0x16;
-        if (func_8005A960(&str[64]) == 3) {
+        if (strlen(&str[64]) == 3) {
             n = -4;
             notps_draw_text(shell_sprite_pool[0][7], &str[64], 0x214, 0x168, 0x10);
-        } else if (func_8005A960(&str[64]) == 6) {
+        } else if (strlen(&str[64]) == 6) {
             n = -0xE;
             notps_draw_text(shell_sprite_pool[0][7], &str[64], 0x212, 0x168, 0x10);
         } else
