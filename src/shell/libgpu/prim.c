@@ -34,9 +34,21 @@ typedef struct {
 
 extern int GetGraphType(void);
 extern void (*gpu_printf)();    /* library printf hook */
-extern char gpu_fmt_tpage_a[], gpu_fmt_tpage_b[], gpu_fmt_clut[], gpu_fmt_clip[], gpu_fmt_ofs[], gpu_fmt_tw[];
-extern char gpu_fmt_dtd[], gpu_fmt_dfe[], gpu_fmt_env_tpage_a[], gpu_fmt_env_tpage_b[], gpu_fmt_disp[], gpu_fmt_screen[];
-extern char gpu_fmt_isinter[], gpu_fmt_isrgb24[];
+char gpu_prim_rcsid[] = "prim.c,v 1.1 1995/02/15 05:00:08 shima Exp";
+char gpu_fmt_tpage_a[] = "tpage: (%d,%d,%d,%d)\n";
+char gpu_fmt_tpage_b[] = "tpage: (%d,%d,%d,%d)\n";
+char gpu_fmt_clut[] = "clut: (%d,%d)\n";
+char gpu_fmt_clip[] = "clip (%3d,%3d)-(%d,%d)\n";
+char gpu_fmt_ofs[] = "ofs  (%3d,%3d)\n";
+char gpu_fmt_tw[] = "tw   (%d,%d)-(%d,%d)\n";
+char gpu_fmt_dtd[] = "dtd   %d\n";
+char gpu_fmt_dfe[] = "dfe   %d\n";
+char gpu_fmt_env_tpage_a[] = "env->tpage: (%d,%d,%d,%d)\n";
+char gpu_fmt_env_tpage_b[] = "env->tpage: (%d,%d,%d,%d)\n";
+char gpu_fmt_disp[] = "disp   (%3d,%3d)-(%d,%d)\n";
+char gpu_fmt_screen[] = "screen (%3d,%3d)-(%d,%d)\n";
+char gpu_fmt_isinter[] = "isinter %d\n";
+char gpu_fmt_isrgb24[] = "isrgb24 %d\n";
 
 #define getaddr(p)      ((*(u32 *)(p) << 8) >> 8)
 #define setaddr(p, a)   (*(u32 *)(p) = ((((a) ^ *(u32 *)(p)) << 8) >> 8) ^ *(u32 *)(p))

@@ -22,6 +22,8 @@ typedef struct {
     u8 f10, f11, f12, f13;
 } DRAW;
 
+char gpu_env_rcsid[] = "ext.c,v 1.1 1995/02/15 04:59:46 shima Exp";     /* (Sony's file name) */
+
 extern void LoadImage(RECT *rect, int a);
 extern int GetTPage(int a, int b, int c, int d);
 extern void GetClut(int a, int b);

@@ -305,8 +305,8 @@ fx_vec3_u8_weighted_sum:
  * len2 = x*x + y*y + z*z (multu/mflo, low 32 bits only), calls fx_rsqrt_setup(len2, &mant,
  * &shift) to get a table mantissa for 1/sqrt and a shift, then out = (in * mant) >> shift for
  * each component. Returns len2 (the squared length, left in v1). ra is saved in a static word
- * (D_800783F4), so this is not reentrant; the mantissa and shift also go through statics
- * (D_800783FC, D_80078400). len2 == 0 makes fx_rsqrt_setup return -1 without writing mant/shift;
+ * (fx_saved_ra), so this is not reentrant; the mantissa and shift also go through statics
+ * (fx_rsqrt_mant, fx_rsqrt_shift). len2 == 0 makes fx_rsqrt_setup return -1 without writing mant/shift;
  * the result is then left stale (the return value is not checked). Used by regmat.c's
  * gte_matrix_orthonormalize.
  */
@@ -331,15 +331,15 @@ fx_vec32_normalize:
 	move	t7, a0
 	move	t8, a1
 	move	a0, v1
-	la	a1, D_800783FC
-	la	a2, D_80078400
-	sw	ra, D_800783F4	/* save ra in a static (jal clobbers it) */
+	la	a1, fx_rsqrt_mant
+	la	a2, fx_rsqrt_shift
+	sw	ra, fx_saved_ra	/* save ra in a static (jal clobbers it) */
 	jal	fx_rsqrt_setup	/* fx_rsqrt_setup(len2, &mant, &shift) */
 	nop
-	lw	ra, D_800783F4
+	lw	ra, fx_saved_ra
 	nop
-	lw	t4, D_800783FC
-	lw	t5, D_80078400
+	lw	t4, fx_rsqrt_mant
+	lw	t5, fx_rsqrt_shift
 	lw	t0, 0x0(t7)
 	lw	t1, 0x4(t7)
 	multu	t0, t4
@@ -386,15 +386,15 @@ fx_vec16_normalize:
 	move	t7, a0
 	move	t8, a1
 	move	a0, v1
-	la	a1, D_800783FC
-	la	a2, D_80078400
-	sw	ra, D_800783F4	/* save ra in a static (jal clobbers it) */
+	la	a1, fx_rsqrt_mant
+	la	a2, fx_rsqrt_shift
+	sw	ra, fx_saved_ra	/* save ra in a static (jal clobbers it) */
 	jal	fx_rsqrt_setup	/* fx_rsqrt_setup(len2, &mant, &shift) */
 	nop
-	lw	ra, D_800783F4
+	lw	ra, fx_saved_ra
 	nop
-	lw	t4, D_800783FC
-	lw	t5, D_80078400
+	lw	t4, fx_rsqrt_mant
+	lw	t5, fx_rsqrt_shift
 	lw	t0, 0x0(t7)
 	lw	t1, 0x4(t7)
 	multu	t0, t4
@@ -419,7 +419,7 @@ fx_vec16_normalize:
  * Integer square root of x by table lookup. LZCS = x, LZCR = number of leading zeros; (LZCR == 32
  * means x == 0, return 0). t2 = LZCR rounded down to even; x is shifted so its leading bits
  * land at bit 7/6 giving a mantissa m in 0x40..0xFF; the 192-entry halfword table at
- * D_80078404 (indexed by m - 0x40) holds the root of the mantissa scaled by about 512 (that
+ * fx_sqrt_table (indexed by m - 0x40) holds the root of the mantissa scaled by about 512 (that
  * scale is inferred, the table contents were not checked); the result is
  * (table << ((31 - t2) / 2)) >> 12. The sign handling is that of the GTE counter, so negative
  * x gives a meaningless result. The andi at the top (t0 = LZCR & 1) is dead.
@@ -452,9 +452,9 @@ L8004BBF8:
 L8004BC04:
 	addi	t4, t4, -0x40	/* mantissa m (0x40..0xFF) -> table index */
 	sll	t4, t4, 1	/* halfword table: byte offset */
-	.word	0x3C0D8008		/* lui t5, %hi(D_80078404); split pair */
+	.word	0x3C0D8008		/* lui t5, %hi(fx_sqrt_table); split pair */
 	addu	t5, t5, t4
-	.word	0x85AD8404		/* lh t5, %lo(D_80078404)(t5); split pair */
+	.word	0x85AD8404		/* lh t5, %lo(fx_sqrt_table)(t5); split pair */
 	nop
 	sll	t5, t5, t1	/* table entry << t1 */
 	srl	v0, t5, 12	/* v0 = (entry << t1) >> 12 */
@@ -500,9 +500,9 @@ L8004BC7C:
 L8004BC88:
 	addi	t4, t4, -0x40	/* mantissa m (0x40..0xFF) -> table index */
 	sll	t4, t4, 1	/* halfword table: byte offset */
-	.word	0x3C0D8008		/* lui t5, %hi(D_80078404); split pair */
+	.word	0x3C0D8008		/* lui t5, %hi(fx_sqrt_table); split pair */
 	addu	t5, t5, t4
-	.word	0x85AD8404		/* lh t5, %lo(D_80078404)(t5); split pair */
+	.word	0x85AD8404		/* lh t5, %lo(fx_sqrt_table)(t5); split pair */
 	nop
 	bltz	t1, L8004BCB4	/* negative shift: right-shift path */
 	nop
@@ -521,7 +521,7 @@ L8004BCC0:
 /*
  * int fx_rsqrt_setup(unsigned long x, long *mantissa, long *shift)
  * Prepare 1/sqrt(x): the same normalisation as fx_sqrt_int, then *shift = (31 - t2) / 2 and
- * *mantissa = entry of the table at D_80078584 (second table, 1/sqrt of the 0x40..0xFF
+ * *mantissa = entry of the table at fx_rsqrt_table (second table, 1/sqrt of the 0x40..0xFF
  * mantissa) with index m - 0x40. Returns 1 on success, -1 if x == 0 (LZCR == 32) or LZCR == 0
  * (the latter cannot happen with a plain count; defensive). Callers compute v * mantissa >> shift.
  */
@@ -555,9 +555,9 @@ L8004BD18:
 L8004BD24:
 	addi	t4, t4, -0x40	/* mantissa m (0x40..0xFF) -> table index */
 	sll	t4, t4, 1	/* halfword table: byte offset */
-	.word	0x3C0D8008		/* lui t5, %hi(D_80078584); split pair */
+	.word	0x3C0D8008		/* lui t5, %hi(fx_rsqrt_table); split pair */
 	addu	t5, t5, t4
-	.word	0x85AD8584		/* lh t5, %lo(D_80078584)(t5); split pair */
+	.word	0x85AD8584		/* lh t5, %lo(fx_rsqrt_table)(t5); split pair */
 	sw	t1, 0x0(a2)	/* *shift = t1 */
 	sw	t5, 0x0(a1)	/* *mantissa = table[m - 0x40] */
 	li	v0, 0x1
@@ -687,3 +687,65 @@ fx_vec2_u8_lerp:
 	nop
 	.end	fx_vec2_u8_lerp
 
+/* data: statics (not reentrant) and the lookup tables, indexed by mantissa - 0x40 */
+	.data
+fx_unused_3f0:
+	.word	0
+fx_saved_ra:			/* ra across the nested call */
+	.word	0
+fx_unused_3f8:
+	.word	0
+fx_rsqrt_mant:			/* fx_rsqrt_setup's results */
+	.word	0
+fx_rsqrt_shift:
+	.word	0
+fx_sqrt_table:			/* square roots of 0x40..0xFF, scaled by about 512 */
+	.half	0x1000, 0x101F, 0x103F, 0x105E, 0x107E, 0x109C, 0x10BB, 0x10DA
+	.half	0x10F8, 0x1116, 0x1134, 0x1152, 0x116F, 0x118C, 0x11A9, 0x11C6
+	.half	0x11E3, 0x1200, 0x121C, 0x1238, 0x1254, 0x1270, 0x128C, 0x12A7
+	.half	0x12C2, 0x12DE, 0x12F9, 0x1314, 0x132E, 0x1349, 0x1364, 0x137E
+	.half	0x1398, 0x13B2, 0x13CC, 0x13E6, 0x1400, 0x1419, 0x1432, 0x144C
+	.half	0x1465, 0x147E, 0x1497, 0x14B0, 0x14C8, 0x14E1, 0x14F9, 0x1512
+	.half	0x152A, 0x1542, 0x155A, 0x1572, 0x158A, 0x15A2, 0x15B9, 0x15D1
+	.half	0x15E8, 0x1600, 0x1617, 0x162E, 0x1645, 0x165C, 0x1673, 0x1689
+	.half	0x16A0, 0x16B7, 0x16CD, 0x16E4, 0x16FA, 0x1710, 0x1726, 0x173C
+	.half	0x1752, 0x1768, 0x177E, 0x1794, 0x17AA, 0x17BF, 0x17D5, 0x17EA
+	.half	0x1800, 0x1815, 0x182A, 0x183F, 0x1854, 0x1869, 0x187E, 0x1893
+	.half	0x18A8, 0x18BD, 0x18D1, 0x18E6, 0x18FA, 0x190F, 0x1923, 0x1938
+	.half	0x194C, 0x1960, 0x1974, 0x1988, 0x199C, 0x19B0, 0x19C4, 0x19D8
+	.half	0x19EC, 0x1A00, 0x1A13, 0x1A27, 0x1A3A, 0x1A4E, 0x1A61, 0x1A75
+	.half	0x1A88, 0x1A9B, 0x1AAE, 0x1AC2, 0x1AD5, 0x1AE8, 0x1AFB, 0x1B0E
+	.half	0x1B21, 0x1B33, 0x1B46, 0x1B59, 0x1B6C, 0x1B7E, 0x1B91, 0x1BA3
+	.half	0x1BB6, 0x1BC8, 0x1BDB, 0x1BED, 0x1C00, 0x1C12, 0x1C24, 0x1C36
+	.half	0x1C48, 0x1C5A, 0x1C6C, 0x1C7E, 0x1C90, 0x1CA2, 0x1CB4, 0x1CC6
+	.half	0x1CD8, 0x1CE9, 0x1CFB, 0x1D0D, 0x1D1E, 0x1D30, 0x1D41, 0x1D53
+	.half	0x1D64, 0x1D76, 0x1D87, 0x1D98, 0x1DAA, 0x1DBB, 0x1DCC, 0x1DDD
+	.half	0x1DEE, 0x1E00, 0x1E11, 0x1E22, 0x1E33, 0x1E43, 0x1E54, 0x1E65
+	.half	0x1E76, 0x1E87, 0x1E98, 0x1EA8, 0x1EB9, 0x1ECA, 0x1EDA, 0x1EEB
+	.half	0x1EFB, 0x1F0C, 0x1F1C, 0x1F2D, 0x1F3D, 0x1F4E, 0x1F5E, 0x1F6E
+	.half	0x1F7E, 0x1F8F, 0x1F9F, 0x1FAF, 0x1FBF, 0x1FCF, 0x1FDF, 0x1FEF
+fx_rsqrt_table:			/* reciprocal square roots of 0x40..0xFF */
+	.half	0x1000, 0x0FE0, 0x0FC1, 0x0FA3, 0x0F85, 0x0F68, 0x0F4C, 0x0F30
+	.half	0x0F15, 0x0EFB, 0x0EE1, 0x0EC7, 0x0EAE, 0x0E96, 0x0E7E, 0x0E66
+	.half	0x0E4F, 0x0E38, 0x0E22, 0x0E0C, 0x0DF7, 0x0DE2, 0x0DCD, 0x0DB9
+	.half	0x0DA5, 0x0D91, 0x0D7E, 0x0D6B, 0x0D58, 0x0D45, 0x0D33, 0x0D21
+	.half	0x0D10, 0x0CFF, 0x0CEE, 0x0CDD, 0x0CCC, 0x0CBC, 0x0CAC, 0x0C9C
+	.half	0x0C8D, 0x0C7D, 0x0C6E, 0x0C5F, 0x0C51, 0x0C42, 0x0C34, 0x0C26
+	.half	0x0C18, 0x0C0A, 0x0BFD, 0x0BEF, 0x0BE2, 0x0BD5, 0x0BC8, 0x0BBB
+	.half	0x0BAF, 0x0BA2, 0x0B96, 0x0B8A, 0x0B7E, 0x0B72, 0x0B67, 0x0B5B
+	.half	0x0B50, 0x0B45, 0x0B39, 0x0B2E, 0x0B24, 0x0B19, 0x0B0E, 0x0B04
+	.half	0x0AF9, 0x0AEF, 0x0AE5, 0x0ADB, 0x0AD1, 0x0AC7, 0x0ABD, 0x0AB4
+	.half	0x0AAA, 0x0AA1, 0x0A97, 0x0A8E, 0x0A85, 0x0A7C, 0x0A73, 0x0A6A
+	.half	0x0A61, 0x0A59, 0x0A50, 0x0A47, 0x0A3F, 0x0A37, 0x0A2E, 0x0A26
+	.half	0x0A1E, 0x0A16, 0x0A0E, 0x0A06, 0x09FE, 0x09F6, 0x09EF, 0x09E7
+	.half	0x09E0, 0x09D8, 0x09D1, 0x09C9, 0x09C2, 0x09BB, 0x09B4, 0x09AD
+	.half	0x09A5, 0x099E, 0x0998, 0x0991, 0x098A, 0x0983, 0x097C, 0x0976
+	.half	0x096F, 0x0969, 0x0962, 0x095C, 0x0955, 0x094F, 0x0949, 0x0943
+	.half	0x093C, 0x0936, 0x0930, 0x092A, 0x0924, 0x091E, 0x0918, 0x0912
+	.half	0x090D, 0x0907, 0x0901, 0x08FB, 0x08F6, 0x08F0, 0x08EB, 0x08E5
+	.half	0x08E0, 0x08DA, 0x08D5, 0x08CF, 0x08CA, 0x08C5, 0x08BF, 0x08BA
+	.half	0x08B5, 0x08B0, 0x08AB, 0x08A6, 0x08A1, 0x089C, 0x0897, 0x0892
+	.half	0x088D, 0x0888, 0x0883, 0x087E, 0x087A, 0x0875, 0x0870, 0x086B
+	.half	0x0867, 0x0862, 0x085E, 0x0859, 0x0855, 0x0850, 0x084C, 0x0847
+	.half	0x0843, 0x083E, 0x083A, 0x0836, 0x0831, 0x082D, 0x0829, 0x0824
+	.half	0x0820, 0x081C, 0x0818, 0x0814, 0x0810, 0x080C, 0x0808, 0x0804

@@ -10,17 +10,23 @@
 #define nextprim(p) ((u32 *)(getaddr(p) | 0x80000000))
 
 extern void (*gpu_printf)();            /* library printf hook */
-extern char *gpu_prim_names[];              /* primitive names, indexed by (code - 0x20) / 4 */
-extern unsigned char gpu_prim_lens[];      /* primitive lengths, same index */
-extern char gpu_prim_name_bf[];
-extern char gpu_prim_name_unknown[];
-extern char gpu_dumpotag_head_fmt[];
-extern char gpu_dumpotag_line_fmt[];
-extern char gpu_dumpotag_name1[];
-extern char gpu_dumpotag_prim_fmt[];
-extern char gpu_dumpotag_name2[];
-extern char gpu_dumpotag_prim_nl_fmt[];
-extern char gpu_badprim_fmt[];
+char gpu_otag_rcsid[] = "otag.c,v 1.1 1995/02/15 05:00:07 shima Exp";
+char *gpu_prim_names[24] = {            /* primitive names, indexed by (code - 0x20) / 4 */
+    "F3", "FT3", "F4", "FT4", "G3", "GT3", "G4", "GT4", "LF", "LF", "LF", "LF",
+    "GF", "GF", "GF", "GF", "T", "S", "T1", "S1", "T8", "S8", "T16", "S16",
+};
+unsigned char gpu_prim_lens[24] = {     /* primitive lengths in words, same index */
+    4, 7, 5, 9, 6, 9, 8, 12, 3, 0, 0, 0, 4, 0, 0, 0, 3, 4, 2, 3, 2, 3, 2, 3,
+};
+char gpu_prim_name_bf[] = "BF";
+char gpu_prim_name_unknown[] = "?";
+char gpu_dumpotag_head_fmt[] = "OTag :prim\n%5d:";
+char gpu_dumpotag_line_fmt[] = "\n%5d:";
+char gpu_dumpotag_name1[] = "DumpOTage";
+char gpu_dumpotag_prim_fmt[] = "-%s";
+char gpu_dumpotag_name2[] = "DumpOTage";
+char gpu_dumpotag_prim_nl_fmt[] = "-%s\n";
+char gpu_badprim_fmt[] = "%s: bad prim:addr=%08X,type=%s,len=%d\n";
 
 extern void DrawPrim();
 extern char *gpu_prim_name();
