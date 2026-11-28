@@ -139,7 +139,7 @@
     - [0x50A90, .data, shell/main]
     - [0x50B40, .data, shell/menu]
     - [0x50B50, .data, shell/menuinit]
-    - [0x50B60, data, v41/shell/menudata]   # the menu screens (menudata.c's counterpart)
+    - [0x50B60, .data, shell/menudata]
     - [0x5C580, .data, shell/cdctrl]
     - [0x5C640, .data, shell/memcard]
     - [0x5C8C0, .data, shell/framequeue]
