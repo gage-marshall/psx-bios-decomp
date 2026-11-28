@@ -734,7 +734,7 @@ def main():
     json.dump(layout, open(os.path.join(ROOT, B, "layout.json"), "w"), indent=1)
     open(os.path.join(ROOT, ninja_file), "w").write("".join(n))
     print(f"{ninja_file}: {sum(1 for l in n if l.startswith(f'build {B}/obj/'))} objects, "
-          f"{len(layout['segments'])} linked segments, {"NEWS-OS MIPS compilers 2.11" if a.toolchain == "news" else "MIPS 2.10 + IDO 4.0.1 ugen + BIOS uopt/as1"} ({a.toolchain})")
+          f"{len(layout['segments'])} linked segments, {'NEWS-OS MIPS compilers 2.11' if a.toolchain == 'news' else 'MIPS 2.10 + IDO 4.0.1 ugen + BIOS uopt/as1'} ({a.toolchain})")
 
 
 if __name__ == "__main__":
