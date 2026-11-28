@@ -297,12 +297,11 @@ DRAWENV *GetDrawEnv(env)
 #define GP1_VRES_480 0x04
 #define GP1_INTERLACE_V 0x20
 
-/* NON_MATCHING: 22 instructions differ, all register choice ($v1 vs $v0 for the clamp/lim temps, y2 spill slot 0x1c vs 0x18); same family as gpu_cmd_drawarea_tl clamp-swap. Tried: dead locals at every position (0-2 ints/arrays), 81 clamp spellings (nested ternary/if-else/reversed per clamp), lim/w/h statement order */
 DISPENV *PutDispEnv(env)
     DISPENV *env;
 {
     int cmd, c;
-    int x1, y1, x2, y2, w, h, lim;
+    int x1, y1, y2, x2;
 
     cmd = 0x08000000;
     if (gpu_type != 0) {
@@ -313,10 +312,8 @@ DISPENV *PutDispEnv(env)
     gpu_funcs->f4(c | 0x05000000);
     x1 = env->screen.x * 10 + 0x260;
     y1 = env->screen.y + 0x10;
-    w = env->screen.w ? env->screen.w : 0x100;
-    x2 = x1 + w * 10;
-    h = env->screen.h ? env->screen.h : 0xF0;
-    y2 = y1 + h;
+    x2 = x1 + (env->screen.w ? env->screen.w : 0x100) * 10;
+    y2 = y1 + (env->screen.h ? env->screen.h : 0xF0);
     x1 = x1 < 0x1F4 ? 0x1F4 : (x1 > 0xCDA ? 0xCDA : x1);
     x2 = x2 < x1 + 0x50 ? x1 + 0x50 : (x2 > 0xCDA ? 0xCDA : x2);
     y1 = y1 < 0 ? 0 : (y1 > 0x137 ? 0x137 : y1);
@@ -346,8 +343,11 @@ DISPENV *PutDispEnv(env)
     } else {
         cmd |= 3;
     }
-    lim = env->pad0 ? 0x120 : 0x100;
-    if (lim >= env->disp.h) cmd |= GP1_VRES_240; else cmd |= GP1_VRES_480 | GP1_INTERLACE_V;
+    if ((env->pad0 ? 0x120 : 0x100) >= env->disp.h) {
+        cmd |= GP1_VRES_240;
+    } else {
+        cmd |= GP1_VRES_480 | GP1_INTERLACE_V;
+    }
     gpu_funcs->f4(cmd);
     gpu_copy_bytes(gpu_dispenv_save, env, 0x14);
     return env;
@@ -476,31 +476,23 @@ int gpu_cmd_drawmode(dfe, dtd, tpage)
     return (dtd ? 0x200 : 0) | 0xE1000000 | (dfe ? 0x400 : 0) | (tpage & 0x1FF);
 }
 
-/* NON_MATCHING: 11 diffs; gpu_type copied into g first (18 -> 11). Left: ROM's x-clamp temp is v0, y clamp uses lim=v1 and a separate result temp a2, mine v1/a1/v1 */
 int gpu_cmd_drawarea_tl(x, y)
     short x, y;
 {
-    int g;
-
-    g = gpu_type;
-    x = x < 0 ? 0 : (x > 0x3FF ? 0x3FF : x);
-    y = y < 0 ? 0 : ((g ? 0x3FF : 0x1FF) < y ? (g ? 0x3FF : 0x1FF) : y);
-    if (g != 0) {
+    x = x < 0 ? 0 : (x > 0x3FF ? 0x3FF : x),
+    y = y < 0 ? 0 : ((gpu_type ? 0x3FF : 0x1FF) < y ? (gpu_type ? 0x3FF : 0x1FF) : y);
+    if (gpu_type != 0) {
         return ((y & 0xFFF) << 12) | 0xE3000000 | (x & 0xFFF);
     }
     return ((y & 0x3FF) << 10) | 0xE3000000 | (x & 0x3FF);
 }
 
-/* NON_MATCHING: 11 diffs; same residue as gpu_cmd_drawarea_tl (g copy first: 18 -> 11) */
 int gpu_cmd_drawarea_br(x, y)
     short x, y;
 {
-    int g;
-
-    g = gpu_type;
-    x = x < 0 ? 0 : (x > 0x3FF ? 0x3FF : x);
-    y = y < 0 ? 0 : ((g ? 0x3FF : 0x1FF) < y ? (g ? 0x3FF : 0x1FF) : y);
-    if (g != 0) {
+    x = x < 0 ? 0 : (x > 0x3FF ? 0x3FF : x),
+    y = y < 0 ? 0 : ((gpu_type ? 0x3FF : 0x1FF) < y ? (gpu_type ? 0x3FF : 0x1FF) : y);
+    if (gpu_type != 0) {
         return ((y & 0xFFF) << 12) | 0xE4000000 | (x & 0xFFF);
     }
     return ((y & 0x1FF) << 10) | 0xE4000000 | (x & 0x3FF);
@@ -585,8 +577,9 @@ int _otc(a, n)
     return n;
 }
 
-/* NON_MATCHING: 8 words at +0xb4..+0xe0: the ROM leaves the branch delay slot empty (ours fills it
- * with the lh of the stack copy) and uses $v0/$v1 the other way round there. The buffer is a static struct of word pairs (a, b, e: the lui is shared inside a pair and reloaded between them) and the 0xFFFFFF mask lives in a register (m), loaded once per branch. */
+/* The clear packet buffer is a static struct of word pairs (a, b, e: the lui is shared inside a
+ * pair and reloaded between them) and the 0xFFFFFF mask lives in a register (m), loaded once per
+ * branch. */
 int _clr(rect, rgb)
     RECT *rect;
     int rgb;
@@ -598,7 +591,7 @@ int _clr(rect, rgb)
     r.y = rect->y;
     r.w = rect->w;
     r.h = rect->h;
-    r.w = r.w < 0 ? 0 : (r.w > 0x3FF ? 0x3FF : r.w);
+    r.w = r.w < 0 ? 0 : (r.w > 0x3FF ? 0x3FF : r.w),
     r.h = r.h < 0 ? 0 : ((gpu_type ? 0x3FF : 0x1FF) < r.h ? (gpu_type ? 0x3FF : 0x1FF) : r.h);
     if ((r.x & 0x3F) != 0 || (r.w & 0x3F) != 0) {
         m = 0xFFFFFF;
@@ -626,7 +619,6 @@ int _clr(rect, rgb)
     return 0;
 }
 
-/* NON_MATCHING: 54 diffs; register numbering only (ROM: GP0 pointer a1, count a2, n a0; mine a0/a1/v1) and one saved register fewer (size 0x2ac vs 0x2b0). The -1 is the ROM's `move $3,$n` before the loop test: ROM's n (the cnt % 16 result) is a register candidate in $a0 and the loop copies it, mine keeps n in a temp. Tried: t = n-- copies, k = n copies, `if (n)` after the loop (breaks allocation), for/do-while forms, cnt & 15, cnt - cnt/16*16 */
 int _dws(rect, p)
     RECT *rect;
     unsigned long *p;
@@ -642,13 +634,14 @@ int _dws(rect, p)
     r.y = rect->y;
     r.w = rect->w;
     r.h = rect->h;
-    r.w = r.w < 0 ? 0 : (r.w > 0x3FF ? 0x3FF : r.w);
+    r.w = r.w < 0 ? 0 : (r.w > 0x3FF ? 0x3FF : r.w),
     r.h = r.h < 0 ? 0 : ((gpu_type ? 0x3FF : 0x1FF) < r.h ? (gpu_type ? 0x3FF : 0x1FF) : r.h);
     if (r.x >= 0x400) {
         r.x = (r.x - 0x400) / 2;
         hi = 1;
     }
     cnt = (r.w * r.h + 1) / 2;
+    n = cnt % 16;
     gpu_timeout_arm();
     while (!(*gpu_gp1_reg & 0x04000000)) {
         if (gpu_timeout_check()) {
@@ -663,10 +656,8 @@ int _dws(rect, p)
     }
     *gpu_gp0_reg = *(unsigned long *)&r.x;
     *gpu_gp0_reg = *(unsigned long *)&r.w;
-    n = cnt % 16;
-    while (n--) {
+    while (n--)
         *gpu_gp0_reg = *p++;
-    }
     if (cnt / 16 != 0) {
         *gpu_gp1_reg = 0x04000002;
         *gpu_dpcr_reg |= 0x800;
@@ -677,23 +668,23 @@ int _dws(rect, p)
     return 0;
 }
 
-/* NON_MATCHING: 72 diffs; same residue as _dws (n is a register candidate in the ROM, the loop test copies it: size 0x2a4 vs 0x2a8) */
 int _drs(rect, p)
     RECT *rect;
     unsigned long *p;
 {
     RECT r;
     int cnt;
-    int unused[2];
+    int unused;
     int n;
 
     r.x = rect->x;
     r.y = rect->y;
     r.w = rect->w;
     r.h = rect->h;
-    r.w = r.w < 0 ? 0 : (r.w > 0x3FF ? 0x3FF : r.w);
+    r.w = r.w < 0 ? 0 : (r.w > 0x3FF ? 0x3FF : r.w),
     r.h = r.h < 0 ? 0 : ((gpu_type ? 0x3FF : 0x1FF) < r.h ? (gpu_type ? 0x3FF : 0x1FF) : r.h);
     cnt = (r.w * r.h + 1) / 2;
+    n = cnt % 16;
     if (cnt == 0) {
         return -1;
     }
@@ -708,10 +699,8 @@ int _drs(rect, p)
     *gpu_gp0_reg = *(unsigned long *)&r.w;
     while (!(*gpu_gp1_reg & 0x08000000)) {
     }
-    n = cnt % 16;
-    while (n--) {
+    while (n--)
         *p++ = *gpu_gp0_reg;
-    }
     if (cnt / 16 != 0) {
         *gpu_gp1_reg = 0x04000003;
         *gpu_dpcr_reg |= 0x800;

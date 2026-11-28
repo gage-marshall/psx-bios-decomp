@@ -763,6 +763,30 @@ it to a fresh agent with minimal context; record what it finds here.
 - `x = x < 0 ? 0 : (x > 0x3FF ? 0x3FF : x);` gives one result temp and one store; if/else
   stores in each branch. Found: libgpu.
 
+### `?:` temps shared between statements: two clamps in one comma expression
+- **Symptom:** two clamps (or other `?:`s) whose result temps the ROM keeps in different
+  registers ($v0 for x, $a2 for y, the y limit in $v1) where ours puts both in one register and
+  the limit into the variable's own register; or the reverse, the ROM using one register ($v1)
+  for every `?:` in a run of statements where ours alternates.
+- **Cause:** ccom numbers the `?:` result VREGs per statement, from the bottom again in each
+  statement: the first `?:` of every statement reuses the same VREG (M -4), and uopt colours a
+  VREG as one candidate over all its statements. Two clamps in *one* expression statement get
+  separate VREGs; inline `?:`s in separate statements all share one.
+- **Fix:** join the clamps with a comma, one per line:
+  ```c
+  x = x < 0 ? 0 : (x > 0x3FF ? 0x3FF : x),
+  y = y < 0 ? 0 : ((gpu_type ? 0x3FF : 0x1FF) < y ? (gpu_type ? 0x3FF : 0x1FF) : y);
+  ```
+  and the other way, write a `?:` inline instead of through a local (`w = s.w ? s.w : 0x100;
+  x2 = x1 + w * 10;` -> `x2 = x1 + (s.w ? s.w : 0x100) * 10;`) so it shares the statement-start
+  VREG. The extra VREG takes a frame word, so a dead local may shrink (`int unused[2]` -> `int
+  unused`). Check the VREG lines with `cc2.11 -K` and `btou2.11 x.B x.t` (`VREG J M 4 -4 ...`).
+- **Found:** libgpu sys.c (2026-11-28): gpu_cmd_drawarea_tl/br and _clr/_dws/_drs (comma-joined
+  w/h clamps), PutDispEnv (inline w/h and pad0 `?:`s, separate clamps); 6 functions, all builds.
+  _dws/_drs also needed `n = cnt % 16;` right after `cnt = ...` (n then lives in its own
+  register through the waits, the ROM's `move $3,$n` before the loop test) and the unbraced
+  `while (n--) *GP0 = *p++;`.
+
 ### Statement order feeds as1's load hoisting
 - Storing x, y, w, h in that order let as1 hoist an `lh` into a load delay slot; x, w, y, h
   left a `nop`. Found: text_31800 vram_alloc_rects.
@@ -807,10 +831,6 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   Either a source form not yet found, or one more data point (with the libspu poll-loop store
   and cdp_poll_events's delay slot, docs/toolchain.md) that the ROM's compiler build differs
   slightly from ours. Files: build/cards/work-sreg-swap/.
-- **libgpu clamp temps (gpu_cmd_drawarea_tl/FF7C, 11 each):** the ROM has x and g sharing $v0, lim in
-  $v1, the y result in $a2. A `lim` assigned inside the compare and its arm gives the ROM's
-  shape (one lim temp) but not its numbering; ~60 variants tried (card clamp-swap,
-  build/cards/work-clamp-swap/). Possibly a uopt ranking tie-break, not a source construct.
 - **heap_resize: the same header word loaded twice, and two `-4` masks not shared** (card
   two-loads, best 64 -> 25, not applied). uopt value-numbers loads by address *and type*, and
   shares a constant between ANDs of the same type: reading the entry header as
