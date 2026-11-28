@@ -30,6 +30,7 @@ extern int vram_alloc_rects();
 extern void LoadImage();
 extern short GetTPage();
 extern void tim_parse_header();
+extern void func_8005A950();    /* printf */
 
 /* this file's .data (ROM 0x60350) */
 static int vram_tim_pixel_x = 640, vram_tim_pixel_y = 0, vram_tim_clut_x = 0, vram_tim_clut_y = 480;
@@ -50,8 +51,13 @@ void gfx_reset_vram_pages()
 {
     RECT a, b;
 
+#ifdef SHELL_V41
+    setRECT(&a, 0, 0, 0x280, 0x200);
+    setRECT(&b, 0x280, 0x180, 0x180, 0x80);
+#else
     setRECT(&a, 0, 0, 0x280, 0x1E0);
     setRECT(&b, 0, 0x1E0, 0x280, 0x20);
+#endif
     vram_init(&a, &b);
 }
 
@@ -60,7 +66,9 @@ int tim_upload_to_vram(tim, info, out)
     TIMIMG *info;
     short *out;
 {
+#ifndef SHELL_V41
     int unused;
+#endif
     RECT r, ra, rb;
 
     if (*tim != 0x10) {
@@ -82,6 +90,9 @@ int tim_upload_to_vram(tim, info, out)
             vram_mark_clut_rect(&rb);
         }
     } else {
+#ifdef SHELL_V41
+        func_8005A950("VRAM is Full!!!\n");
+#endif
         return -1;
     }
     out[0] = GetTPage(info->mode & 7, 0, vram_tim_pixel_x, vram_tim_pixel_y);

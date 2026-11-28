@@ -103,6 +103,7 @@ int obj_select_scale = 0x1000, obj_select_scale_big = 0x1400, obj_unused_scale =
 static int obj_selection_depth = 0;
 int obj_explode_scale = 0x1000;
 extern int disp_buffer_index;
+extern int shell_is_pal;
 extern int obj_selection_stack[];
 
 extern void util_clear_bytes();
@@ -142,7 +143,11 @@ int obj_create_from_tim(src)
         return -1;
     obj_table[n].h = *src;
     spr_init_from_tim(&obj_table[n].spr[0], src->tim, 1);
+#ifdef SHELL_V41
+    spr_set_position(&obj_table[n].spr[0], src->x, shell_is_pal ? (src->y << 9) / 440 - 28 : src->y);
+#else
     spr_set_position(&obj_table[n].spr[0], src->x, src->y);
+#endif
     spr_set_depth(&obj_table[n].spr[0], 4);
     obj_copy_bytes(&obj_table[n].spr[0], &obj_table[n].spr[1], 0x70);
     obj_table[n].level = 0x80;
@@ -161,7 +166,11 @@ int obj_create_from_image(src, a, b)
         return -1;
     obj_table[n].h = *src;
     spr_init_from_image(&obj_table[n].spr[0], a, b, 1);
+#ifdef SHELL_V41
+    spr_set_position(&obj_table[n].spr[0], src->x, shell_is_pal ? (src->y << 9) / 440 - 28 : src->y);
+#else
     spr_set_position(&obj_table[n].spr[0], src->x, src->y);
+#endif
     spr_set_depth(&obj_table[n].spr[0], 4);
     obj_copy_bytes(&obj_table[n].spr[0], &obj_table[n].spr[1], 0x70);
     obj_table[n].level = 0x80;
@@ -208,6 +217,9 @@ extern int obj_select();
 extern int mc_last_button;
 typedef struct { short x, y; } Pt;
 extern Pt mc_icon_positions[][15];
+#ifdef SHELL_V41
+extern Pt mc_icon_positions_pal[][15];
+#endif
 extern int obj_select_scale_off, mc_input_lock, mc_fly_slot, mc_copy_group_id, mc_copy_slot;
 static int obj_copy_src_slot;
 /* one directory entry of the memory card screen (0x5C bytes; 16 per card, entry 0 is the header) */
@@ -305,6 +317,20 @@ void obj_update_and_draw_all(layer)
                         if (slot == -1)
                             break;
                         obj_table[slot].h.id = j - 1;
+#ifdef SHELL_V41
+                        obj_move_state[slot].x = obj_table[slot].h.x;
+                        obj_move_state[slot].y = obj_table[slot].h.y;
+                        made = 1;
+                        if (shell_is_pal) {     /* (the PAL screen's icon grid) */
+                            obj_move_state[slot].tx = mc_icon_positions_pal[kind][tot].x + 0x19;
+                            obj_move_state[slot].ty = mc_icon_positions_pal[kind][tot].y + 0x19;
+                        } else {
+                            obj_move_state[slot].tx = mc_icon_positions[kind][tot].x + 0x19;
+                            obj_move_state[slot].ty = mc_icon_positions[kind][tot].y + 0x19;
+                        }
+                        tot++;
+                        obj_move_state[slot].dx = (obj_move_state[slot].x < obj_move_state[slot].tx) ? 2 : -2;
+#else
                         obj_move_state[slot].tx = mc_icon_positions[kind][tot].x + 0x19;
                         obj_move_state[slot].ty = mc_icon_positions[kind][tot].y + 0x19;
                         obj_move_state[slot].x = obj_table[slot].h.x;
@@ -312,6 +338,7 @@ void obj_update_and_draw_all(layer)
                         made = 1;
                         obj_move_state[slot].y = obj_table[slot].h.y;
                         obj_move_state[slot].dx = (obj_table[slot].h.x < obj_move_state[slot].tx) ? 2 : -2;
+#endif
                         obj_move_state[slot].dy = (obj_move_state[slot].y < obj_move_state[slot].ty) ? 2 : -2;
                         obj_table[slot].h.flags |= 0x40;
                     }

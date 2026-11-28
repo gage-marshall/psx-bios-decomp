@@ -17,7 +17,11 @@
     - [0x361E0, asm, v41/shell/text_361e0]   # logo, intro
     - [0x37BF0, c, shell/font]   # 5501 0x2A460 +0xD790
     - [0x38A20, c, shell/kanji]
-    - [0x396C0, asm, v41/shell/text_396c0]   # tim, sprite, object, display, shape
+    - [0x396C0, c, shell/tim]   # 5501 0x2BF30 +0xD790
+    - [0x39AC0, c, shell/sprite]   # 5501 0x2C320 +0xD7A0
+    - [0x3A3F0, c, shell/object]   # 5501 0x2CC40 +0xD7B0
+    - [0x3CA90, asm, v41/shell/text_3ca90]   # display (smaller here)
+    - [0x3D030, c, shell/shape]   # 5501 0x2FFA0 +0xD090
     - [0x3DB00, c, shell/genimage]   # 5501 0x30990 +0xD170
     - [0x3DF90, c, shell/ring]
     - [0x3E970, c, shell/vram]
@@ -26,9 +30,12 @@
     - [0x40340, c, shell/swdraw]
     - [0x405A0, c, shell/median]
     - [0x40890, asm, shell/fixmath]
-    - [0x41010, asm, v41/shell/text_41010]   # libgte regs, regmat
+    - [0x41010, asm, shell/libgte/regs]   # 5501 0x33EA0 +0xD170
+    - [0x412B0, asm, v41/shell/text_412b0]   # new: more libgte
+    - [0x41B70, c, shell/libgte/regmat]   # 5501 0x34140 +0xDA30
+    - [0x42A00, c, shell/libgte/ratan]   # new
     - [0x42B10, asm, shell/libgte/transform]   # 5501 0x34FD0 +0xDB40
-    - [0x44860, asm, v41/shell/text_44860]   # libgpu sys
+    - [0x44860, c, shell/libgpu/sys]   # 5501 0x36D20 +0xDB40
     - [0x46F80, c, shell/libgpu/prim]   # (prim before env here)
     - [0x47880, c, shell/libgpu/env]
     - [0x47AA0, c, shell/libgpu/otag]   # 5501 0x39F60 +0xDB40
@@ -42,7 +49,7 @@
     - [0x4BA90, c, shell/libspu/trmode]
     - [0x4BB00, c, shell/libspu/trstart]
     - [0x4BB90, c, shell/libspu/malloc]
-    - [0x4C9F0, asm, v41/shell/text_4c9f0]   # libcd cdrom
+    - [0x4C9F0, c, shell/libcd/cdrom]   # 5501 0x3EEB0 +0xDB40
     - [0x4F7F0, c, shell/libetc/vsync]   # 5501 0x41CB0 +0xDB40
     - [0x4F9A0, c, shell/libetc/sio]
     - [0x4FB30, c, shell/libetc/pad]
@@ -105,10 +112,10 @@
     - [0x507B0, rodata, v41/shell/text_18000]   # cdplayer, cdctrl, the new code's jump tables
     - [0x509E0, .rodata, shell/jingle]
     - [0x50A00, .rodata, shell/font]
-    - [0x50A10, rodata, v41/shell/text_396c0]   # shape
-    - [0x50A30, rodata, v41/shell/text_41010]   # regmat
-    - [0x50A60, rodata, v41/shell/text_44860]   # libgpu sys
-    - [0x50A70, rodata, v41/shell/text_4c9f0]   # libcd cdrom
+    - [0x50A10, .rodata, shell/shape]
+    - [0x50A30, .rodata, shell/libgte/regmat]
+    - [0x50A60, .rodata, shell/libgpu/sys]
+    - [0x50A70, .rodata, shell/libcd/cdrom]
     - [0x50A90, data, v41/shell/text_18000]   # main .. pointer, the menus
     - [0x5DB00, .data, shell/disccheck]
     - [0x5DB50, data, v41/shell/text_34f90]   # notps
@@ -116,13 +123,14 @@
     - [0x6B820, data, v41/shell/text_361e0]   # logo, intro
     - [0x70780, .data, shell/font]
     - [0x708F0, .data, shell/kanji]
-    - [0x70A00, data, v41/shell/text_396c0]   # tim, object
+    - [0x70A00, .data, shell/tim]
+    - [0x70A30, .data, shell/object]
     - [0x70A60, .data, shell/vram]
     - [0x70A70, .data, shell/bgfx]
     - [0x70A90, .data, shell/fixmath]
-    - [0x70DB0, data, v41/shell/text_41010]
+    - [0x70DB0, data, v41/shell/text_412b0]
     - [0x70E20, .data, shell/libgte/transform]
-    - [0x72140, data, v41/shell/text_44860]   # libgpu sys
+    - [0x72140, .data, shell/libgpu/sys]
     - [0x72260, .data, shell/libgpu/prim]
     - [0x723B0, .data, shell/libgpu/env]
     - [0x723E0, .data, shell/libgpu/otag]
@@ -130,7 +138,7 @@
     - [0x726F0, .data, shell/libspu/spu]
     - [0x72870, .data, shell/libspu/reverb]
     - [0x72B50, .data, shell/libspu/malloc]
-    - [0x72B70, data, v41/shell/text_4c9f0]   # libcd cdrom
+    - [0x72B70, .data, shell/libcd/cdrom]
     - [0x72BB0, .data, shell/libetc/vsync]
     - [0x72C10, .data, shell/libetc/sio]
     - [0x72C30, .data, shell/libetc/pad]

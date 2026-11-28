@@ -70,6 +70,7 @@ struct Sprite {
 
 extern int gfx_get_hires_flag();
 extern int tim_upload_to_vram();
+extern void tim_parse_header();
 extern void SetDrawMode();
 extern int GetClut();
 extern void AddPrim();
@@ -91,6 +92,18 @@ void spr_init_from_tim(spr, tim, mode)
     unsigned int *p;
     int x, y;
 
+#ifdef SHELL_V41
+    /* (the STP bits are set in the TIM itself, before it is uploaded) */
+    if (mode == 2) {
+        tim_parse_header(tim + 4, &img);
+        p = img.paddr;
+        for (y = img.py; y < img.py + img.ph; y++)
+            for (x = img.px; x < img.px + img.pw / 2; x++)
+                *p++ |= 0x80008000;
+    }
+    if (tim_upload_to_vram(tim, &img, &info) == 0)
+        spr_init_from_image(spr, &img, &info, mode);
+#else
     if (tim_upload_to_vram(tim, &img, &info) == 0) {
         if (mode == 2) {
             p = img.paddr;
@@ -100,6 +113,7 @@ void spr_init_from_tim(spr, tim, mode)
         }
         spr_init_from_image(spr, &img, &info, mode);
     }
+#endif
 }
 
 void spr_init_from_image(spr, img_in, info_in, type)
