@@ -48,8 +48,8 @@ typedef struct {        /* a queued command: called as fn(a1, a2) when the GPU i
 #define setlen(p, l) (*(unsigned long *)(p) = (*(unsigned long *)(p) & 0xFFFFFF) | ((l) << 24))
 #define setaddr(p, a) (((P_TAG *)(p))->addr = (unsigned long)(a))
 
-extern void func_8005A950();    /* printf */
-extern void func_8005A990();    /* memcpy */
+extern void printf();    /* printf */
+extern void A_memcpy();    /* memcpy */
 extern void ResetCallback(), intr_dma2_callback();
 extern int CheckPrim();
 extern void DumpTPage();
@@ -61,7 +61,7 @@ void _ctl(), _cwc(), gpu_timeout_dump(), DrawPrim(), DrawOTagIO(), SetDrawMode()
 unsigned long _status();
 
 static char rcsid[] = "$Id: sys.c,v 1.16 1994/08/23 08:30:20 suzu Exp $";
-void (*gpu_printf)() = func_8005A950;     /* library printf hook */
+void (*gpu_printf)() = printf;     /* library printf hook */
 int gpu_type = 0;
 static int gpu_debug = 0;
 
@@ -167,7 +167,7 @@ int ClearImage(rect, r, g, b)
     unsigned char r, g, b;
 {
     gpu_check_rect("ClearImage", rect);
-    func_8005A990(gpu_rect_buf[gpu_rect_idx], rect, 8);
+    A_memcpy(gpu_rect_buf[gpu_rect_idx], rect, 8);
     _addque(_clr, gpu_rect_buf[gpu_rect_idx], (b << 16) | (g << 8) | r);
     return gpu_rect_idx = (gpu_rect_idx + 1) & 0xF;
 }
@@ -177,7 +177,7 @@ int LoadImage(rect, p)
     unsigned long *p;
 {
     gpu_check_rect("LoadImage", rect);
-    func_8005A990(gpu_rect_buf[gpu_rect_idx], rect, 8);
+    A_memcpy(gpu_rect_buf[gpu_rect_idx], rect, 8);
     _addque(_dws, gpu_rect_buf[gpu_rect_idx], p);
     return gpu_rect_idx = (gpu_rect_idx + 1) & 0xF;
 }
@@ -189,7 +189,7 @@ int StoreImage(rect, p)
     int ret;
 
     ret = gpu_check_rect("StoreImage", rect);
-    func_8005A990(gpu_rect_buf[gpu_rect_idx], rect, 8);
+    A_memcpy(gpu_rect_buf[gpu_rect_idx], rect, 8);
     _addque(_drs, gpu_rect_buf[gpu_rect_idx], p);
     gpu_rect_idx = (gpu_rect_idx + 1) & 0xF;
     return ret;
@@ -351,7 +351,7 @@ DISPENV *gpu_dispenv_from_mode(m)
 DRAWENV *gpu_drawenv_from_corners(env)
     DRAWENV *env;
 {
-    func_8005A990(&gpu_draw_tmp, env, 0x5C);
+    A_memcpy(&gpu_draw_tmp, env, 0x5C);
     gpu_draw_tmp.clip.w = env->clip.w - env->clip.x + 1;
     gpu_draw_tmp.clip.h = env->clip.h - env->clip.y + 1;
     return &gpu_draw_tmp;
@@ -363,14 +363,14 @@ DRAWENV *PutDrawEnv(env)
     SetDrawEnv(env->dr_env, env);
     *env->dr_env = (*env->dr_env & 0xFF000000) | 0xFFFFFF;
     _addque(_cwc, env->dr_env, 0);
-    func_8005A990(&gpu_drawenv_save, env, 0x5C);
+    A_memcpy(&gpu_drawenv_save, env, 0x5C);
     return env;
 }
 
 DRAWENV *GetDrawEnv(env)
     DRAWENV *env;
 {
-    func_8005A990(env, &gpu_drawenv_save, 0x5C);
+    A_memcpy(env, &gpu_drawenv_save, 0x5C);
     return env;
 }
 
@@ -419,14 +419,14 @@ DISPENV *PutDispEnv(env)
         _ctl(((env->disp.y & 0x1FF) << 10) | 0x05000000 | (env->disp.x & 0x3FF));
     _ctl(0x06C60260);
     _ctl((((sy + sh + 0x10) & 0x3FF) << 10) | 0x07000000 | ((sy + 0x10) & 0x3FF));
-    func_8005A990(&gpu_dispenv_save, env, 0x14);
+    A_memcpy(&gpu_dispenv_save, env, 0x14);
     return env;
 }
 
 DISPENV *GetDispEnv(env)
     DISPENV *env;
 {
-    func_8005A990(env, &gpu_dispenv_save, 0x14);
+    A_memcpy(env, &gpu_dispenv_save, 0x14);
     return env;
 }
 

@@ -193,7 +193,7 @@ PutDispEnv:
 	.word	0x3C048010	# lui         $a0, 0x8010
 	.word	0x2484B648	# addiu       $a0, $a0, -0x49B8
 	.word	0x24060014	# addiu       $a2, $zero, 0x14
-	jal	func_8005A990
+	jal	A_memcpy
 	.word	0x00E02821	# addu        $a1, $a3, $zero
 	.word	0x8FA70040	# lw          $a3, 0x40($sp)
 	.word	0x8FBF0014	# lw          $ra, 0x14($sp)

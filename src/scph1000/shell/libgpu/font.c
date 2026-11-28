@@ -43,7 +43,7 @@ extern void (*gpu_printf)();
 extern int LoadTPage(), LoadClut();
 extern void SetDrawMode(), SetTile(), SetSprt8(), SetShadeTex(), AddPrim(), TermPrim(), DrawOTag();
 extern void A_memset();
-extern int func_8005A960();     /* strlen */
+extern int strlen();     /* strlen */
 int FntPrint();
 
 static char rcsid[] = "$Id: font.c,v 1.15 1994/08/23 08:30:13 suzu Exp $";
@@ -267,7 +267,7 @@ int FntPrint(int id, char *fmt, ...)
             break;
         case 's':
             p = va_arg(ap, char *);
-            n = func_8005A960(p);
+            n = strlen(p);
             break;
         }
         while (n < width) {

@@ -54,17 +54,17 @@ int disc_check_license()
     shell_set_post_code(4);
     disc_sector_buffer = (char *)0xA0010000;
     if ((r = disc_read_sector(1, 4, disc_sector_buffer)) < 0) {
-        func_8005A950("_cd_read Error !! : ret = %d\n", r);
-        func_8005ABA0(0x42, 0x38D);
+        printf("_cd_read Error !! : ret = %d\n", r);
+        SystemError(0x42, 0x38D);
     }
     shell_set_post_code(5);
     for (i = 0; i < 0x40; i++)
         disc_license_text[i] = disc_sector_buffer[i];
     disc_license_text[0x40] = '\0';
-    func_8005A950("wiz_text : %s\n", disc_license_text);
+    printf("wiz_text : %s\n", disc_license_text);
     if ((r = disc_read_sector(7, 5, disc_sector_buffer)) < 0) {
-        func_8005A950("_cd_read Error !! : ret = %d\n", r);
-        func_8005ABA0(0x42, 0x38D);
+        printf("_cd_read Error !! : ret = %d\n", r);
+        SystemError(0x42, 0x38D);
     }
     shell_set_post_code(6);
     src = disc_sector_buffer;
@@ -72,18 +72,18 @@ int disc_check_license()
     i = 0;
     do {
         if (*src++ != *ref++)
-            func_8005ABA0(0x42, 0x38D);
+            SystemError(0x42, 0x38D);
         i++;
     } while (i != 0x3278);
-    func_8005A950("Polygon Data is O.K.\n");
+    printf("Polygon Data is O.K.\n");
     r = disc_poll_status(&info[0], &sp44);
     if (r < 0) {
         if ((info[0] & 0x80) && (sp44 & 0x80))
-            func_8005A950("!!!WARNING!!! : Not PS Disk \n");
+            printf("!!!WARNING!!! : Not PS Disk \n");
         else if ((info[0] & 0x80) && (sp44 & 0x10))
-            func_8005A950("Audio Disk !!\n");
+            printf("Audio Disk !!\n");
         if (info[0] & 0x10)
-            func_8005A950("Shell Opened !!\n");
+            printf("Shell Opened !!\n");
         shell_set_post_code(7);
         return r;
     }
@@ -92,7 +92,7 @@ int disc_check_license()
     D_80079F1E = info[6];
     D_80079F1F = info[7];
     D_80079F20 = 0;
-    func_8005A950("Wiz Charcter is O.K.\n");
+    printf("Wiz Charcter is O.K.\n");
     shell_set_post_code(8);
     return 1;
 }
@@ -107,9 +107,9 @@ retry:
     while (cd_cmd_getid(a, b) == 0)
         ;
     while (1) {
-        if (func_8005AA40(cdp_event_complete) == r)
+        if (B_TestEvent(cdp_event_complete) == r)
             break;
-        if (func_8005AA40(cdp_event_error) == r) {
+        if (B_TestEvent(cdp_event_error) == r) {
             unsigned char st[8];
 
             while (cd_get_error(st, &a) == 0)
@@ -117,7 +117,7 @@ retry:
             if ((st[0] & 1) && (*a & 0x80))
                 goto retry;
             if ((st[0] & 4) && (*a & 8)) {
-                func_8005ABA0(0x42, 0x38D);
+                SystemError(0x42, 0x38D);
                 continue;
             }
             break;
@@ -154,15 +154,15 @@ retry:
     while (cd_cmd_seekl(msf) == 0)
         ;
     while (1) {
-        if (func_8005AA40(cdp_event_complete) == 1)
+        if (B_TestEvent(cdp_event_complete) == 1)
             break;
-        if (func_8005AA40(cdp_event_error) == 1) {
+        if (B_TestEvent(cdp_event_error) == 1) {
             while (cd_get_error(st, res) == 0)
                 ;
             if ((st[0] & 1) && (res[0] & 0x80))
                 goto retry;
             if ((st[0] & 4) && (res[0] & 8)) {
-                func_8005ABA0(0x42, 0x38D);
+                SystemError(0x42, 0x38D);
                 continue;
             }
             break;
@@ -174,27 +174,27 @@ retry:
     while (ret == 0 && --tries > 0)
         ret = CdRead(mode, buf, 0x80);
     while (tries > 0) {
-        if (func_8005AA40(cdp_event_complete) == 1 && ++n >= 2) {
+        if (B_TestEvent(cdp_event_complete) == 1 && ++n >= 2) {
             ret = mode;
             break;
         }
-        if (func_8005AA40(cdp_event_ack) == 1 && ++n >= 2) {
+        if (B_TestEvent(cdp_event_ack) == 1 && ++n >= 2) {
             ret = mode;
             break;
         }
-        if (func_8005AA40(cdp_event_error) == 1) {
+        if (B_TestEvent(cdp_event_error) == 1) {
             while ((ret = cd_get_error(st, res)) == 0)
                 ;
             if ((st[0] & 1) && (res[0] & 0x80))
                 goto retry;
             if ((st[0] & 4) && (res[0] & 8)) {
-                func_8005ABA0(0x42, 0x38D);
+                SystemError(0x42, 0x38D);
             } else {
                 ret = -1;
                 break;
             }
         }
-        if (func_8005AA40(cdp_event_data_end) == 1)
+        if (B_TestEvent(cdp_event_data_end) == 1)
             return -1;
     }
     return ret;
