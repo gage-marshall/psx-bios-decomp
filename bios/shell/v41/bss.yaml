@@ -5,6 +5,7 @@ shell:
     - [0x8008AEA0, 0x40, shell/cdplayer]
     - [0x8008AEE0, 0x1A0, shell/cdctrl]
     - [0x800B4A70, 0xF4, shell/framequeue]
+    - [0x800B4C50, 0x10, shell/pointer]
     - [0x800B4D80, 0xC0, shell/libmcrd/mcrd]
     - [0x800B4E40, 0x50, shell/libmcrd/mcrdstep]
     - [0x800BE060, 0x10, shell/object]

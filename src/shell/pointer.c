@@ -107,7 +107,9 @@ int ptr_unused_ca0 = 0;
 int ptr_aux_sprite_shown = 0;
 unsigned short ptr_marker_clut[16] = { 0x77BD, 0x5F67, 0x0842 };   /* the highlighted reverb button's palette */
 #else
+#ifndef SHELL_V41ON
 static int ptr_unused_c90 = 0;          /* unreferenced */
+#endif
 int ptr_unused_c94 = 0;
 int ptr_unused_c98 = 0;
 int ptr_unused_c9c = 0;
@@ -129,7 +131,7 @@ unsigned long ptr_cursor_tim[] = {     /* a TIM image: 4bpp with a CLUT (src/she
 int ptr_wait_release = 0;
 int ptr_center_panel_mode = 0x1;
 int ptr_unused_f00 = 0;
-#ifdef SHELL_V4X
+#ifdef SHELL_V40
 int ptr_unused_f04[2] = { 0, 0 };
 int ptr_unused_f0c = 0;
 #else
@@ -192,6 +194,16 @@ extern struct Sprite *ptr_aux_sprites;       /* (ptr_aux_sprite as two sprites) 
 extern void spr_set_size(), LoadImage(), func_8005A990();
 extern int GetClut();
 extern int mc_selected_entry;
+#endif
+
+#ifdef SHELL_V41ON
+/* v4.1 on: the panels' rectangles on the PAL screen (y, height), the pointer put at their centre */
+extern int shell_is_pal, shell_screen_height;
+#define CENTER_PANEL_Y  (shell_is_pal ? 0x60 : 0x65)
+#define CENTER_PANEL_H  (shell_is_pal ? 0x12C : 0x107)
+#define DIALOG_H        (shell_is_pal ? 0x8B : 0x78)
+#define CARD_LIST_Y     (shell_is_pal ? 0x69 : 0x71)
+#define CARD_LIST_H     (shell_is_pal ? 0x122 : 0xFA)
 #endif
 
 /* swap the button-assignment bytes of two entries (e.g. cross <-> circle) */
@@ -367,12 +379,18 @@ int ptr_poll_input(px, py, pbuttons)
 {
     int dx;
     int dy;
+#ifndef SHELL_V41ON
     int d1;
     int d2;
+#endif
     int buttons;
+#ifndef SHELL_V41ON
     int d3;
+#endif
     int ret;
+#ifndef SHELL_V41ON
     int unused;
+#endif
 
 #ifdef SHELL_V4X
     *pbuttons = 0;
@@ -391,7 +409,9 @@ int ptr_poll_input(px, py, pbuttons)
     }
 #endif
     if (mc_input_lock == 0) {
+#ifndef SHELL_V41ON
         unused = ret;
+#endif
         ptr_set_position(ptr_cursor_x + dx, ptr_cursor_y + dy);
         *px = ptr_cursor_x;
         *py = ptr_cursor_y;
@@ -772,7 +792,9 @@ int ptr_init()
 {
     ptr_reset_state();
     func_8005AB80(ptr_pad_buf, 2, D_80083E90, 2);
-#ifdef SHELL_US20
+#if defined(SHELL_V41ON)
+    ptr_set_bounds(0, 8, 0x260, shell_screen_height - 0x30);
+#elif defined(SHELL_US20)
     ptr_set_bounds(1, 0x11, 0x268, 0x1B0);
 #elif defined(SHELL_EU20)
     ptr_set_bounds(1, 1, 0x268, 0x1C8);
@@ -891,6 +913,14 @@ int ptr_hit_test_buttons(x, y, hit, pad, result)
                 mc_select_entry(0);
             }
         }
+#elif defined(SHELL_V41ON)
+        if (ptr_center_panel_mode == 0 && CARD_LIST_Y < y && y < CARD_LIST_Y + CARD_LIST_H) {
+            if (x >= 0x15 && x < 0xB3) {
+                mc_select_entry(0);
+            } else if (x >= 0x1A7 && x < 0x245) {
+                mc_select_entry(1);
+            }
+        }
 #else
         if (ptr_center_panel_mode == 0 && y >= 0x72 && y < 0x16B) {
             if (x >= 0x15 && x < 0xB3) {
@@ -939,7 +969,9 @@ int ptr_check_hot_buttons(pad)
 
 void ptr_reset_bounds_full_screen()
 {
-#ifdef SHELL_US20
+#if defined(SHELL_V41ON)
+    ptr_set_bounds(0, 8, 0x260, shell_screen_height - 0x30);
+#elif defined(SHELL_US20)
     ptr_set_bounds(1, 0x11, 0x268, 0x1B0);
 #elif defined(SHELL_EU20)
     ptr_set_bounds(1, 1, 0x268, 0x1C8);
@@ -964,8 +996,10 @@ void ptr_set_bounds_center_panel()
         spr_set_position(ptr_aux_sprite, D_80083D52, D_80083D54);
     }
     ptr_debug_stub_15();
-#ifdef SHELL_EU
+#if defined(SHELL_EU)
     ptr_set_bounds(0xF2, 0x46, 0x82, 0x106);
+#elif defined(SHELL_V41ON)
+    ptr_set_bounds(0xDE, CENTER_PANEL_Y, 0xAC, CENTER_PANEL_H);
 #else
     ptr_set_bounds(0xDE, 0x65, 0xAC, 0x107);
 #endif
@@ -1007,6 +1041,18 @@ void ptr_set_bounds_confirm_dialog()
     ptr_wait_release = 1;
     ptr_center_panel_mode = 0;
 }
+#elif defined(SHELL_V41ON)
+void ptr_set_bounds_confirm_dialog()
+{
+    ptr_set_bounds(0xB2, 0xA8, 0x104, DIALOG_H);
+    if (mc_state == 6) {
+        ptr_set_position(0x164, 0xA8 + DIALOG_H / 2);
+    } else {
+        ptr_set_position(0x104, 0xA8 + DIALOG_H / 2);
+    }
+    ptr_wait_release = 1;
+    ptr_center_panel_mode = 0;
+}
 #else
 void ptr_set_bounds_confirm_dialog()
 {
@@ -1024,9 +1070,12 @@ void ptr_set_bounds_confirm_dialog()
 void ptr_set_bounds_card1_list()
 {
     ptr_debug_stub_14(0);
-#ifdef SHELL_EU
+#if defined(SHELL_EU)
     ptr_set_bounds(0x1A, 0x46, 0xB2, 0x106);
     ptr_set_position(0x73, 0xC9);
+#elif defined(SHELL_V41ON)
+    ptr_set_bounds(0x14, CARD_LIST_Y, 0xAE, CARD_LIST_H);
+    ptr_set_position(0x6B, CARD_LIST_Y + CARD_LIST_H / 2);
 #else
     ptr_set_bounds(0x14, 0x71, 0xAE, 0xFA);
     ptr_set_position(0x6B, 0xEE);
@@ -1038,9 +1087,12 @@ void ptr_set_bounds_card1_list()
 void ptr_set_bounds_card2_list()
 {
     ptr_debug_stub_14(1);
-#ifdef SHELL_EU
+#if defined(SHELL_EU)
     ptr_set_bounds(0x19A, 0x46, 0xB2, 0x106);
     ptr_set_position(0x1F3, 0xC9);
+#elif defined(SHELL_V41ON)
+    ptr_set_bounds(0x1A6, CARD_LIST_Y, 0xAE, CARD_LIST_H);
+    ptr_set_position(0x1FD, CARD_LIST_Y + CARD_LIST_H / 2);
 #else
     ptr_set_bounds(0x1A6, 0x71, 0xAE, 0xFA);
     ptr_set_position(0x1FD, 0xEE);
@@ -1270,7 +1322,7 @@ void ptr_reset_state()
     ptr_unused_f00 = 0;
     ptr_unused_f04[0] = 0;
     ptr_unused_f04[1] = 0;
-#ifdef SHELL_V4X
+#ifdef SHELL_V40
     ptr_unused_f0c = 0;
 #else
     ptr_unused_f04[2] = 0;

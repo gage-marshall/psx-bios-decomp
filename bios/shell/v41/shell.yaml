@@ -18,7 +18,7 @@
     - [0x1CDD0, c, shell/cdctrl]
     - [0x21480, asm, v41/shell/text_21480]   # memcard
     - [0x25750, c, shell/framequeue]
-    - [0x25F80, asm, v41/shell/text_25f80]   # pointer
+    - [0x25F80, c, shell/pointer]
     - [0x27510, c, shell/libmcrd/mcrd]
     - [0x29710, c, shell/libmcrd/mcrdstep]
     - [0x29840, asm, v41/shell/text_29840]   # the sound scope's graphics (PsyQ GCC)
@@ -141,7 +141,7 @@
     - [0x5C580, .data, shell/cdctrl]
     - [0x5C640, data, v41/shell/text_21480]   # memcard
     - [0x5C8C0, .data, shell/framequeue]
-    - [0x5C8D0, data, v41/shell/text_25f80]   # pointer
+    - [0x5C8D0, .data, shell/pointer]
     - [0x5CB90, .data, shell/libmcrd/mcrd]
     - [0x5CE40, .data, shell/libmcrd/mcrdstep]
     - [0x5CE60, data, v41/shell/text_29840]   # the sound scope
