@@ -41,9 +41,9 @@ extern void cdp_check_video_cd();
 extern void SystemError(), SetDefDrawEnv(), PutDispEnv(), PadStop(), obj_stub();
 #endif
 #ifdef SHELL_US20
-extern short D_800EA904[], D_800EA90C, D_800EA90E, D_800EA910, D_800EA912;
-extern short D_800EBD24[], D_800EBD2C, D_800EBD2E, D_800EBD30, D_800EBD32;
-extern char D_800EA916, D_800EBD36;
+extern short disp_buffer0_disp[], disp_buffer0_screen_x, disp_buffer0_screen_y, disp_buffer0_screen_w, disp_buffer0_screen_h;
+extern short disp_buffer1_disp[], disp_buffer1_screen_x, disp_buffer1_screen_y, disp_buffer1_screen_w, disp_buffer1_screen_h;
+extern char disp_buffer0_pal, disp_buffer1_pal;
 #endif
 #ifdef SHELL_JP
 extern void PadInit(), PadStop();
@@ -59,7 +59,7 @@ extern int shell_screen_height; /* 480, or 512 on PAL */
 #endif
 #ifdef SHELL_PSONE
 extern void SsSetMVol(), jingle_step_script1(), dbuf_draw_background(), menu_init_bg_polygon_alt();
-extern short D_800EA90E, D_800EA912, D_800EBD2E, D_800EBD32;
+extern short disp_buffer0_screen_y, disp_buffer0_screen_h, disp_buffer1_screen_y, disp_buffer1_screen_h;
 extern char disp_buffer1[];
 typedef struct {                /* menudata.c's MenuScreen */
     char *items;
@@ -115,7 +115,7 @@ int shell_license_check_arg = 0;
 char *disp_cur_buffer = 0;
 #endif
 extern int shell_is_pal, disc_license_lba, obj_select_scale_off, shell_strict_license_check, cdp_firmware_ok, cdp_disc_unidentified;
-extern int cdp_lid_open, cdp_licensed_disc, cdp_audio_disc, cdp_unused_e44, mc_card_icon_count, D_80079E54;
+extern int cdp_lid_open, cdp_licensed_disc, cdp_audio_disc, cdp_unused_e44, mc_card_icon_count, shell_unused_e54;  /* (e54: only cleared) */
 extern int cdp_left_player, menu_pad, disp_buffer_index, shell_exit_flag, menu_current_screen;
 extern SPRLIST menu_btn_b_sprites;
 extern int menu_btn_a_count, menu_pending_screen;
@@ -187,7 +187,7 @@ int shell_main()
     PutDispEnv(disp_buffers + DISP_BUF1 + 0x5C);
     fx_init_gte();
     mc_card_icon_count = 0;
-    D_80079E54 = 0;
+    shell_unused_e54 = 0;
     shell_run_frame_loop();
     PadStop();
     VSync(0);
@@ -281,25 +281,25 @@ void shell_main()
     PutDispEnv(disp_buffers + 0x5C);
     PutDispEnv(disp_buffers + DISP_BUF1 + 0x5C);
 #else
-    SetDefDrawEnv(D_800EA904, 0, 2, 640, 478);
-    SetDefDrawEnv(D_800EBD24, 0, 2, 640, 478);
+    SetDefDrawEnv(disp_buffer0_disp, 0, 2, 640, 478);
+    SetDefDrawEnv(disp_buffer1_disp, 0, 2, 640, 478);
     if (shell_is_pal != 0) {
-        D_800EA90C = 2;
-        D_800EA90E = 28;
-        D_800EA910 = 0;
-        D_800EA912 = 239;
-        D_800EBD2C = 2;
-        D_800EBD2E = 28;
-        D_800EBD30 = 0;
-        D_800EBD32 = 239;
-        D_800EA916 = D_800EBD36 = 1;
+        disp_buffer0_screen_x = 2;
+        disp_buffer0_screen_y = 28;
+        disp_buffer0_screen_w = 0;
+        disp_buffer0_screen_h = 239;
+        disp_buffer1_screen_x = 2;
+        disp_buffer1_screen_y = 28;
+        disp_buffer1_screen_w = 0;
+        disp_buffer1_screen_h = 239;
+        disp_buffer0_pal = disp_buffer1_pal = 1;
     }
-    PutDispEnv(D_800EA904);
-    PutDispEnv(D_800EBD24);
+    PutDispEnv(disp_buffer0_disp);
+    PutDispEnv(disp_buffer1_disp);
 #endif
     fx_init_gte();
     mc_card_icon_count = 0;
-    D_80079E54 = 0;
+    shell_unused_e54 = 0;
     shell_run_frame_loop();
 #ifndef SHELL_EU
     PadStop();
@@ -453,7 +453,7 @@ void shell_main()
     sio_enable_port(0xF2000002);
     fx_init_gte();
     mc_card_icon_count = 0;
-    D_80079E54 = 0;
+    shell_unused_e54 = 0;
     shell_run_frame_loop();
 #if defined(SHELL_JP)
     PadStop();
@@ -617,9 +617,9 @@ void shell_run_frame_loop()
 #endif
 #ifdef SHELL_PSONE
     if (shell_is_pal == 1) {        /* the PAL screen: both buffers' display areas */
-        D_800EA912 = D_800EBD32 = (shell_screen_height - 2) / 2;
-        D_800EBD2E = 0x1B;
-        D_800EA90E = 0x1B;
+        disp_buffer0_screen_h = disp_buffer1_screen_h = (shell_screen_height - 2) / 2;
+        disp_buffer1_screen_y = 0x1B;
+        disp_buffer0_screen_y = 0x1B;
     }
     dbuf_draw_background(disp_buffers);
 #endif

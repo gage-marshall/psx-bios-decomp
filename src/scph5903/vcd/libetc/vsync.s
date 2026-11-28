@@ -47,7 +47,7 @@ func_80012B08:
 	.word	0x18800002	/* blez        $a0, . + 4 + (0x2 << 2) */
 	.word	0x00002821	/* addu        $a1, $zero, $zero */
 	.word	0x2485FFFF	/* addiu       $a1, $a0, -0x1 */
-	.word	0x0C004AF1	/* jal         func_80012BC4 */
+	.word	0x0C004AF1	/* jal         vcd_v_wait */
 	.word	0x00402021	/* addu        $a0, $v0, $zero */
 	.word	0x3C028002	/* lui         $v0, 0x8002 */
 	.word	0x8C42A2F0	/* lw          $v0, -0x5D10($v0) */
@@ -55,7 +55,7 @@ func_80012B08:
 	.word	0x8C500000	/* lw          $s0, 0x0($v0) */
 	.word	0x8C84A320	/* lw          $a0, -0x5CE0($a0) */
 	.word	0x24050001	/* addiu       $a1, $zero, 0x1 */
-	.word	0x0C004AF1	/* jal         func_80012BC4 */
+	.word	0x0C004AF1	/* jal         vcd_v_wait */
 	.word	0x24840001	/* addiu       $a0, $a0, 0x1 */
 	.word	0x3C020008	/* lui         $v0, 0x8 */
 	.word	0x02021024	/* and         $v0, $s0, $v0 */
@@ -114,12 +114,12 @@ vcd_v_wait:
 	.word	0x1443000B	/* bne         $v0, $v1, . + 4 + (0xB << 2) */
 	.word	0x00000000	/* nop */
 	.word	0x3C048002	/* lui         $a0, 0x8002 */
-	.word	0x0C005FA8	/* jal         func_80017EA0 */
+	.word	0x0C005FA8	/* jal         vcd_puts */
 	.word	0x24848B50	/* addiu       $a0, $a0, -0x74B0 */
-	.word	0x0C0061E8	/* jal         func_800187A0 */
+	.word	0x0C0061E8	/* jal         vcd_ChangeClearPAD */
 	.word	0x00002021	/* addu        $a0, $zero, $zero */
 	.word	0x24040003	/* addiu       $a0, $zero, 0x3 */
-	.word	0x0C006208	/* jal         func_80018820 */
+	.word	0x0C006208	/* jal         vcd_ChangeClearRCnt */
 	.word	0x00002821	/* addu        $a1, $zero, $zero */
 	.word	0x08004B13	/* j           func_80012C4C */
 	.word	0x00000000	/* nop */

@@ -55,12 +55,12 @@ func_80017278:
 	.word	0x27A40010	/* addiu       $a0, $sp, 0x10 */
 	.globl	func_8001727C
 func_8001727C:
-	.word	0x0C004DA7	/* jal         func_8001369C */
+	.word	0x0C004DA7	/* jal         vcd_LoadImage */
 	.word	0x01002821	/* addu        $a1, $t0, $zero */
 	.word	0x02002021	/* addu        $a0, $s0, $zero */
 	.word	0x02402821	/* addu        $a1, $s2, $zero */
 	.word	0x02203021	/* addu        $a2, $s1, $zero */
-	.word	0x0C005D24	/* jal         func_80017490 */
+	.word	0x0C005D24	/* jal         vcd_GetTPage */
 	.word	0x02603821	/* addu        $a3, $s3, $zero */
 	.word	0x8FBF0028	/* lw          $ra, 0x28($sp) */
 	.word	0x8FB30024	/* lw          $s3, 0x24($sp) */
@@ -86,10 +86,10 @@ vcd_LoadClut:
 	.word	0x24020001	/* addiu       $v0, $zero, 0x1 */
 	.word	0x27A40010	/* addiu       $a0, $sp, 0x10 */
 	.word	0xAFBF0020	/* sw          $ra, 0x20($sp) */
-	.word	0x0C004DA7	/* jal         func_8001369C */
+	.word	0x0C004DA7	/* jal         vcd_LoadImage */
 	.word	0xA7A20016	/* sh          $v0, 0x16($sp) */
 	.word	0x02002021	/* addu        $a0, $s0, $zero */
-	.word	0x0C005D55	/* jal         func_80017554 */
+	.word	0x0C005D55	/* jal         vcd_GetClut */
 	.word	0x02202821	/* addu        $a1, $s1, $zero */
 	.word	0x8FBF0020	/* lw          $ra, 0x20($sp) */
 	.word	0x8FB1001C	/* lw          $s1, 0x1C($sp) */
@@ -113,10 +113,10 @@ vcd_LoadClut2:
 	.word	0x24020001	/* addiu       $v0, $zero, 0x1 */
 	.word	0x27A40010	/* addiu       $a0, $sp, 0x10 */
 	.word	0xAFBF0020	/* sw          $ra, 0x20($sp) */
-	.word	0x0C004DA7	/* jal         func_8001369C */
+	.word	0x0C004DA7	/* jal         vcd_LoadImage */
 	.word	0xA7A20016	/* sh          $v0, 0x16($sp) */
 	.word	0x02002021	/* addu        $a0, $s0, $zero */
-	.word	0x0C005D55	/* jal         func_80017554 */
+	.word	0x0C005D55	/* jal         vcd_GetClut */
 	.word	0x02202821	/* addu        $a1, $s1, $zero */
 	.word	0x8FBF0020	/* lw          $ra, 0x20($sp) */
 	.word	0x8FB1001C	/* lw          $s1, 0x1C($sp) */
@@ -137,7 +137,7 @@ vcd_SetDefDrawEnv:
 	.word	0x00A09821	/* addu        $s3, $a1, $zero */
 	.word	0x00808821	/* addu        $s1, $a0, $zero */
 	.word	0xAFBF0024	/* sw          $ra, 0x24($sp) */
-	.word	0x0C004A99	/* jal         func_80012A64 */
+	.word	0x0C004A99	/* jal         vcd_GetVideoMode */
 	.word	0x00E08021	/* addu        $s0, $a3, $zero */
 	.word	0xA6330000	/* sh          $s3, 0x0($s1) */
 	.word	0xA6340002	/* sh          $s4, 0x2($s1) */
@@ -160,12 +160,12 @@ vcd_SetDefDrawEnv:
 func_800173F8:
 	.word	0xA2220017	/* sb          $v0, 0x17($s1) */
 	.word	0xA6330008	/* sh          $s3, 0x8($s1) */
-	.word	0x0C004CE0	/* jal         func_80013380 */
+	.word	0x0C004CE0	/* jal         vcd_GetGraphType */
 	.word	0xA634000A	/* sh          $s4, 0xA($s1) */
 	.word	0x24030001	/* addiu       $v1, $zero, 0x1 */
 	.word	0x10430004	/* beq         $v0, $v1, . + 4 + (0x4 << 2) */
 	.word	0x02201021	/* addu        $v0, $s1, $zero */
-	.word	0x0C004CE0	/* jal         func_80013380 */
+	.word	0x0C004CE0	/* jal         vcd_GetGraphType */
 	.word	0x00000000	/* nop */
 	.word	0x02201021	/* addu        $v0, $s1, $zero */
 	.word	0x2403000A	/* addiu       $v1, $zero, 0xA */

@@ -1,23 +1,22 @@
 // Link-only symbols: addresses other code refers to that splat must not use as labels (e.g. the end
 // of a table that is also the next function's start). Read by tools/mkexterns.py, not by splat.
 kernel_bss_end = 0x00007140; // end of the kernel bss clear_kernel_bss zeroes
-D_A0009000 = 0xA0009000; // boot_init clears the ROM data from here (heap_top is 0xA0009280 here)
-D_1FA00000 = 0x1FA00000; // copy_kernel copies the SN target stub here (expansion RAM)
+rom_bss_start = 0xA0009000; // boot_init clears the ROM data from here (heap_top is 0xA0009280 here)
+sn_stub_ram = 0x1FA00000; // copy_kernel copies the SN target stub here (expansion RAM)
 // absolute addresses the sources use by address name (splat's undefined_*_auto entries, committed for ROM-free builds)
-D_1F801010 = 0x1F801010;
-D_1F801040 = 0x1F801040;
-D_1F80104A = 0x1F80104A;
-D_1F801060 = 0x1F801060;
-D_1F801070 = 0x1F801070;
-D_1F801074 = 0x1F801074;
-D_1F802042 = 0x1F802042;
-D_80000004 = 0x80000004;
+hw_bios_rom_delay = 0x1F801010;
+hw_sio0_data = 0x1F801040;
+hw_sio0_ctrl = 0x1F80104A;
+hw_ram_size = 0x1F801060;
+hw_i_stat = 0x1F801070;
+hw_i_mask = 0x1F801074;
+hw_exp2_post_led = 0x1F802042;
 D_80000070 = 0x80000070;
-D_A0000000 = 0xA0000000;
-D_A0000500 = 0xA0000500;
-D_A0000510 = 0xA0000510;
-D_A0000540 = 0xA0000540;
-D_A000C100 = 0xA000C100;
-func_BFC0FF20 = 0xBFC0FF20;
-D_BFC20000 = 0xBFC20000;
-D_BFC30000 = 0xBFC30000;
+ram_uncached = 0xA0000000;
+kernel_ram_base = 0xA0000500;
+kernel_vector_trampolines = 0xA0000510;
+kernel_vector_trampolines_end = 0xA0000540;
+rom_bss_end = 0xA000C100;
+sn_debug_hang = 0xBFC0FF20;
+sn_stub_rom_image = 0xBFC20000;
+kernel_rom_image = 0xBFC30000;

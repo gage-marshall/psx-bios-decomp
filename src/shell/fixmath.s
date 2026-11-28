@@ -512,7 +512,7 @@ fx_sqrt_int:
 	nop
 	mfc2	v0, $31	/* v0 = LZCR (leading sign bits of x) */
 	li	$at, 0x20	/* LZCR == 32: x was 0 -> return 0 */
-	beq	v0, $at, L8004BC2C
+	beq	v0, $at, fx_sqrt_int_zero
 	nop
 	andi	t0, v0, 0x1
 	li	t2, -0x2
@@ -521,15 +521,15 @@ fx_sqrt_int:
 	sub	t1, t1, t2
 	sra	t1, t1, 1	/* t1 = (const - t2) / 2 */
 	addi	t3, t2, -0x18	/* shift that puts the top bits at bit 7/6 */
-	bltz	t3, L8004BBF8
+	bltz	t3, fx_sqrt_int_shift_right
 	nop
 	sll	t4, a0, t3
-	b	L8004BC04
-L8004BBF8:
+	b	fx_sqrt_int_lookup
+fx_sqrt_int_shift_right:
 	li	t3, 0x18
 	sub	t3, t3, t2
 	sra	t4, a0, t3
-L8004BC04:
+fx_sqrt_int_lookup:
 	addi	t4, t4, -0x40	/* mantissa m (0x40..0xFF) -> table index */
 	sll	t4, t4, 1	/* halfword table: byte offset */
 	.word	LUI_T5_FX_TABLE		/* lui t5, %hi(fx_sqrt_table); split pair */
@@ -540,7 +540,7 @@ L8004BC04:
 	srl	v0, t5, 12	/* v0 = (entry << t1) >> 12 */
 	j	ra
 	nop
-L8004BC2C:
+fx_sqrt_int_zero:
 	j	ra
 	li	v0, 0x0
 	.end	fx_sqrt_int
@@ -560,7 +560,7 @@ fx_sqrt_fixed:
 	nop
 	mfc2	v0, $31	/* v0 = LZCR (leading sign bits of x) */
 	li	$at, 0x20	/* LZCR == 32: x was 0 -> return 0 */
-	beq	v0, $at, L8004BCC0
+	beq	v0, $at, fx_sqrt_fixed_zero
 	nop
 	andi	t0, v0, 0x1
 	li	t2, -0x2
@@ -569,31 +569,31 @@ fx_sqrt_fixed:
 	sub	t1, t1, t2
 	sra	t1, t1, 1	/* t1 = (const - t2) / 2 */
 	addi	t3, t2, -0x18	/* shift that puts the top bits at bit 7/6 */
-	bltz	t3, L8004BC7C
+	bltz	t3, fx_sqrt_fixed_shift_right
 	nop
 	sll	t4, a0, t3
-	b	L8004BC88
-L8004BC7C:
+	b	fx_sqrt_fixed_lookup
+fx_sqrt_fixed_shift_right:
 	li	t3, 0x18
 	sub	t3, t3, t2
 	sra	t4, a0, t3
-L8004BC88:
+fx_sqrt_fixed_lookup:
 	addi	t4, t4, -0x40	/* mantissa m (0x40..0xFF) -> table index */
 	sll	t4, t4, 1	/* halfword table: byte offset */
 	.word	LUI_T5_FX_TABLE		/* lui t5, %hi(fx_sqrt_table); split pair */
 	addu	t5, t5, t4
 	.word	LH_T5_FX_SQRT_TABLE		/* lh t5, %lo(fx_sqrt_table)(t5); split pair */
 	nop
-	bltz	t1, L8004BCB4	/* negative shift: right-shift path */
+	bltz	t1, fx_sqrt_fixed_negative_shift	/* negative shift: right-shift path */
 	nop
 	sll	v0, t5, t1	/* t1 >= 0: v0 = entry << t1 ... */
 	j	ra
 	nop
-L8004BCB4:
+fx_sqrt_fixed_negative_shift:
 	neg	t1, t1
 	j	ra
 	srl	v0, t5, t1	/* t1 < 0: v0 = entry >> -t1 */
-L8004BCC0:
+fx_sqrt_fixed_zero:
 	j	ra
 	li	v0, 0x0
 	.end	fx_sqrt_fixed
@@ -613,9 +613,9 @@ fx_rsqrt_setup:
 	nop
 	mfc2	v0, $31	/* v0 = LZCR (leading sign bits of x) */
 	li	$at, 0x20	/* LZCR == 32: x was 0 -> return 0 */
-	beq	v0, $at, L8004BD4C
+	beq	v0, $at, fx_rsqrt_setup_fail
 	nop
-	beqz	v0, L8004BD4C	/* LZCR == 0 (defensive): return -1 */
+	beqz	v0, fx_rsqrt_setup_fail	/* LZCR == 0 (defensive): return -1 */
 	nop
 	andi	t0, v0, 0x1
 	li	t2, -0x2
@@ -624,15 +624,15 @@ fx_rsqrt_setup:
 	sub	t1, t1, t2
 	sra	t1, t1, 1	/* t1 = (const - t2) / 2 */
 	addi	t3, t2, -0x18	/* shift that puts the top bits at bit 7/6 */
-	bltz	t3, L8004BD18
+	bltz	t3, fx_rsqrt_setup_shift_right
 	nop
 	sll	t4, a0, t3
-	b	L8004BD24
-L8004BD18:
+	b	fx_rsqrt_setup_lookup
+fx_rsqrt_setup_shift_right:
 	li	t3, 0x18
 	sub	t3, t3, t2
 	sra	t4, a0, t3
-L8004BD24:
+fx_rsqrt_setup_lookup:
 	addi	t4, t4, -0x40	/* mantissa m (0x40..0xFF) -> table index */
 	sll	t4, t4, 1	/* halfword table: byte offset */
 	.word	LUI_T5_FX_TABLE		/* lui t5, %hi(fx_rsqrt_table); split pair */
@@ -643,7 +643,7 @@ L8004BD24:
 	li	v0, 0x1
 	j	ra
 	nop
-L8004BD4C:
+fx_rsqrt_setup_fail:
 	j	ra
 	li	v0, -0x1
 	.end	fx_rsqrt_setup
@@ -662,7 +662,7 @@ fx_vec16_add_scaled_array:
 	sll	a2, a2, 3
 	add	a2, a2, a1
 	mtc2	a3, $8	/* IR0 = a3 */
-L8004BD60:
+fx_vec16_add_scaled_array_loop:
 	lw	t0, 0x0(a1)
 	lh	t2, 0x4(a1)
 	sra	t1, t0, 16
@@ -688,7 +688,7 @@ L8004BD60:
 	sh	v1, 0x2(a0)
 	sh	a3, 0x4(a0)
 	addi	a0, a0, 0x8
-	bne	a1, a2, L8004BD60
+	bne	a1, a2, fx_vec16_add_scaled_array_loop
 	nop
 	j	ra
 	nop

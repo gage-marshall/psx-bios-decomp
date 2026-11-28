@@ -73,18 +73,18 @@ static unsigned long pad_status[2];
 unsigned char pad1_reply[34];           /* pad 1 reply */
 unsigned char pad2_reply[34];           /* pad 2 reply */
 #else
-static long unused_000074E8[4];
+static long sio_card_unused_74e8[4];
 static unsigned long pad_status[2];
 static long sio_card_chan[2];          /* card: channel per port */
 static long sio_card_sector[2];          /* card: sector */
-static long unused_00007510;
+static long sio_card_unused_7510;
 static long sio_card_irq_count;
-static long unused_00007518;
+static long sio_card_unused_7518;
 static long sio_card_port;             /* card: current port */
 static long sio_card_quiet;
-static long unused_00007524;
+static long sio_card_unused_7524;
 static int (*sio_card_state_fn[2])();      /* card: transfer state function */
-static long unused_00007530[4];
+static long sio_card_unused_7530[4];
 static struct INTRQ sio_card_intrq;
 static unsigned char *sio_card_buf[2];    /* card: buffer */
 static unsigned char sio_card_sendbyte[2];      /* card read: byte to send */

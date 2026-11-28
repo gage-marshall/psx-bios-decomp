@@ -1182,7 +1182,7 @@ PushMatrix:
 	lw	t6, gte_matrix_sp
 	nop
 	slti	$at, t6, 0x280	/* stack depth < 20 entries * 0x20? */
-	bnez	$at, L8004DBF4
+	bnez	$at, PushMatrix_push
 	sw	ra, gte_saved_ra	/* save ra in a static (in bnez delay slot) */
 	.word	LUI_A0_GTE_ERROR_MSG		/* lui a0, %hi(gte_push_error_msg); split pair */
 	jal	printf	/* printf hook: error message */
@@ -1191,7 +1191,7 @@ PushMatrix:
 	nop
 	j	ra
 	nop
-L8004DBF4:
+PushMatrix_push:
 	.word	LUI_T7_MATRIX_STACK		/* lui t7, %hi(gte_matrix_stack); split pair */
 	addu	t7, t7, t6
 	.word	ADDIU_T7_MATRIX_STACK		/* addiu t7, t7, %lo(gte_matrix_stack); split pair */
@@ -1229,7 +1229,7 @@ L8004DBF4:
 PopMatrix:
 	lw	t6, gte_matrix_sp
 	nop
-	bgtz	t6, L8004DC90	/* depth > 0: something to pop */
+	bgtz	t6, PopMatrix_pop	/* depth > 0: something to pop */
 	sw	ra, gte_saved_ra	/* save ra in a static (in bnez delay slot) */
 	.word	LUI_A0_GTE_ERROR_MSG		/* lui a0, %hi(gte_pop_error_msg); split pair */
 	jal	printf	/* printf hook: error message */
@@ -1238,7 +1238,7 @@ PopMatrix:
 	nop
 	j	ra
 	nop
-L8004DC90:
+PopMatrix_pop:
 	addi	t6, t6, -0x20	/* depth -= 0x20 */
 	sw	t6, gte_matrix_sp
 	.word	LUI_T7_MATRIX_STACK		/* lui t7, %hi(gte_matrix_stack); split pair */

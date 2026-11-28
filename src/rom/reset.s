@@ -33,7 +33,7 @@ reset:
 #endif
 	lui	t0, (BIOS_ROM_TIMING >> 16)		/* BIOS ROM delay/size value */
 	ori	t0, t0, (BIOS_ROM_TIMING & 0xFFFF)
-	sw	t0, D_1F801010		/* BIOS_ROM (0x1F801010): ROM access timing */
+	sw	t0, hw_bios_rom_delay		/* BIOS_ROM (0x1F801010): ROM access timing */
 	nop
 #if defined(BIOS_DTLH2000) || defined(ROM_V1) || defined(ROM_V21)
 	nop		/* RAM_SIZE is set later, in boot_init (from v2.2 on, here as well) */
@@ -41,7 +41,7 @@ reset:
 	nop
 #else
 	li	t0, 0xB88		/* RAM_SIZE value: 2MB RAM config (standard PSX value) */
-	sw	t0, D_1F801060		/* RAM_SIZE (0x1F801060) */
+	sw	t0, hw_ram_size		/* RAM_SIZE (0x1F801060) */
 #endif
 	nop		/* nops from here on: let the bus-timing change take effect */
 #ifdef BIOS_SCPH5500

@@ -622,7 +622,7 @@ obj_update_and_draw_all:
 	.word	0x8C8472D0	# lw          $a0, 0x72D0($a0)
 	jal	obj_select
 	.word	0xAC30CCD4	# sw          $s0, -0x332C($at)
-	.word	0x0C00F1D5	# jal         func_8003C754
+	.word	0x0C00F1D5	# jal         mc_select_entry
 	.word	0x24040001	# addiu       $a0, $zero, 0x1
 	.word	0x10000034	# b           . + 4 + (0x34 << 2)
 	.word	0x8FAE00AC	# lw          $t6, 0xAC($sp)
@@ -819,7 +819,7 @@ obj_update_and_draw_all:
 	.word	0x15010004	# bne         $t0, $at, . + 4 + (0x4 << 2)
 	.word	0x3C018008	# lui         $at, 0x8008
 	.word	0xAC20CCCC	# sw          $zero, -0x3334($at)
-	.word	0x0C00F1D5	# jal         func_8003C754
+	.word	0x0C00F1D5	# jal         mc_select_entry
 	.word	0x00002021	# addu        $a0, $zero, $zero
 	.word	0x3C158008	# lui         $s5, 0x8008
 	.word	0x8EB5CC2C	# lw          $s5, -0x33D4($s5)

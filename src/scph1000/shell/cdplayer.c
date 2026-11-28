@@ -99,17 +99,17 @@ extern void cdp_show_message(), cdp_clear_flags();
 void cdp_track_button_pad();
 extern void cdp_show_program_step();
 /* the CD player's status messages (menudata.c) */
-extern char menu_msg_a1f0[], menu_msg_a214[], menu_msg_a238[], menu_msg_a25c[];
-extern char menu_msg_a3a0[], menu_msg_a3c4[], menu_msg_a3e8[], menu_msg_a40c[], menu_msg_a430[], menu_msg_a454[];
-extern char menu_msg_a478[], menu_msg_a49c[], menu_msg_a4c0[], menu_msg_a4e4[], menu_msg_a508[], menu_msg_a52c[];
-extern char menu_msg_a550[], menu_msg_a574[], menu_msg_a310[], menu_msg_a334[];
+extern char cdp_msg_blank_top[], cdp_msg_blank_bottom[], cdp_msg_track_entry_top[], cdp_msg_track_entry_bottom[];
+extern char cdp_msg_shuffle_top[], cdp_msg_shuffle_bottom[], cdp_msg_stop_track_time_top[], cdp_msg_stop_track_time_bottom[], cdp_msg_stop_disc_time_top[], cdp_msg_stop_disc_time_bottom[];
+extern char cdp_msg_track_remaining_top[], cdp_msg_track_remaining_bottom[], cdp_msg_shuffle_elapsed_top[], cdp_msg_shuffle_elapsed_bottom[], cdp_msg_disc_remaining_top[], cdp_msg_disc_remaining_bottom[];
+extern char cdp_msg_track_elapsed_top[], cdp_msg_track_elapsed_bottom[], cdp_msg_show_mode_alt_top[], cdp_msg_show_mode_alt_bottom[];
 extern char menu_shell_open_fmt[];
-extern char menu_msg_a5e0[], menu_msg_a5ec[], menu_msg_a5f8[], menu_msg_a5fc[], menu_msg_a608[], menu_msg_a614[];
+extern char cdp_msg_prog_track_label[], cdp_msg_prog_count_label[], cdp_msg_prog_top_newline[], cdp_msg_step_track_label[], cdp_msg_step_index_label[], cdp_msg_prog_bottom_newline[];
 extern char *strcat(), *A_strcpy();
-extern char menu_msg_a358[], menu_msg_a37c[];
-extern char menu_msg_a280[], menu_msg_a2a4[], menu_msg_a2c8[], menu_msg_a2ec[];
-extern char menu_msg_a618[], menu_msg_a63c[], menu_msg_a660[], menu_msg_acc4[], menu_msg_bcf0[], menu_msg_c524[];
-extern char menu_msg_ce90[], menu_msg_e860[], menu_msg_a598[], menu_msg_a5bc[];
+extern char cdp_msg_normal_order_top[], cdp_msg_normal_order_bottom[];
+extern char cdp_msg_cd_changed_top[], cdp_msg_cd_changed_bottom[], cdp_msg_show_mode_top[], cdp_msg_show_mode_bottom[];
+extern char cdp_msg_repeat_all_alt_top[], cdp_msg_repeat_all_alt_bottom[], cdp_msg_repeat_one_top[], cdp_msg_repeat_one_bottom[], cdp_msg_repeat_all_top[], cdp_msg_repeat_all_bottom[];
+extern char cdp_msg_repeat_off_top[], cdp_msg_repeat_off_bottom[], cdp_msg_program_edit_top[], cdp_msg_program_edit_bottom[];
 extern long rsin();
 extern void RotMatrix(), TransMatrix();
 
@@ -263,7 +263,7 @@ extern int cdp_error_flag;
 extern unsigned char cdp_status_byte;
 extern int cdp_play_track_bcd;
 extern int cdp_resume_restart;
-extern int cdp_unused_f00;
+extern int cdp_fade_level;
 extern Hook *cdp_event_hooks;
 /* this file's .bss (0x8007CD70; cdctrl.c's follows at 0x8007CDD0) */
 static int cdp_unused_70;               /* (cleared, never read) */
@@ -1157,7 +1157,7 @@ void cdp_handle_number_key(arg0)
                 if (cdp_program_on != 0) {
                     cdp_show_program_step(cdp_play_index);
                 } else {
-                    cdp_show_message(menu_msg_a1f0, menu_msg_a214, 0, 0x28);
+                    cdp_show_message(cdp_msg_blank_top, cdp_msg_blank_bottom, 0, 0x28);
                 }
                 for (i = 1; i != 0x15; i++) {
                     if (cdp_last_track >= i) {
@@ -1187,7 +1187,7 @@ void cdp_handle_number_key(arg0)
                 cdp_entry_tens = -1;
                 cdp_entry_ones = 0;
                 cdp_set_display_digit(0x27, 0x32);
-                cdp_show_message(menu_msg_a238, menu_msg_a25c, 0, 0x28);
+                cdp_show_message(cdp_msg_track_entry_top, cdp_msg_track_entry_bottom, 0, 0x28);
                 for (i = 1; i != 0xB; i++) {
                     cdp_set_track_button_scale(i, TRACK_SCALE_ON);
                 }
@@ -1272,10 +1272,10 @@ void cdp_update_ui()
                 spr_set_depth(obj_get_sprite(0x15), 3);
             }
             if (cdp_just_entered != 0) {
-                cdp_show_message(menu_msg_a280, menu_msg_a2a4, 0, 0x28);
+                cdp_show_message(cdp_msg_cd_changed_top, cdp_msg_cd_changed_bottom, 0, 0x28);
                 cdp_just_entered = 0;
             } else {
-                cdp_show_message(menu_msg_a2c8, menu_msg_a2ec, 0, 0x28);
+                cdp_show_message(cdp_msg_show_mode_top, cdp_msg_show_mode_bottom, 0, 0x28);
             }
             cdp_highlight_transport_button(0xCC);
             cdp_update_transport_highlight();
@@ -1386,7 +1386,7 @@ void cdp_handle_mode_button(arg0)
             cdp_cycle_repeat_mode();
             break;
         default:
-            cdp_show_message(menu_msg_a310, menu_msg_a334, 0, 0x28);
+            cdp_show_message(cdp_msg_show_mode_alt_top, cdp_msg_show_mode_alt_bottom, 0, 0x28);
             break;
         }
     }
@@ -1415,7 +1415,7 @@ void cdp_reset_play_mode(arg0)
     cdp_digit_entry_state = 0;
     cdp_time_mode = cdp_saved_time_mode;
     cdp_set_report_mode(0);
-    cdp_show_message(menu_msg_a358, menu_msg_a37c, 0, 0x28);
+    cdp_show_message(cdp_msg_normal_order_top, cdp_msg_normal_order_bottom, 0, 0x28);
     cdp_play_index = cdp_track_order[cdp_play_index];
     for (i = cdp_first_track; i <= cdp_last_track; i++) {
         cdp_track_order[i] = i;
@@ -1440,7 +1440,7 @@ void cdp_reset_play_mode(arg0)
 
 void cdp_enable_shuffle()
 {
-    cdp_show_message(menu_msg_a3a0, menu_msg_a3c4, 0, 0x28);
+    cdp_show_message(cdp_msg_shuffle_top, cdp_msg_shuffle_bottom, 0, 0x28);
     cdp_shuffle_on = 1;
     if (cdp_repeat_mode != 2) {
         cdp_repeat_mode = 0;
@@ -1517,12 +1517,12 @@ void cdp_cycle_time_display()
 {
     if (cdp_play_state == 0x32) {
         if (cdp_time_mode == 3) {
-            cdp_show_message(menu_msg_a3e8, menu_msg_a40c, 0, 0x28);
+            cdp_show_message(cdp_msg_stop_track_time_top, cdp_msg_stop_track_time_bottom, 0, 0x28);
             cdp_cur_track = 0;
             cdp_time_mode = 0;
             cdp_update_time_display();
         } else {
-            cdp_show_message(menu_msg_a430, menu_msg_a454, 0, 0x28);
+            cdp_show_message(cdp_msg_stop_disc_time_top, cdp_msg_stop_disc_time_bottom, 0, 0x28);
             cdp_time_mode = 3;
             cdp_update_time_display();
         }
@@ -1530,18 +1530,18 @@ void cdp_cycle_time_display()
         switch (++cdp_time_mode) {
         case 0:
         default:
-            cdp_show_message(menu_msg_a550, menu_msg_a574, 0, 0x28);
+            cdp_show_message(cdp_msg_track_elapsed_top, cdp_msg_track_elapsed_bottom, 0, 0x28);
             cdp_time_mode = 0;
             break;
         case 1:
-            cdp_show_message(menu_msg_a478, menu_msg_a49c, 0, 0x28);
+            cdp_show_message(cdp_msg_track_remaining_top, cdp_msg_track_remaining_bottom, 0, 0x28);
             break;
         case 2:
             if (cdp_shuffle_on != 0) {
-                cdp_show_message(menu_msg_a4c0, menu_msg_a4e4, 0, 0x28);
+                cdp_show_message(cdp_msg_shuffle_elapsed_top, cdp_msg_shuffle_elapsed_bottom, 0, 0x28);
                 cdp_time_mode = 0;
             } else {
-                cdp_show_message(menu_msg_a508, menu_msg_a52c, 0, 0x28);
+                cdp_show_message(cdp_msg_disc_remaining_top, cdp_msg_disc_remaining_bottom, 0, 0x28);
             }
             break;
         }
@@ -1557,7 +1557,7 @@ void cdp_enable_program_mode()
     int sel;
 
     cdp_shuffle_on = 0;
-    cdp_show_message(menu_msg_a598, menu_msg_a5bc, 0, 0x28);
+    cdp_show_message(cdp_msg_program_edit_top, cdp_msg_program_edit_bottom, 0, 0x28);
     if (cdp_repeat_mode != 2) {
         cdp_repeat_mode = 0;
     }
@@ -1606,26 +1606,26 @@ void cdp_show_program_step(step)
     num[0] = ' ';
     num[1] = cdp_track_order[cdp_program_count] / 10 + '0';
     num[2] = cdp_track_order[cdp_program_count] % 10 + '0';
-    A_strcpy(top, menu_msg_a5e0);
+    A_strcpy(top, cdp_msg_prog_track_label);
     strcat(top, num);
     num[0] = ' ';
     num[1] = cdp_program_count / 10 + '0';
     num[2] = cdp_program_count % 10 + '0';
-    strcat(top, menu_msg_a5ec);
+    strcat(top, cdp_msg_prog_count_label);
     strcat(top, num);
-    strcat(top, menu_msg_a5f8);
+    strcat(top, cdp_msg_prog_top_newline);
     num[3] = 0;
     num[0] = ' ';
     num[1] = cdp_track_order[step] / 10 + '0';
     num[2] = cdp_track_order[step] % 10 + '0';
-    A_strcpy(bottom, menu_msg_a5fc);
+    A_strcpy(bottom, cdp_msg_step_track_label);
     strcat(bottom, num);
     num[0] = ' ';
     num[1] = step / 10 + '0';
     num[2] = step % 10 + '0';
-    strcat(bottom, menu_msg_a608);
+    strcat(bottom, cdp_msg_step_index_label);
     strcat(bottom, num);
-    strcat(bottom, menu_msg_a614);
+    strcat(bottom, cdp_msg_prog_bottom_newline);
     cdp_show_message(top, bottom, 0, 0x28);
 }
 
@@ -1634,17 +1634,17 @@ void cdp_cycle_repeat_mode()
     switch (++cdp_repeat_mode) {
     case 1:
         if (cdp_shuffle_on != 0 || cdp_program_on != 0) {
-            cdp_show_message(menu_msg_a618, menu_msg_a63c, 0, 0x28);
+            cdp_show_message(cdp_msg_repeat_all_alt_top, cdp_msg_repeat_all_alt_bottom, 0, 0x28);
             cdp_set_display_digit(0x34, 0x36);
             cdp_repeat_mode = 2;
         } else {
-            cdp_show_message(menu_msg_a660, menu_msg_acc4, 0, 0x28);
+            cdp_show_message(cdp_msg_repeat_one_top, cdp_msg_repeat_one_bottom, 0, 0x28);
             cdp_set_display_digit(0x34, 0x35);
         }
         cdp_set_report_mode(1);
         break;
     case 2:
-        cdp_show_message(menu_msg_bcf0, menu_msg_c524, 0, 0x28);
+        cdp_show_message(cdp_msg_repeat_all_top, cdp_msg_repeat_all_bottom, 0, 0x28);
         if (cdp_program_on == 0 && cdp_shuffle_on == 0) {
             cdp_set_report_mode(0);
         }
@@ -1652,7 +1652,7 @@ void cdp_cycle_repeat_mode()
         break;
     case 0:
     default:
-        cdp_show_message(menu_msg_ce90, menu_msg_e860, 0, 0x28);
+        cdp_show_message(cdp_msg_repeat_off_top, cdp_msg_repeat_off_bottom, 0, 0x28);
         cdp_repeat_mode = 0;
         if (cdp_program_on == 0 && cdp_shuffle_on == 0) {
             cdp_set_report_mode(0);

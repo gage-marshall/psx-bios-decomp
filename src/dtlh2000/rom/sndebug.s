@@ -11,7 +11,7 @@
 	.ent	sn_debug_init
 	.globl	sn_debug_init
 sn_debug_init:
-	sb	zero, D_1F802042
+	sb	zero, hw_exp2_post_led
 	.word	0x3C01A001		/* lui $at, %hi(sn_debug_ra); split pair */
 	lui	a0, (0x1FA00008 >> 16)
 	.word	0xAC3FA1B0		/* sw ra, %lo(sn_debug_ra)($at); split pair */
@@ -34,7 +34,7 @@ sn_debug_init:
 	li	a0, 0x1EFE
 	break	1, 6
 	li	a0, 0xF0
-	sb	a0, D_1F802042
+	sb	a0, hw_exp2_post_led
 	lw	ra, sn_debug_ra
 	nop
 	j	ra
@@ -45,9 +45,9 @@ sn_debug_init:
 	.globl	sn_debug_halt
 sn_debug_halt:
 	break	0, 1
-	.globl	func_BFC0FF20
-func_BFC0FF20:
-	j	func_BFC0FF20
+	.globl	sn_debug_hang
+sn_debug_hang:
+	j	sn_debug_hang
 	nop
 	nop
 	nop

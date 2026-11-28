@@ -773,9 +773,6 @@ int obj_duplicate_group(id, base)
     return obj_table[slot].h.id;
 }
 
-extern char D_801112C4[];
-extern char D_80111024[];
-
 void obj_move_anim_frames(n, x, y)
     int n, x, y;
 {

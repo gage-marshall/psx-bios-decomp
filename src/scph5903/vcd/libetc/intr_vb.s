@@ -18,11 +18,11 @@ vcd_startIntrVSync:
 	.word	0xAC620000	/* sw          $v0, 0x0($v1) */
 	.word	0xAC20A320	/* sw          $zero, -0x5CE0($at) */
 	.word	0x2484A300	/* addiu       $a0, $a0, -0x5D00 */
-	.word	0x0C004B55	/* jal         func_80012D54 */
+	.word	0x0C004B55	/* jal         vcd_vb_memclr */
 	.word	0x24050008	/* addiu       $a1, $zero, 0x8 */
 	.word	0x3C058001	/* lui         $a1, 0x8001 */
 	.word	0x24A52CB4	/* addiu       $a1, $a1, 0x2CB4 */
-	.word	0x0C0048EC	/* jal         func_800123B0 */
+	.word	0x0C0048EC	/* jal         vcd_InterruptCallback */
 	.word	0x00002021	/* addu        $a0, $zero, $zero */
 	.word	0x8FBF0010	/* lw          $ra, 0x10($sp) */
 	.word	0x3C028001	/* lui         $v0, 0x8001 */

@@ -31,7 +31,7 @@ mc_load_file_headers_step:
 	.word	0x8FB40054	# lw          $s4, 0x54($sp)
 	.word	0x1000019D	# b           . + 4 + (0x19D << 2)
 	.word	0x8FBF0034	# lw          $ra, 0x34($sp)
-	.word	0x0C00F821	# jal         func_8003E084
+	.word	0x0C00F821	# jal         mc_poll_card_event
 	.word	0x02A02021	# addu        $a0, $s5, $zero
 	.word	0x2401FFFE	# addiu       $at, $zero, -0x2
 	.word	0x14410004	# bne         $v0, $at, . + 4 + (0x4 << 2)
@@ -418,7 +418,7 @@ mc_load_file_headers_step:
 	.word	0x00000000	# nop
 	.word	0x8FA50084	# lw          $a1, 0x84($sp)
 	.word	0x8FA60080	# lw          $a2, 0x80($sp)
-	.word	0x0C00F028	# jal         func_8003C0A0
+	.word	0x0C00F028	# jal         mc_create_icon_sprites
 	.word	0x02A02021	# addu        $a0, $s5, $zero
 	.word	0x8FA8007C	# lw          $t0, 0x7C($sp)
 	.word	0x8E990008	# lw          $t9, 0x8($s4)

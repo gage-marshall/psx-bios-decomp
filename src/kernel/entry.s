@@ -905,13 +905,13 @@ L00000EC8:
 	sw	v1, -0x4(v0)
 	.word	0x3C1A0000		/* lui k0, %hi(exception_vector); split pair */
 	.word	0x3C1B0000		/* lui k1, %hi(exception_vector_end); split pair */
-	.word	0x3C028000		/* lui v0, %hi(D_80000004); split pair */
+	.word	0x3C028000		/* lui v0, 0x8000; split pair */
 	.word	ADDIU_K0_EXCEPTION_VECTOR	/* split pair */
 	.word	ADDIU_K1_EXCEPTION_VECTOR_END	/* split pair */
 L00000EF0:
 	lw	v1, 0x0(k0)
 	addiu	k0, k0, 0x4
-	.word	0x24420004		/* addiu v0, v0, %lo(D_80000004); split pair */
+	.word	0x24420004		/* addiu v0, v0, 0x4: the loop step (sw to v0 - 4: 0x80000000 on) */
 	bne	k0, k1, L00000EF0
 	sw	v1, -0x4(v0)
 	j	A_FlushCache		/* invalidate the I-cache; returns to our caller */

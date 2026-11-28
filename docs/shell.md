@@ -73,7 +73,7 @@ SCPH-5501 shell functions found unchanged in each other ROM (relocations masked)
 SCPH-7003 100%, SCPH-1001/DTL-H1101/DTL-H3000 96%, SCPH-5500 92%, SCPH-3500/5000 89%,
 DTL-H1202/3002/SCPH-5552 83%, DTL-H1001 82%, SCPH-1002 75%, SCPH-3000 57%, SCPH-5502 56%,
 SCPH-1000 38%. The v4.x ROMs (SCPH-7000/7001/7002/7502/9001, 100/101/102) store the shell
-compressed twice: the ROM loader's copy routine (func_BFC02B50) unpacks a GCC-built stub at
+compressed twice: the ROM loader's copy routine (memcpy, 0xBFC02B50) unpacks a GCC-built stub at
 0x80030000, which moves its payload to 0x80190000 and unpacks the real shell back to 0x80030000.
 Unpacked (by emulating both stages), the v4.1 shell is MIPS 2.11 code and contains 74% of
 SCPH-5501's shell code unchanged; it is ~0x5AD39 bytes. SCPH-18000 has a different layout.
@@ -293,7 +293,7 @@ for one v4.5 change): v4.1's code in the European shells' direction.
   except on an "A" ROM; on PAL the license text may be either of SCEE's two
   (shell_license_ref_text_eu/_eu2; .data from intro_logo_tmd on). The frame loop resets
   shell_screen_height, fades the jingle out (as SHELL_EU), writes both buffers' PAL display
-  heights (`D_800EA912 = D_800EBD32 = (shell_screen_height - 2) / 2;`: the chained assignment
+  heights (`disp_buffer0_screen_h = disp_buffer1_screen_h = (shell_screen_height - 2) / 2;`: the chained assignment
   gives the ROM's short sign extension) and draws the background (dbuf_draw_background).
 - menu.c: v4.x's scope check, the European reverb reset; the no-disc screen also gets the red
   background (menu_init_bg_polygon_alt on both buffers). v4.5 only: the no-disc screen also
@@ -310,7 +310,7 @@ for one v4.5 change): v4.1's code in the European shells' direction.
   sheet (menu_nodisc_image_psone, the PAL one menu_nodisc_shadow_psone), packed images at
   0x801C4A00.
 - pointer.c (PTR_EU = SHELL_EU or SHELL_PSONE): the European debug stubs 1-10 and 16, stub 1
-  empty, 11-15 gone (with ptr_unused_f04/f10 and ptr_debug_flag); the European bounds, the
+  empty, 11-15 gone (with ptr_card_toggle_state/f10 and ptr_debug_flag); the European bounds, the
   confirm dialog's YES/NO at the screen's bottom, the reverb marker one line higher.
 NON_MATCHING in the PS one shells: obj_init_from_packed_image, menu_setup_screen,
 cdp_highlight_transport_button, cdp_shuffle_tracks, cdp_update_transport_highlight,

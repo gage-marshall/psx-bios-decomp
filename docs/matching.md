@@ -92,7 +92,7 @@ callee-saved registers the way the ROM does.
 - A local that is never referenced still gets its frame slot if it is an array (`int x[2]`).
   `Load` and `test_pad6_quick` have 8 unexplained bytes at the top of the frame that only a dead
   `int unused[2]` declared first reproduces. Prefer a real temporary where one exists:
-  `func_BFC0D688`'s +8 turned out to be an `unsigned char c` temp for a register read.
+  `cdx_wait_ints`'s +8 turned out to be an `unsigned char c` temp for a register read.
 - Scalar locals kept in registers can still get a stack home (`LoadExec`'s `p`/`q`).
 - **Fixed addresses shared with the shell** (e.g. the CD-reset flag at `0xA000DFFC`, which the
   shell writes) are accessed as `*(int *)ADDR`, not as an `extern`. The two programs are

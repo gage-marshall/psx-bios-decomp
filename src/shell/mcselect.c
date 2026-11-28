@@ -112,8 +112,8 @@ void mc_select_entry(sel)
         }
         mc_cursor_entry_id = cur->id;
     }
-    util_copy_bytes_b(TPL(first), D_8007A818 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
-    util_copy_bytes_b(TPL(second), D_8007A888 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
+    util_copy_bytes_b(TPL(first), mc_sprites_minus2 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
+    util_copy_bytes_b(TPL(second), mc_sprites_minus1 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
     SPR(mc_sprite_count - 2)->u0 = SPR(mc_sprite_count - 2)->u2 = cur->f00;
     SPR(mc_sprite_count - 1)->u0 = SPR(mc_sprite_count - 1)->u2 = cur->f04;
     SPR(mc_sprite_count - 2)->u1 = SPR(mc_sprite_count - 2)->u3 = cur->f00 + 0xFF;

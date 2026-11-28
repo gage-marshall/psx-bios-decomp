@@ -98,12 +98,12 @@ variants until one reproduces the ROM; record what it finds here.
 
 ### `x[i]` via an alias pointer vs indexing the global
 - **Cause:** the original mixes `dir[i]` and `GLOBAL[port][i]` per site.
-  Found: func_BFC08B3C, shell table walks.
+  Found: card_mount, shell table walks.
 
 ### Compiled-out checks
 - **Symptom:** registers/liveness only explained by a use that generates no code.
 - **Cause:** an `if (cond) ;` whose body (debug print, error handling) is compiled out of retail.
-- **Found:** strtol, atoi, func_BFC0B170, cnf_get_hex.
+- **Found:** strtol, atoi, card_format, cnf_get_hex.
 
 ### Uninitialised read on an invalid-input path
 - **Symptom:** a local read from its stack slot (`lbu $v1, 0x1C($sp)`) on some paths, never stored.

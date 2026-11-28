@@ -18,8 +18,8 @@ extern int disc_license_lba;
 extern int shell_strict_license_check;
 extern char disc_license_ref[];
 extern int cdp_event_complete, cdp_event_data_end, cdp_event_error;
-extern char disc_region_id, D_80079F20;
-extern unsigned char D_80079F1D, D_80079F1E, D_80079F1F;
+extern char disc_region_id, disc_region_id_end;
+extern unsigned char disc_region_id_1, disc_region_id_2, disc_region_id_3;   /* GetID bytes 5-7: "SCEx" after disc_region_id */
 extern char disc_license_text[], cdp_track_order[];
 extern char disc_not_ps_disk_msg[], disc_audio_disk_msg[], disc_shell_opened_msg[];
 
@@ -88,10 +88,10 @@ int disc_check_license()
         return r;
     }
     disc_region_id = info[4];
-    D_80079F1D = info[5];
-    D_80079F1E = info[6];
-    D_80079F1F = info[7];
-    D_80079F20 = 0;
+    disc_region_id_1 = info[5];
+    disc_region_id_2 = info[6];
+    disc_region_id_3 = info[7];
+    disc_region_id_end = 0;
     printf("Wiz Charcter is O.K.\n");
     shell_set_post_code(8);
     return 1;
@@ -244,10 +244,10 @@ int disc_check_license()
         return r;
     }
     disc_region_id = info[4];
-    D_80079F1D = info[5];
-    D_80079F1E = info[6];
-    D_80079F1F = info[7];
-    D_80079F20 = 0;
+    disc_region_id_1 = info[5];
+    disc_region_id_2 = info[6];
+    disc_region_id_3 = info[7];
+    disc_region_id_end = 0;
     return 1;
 }
 #else
@@ -305,11 +305,11 @@ int disc_check_license(arg0)
             printf(disc_shell_opened_msg);
         return r;
     }
-    D_80079F1D = info[5];
-    D_80079F1E = info[6];
+    disc_region_id_1 = info[5];
+    disc_region_id_2 = info[6];
     c = info[4];
-    D_80079F1F = info[7];
-    D_80079F20 = 0;
+    disc_region_id_3 = info[7];
+    disc_region_id_end = 0;
     if (c != 0)
         disc_region_id = c;
     else

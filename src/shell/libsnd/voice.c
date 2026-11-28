@@ -64,18 +64,18 @@ extern short snd_vab_count;                /* VABs open */
 extern unsigned char snd_vab_state[];      /* VAB state: 0 free, 1 loaded, 2 opened */
 extern int snd_vab_body_src[];
 extern unsigned short snd_adsr2_bias;
-static char bss_800DEAA8[0x358];        /* snd_voices voices .. snd_adsr2_bias */
+static char snd_voice_tables_space[0x358];        /* snd_voices voices .. snd_adsr2_bias */
 /* file-local .bss (static): the stores to both words then share one lui, as in the ROM */
 static int snd_reverb_param[2];
 extern int snd_unused_800dee04;
 /* file-local .bss: the stores to both halves share one lui */
 static short snd_main_vol_init[2];
-static int bss_800DEE0C, bss_800DEE10, bss_800DEE14;    /* unreferenced */
+static int snd_unused_800dee0c, snd_unused_800dee10, snd_unused_800dee14;    /* unreferenced */
 /* file-local .bss: the stores to its fields share one lui, and uopt knows the char stores
    through pointers can't alias it, so it hoists ntones/base/note out of the tone loops
    (snd_vm_collect_tones) */
 static SVMCUR snd_vm_cur;
-static char bss_800DEE38[0x28];         /* snd_vab_hdr_tbl .. snd_malloc_tbl */
+static char snd_vab_tables_space[0x28];         /* snd_vab_hdr_tbl .. snd_malloc_tbl */
 extern int snd_vab_hdr_tbl[];
 extern int snd_vab_prog_tbl[];
 extern int snd_vab_tone_tbl[];

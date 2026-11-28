@@ -323,7 +323,7 @@ extern int intro_unpack_model();
 extern void intro_init_buffer_bg();
 extern BUF *disp_cur_buffer;
 extern BUF disp_buffer1, disp_buffers;
-extern char D_800EA904[], D_800EBD24[];
+extern char disp_buffer0_disp[], disp_buffer1_disp[];
 extern int shell_is_pal;
 #ifdef SHELL_V41ON
 extern int shell_screen_height;
@@ -340,10 +340,10 @@ short intro_rotation[4] = { 0x104, -0x1E, 0, 0 };
 long intro_translation[1] = { 0 };
 extern int *disc_sector_buffer;
 extern char intro_matrix[];
-extern FACE intro_faces[], D_80138F30[], D_80138F38[], D_80138F40[], D_80138F48[];
-extern short D_800EA90C, D_800EA90E, D_800EA910, D_800EA912;
-extern short D_800EBD2C, D_800EBD2E, D_800EBD30, D_800EBD32;
-extern char D_800EA916, D_800EBD36, D_800EA8BF, D_800EBCDF;
+extern FACE intro_faces[], intro_faces_v1[], intro_faces_v2[], intro_faces_n[], intro_faces_rgb[];
+extern short disp_buffer0_screen_x, disp_buffer0_screen_y, disp_buffer0_screen_w, disp_buffer0_screen_h;
+extern short disp_buffer1_screen_x, disp_buffer1_screen_y, disp_buffer1_screen_w, disp_buffer1_screen_h;
+extern char disp_buffer0_pal, disp_buffer1_pal, disp_buffer0_dfe, disp_buffer1_dfe;
 
 void intro_run_scene(flag)
     int flag;
@@ -361,57 +361,57 @@ void intro_run_scene(flag)
     shell_screen_height = 0x1E0;
     SetDefDispEnv(&disp_buffers, 0, 0, 0x280, shell_screen_height);
     SetDefDispEnv(&disp_buffer1, 0, 0, 0x280, shell_screen_height);
-    SetDefDrawEnv(D_800EA904, 0, 2, 0x280, shell_screen_height - 2);
-    SetDefDrawEnv(D_800EBD24, 0, 2, 0x280, shell_screen_height - 2);
-    D_800EBCDF = 0;
-    D_800EA8BF = 0;
+    SetDefDrawEnv(disp_buffer0_disp, 0, 2, 0x280, shell_screen_height - 2);
+    SetDefDrawEnv(disp_buffer1_disp, 0, 2, 0x280, shell_screen_height - 2);
+    disp_buffer1_dfe = 0;
+    disp_buffer0_dfe = 0;
     if (shell_is_pal) {
-        D_800EBD2C = 3;
-        D_800EA90C = 3;
-        D_800EBD2E = 0x1B;
-        D_800EA90E = 0x1B;
-        D_800EBD30 = 0;
-        D_800EA910 = 0;
-        D_800EBD36 = 1;
-        D_800EA916 = 1;
+        disp_buffer1_screen_x = 3;
+        disp_buffer0_screen_x = 3;
+        disp_buffer1_screen_y = 0x1B;
+        disp_buffer0_screen_y = 0x1B;
+        disp_buffer1_screen_w = 0;
+        disp_buffer0_screen_w = 0;
+        disp_buffer1_pal = 1;
+        disp_buffer0_pal = 1;
     }
-    D_800EA912 = D_800EBD32 = (shell_screen_height - 8) / 2;
+    disp_buffer0_screen_h = disp_buffer1_screen_h = (shell_screen_height - 8) / 2;
     SetGeomOffset(0x140, shell_screen_height / 2);
 #else
     if (flag)
         disp_fade_out(0xC);
     SetDefDispEnv(&disp_buffers, 0, 0, 0x280, 0x1E0);
     SetDefDispEnv(&disp_buffer1, 0, 0, 0x280, 0x1E0);
-    SetDefDrawEnv(D_800EA904, 0, 2, 0x280, 0x1DE);
-    SetDefDrawEnv(D_800EBD24, 0, 2, 0x280, 0x1DE);
-    D_800EBCDF = 0;
-    D_800EA8BF = 0;
+    SetDefDrawEnv(disp_buffer0_disp, 0, 2, 0x280, 0x1DE);
+    SetDefDrawEnv(disp_buffer1_disp, 0, 2, 0x280, 0x1DE);
+    disp_buffer1_dfe = 0;
+    disp_buffer0_dfe = 0;
 #ifdef SHELL_V20
     if (shell_is_pal) {                 /* (v2.0: only PAL sets the screen) */
-        D_800EA90C = 2;
-        D_800EA90E = 0x1C;
-        D_800EA910 = 0;
-        D_800EA912 = 0xEF;
-        D_800EBD2C = 2;
-        D_800EBD2E = 0x1C;
-        D_800EBD30 = 0;
-        D_800EBD32 = 0xEF;
-        D_800EBD36 = 1;
-        D_800EA916 = 1;
+        disp_buffer0_screen_x = 2;
+        disp_buffer0_screen_y = 0x1C;
+        disp_buffer0_screen_w = 0;
+        disp_buffer0_screen_h = 0xEF;
+        disp_buffer1_screen_x = 2;
+        disp_buffer1_screen_y = 0x1C;
+        disp_buffer1_screen_w = 0;
+        disp_buffer1_screen_h = 0xEF;
+        disp_buffer1_pal = 1;
+        disp_buffer0_pal = 1;
     }
 #else
     if (shell_is_pal) {
-        D_800EBD2C = 3;
-        D_800EA90C = 3;
-        D_800EBD2E = 0x1B;
-        D_800EA90E = 0x1B;
-        D_800EBD30 = 0;
-        D_800EA910 = 0;
-        D_800EBD36 = 1;
-        D_800EA916 = 1;
+        disp_buffer1_screen_x = 3;
+        disp_buffer0_screen_x = 3;
+        disp_buffer1_screen_y = 0x1B;
+        disp_buffer0_screen_y = 0x1B;
+        disp_buffer1_screen_w = 0;
+        disp_buffer0_screen_w = 0;
+        disp_buffer1_pal = 1;
+        disp_buffer0_pal = 1;
     }
-    D_800EBD32 = 0xEC;
-    D_800EA912 = 0xEC;
+    disp_buffer1_screen_h = 0xEC;
+    disp_buffer0_screen_h = 0xEC;
 #endif
     SetGeomOffset(0x140, 0xF0);
 #endif /* SHELL_V41ON */
@@ -440,10 +440,10 @@ void intro_run_scene(flag)
             SetTransMatrix(intro_matrix);
             SetFogFar(intro_frame * 0x85 - 0x1B44, 0x400);
             for (i = 0; i < nfaces; i++) {
-                cnt = RotAverageNclip3(&intro_faces[i], &D_80138F30[i], &D_80138F38[i],
+                cnt = RotAverageNclip3(&intro_faces[i], &intro_faces_v1[i], &intro_faces_v2[i],
                                     &intro_polys[buf][i].x0, &intro_polys[buf][i].x1,
                                     &intro_polys[buf][i].x2, &s9c, &sa0, &s98);
-                NormalColorDpq(&D_80138F40[i], &D_80138F48[i], s9c, &intro_polys[buf][i].r0);
+                NormalColorDpq(&intro_faces_n[i], &intro_faces_rgb[i], s9c, &intro_polys[buf][i].r0);
                 sa0 >>= 2;
                 if (sa0 > 0 && sa0 < 0x400 && cnt > 0)
                     AddPrim(disp_cur_buffer->ot + sa0, &intro_polys[buf][i]);

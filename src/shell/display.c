@@ -178,18 +178,18 @@ extern BUF disp_buffers, disp_buffer1;
 #define setXYWH(p, _x0, _y0, _w, _h) \
     (p)->x0 = (_x0), (p)->y0 = (_y0), (p)->x1 = (_x0) + (_w), (p)->y1 = (_y0), \
     (p)->x2 = (_x0), (p)->y2 = (_y0) + (_h), (p)->x3 = (_x0) + (_w), (p)->y3 = (_y0) + (_h)
-extern short D_800EA904[];
-extern short D_800EA90C;
-extern short D_800EA90E;
-extern short D_800EA910;
-extern short D_800EA912;
-extern char D_800EA916;
-extern short D_800EBD24[];
-extern short D_800EBD2C;
-extern short D_800EBD2E;
-extern short D_800EBD30;
-extern short D_800EBD32;
-extern char D_800EBD36;
+extern short disp_buffer0_disp[];   /* each buffer's DISPENV (+0x5C) and its fields: screen RECT, pad0 (PutDispEnv: 1 = PAL) */
+extern short disp_buffer0_screen_x;
+extern short disp_buffer0_screen_y;
+extern short disp_buffer0_screen_w;
+extern short disp_buffer0_screen_h;
+extern char disp_buffer0_pal;
+extern short disp_buffer1_disp[];
+extern short disp_buffer1_screen_x;
+extern short disp_buffer1_screen_y;
+extern short disp_buffer1_screen_w;
+extern short disp_buffer1_screen_h;
+extern char disp_buffer1_pal;
 
 /* set up both buffers for interlaced (arg != 0) or non-interlaced video */
 #ifdef SHELL_V1X
@@ -211,15 +211,15 @@ void disp_set_video_mode(arg)
             disp_height = 480;
             SetDefDispEnv(&disp_buffers, 0, 0, 640, 480);
             SetDefDispEnv(&disp_buffer1, 0, 0, disp_width, disp_height);
-            SetDefDrawEnv(D_800EA904, 0, 0, disp_width, disp_height);
-            SetDefDrawEnv(D_800EBD24, 0, 0, disp_width, disp_height);
+            SetDefDrawEnv(disp_buffer0_disp, 0, 0, disp_width, disp_height);
+            SetDefDrawEnv(disp_buffer1_disp, 0, 0, disp_width, disp_height);
         } else {
             disp_width = 640;
             disp_height = 240;
             SetDefDispEnv(&disp_buffers, 0, 0, 640, 240);
             SetDefDispEnv(&disp_buffer1, 0, 240, disp_width, disp_height);
-            SetDefDrawEnv(D_800EA904, 0, 240, disp_width, disp_height);
-            SetDefDrawEnv(D_800EBD24, 0, 0, disp_width, disp_height);
+            SetDefDrawEnv(disp_buffer0_disp, 0, 240, disp_width, disp_height);
+            SetDefDrawEnv(disp_buffer1_disp, 0, 0, disp_width, disp_height);
         }
         SetBlockFill(&disp_buffers.bg);
         disp_buffers.bg.x0 = disp_buffers.clip.x;
@@ -246,58 +246,58 @@ void disp_set_video_mode(arg)
             disp_height = 480;
             SetDefDispEnv(&disp_buffers, 0, 0, 640, 480);
             SetDefDispEnv(&disp_buffer1, 0, 0, disp_width, disp_height);
-            SetDefDrawEnv(D_800EA904, 0, 2, disp_width, disp_height - 2);
-            SetDefDrawEnv(D_800EBD24, 0, 2, disp_width, disp_height - 2);
+            SetDefDrawEnv(disp_buffer0_disp, 0, 2, disp_width, disp_height - 2);
+            SetDefDrawEnv(disp_buffer1_disp, 0, 2, disp_width, disp_height - 2);
 #ifdef SHELL_V20
             if (shell_is_pal != 0) {        /* (v2.0: only PAL sets the screen) */
-                D_800EA90C = 2;
-                D_800EA90E = 28;
-                D_800EA910 = 0;
-                D_800EA912 = (disp_height - 2) / 2;
-                D_800EBD2C = 2;
-                D_800EBD2E = 28;
-                D_800EBD30 = 0;
-                D_800EBD32 = (disp_height - 2) / 2;
-                D_800EBD36 = 1;
-                D_800EA916 = 1;
+                disp_buffer0_screen_x = 2;
+                disp_buffer0_screen_y = 28;
+                disp_buffer0_screen_w = 0;
+                disp_buffer0_screen_h = (disp_height - 2) / 2;
+                disp_buffer1_screen_x = 2;
+                disp_buffer1_screen_y = 28;
+                disp_buffer1_screen_w = 0;
+                disp_buffer1_screen_h = (disp_height - 2) / 2;
+                disp_buffer1_pal = 1;
+                disp_buffer0_pal = 1;
             }
 #else
             if (shell_is_pal != 0) {
-                D_800EA90C = D_800EBD2C = 3;
-                D_800EA90E = D_800EBD2E = 27;
-                D_800EA910 = D_800EBD30 = 0;
-                D_800EA916 = D_800EBD36 = 1;
+                disp_buffer0_screen_x = disp_buffer1_screen_x = 3;
+                disp_buffer0_screen_y = disp_buffer1_screen_y = 27;
+                disp_buffer0_screen_w = disp_buffer1_screen_w = 0;
+                disp_buffer0_pal = disp_buffer1_pal = 1;
             }
-            D_800EA912 = D_800EBD32 = (disp_height - 2) / 2;
+            disp_buffer0_screen_h = disp_buffer1_screen_h = (disp_height - 2) / 2;
 #endif
         } else {
             disp_width = 640;
             disp_height = 240;
             SetDefDispEnv(&disp_buffers, 0, 1, 640, 240);
             SetDefDispEnv(&disp_buffer1, 0, 241, disp_width, disp_height);
-            SetDefDrawEnv(D_800EA904, 0, 241, disp_width, disp_height - 1);
-            SetDefDrawEnv(D_800EBD24, 0, 1, disp_width, disp_height - 1);
+            SetDefDrawEnv(disp_buffer0_disp, 0, 241, disp_width, disp_height - 1);
+            SetDefDrawEnv(disp_buffer1_disp, 0, 1, disp_width, disp_height - 1);
 #ifdef SHELL_V20
             if (shell_is_pal != 0) {        /* (v2.0: only PAL sets the screen) */
-                D_800EA90C = 2;
-                D_800EA90E = 28;
-                D_800EA910 = 0;
-                D_800EA912 = disp_height - 1;
-                D_800EBD2C = 2;
-                D_800EBD2E = 28;
-                D_800EBD30 = 0;
-                D_800EBD32 = disp_height - 1;
-                D_800EBD36 = 1;
-                D_800EA916 = 1;
+                disp_buffer0_screen_x = 2;
+                disp_buffer0_screen_y = 28;
+                disp_buffer0_screen_w = 0;
+                disp_buffer0_screen_h = disp_height - 1;
+                disp_buffer1_screen_x = 2;
+                disp_buffer1_screen_y = 28;
+                disp_buffer1_screen_w = 0;
+                disp_buffer1_screen_h = disp_height - 1;
+                disp_buffer1_pal = 1;
+                disp_buffer0_pal = 1;
             }
 #else
             if (shell_is_pal != 0) {
-                D_800EA90C = D_800EBD2C = 3;
-                D_800EA90E = D_800EBD2E = 27;
-                D_800EA910 = D_800EBD30 = 0;
-                D_800EA916 = D_800EBD36 = 1;
+                disp_buffer0_screen_x = disp_buffer1_screen_x = 3;
+                disp_buffer0_screen_y = disp_buffer1_screen_y = 27;
+                disp_buffer0_screen_w = disp_buffer1_screen_w = 0;
+                disp_buffer0_pal = disp_buffer1_pal = 1;
             }
-            D_800EA912 = D_800EBD32 = disp_height - 1;
+            disp_buffer0_screen_h = disp_buffer1_screen_h = disp_height - 1;
 #endif
         }
         SetPolyF4(&disp_buffers.bg);

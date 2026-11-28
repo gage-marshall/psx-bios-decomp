@@ -24,7 +24,7 @@ vcd_krom_glyph_address:
 	.word	0x2C420257	/* sltiu       $v0, $v0, 0x257 */
 	.word	0x10400005	/* beqz        $v0, . + 4 + (0x5 << 2) */
 	.word	0x24827761	/* addiu       $v0, $a0, 0x7761 */
-	.word	0x0C006218	/* jal         func_80018860 */
+	.word	0x0C006218	/* jal         vcd_Krom2RawAdd */
 	.word	0x34048140	/* ori         $a0, $zero, 0x8140 */
 	.word	0x08005AC3	/* j           func_80016B0C */
 	.word	0x2450E000	/* addiu       $s0, $v0, -0x2000 */
@@ -34,12 +34,12 @@ vcd_krom_glyph_address:
 	.word	0x3404889F	/* ori         $a0, $zero, 0x889F */
 	.globl	func_80016B00
 func_80016B00:
-	.word	0x0C006218	/* jal         func_80018860 */
+	.word	0x0C006218	/* jal         vcd_Krom2RawAdd */
 	.word	0x00000000	/* nop */
 	.word	0x00408021	/* addu        $s0, $v0, $zero */
 	.globl	func_80016B0C
 func_80016B0C:
-	.word	0x0C005AD3	/* jal         func_80016B4C */
+	.word	0x0C005AD3	/* jal         vcd_krom_sjis_index */
 	.word	0x3224FFFF	/* andi        $a0, $s1, 0xFFFF */
 	.word	0x00401821	/* addu        $v1, $v0, $zero */
 	.word	0x04600005	/* bltz        $v1, . + 4 + (0x5 << 2) */
@@ -48,7 +48,7 @@ func_80016B0C:
 	.word	0x00021040	/* sll         $v0, $v0, 1 */
 	.word	0x08005ACE	/* j           func_80016B38 */
 	.word	0x02021021	/* addu        $v0, $s0, $v0 */
-	.word	0x0C006218	/* jal         func_80018860 */
+	.word	0x0C006218	/* jal         vcd_Krom2RawAdd */
 	.word	0x34048140	/* ori         $a0, $zero, 0x8140 */
 	.globl	func_80016B38
 func_80016B38:
@@ -64,7 +64,7 @@ vcd_krom_sjis_index:
 	.word	0x27A40018	/* addiu       $a0, $sp, 0x18 */
 	.word	0x27A50010	/* addiu       $a1, $sp, 0x10 */
 	.word	0xAFBF0020	/* sw          $ra, 0x20($sp) */
-	.word	0x0C005FBC	/* jal         func_80017EF0 */
+	.word	0x0C005FBC	/* jal         vcd_bcopy */
 	.word	0x24060002	/* addiu       $a2, $zero, 0x2 */
 	.word	0x93A40011	/* lbu         $a0, 0x11($sp) */
 	.word	0x00000000	/* nop */
@@ -455,7 +455,7 @@ vcd_krom_hankaku_to_sjis:
 	.word	0x2403003F	/* addiu       $v1, $zero, 0x3F */
 	.word	0x3C048002	/* lui         $a0, 0x8002 */
 	.word	0x24848EAC	/* addiu       $a0, $a0, -0x7154 */
-	.word	0x0C005F48	/* jal         func_80017D20 */
+	.word	0x0C005F48	/* jal         vcd_printf */
 	.word	0x30A500FF	/* andi        $a1, $a1, 0xFF */
 	.word	0x08005C6F	/* j           func_800171BC */
 	.word	0x00001021	/* addu        $v0, $zero, $zero */

@@ -159,7 +159,7 @@ extern int cdp_error_flag;
 extern unsigned char cdp_status_byte;
 extern int cdp_play_track_bcd;
 extern int cdp_resume_restart;
-extern int cdp_unused_f00;
+extern int cdp_fade_level;
 #ifndef SHELL_V4X
 extern Hook *cdp_event_hooks;
 #endif
@@ -188,23 +188,20 @@ static int cdp_prog_cache_index;
 static volatile int cdp_prog_elapsed_min;     /* volatile: reloaded after every call in cdp_build_time_display */
 static volatile int cdp_prog_elapsed_sec;
 extern int menu_btn_b_sprites;
-extern char D_800DFFB4[];
-extern char D_800E37B4[];
+extern char menu_btn_b_sprite_buf0[];
+extern char menu_btn_b_sprite_buf1[];
 extern int menu_btn_a_count;
 extern char menu_btn_a_sprites[];
-extern char D_800E86E8[];
-extern char D_800E8BB8[];
+extern char menu_btn_a_sprite53[];
+extern char menu_btn_a_sprites1[];
 extern int menu_button_first;
 extern int menu_button_count;
 extern int menu_pending_screen;
 extern char menu_btn_c_sprites[];
-extern char D_800EA834[];
-extern char D_800ED12C;
+extern char menu_btn_c_sprites1[];
 extern int cdp_track_order[];
-extern int D_800ED134;
 #ifndef SHELL_V4X
 extern char cdp_test_param[];
-extern char D_800ED2C1;
 extern unsigned char cdp_test_result[];
 #endif
 extern int mc_init_screen();
@@ -563,7 +560,7 @@ void cdp_set_no_disc_state()
     cdp_disc_handled = 0;
     cdp_left_player = 0;
 #if !defined(SHELL_US20) && !defined(SHELL_V1X)
-    cdp_unused_f00 = 0;
+    cdp_fade_level = 0;
 #endif
 }
 
@@ -737,7 +734,7 @@ void cdp_init_state()
     cdp_prog_elapsed_min = 0;
     cdp_prog_cache_index = 0;
 #ifndef SHELL_V1X
-    cdp_unused_f00 = 0;
+    cdp_fade_level = 0;
 #endif
 }
 
@@ -1297,8 +1294,8 @@ void cdp_poll_events()
         cdp_update_time_display();
     }
 #ifdef SHELL_EU
-    if (cdp_unused_f00 != 0) {
-        cdp_unused_f00 = cdp_fade_volume_step();
+    if (cdp_fade_level != 0) {
+        cdp_fade_level = cdp_fade_volume_step();
     }
 #endif
 }

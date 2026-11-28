@@ -53,8 +53,8 @@ static int intr_stack[1024];        /* the handler's private stack */
 static void (*intr_callbacks[11])();    /* IRQ callbacks */
 static volatile int intr_enabled_mask;     /* enabled-interrupt mask, changed from interrupt context */
 static int intr_jmpbuf[12];          /* jmp_buf for the handler */
-#define D_800DFED0 (&intr_stack[1004])
-#define D_800DFF54 intr_jmpbuf[1]    /* the jmp_buf's stack pointer */
+#define intr_stack_top (&intr_stack[1004])
+#define intr_jmpbuf_sp intr_jmpbuf[1]    /* the jmp_buf's stack pointer */
 
 void ResetCallback()
 {
@@ -123,7 +123,7 @@ void intr_reset_callback()
             intr_in_handler = 0;
             B_ReturnFromException();
         }
-        D_800DFF54 = (int)D_800DFED0;
+        intr_jmpbuf_sp = (int)intr_stack_top;
         HookEntryInt(intr_jmpbuf);
         intr_initialized = 1;
         intr_module_ptr->f14 = vsync_cb_init();

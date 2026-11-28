@@ -16,7 +16,7 @@ vcd_puts:
 	.word	0x3C108002	/* lui         $s0, 0x8002 */
 	.word	0x08005FB2	/* j           func_80017EC8 */
 	.word	0x26108FA0	/* addiu       $s0, $s0, -0x7060 */
-	.word	0x0C006180	/* jal         func_80018600 */
+	.word	0x0C006180	/* jal         vcd_putchar */
 	.word	0x00042603	/* sra         $a0, $a0, 24 */
 	.globl	func_80017EC8
 func_80017EC8:

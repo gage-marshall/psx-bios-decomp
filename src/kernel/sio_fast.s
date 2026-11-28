@@ -155,15 +155,15 @@ sio_fast_handler:
 #else
 	lw	v0, sio_fast_active		/* transfer armed? */
 #endif
-	.word	0x3C031F80		/* lui v1, %hi(D_1F801070); split pair */
+	.word	0x3C031F80		/* lui v1, %hi(hw_i_stat); split pair */
 	beqz	v0, L00006594		/* no: not ours, back to ExceptionHandler */
 	nop
-	.word	0x8C621070		/* lw v0, %lo(D_1F801070)(v1); split pair */
+	.word	0x8C621070		/* lw v0, %lo(hw_i_stat)(v1); split pair */
 	nop
 	andi	v0, v0, 0x80		/* I_STAT bit 7: SIO interrupt pending? */
 	beqz	v0, L00006594
 	nop
-	.word	0x8C621074		/* lw v0, %lo(D_1F801074)(v1) */
+	.word	0x8C621074		/* lw v0, %lo(hw_i_mask)(v1) */
 	nop
 	andi	v0, v0, 0x80		/* I_MASK bit 7: SIO interrupt enabled? */
 	beqz	v0, L00006594
@@ -180,18 +180,18 @@ sio_fast_handler:
  * in I_STAT (write ~0x80), XOR the byte into the checksum, count++.
  */
 	lw	k0, sio_fast_buf
-	.word	0x90601040		/* lbu zero, %lo(D_1F801040)(v1) */
+	.word	0x90601040		/* lbu zero, %lo(hw_sio0_data)(v1) */
 	lbu	v0, 0x0(k0)		/* next data byte to send */
 	.word	0x3C010000		/* lui $at, %hi(sio_fast_buf); split pair */
 	addiu	k0, k0, 0x1
-	.word	0xA0621040		/* sb v0, %lo(D_1F801040)(v1) */
+	.word	0xA0621040		/* sb v0, %lo(hw_sio0_data)(v1) */
 	.word	SW_K0_SIO_FAST_BUF	/* split pair */
-	.word	0x947A104A		/* lhu k0, %lo(D_1F80104A)(v1) */
+	.word	0x947A104A		/* lhu k0, %lo(hw_sio0_ctrl)(v1) */
 	.word	0x3C010000		/* lui $at, %hi(sio_fast_count); split pair */
 	ori	k0, k0, 0x10		/* SIO_CTRL |= 0x10: acknowledge */
-	.word	0xA47A104A		/* sh k0, %lo(D_1F80104A)(v1) */
+	.word	0xA47A104A		/* sh k0, %lo(hw_sio0_ctrl)(v1) */
 	li	k0, -0x81		/* I_STAT write mask: clear bit 7 only */
-	.word	0xAC7A1070		/* sw k0, %lo(D_1F801070)(v1) */
+	.word	0xAC7A1070		/* sw k0, %lo(hw_i_stat)(v1) */
 	lw	v1, sio_fast_sum		/* pointer to the checksum */
 	nop
 	lw	k0, 0x0(v1)
@@ -228,18 +228,18 @@ L0000650C:
 	bne	v0, $at, L00006594		/* neither 2 nor 4: not ours */
 	nop
 	lw	k0, sio_fast_buf
-	.word	0x90621040		/* lbu v0, %lo(D_1F801040)(v1) */
+	.word	0x90621040		/* lbu v0, %lo(hw_sio0_data)(v1) */
 	.word	0x3C010000		/* lui $at, %hi(sio_fast_buf); split pair */
 	sb	v0, 0x0(k0)		/* *buf = received byte */
-	.word	0xA0601040		/* sb zero, %lo(D_1F801040)(v1) */
+	.word	0xA0601040		/* sb zero, %lo(hw_sio0_data)(v1) */
 	addiu	k0, k0, 0x1
 	.word	SW_K0_SIO_FAST_BUF	/* split pair */
-	.word	0x947A104A		/* lhu k0, %lo(D_1F80104A)(v1) */
+	.word	0x947A104A		/* lhu k0, %lo(hw_sio0_ctrl)(v1) */
 	nop
 	ori	k0, k0, 0x10		/* SIO_CTRL |= 0x10: acknowledge */
-	.word	0xA47A104A		/* sh k0, %lo(D_1F80104A)(v1) */
+	.word	0xA47A104A		/* sh k0, %lo(hw_sio0_ctrl)(v1) */
 	li	k0, -0x81		/* clear I_STAT bit 7 */
-	.word	0xAC7A1070		/* sw k0, %lo(D_1F801070)(v1) */
+	.word	0xAC7A1070		/* sw k0, %lo(hw_i_stat)(v1) */
 	lw	v1, sio_fast_sum
 	.word	0x3C010000		/* lui $at, %hi(sio_fast_count); split pair */
 	lw	k0, 0x0(v1)

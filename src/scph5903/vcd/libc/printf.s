@@ -17,7 +17,7 @@ vcd_printf:
 	.word	0x00402821	/* addu        $a1, $v0, $zero */
 	.word	0x24040001	/* addiu       $a0, $zero, 0x1 */
 	.word	0xAFBF0010	/* sw          $ra, 0x10($sp) */
-	.word	0x0C005FE4	/* jal         func_80017F90 */
+	.word	0x0C005FE4	/* jal         vcd_prnt */
 	.word	0xAFA70024	/* sw          $a3, 0x24($sp) */
 	.word	0x8FBF0010	/* lw          $ra, 0x10($sp) */
 	.word	0x27BD0018	/* addiu       $sp, $sp, 0x18 */

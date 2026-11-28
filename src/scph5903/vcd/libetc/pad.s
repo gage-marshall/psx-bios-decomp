@@ -14,14 +14,14 @@ vcd_PadInit:
 	.word	0xAFBF0010	/* sw          $ra, 0x10($sp) */
 	.word	0x3C018002	/* lui         $at, 0x8002 */
 	.word	0x2402FFFF	/* addiu       $v0, $zero, -0x1 */
-	.word	0x0C0048E0	/* jal         func_80012380 */
+	.word	0x0C0048E0	/* jal         vcd_ResetCallback */
 	.word	0xAC22AA30	/* sw          $v0, -0x55D0($at) */
 	.word	0x3C058002	/* lui         $a1, 0x8002 */
 	.word	0x24A5AA30	/* addiu       $a1, $a1, -0x55D0 */
 	.word	0x3C042000	/* lui         $a0, 0x2000 */
-	.word	0x0C0061EC	/* jal         func_800187B0 */
+	.word	0x0C0061EC	/* jal         vcd_PAD_init */
 	.word	0x34840001	/* ori         $a0, $a0, 0x1 */
-	.word	0x0C0061E8	/* jal         func_800187A0 */
+	.word	0x0C0061E8	/* jal         vcd_ChangeClearPAD */
 	.word	0x00002021	/* addu        $a0, $zero, $zero */
 	.word	0x8FBF0010	/* lw          $ra, 0x10($sp) */
 	.word	0x27BD0018	/* addiu       $sp, $sp, 0x18 */
@@ -31,7 +31,7 @@ vcd_PadInit:
 vcd_PadRead:
 	.word	0x27BDFFE8	/* addiu       $sp, $sp, -0x18 */
 	.word	0xAFBF0010	/* sw          $ra, 0x10($sp) */
-	.word	0x0C0061F0	/* jal         func_800187C0 */
+	.word	0x0C0061F0	/* jal         vcd_PAD_dr */
 	.word	0x00000000	/* nop */
 	.word	0x3C028002	/* lui         $v0, 0x8002 */
 	.word	0x8C42AA30	/* lw          $v0, -0x55D0($v0) */
@@ -43,7 +43,7 @@ vcd_PadRead:
 vcd_PadStop:
 	.word	0x27BDFFE8	/* addiu       $sp, $sp, -0x18 */
 	.word	0xAFBF0010	/* sw          $ra, 0x10($sp) */
-	.word	0x0C0061F4	/* jal         func_800187D0 */
+	.word	0x0C0061F4	/* jal         vcd_StopPAD */
 	.word	0x00000000	/* nop */
 	.word	0x8FBF0010	/* lw          $ra, 0x10($sp) */
 	.word	0x27BD0018	/* addiu       $sp, $sp, 0x18 */
