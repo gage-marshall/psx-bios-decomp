@@ -226,6 +226,16 @@ typedef struct {
 #define SPU ((SpuRegs *)0x1F801C00)
 
 /* clear the 24 SPU voice volumes, set master volume and key off every voice */
+#ifdef SHELL_JP10
+/* (v1.0: no voice volumes; the key-off goes to 0x801F1C00 + 0x18C, not to the SPU) */
+void audio_silence_voices(void)
+{
+    SsSetMVol(0x7F, 0x7F);
+    spu_set_input_volume(0, 0x3FFF, 0x3FFF);
+    ((SpuRegs *)0x801F1C00)->koffLo = 0xFFFF;
+    ((SpuRegs *)0x801F1C00)->koffHi = 0xFFFF;
+}
+#else
 void audio_silence_voices(void)
 {
     SpuRegs *spu = SPU;
@@ -248,6 +258,7 @@ void audio_silence_voices(void)
     spu->koffLo = 0xFFFF;
     spu->koffHi = 0xFFFF;
 }
+#endif
 
 #ifdef SHELL_V1X
 void audio_init_mixer()

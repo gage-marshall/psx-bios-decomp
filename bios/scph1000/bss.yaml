@@ -24,4 +24,5 @@ shell:
   end: 0x80101000
   owners:
     - [0x800EB340, 0x10030, shell/vram]
+    - [0x800FBB10, 0x20, shell/libspu/spu]
     - [0x800FBB30, 0x10, shell/libspu/malloc]

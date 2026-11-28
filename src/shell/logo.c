@@ -277,10 +277,12 @@ int logo_step_mesh_slide(arg0, arg1, arg2)
         logo_slide_step++;
     }
     if (logo_slide_length < logo_slide_step) {
+#ifndef SHELL_JP10  /* (v1.0: the halves stay where the last step left them) */
         shape_set_position(&logo_mesh_tri_left[disp_buffer_index], (logo_slide_left_x + logo_slide_dx) / 100,
                       (logo_slide_left_y - logo_slide_dy) / 100);
         shape_set_position(&logo_mesh_tri_right[disp_buffer_index], (logo_slide_right_x - logo_slide_dx) / 100,
                       (logo_slide_right_y + logo_slide_dy) / 100);
+#endif
         return 1;
     }
     shape_set_scale(&logo_mesh_tri_left[disp_buffer_index], logo_slide_scale_start - logo_slide_scale_delta * logo_slide_step / logo_slide_length);
