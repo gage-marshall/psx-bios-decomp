@@ -157,6 +157,28 @@ extern int cdp_resume_restart;
 extern int cdp_unused_f00;
 extern Hook *cdp_event_hooks;
 /* this file's .bss (0x80079FA0; cdctrl.c's follows at 0x80079FF0) */
+#ifdef SHELL_V1X
+/* (v1.x: another order, and more unreferenced words) */
+static int cdp_program_on;
+static int cdp_program_count;
+static int cdp_highlighted_button;
+static int cdp_entry_tens;
+static int cdp_entry_ones;
+static int cdp_unused_d0;              /* unreferenced */
+static int cdp_prev_shuffle_on;
+static int cdp_prev_program_on;
+static int cdp_prev_repeat_mode;
+static int cdp_program_min;
+static int cdp_program_sec;
+static int cdp_unused_v1a, cdp_unused_v1b, cdp_unused_v1c;  /* unreferenced */
+static int cdp_unused_v1d, cdp_unused_v1e, cdp_unused_v1f;
+static int cdp_time_mode;
+static int cdp_repeat_mode;
+static int cdp_last_button;
+static int cdp_shuffle_on;
+static int cdp_digit_entry_state;
+static int cdp_unused_v1g, cdp_unused_v1h;                  /* unreferenced */
+#else
 static int cdp_unused_a0;              /* unreferenced */
 static int cdp_time_mode;
 static int cdp_repeat_mode;
@@ -177,6 +199,7 @@ static int cdp_program_min;
 static int cdp_program_sec;
 static int cdp_fade_limit;             /* (European shells) end of the volume fade-in; unreferenced elsewhere */
 static int cdp_unused_ec;              /* unreferenced */
+#endif
 extern int menu_btn_b_sprites;
 extern char D_800DFFB4[];
 extern char D_800E37B4[];
@@ -256,6 +279,7 @@ extern int func_8005A990();
 extern int func_8005A9A0();
 extern int func_8005A9B0();
 extern int func_8005A9C0();
+extern void PadInit();
 extern int func_8005A9D0();
 extern int func_8005A9E0();
 extern int func_8005AA00();
@@ -679,7 +703,11 @@ void menu_enter_card_manager(arg0)
         if (menu_card_lib_ready == 0) {
             func_8005A9A0(1);
             func_8005A9B0();
+#ifdef SHELL_V1X
+            PadInit(0);
+#else
             func_8005A9C0(0);
+#endif
             func_8005A9D0();
             func_8005A9E0(1);
             menu_card_lib_ready = 1;
@@ -750,7 +778,12 @@ void mc_handle_confirm_dialog(arg0)
         spr_set_depth(obj_get_sprite(0xD), 0x3FE);
         spr_set_depth(obj_get_sprite(0x6E), 0x3FE);
         spr_set_depth(obj_get_sprite(0x6F), 0x3FE);
-#ifndef SHELL_EU
+#ifdef SHELL_V1X
+        spr_set_depth(obj_get_sprite(0x10), 0x3FE);
+        spr_set_depth(D_800E86E8 + disp_buffer_index * 0x1C00, 0x3FE);
+        spr_set_depth(obj_get_sprite(4), 4);
+        spr_set_depth(obj_get_sprite(5), 5);
+#elif !defined(SHELL_EU)
         spr_set_depth(obj_get_sprite(0x11), 0x3FE);
         spr_set_depth(obj_get_sprite(0x12), 0x3FE);
         spr_set_depth(obj_get_sprite(0x13), 0x3FE);
@@ -905,7 +938,7 @@ void cdp_handle_transport_button(arg0)
 
     cdp_handle_pad_buttons(arg0);
     if (arg0 & 0xF000F0) {
-#ifdef SHELL_V20
+#if defined(SHELL_V20) || defined(SHELL_V1X)
         if (cdp_lid_open == 0 && cdp_disc_unidentified == 0) {
 #else
         if (cdp_lid_open == 0 && cdp_disc_unidentified == 0 && cdp_ui_ready != 0) {
@@ -1002,12 +1035,14 @@ void cdp_update_time_display()
 
     if (menu_current_screen == 3) {
         cdp_build_time_display(&t, cdp_time_mode);
+#ifndef SHELL_V1X   /* (v1.x: the track number is not range-checked) */
         if ((t.f1 >> 4) >= 0xA) {
             t.f1 &= 0xF;
         }
         if ((t.f1 & 0xF) >= 0xA) {
             t.f1 &= 0xF0;
         }
+#endif
         cdp_set_display_digit(0x29, t.f1 >> 4);
         cdp_set_display_digit(0x2A, t.f1 & 0xF);
         cdp_set_display_digit(0x2B, t.f3 >> 4);
@@ -1114,6 +1149,7 @@ int cdp_get_repeat_mode()
     return cdp_repeat_mode;
 }
 
+#ifndef SHELL_V1X
 void cdp_cancel_digit_entry()
 {
     if (cdp_digit_entry_state == 2) {
@@ -1121,6 +1157,7 @@ void cdp_cancel_digit_entry()
         cdp_entry_tens = -1;
     }
 }
+#endif
 
 /*
  * CD player key handler: arg0 is the pad button mask, v the key pressed on the player's number
@@ -1139,7 +1176,7 @@ void cdp_handle_number_key(arg0)
     char buf[0x78];
 
     cdp_handle_pad_buttons(arg0);
-#ifdef SHELL_US20
+#if defined(SHELL_US20) || defined(SHELL_V1X)
     if (arg0 & 0xF000F0) {
 #else
     if ((arg0 & 0xF000F0) && cdp_lid_open == 0 && cdp_disc_unidentified == 0) {
@@ -1147,9 +1184,15 @@ void cdp_handle_number_key(arg0)
         v = obj_get_selected_id();
         if (v < 0x15) {
             if (cdp_digit_entry_state != 0) {
+#ifdef SHELL_V1X
+                if (v >= 0xB) {
+                    return;
+                }
+#else
                 if ((cdp_program_on != 0 && cdp_program_count == 0x63) || v >= 0xB) {
                     return;
                 }
+#endif
                 if (v == 0xA) {
                     v = 0;
                 }
@@ -1170,7 +1213,9 @@ void cdp_handle_number_key(arg0)
                         cdp_time_mode = 4;
                         cdp_entered_track = v * 10;
                         cdp_digit_entry_state = 2;
+#ifndef SHELL_V1X
                         cdp_update_time_display();
+#endif
                     }
                 }
             }
@@ -1199,10 +1244,15 @@ void cdp_handle_number_key(arg0)
                         cdp_program_count++;
                         cdp_track_order[cdp_program_count] = v;
                         cdp_add_track_to_program_time(v);
+#ifdef SHELL_V1X
+                        cdp_entered_track = v;
+                        cdp_cur_track = v;
+#else
                         if (cdp_play_state != 0x34) {
                             cdp_entered_track = v;
                             cdp_cur_track = v;
                         }
+#endif
                         cdp_digit_entry_state = 1;
                         cdp_time_mode = cdp_saved_time_mode;
                         cdp_update_time_display();
@@ -1341,7 +1391,7 @@ void cdp_update_ui()
         }
         if (cdp_repeat_mode != cdp_prev_repeat_mode) {
             switch (cdp_repeat_mode) {
-#ifdef SHELL_US20
+#if defined(SHELL_US20) || defined(SHELL_V1X)
             case 1:
                 cdp_set_display_digit(0x34, 0x35);
                 break;
@@ -1461,7 +1511,7 @@ void cdp_handle_mode_button(arg0)
     int v;
 
     cdp_handle_pad_buttons(arg0);
-#ifdef SHELL_US20
+#if defined(SHELL_US20) || defined(SHELL_V1X)
     if (arg0 & 0xF000F0) {
 #elif defined(SHELL_EU20)
     if ((arg0 & 0xF000F0) && cdp_lid_open == 0 && cdp_disc_unidentified == 0) {
@@ -1503,9 +1553,11 @@ void cdp_handle_mode_button(arg0)
 void cdp_clear_play_mode_if_set()
 {
     if (cdp_shuffle_on != 0 || cdp_program_on != 0) {
+#ifndef SHELL_V1X
         if (cdp_time_mode == 4) {
             cdp_time_mode = cdp_saved_time_mode;
         }
+#endif
         cdp_reset_play_mode(0);
     }
 }
@@ -1710,13 +1762,13 @@ void cdp_cycle_repeat_mode()
     case 1:
         if (cdp_shuffle_on != 0 || cdp_program_on != 0) {
             cdp_set_display_digit(0x34, 0x36);
-#ifndef SHELL_US20     /* (the repeat icon, 0x37, came after v2.0) */
+#if !defined(SHELL_US20) && !defined(SHELL_V1X)     /* (the repeat icon, 0x37, came after v2.0) */
             cdp_set_display_digit(0x37, 0x22);
 #endif
             cdp_repeat_mode = 2;
         } else {
             cdp_set_display_digit(0x34, 0x35);
-#ifndef SHELL_US20
+#if !defined(SHELL_US20) && !defined(SHELL_V1X)
             cdp_set_display_digit(0x37, 0x22);
 #endif
         }
@@ -1727,7 +1779,7 @@ void cdp_cycle_repeat_mode()
             cdp_set_report_mode(0);
         }
         cdp_set_display_digit(0x34, 0x36);
-#ifndef SHELL_US20
+#if !defined(SHELL_US20) && !defined(SHELL_V1X)
         cdp_set_display_digit(0x37, 0x22);
 #endif
         break;
@@ -1738,7 +1790,7 @@ void cdp_cycle_repeat_mode()
             cdp_set_report_mode(0);
         }
         cdp_set_display_digit(0x34, 0x32);
-#ifndef SHELL_US20
+#if !defined(SHELL_US20) && !defined(SHELL_V1X)
         cdp_set_display_digit(0x37, 0x32);
 #endif
         break;
@@ -1782,12 +1834,70 @@ void cdp_set_program_count(arg0)
     cdp_program_count = arg0;
 }
 
+#ifdef SHELL_V1X
+extern int cdp_recheck_disc();
+
 void cdp_handle_pad_buttons(arg0)
     int arg0;
 {
     if (cdp_lid_open == 0) {
         if (cdp_disc_unidentified == 0) {
-#ifndef SHELL_V20
+            /* (v1.x: a stopped player looks at the disc again first) */
+            if (menu_current_screen == 3 && cdp_play_state == 0x32) {
+                if (cdp_recheck_disc() < 0)
+                    cdp_recheck_disc();
+            }
+            if (arg0 & 0x08000800) {
+                if (cdp_play_state == 0x33) {
+                    cdp_toggle_pause();
+                } else {
+                    cdp_play_track(0);
+                }
+            } else if (arg0 & 0x01000100) {
+                cdp_stop();
+            } else if (arg0 & 0x80008) {
+                cdp_next_track();
+            } else if (arg0 & 0x40004) {
+                cdp_prev_track();
+            } else if (arg0 & 0x20002) {
+                cdp_start_fast_forward();
+            } else if (arg0 & 0x10001) {
+                cdp_start_rewind();
+            }
+        }
+    }
+}
+
+/* (v1.x) after the lid was opened: read the disc's status and TOC again and refresh the player */
+/* NON_MATCHING: the ROM keeps r in $v1 and saves it around the calls at 0x1C($sp); this homes r at 0x24($sp) right away (frame 0x28 instead of 0x20) */
+int cdp_recheck_disc()
+{
+    int r;
+
+    if (cdp_lid_open != 0) {
+        r = cdp_check_disc_status(1);
+        if (r < 0)
+            return r;
+        if (cdp_licensed_disc != 0 || cdp_audio_disc != 0) {
+            if (cdp_lid_open == 0 && cdp_disc_unidentified != 0)
+                return -1;
+            if (cdp_read_toc() != 0) {
+                cdp_ui_ready = 0;
+                cdp_just_entered = 1;
+                cdp_lid_open = 0;
+                cdp_update_ui();
+            }
+        }
+    }
+    return r;
+}
+#else
+void cdp_handle_pad_buttons(arg0)
+    int arg0;
+{
+    if (cdp_lid_open == 0) {
+        if (cdp_disc_unidentified == 0) {
+#if !defined(SHELL_V20) && !defined(SHELL_V1X)
             if (cdp_ui_ready != 0) {
 #endif
                 if (arg0 & 0x08000800) {
@@ -1820,12 +1930,13 @@ void cdp_handle_pad_buttons(arg0)
                     cdp_start_rewind();
                 }
 #endif
-#ifndef SHELL_V20
+#if !defined(SHELL_V20) && !defined(SHELL_V1X)
             }
 #endif
         }
     }
 }
+#endif
 
 void cdp_reset_ui_for_no_disc()
 {
@@ -1840,7 +1951,7 @@ void cdp_reset_ui_for_no_disc()
         }
         spr_set_depth(obj_get_sprite(0x15), 0x3FE);
         spr_set_depth(obj_get_sprite(0x16), 0x3FE);
-#ifdef SHELL_US20
+#if defined(SHELL_US20) || defined(SHELL_V1X)
     }
     cdp_play_index = 0;
     cdp_reset_display_state();

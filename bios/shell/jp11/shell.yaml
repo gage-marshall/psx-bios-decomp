@@ -10,7 +10,7 @@
   subsegments:
     - [0x18000, asm, jp11/shell/main]
     - [0x189D0, asm, jp11/shell/menu]
-    - [0x19850, asm, jp11/shell/cdplayer]
+    - [0x19850, c, shell/cdplayer]
     - [0x1CDC0, c, shell/cdctrl]
     - [0x21370, asm, jp11/shell/memcard]
     - [0x24FD0, c, shell/framequeue]
@@ -100,7 +100,7 @@
     - [0x41130, asm, shell/libapi/HookEntryInt]
     - [0x41140, asm, shell/libapi/C_SysEnqIntRP]
     - [0x41150, asm, shell/libapi/C_SysDeqIntRP]
-    - [0x41160, rodata, jp11/shell/cdplayer]
+    - [0x41160, .rodata, shell/cdplayer]
     - [0x411C0, .rodata, shell/cdctrl]
     - [0x412C0, .rodata, shell/font]
     - [0x412D0, .rodata, shell/shape]
