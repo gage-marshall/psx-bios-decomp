@@ -322,7 +322,7 @@ segments:
       - [0x41700, .data, scph1000/shell/main]
       - [0x417B0, .data, scph1000/shell/menu]
       - [0x417D0, .data, shell/menuinit]
-      - [0x421F0, data, jp10/shell/menudata]
+      - [0x421F0, .data, scph1000/shell/menudata]   # data-only object (src/scph1000/shell/menudata.c)
       - [0x4F210, .data, scph1000/shell/cdctrl]
       - [0x4F2D0, .data, shell/memcard]
       - [0x4F4E0, .data, shell/disccheck]
