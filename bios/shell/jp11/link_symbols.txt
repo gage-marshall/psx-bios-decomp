@@ -5,3 +5,7 @@ func_8005A990 = 0x80030994;
 // D_<address> names (SCPH-5501's addresses) the shell C code uses in the bss/commons
 D_800EA904 = 0x8010B2B4; // (disp_buffers + 0x5C)
 D_800EBD24 = 0x8010F6CC; // (disp_buffer1 + 0x5C)
+D_80079F1D = 0x8007C4F9; // (the disc's region bytes after disc_region_id)
+D_80079F1E = 0x8007C4FA;
+D_80079F1F = 0x8007C4FB;
+D_80079F20 = 0x8007C4FC;
