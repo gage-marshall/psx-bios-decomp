@@ -1,0 +1,4 @@
+// Link-only symbols (tools/mkexterns.py; not for splat).
+// libspu's reverb.c calls memcpy; v1.x shells have no A(2Ah) memcpy stub, the link took main.c's
+// own copy routine (util_copy_bytes_b) for it.
+func_8005A990 = 0x80030994;

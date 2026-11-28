@@ -68,7 +68,20 @@
  * green v1 cursor, the "not a PlayStation disc" screen as one 256x226 atlas, the intro model
  * stored as a TMD (compared against the disc's in the strict license check).
  */
-#if defined(SHELL_JP21) || defined(SHELL_DTLH1100) || defined(SHELL_JP30)
+#if defined(BIOS_SCPH1000)
+#define SHELL_JP10      /* Japanese v1.0 */
+#endif
+#if defined(BIOS_SCPH3000)
+#define SHELL_JP11      /* Japanese v1.1 */
+#endif
+/*
+ * The v1.x shells (Japanese only): older libraries (libgpu sys.c 1.16, libetc intr.c 1.21 and
+ * pad.c 1.10, an older libsnd), no genimage.c, the kanji width table before its last corrections.
+ */
+#if defined(SHELL_JP10) || defined(SHELL_JP11)
+#define SHELL_V1X
+#endif
+#if defined(SHELL_JP21) || defined(SHELL_DTLH1100) || defined(SHELL_JP30) || defined(SHELL_V1X)
 #define SHELL_JP
 #endif
 /*
