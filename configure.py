@@ -28,6 +28,7 @@ import glob
 import json
 import os
 import shutil
+import re
 import subprocess
 import sys
 
@@ -84,7 +85,11 @@ DERIVED = {
 SHELLS = {
     "scph1001_v21": "us21", "scph1001_v22": "us21",
     "scph3500": "jp21", "scph5000": "jp21",
+    "dtlh1100": "dtlh1100",
 }
+# A shell that is another one with a few words changed looks up NON_MATCHING files of that one
+# after its own (the DTL-H1100's is the Japanese v2.2 shell with the license checks patched out).
+SHELL_BASES = {"dtlh1100": "jp21"}
 SHELL_RANGE = (0x80030000, 0x80200000)  # shell code, data and bss (the base's symbols there are its own shell's)
 for _id, (_base, *_) in DERIVED.items():
     if _id in SHELLS:
@@ -359,6 +364,8 @@ def main():
     # NON_MATCHING functions come from committed files (src/<dir>/nonmatching/<file>/<func>[.<key>].s);
     # lookup order: this BIOS, the build it derives from; the plain file is SCPH-5501's
     keys = ([SHELLS[a.bios]] if a.bios in SHELLS else []) + ([a.bios] if a.bios != DEFAULT else [])
+    if a.bios in SHELLS and SHELLS[a.bios] in SHELL_BASES:     # then the shell it was made from
+        keys.insert(1, SHELL_BASES[SHELLS[a.bios]])
     if a.bios in DERIVED and DERIVED[a.bios][0] != DEFAULT:
         keys.append(DERIVED[a.bios][0])
     nm_args = f" --build-keys {','.join(keys)}" if keys else ""
@@ -472,7 +479,11 @@ def main():
                 want = a.drafts.split(",") if a.drafts else []
                 drafts = a.non_matching and (not a.drafts or name in want)
                 funcs = ",".join(d.split(":")[1] for d in want if d.startswith(name + ":"))
-                if splicecc.hand_written(ctext) or (splicecc.marked(ctext) and not drafts):
+                # (a marker inside an #ifdef, for one shell, isn't directly above its definition
+                # in the raw text: any NON_MATCHING comment sends the file through splicecc, which
+                # reads the markers from the preprocessed source)
+                marked = splicecc.marked(ctext) or re.search(r"/\*[\s*]*NON_MATCHING", ctext)
+                if splicecc.hand_written(ctext) or (marked and not drafts):
                     ro = rodata_of.get(name)
                     ro = f"--rodata {ro[0]:#x}:{ro[1]:#x}:{ro[2]:#x}" if ro else ""
                     nmf = sorted(glob.glob(os.path.join(ROOT, "src", os.path.dirname(name), "nonmatching",

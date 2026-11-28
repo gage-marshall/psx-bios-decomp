@@ -1,0 +1,16 @@
+shell:
+  vram: 0x8007CBF0   # right after the shell's .data (SCPH-5501's + 0x2DD0)
+  end: 0x800E2B60    # commons follow
+  owners:
+    - [0x8007CD60, 0x50, shell/cdplayer]
+    - [0x8007CDB0, 0x170, shell/cdctrl]
+    - [0x8008C980, 0x10, shell/object]
+    - [0x800D09E0, 0x10030, shell/vram]
+    - [0x800E1580, 0xD0, shell/libgpu/sys]
+    - [0x800E1650, 0x3C0, shell/libsnd/voice]
+    - [0x800E1A10, 0x20, shell/libspu/spu]
+    - [0x800E1A30, 0x10, shell/libspu/malloc]
+    - [0x800E1A40, 0x80, shell/libcd/cdrom]
+    - [0x800E1AD0, 0x1060, shell/libetc/intr]
+    - [0x800E2B30, 0x4, shell/libetc/intr_vb]
+    - [0x800E2B40, 0x20, shell/libetc/intr_dma]

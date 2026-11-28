@@ -239,6 +239,11 @@ void shell_run_frame_loop()
     }
 }
 
+#ifdef SHELL_DTLH1100
+/* NON_MATCHING: the debugging station's ROM is the Japanese v2.2 code with the license text
+ * comparison (and its failure return) overwritten by nops, a patch of the binary that no source
+ * compiles to; the C says what it does */
+#endif
 int shell_check_disc_and_show_logo(arg0)
     int arg0;
 {
@@ -246,11 +251,15 @@ int shell_check_disc_and_show_logo(arg0)
         return -1;
     }
     if (shell_strict_license_check != 0) {
+#ifdef SHELL_DTLH1100
+        notps_build_text_sprites(1);
+#else
         if (func_8005A940(disc_license_text, shell_license_ref_text) == 0) {
             notps_build_text_sprites(1);
         } else {
             return -1;
         }
+#endif
     } else {
         notps_build_text_sprites(1);
     }
