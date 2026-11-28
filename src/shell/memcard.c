@@ -47,10 +47,15 @@ typedef struct {
 } CardBlock;
 
 /* an icon's centre in its slot */
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
 #define MC_ICON_OFS     0x18
 #else
 #define MC_ICON_OFS     0x19
+#endif
+#ifdef SHELL_PSONE
+#define MC_ICON_OFS_PAL MC_ICON_OFS     /* (PS one: the same grid on PAL) */
+#else
+#define MC_ICON_OFS_PAL (MC_ICON_OFS * 512 / 440)   /* (v4.1: stretched to the PAL screen) */
 #endif
 
 /* block header `n` read from card `slot` (0x1E00 bytes per card, 0x200 per header) */
@@ -107,7 +112,10 @@ char mc_tmp_name_write_err[] = "__tmp_file";
 char mc_tmp_name_done[] = "__tmp_file";
 char mc_delete_card0_prefix[] = "bu00:";
 char mc_delete_card1_prefix[] = "bu10:";
-#ifndef SHELL_V1X   /* (v1.x: after mc_unused_6c6c; the button names are in cdctrl.c) */
+#ifdef SHELL_V41ON
+int mc_card_status_table[2] = { 0, -2 };
+int mc_unused_6ba0[2] = { -1, -2 };
+#elif !defined(SHELL_V1X)   /* (v1.x: after mc_unused_6c6c; the button names are in cdctrl.c) */
 int mc_card_status_table[2] = { 0, -2 };
 int mc_unused_6ba0[5] = { -1, -2, 0, 0, 0 };
 char *mc_button_labels[4] = { "EXIT", "COPY", "COPY ALL", "DELETE" };    /* (not read) */
@@ -116,7 +124,7 @@ int mc_last_button = 0;
 int mc_selected_entry = 0;
 int mc_state = 0;
 Pt mc_icon_positions[2][15] = {      /* icon slots of each card: 3 columns x 5 rows */
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
     {
         { 0x03A, 0x11E }, { 0x06A, 0x11E }, { 0x09A, 0x11E }, { 0x09A, 0x0EE }, { 0x06A, 0x0EE },
         { 0x03A, 0x0EE }, { 0x03A, 0x0BE }, { 0x06A, 0x0BE }, { 0x09A, 0x0BE }, { 0x09A, 0x08E },
@@ -140,7 +148,35 @@ Pt mc_icon_positions[2][15] = {      /* icon slots of each card: 3 columns x 5 r
     },
 #endif
 };
+#ifdef SHELL_PSONE
+Pt mc_icon_positions_pal[2][15] = {  /* (PS one: the same as on NTSC) */
+    {
+        { 0x03A, 0x11E }, { 0x06A, 0x11E }, { 0x09A, 0x11E }, { 0x09A, 0x0EE }, { 0x06A, 0x0EE },
+        { 0x03A, 0x0EE }, { 0x03A, 0x0BE }, { 0x06A, 0x0BE }, { 0x09A, 0x0BE }, { 0x09A, 0x08E },
+        { 0x06A, 0x08E }, { 0x03A, 0x08E }, { 0x03A, 0x05E }, { 0x06A, 0x05E }, { 0x09A, 0x05E },
+    },
+    {
+        { 0x1BA, 0x11E }, { 0x1EA, 0x11E }, { 0x21A, 0x11E }, { 0x21A, 0x0EE }, { 0x1EA, 0x0EE },
+        { 0x1BA, 0x0EE }, { 0x1BA, 0x0BE }, { 0x1EA, 0x0BE }, { 0x21A, 0x0BE }, { 0x21A, 0x08E },
+        { 0x1EA, 0x08E }, { 0x1BA, 0x08E }, { 0x1BA, 0x05E }, { 0x1EA, 0x05E }, { 0x21A, 0x05E },
+    },
+};
+#elif defined(SHELL_V41ON)
+Pt mc_icon_positions_pal[2][15] = {  /* the same on the PAL screen (rows 0x3A apart) */
+    {
+        { 0x020, 0x161 }, { 0x052, 0x161 }, { 0x084, 0x161 }, { 0x084, 0x127 }, { 0x052, 0x127 },
+        { 0x020, 0x127 }, { 0x020, 0x0ED }, { 0x052, 0x0ED }, { 0x084, 0x0ED }, { 0x084, 0x0B3 },
+        { 0x052, 0x0B3 }, { 0x020, 0x0B3 }, { 0x020, 0x079 }, { 0x052, 0x079 }, { 0x084, 0x079 },
+    },
+    {
+        { 0x1CA, 0x161 }, { 0x1FC, 0x161 }, { 0x22E, 0x161 }, { 0x22E, 0x127 }, { 0x1FC, 0x127 },
+        { 0x1CA, 0x127 }, { 0x1CA, 0x0ED }, { 0x1FC, 0x0ED }, { 0x22E, 0x0ED }, { 0x22E, 0x0B3 },
+        { 0x1FC, 0x0B3 }, { 0x1CA, 0x0B3 }, { 0x1CA, 0x079 }, { 0x1FC, 0x079 }, { 0x22E, 0x079 },
+    },
+};
+#else
 int mc_unused_6c6c[3] = { 0, 30, 60 };
+#endif
 #ifdef SHELL_V1X
 int mc_card_status_table[2] = { 0, -2 };
 int mc_unused_6ba0[4] = { -1, -2, 0, 0 };
@@ -283,6 +319,13 @@ extern void mc_close_card_events();
 #ifdef SHELL_V4X
 extern int printf();
 #endif
+#ifdef SHELL_V41ON
+extern void mc_upload_icons();
+extern int shell_is_pal;
+/* v4.1 on: positions stretched to the PAL screen's 512 lines (from NTSC's 440 visible) */
+#define PAL_Y(y)        (shell_is_pal ? (y) * 512 / 440 - 28 : (y))
+extern Pt mc_icon_positions_pal[2][15];
+#endif
 #ifdef SHELL_EU
 extern void ptr_debug_stub_12(), ptr_debug_stub_13(), ptr_debug_stub_14();
 /* (no mc_refresh_cursor here: the cursors of both cards are redrawn) */
@@ -338,11 +381,13 @@ void mc_update_screen(pad)
 #ifndef SHELL_JP
             ptr_set_bounds_confirm_dialog();
 #endif
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
 #ifdef SHELL_EU
             spr_set_depth(obj_get_sprite(0xA), 5);
             spr_set_depth(obj_get_sprite(0xB), 5);
             spr_set_depth(obj_get_sprite(0x6E), 6);
             spr_set_depth(obj_get_sprite(0x6F), 6);
+#endif
             switch (mc_state) {
             case 4:
                 obj_select(0xA);
@@ -528,6 +573,9 @@ int mc_load_file_headers_step(slot)
         mc_dir_entries[slot][cs->f10].blocks = HDR(slot, last)->icons;
         mc_card_blocks_used[slot] += HDR(slot, last)->icons;
         nspr = HDR(slot, last)->nblk - 0x10;
+#ifdef SHELL_V41ON
+        mc_upload_icons(slot, last, nspr, cs->f08);
+#else
         spr = &mc_icon_sprites[slot][cs->f08];
         for (i = 0; i < nspr; i++, spr++) {
             tim_build_image_packet(0x80020000, 4, 0x10, 0, (char *)HDR(slot, last) + 0x80 + i * 0x80, HDR(slot, last)->data);
@@ -535,6 +583,7 @@ int mc_load_file_headers_step(slot)
             spr_set_size(spr, 0x20, 0x20);
             spr_set_depth(spr, 0x203);
         }
+#endif
         mc_create_icon_sprites(slot, period, last);
         cs->f08 += nspr;
         cs->f04++;
@@ -544,6 +593,105 @@ int mc_load_file_headers_step(slot)
         cs->f10 = -1;
     }
 }
+
+#ifdef SHELL_V41ON
+typedef struct { short x, y, w, h; } RECT;
+
+/* the sprite as sprite.c builds it (0x70 bytes) */
+typedef struct {
+    short type;
+    short pad;
+    char sprt[0x14];
+    struct {
+        unsigned long tag;
+        unsigned char r, g, b, code;
+        short x0, y0;
+        unsigned char u0, v0;
+        unsigned short clut;
+        short x1, y1;
+        unsigned char u1, v1;
+        unsigned short tpage;
+        short x2, y2;
+        unsigned char u2, v2;
+        unsigned short pad1;
+        short x3, y3;
+        unsigned char u3, v3;
+        unsigned short pad2;
+    } poly;                     /* 0x18 */
+    short tpage;                /* 0x40 */
+    short x, y;                 /* 0x42 */
+    short w, h;                 /* 0x46 */
+    short cx, cy, cw, ch;       /* 0x4A clut rect */
+    short ix, iy, iw, ih;       /* 0x52 image rect */
+    char rest[0x70 - 0x5A];
+} IconSpr;
+
+#define setXYWH(p, _x0, _y0, _w, _h) ((p)->x0 = (_x0), (p)->y0 = (_y0), (p)->x1 = (_x0) + (_w), (p)->y1 = (_y0), (p)->x2 = (_x0), (p)->y2 = (_y0) + (_h), (p)->x3 = (_x0) + (_w), (p)->y3 = (_y0) + (_h))
+#define setUVWH(p, _u0, _v0, _w, _h) ((p)->u0 = (_u0), (p)->v0 = (_v0), (p)->u1 = (_u0) + (_w) - 1, (p)->v1 = (_v0), (p)->u2 = (_u0), (p)->v2 = (_v0) + (_h) - 1, (p)->u3 = (_u0) + (_w) - 1, (p)->v3 = (_v0) + (_h) - 1)
+extern int GetTPage(), GetClut(), gfx_get_hires_flag();
+extern void LoadImage(), SetPolyFT4(), spr_set_color();
+
+/* NON_MATCHING: 225/227 instructions, the same statements and stores (the setXYWH/setUVWH macros give
+   the ROM's sign-extended and masked copies); register allocation differs: the ROM keeps px and py
+   in their frame slots and strength-reduces the source pointer into $s2, where uopt here gives px
+   $s4 and keeps the source base in a stack temp; the ROM's frame is 16 bytes bigger (0xF8) */
+/* upload the n icon frames of block header `blk` of card `slot` (16x16, 4 bits per pixel, one
+   CLUT) side by side to VRAM, and make them sprites mc_icon_sprites[slot][first..] (v4.1 on:
+   instead of building a TIM for each frame) */
+void mc_upload_icons(slot, blk, n, first)
+    int slot, blk, n, first;
+{
+    int px, py, cx, cy;
+    RECT prect, crect, r;
+    IconSpr *spr;
+    int i;
+
+    if (vram_alloc_rects(n * 4, 16, 16, 1, &prect, &crect) == 0)
+        return;
+    vram_mark_pixel_rect(&prect);
+    px = prect.x;
+    py = prect.y;
+    vram_mark_clut_rect(&crect);
+    cx = crect.x;
+    cy = crect.y;
+    GetTPage(0, 0, px, py);
+    gfx_get_hires_flag();
+    r.x = px;
+    r.y = py;
+    r.w = 4;
+    r.h = 16;
+    for (i = 0; i < n; i++) {
+        spr = (IconSpr *)&mc_icon_sprites[slot][first + i];
+        LoadImage(&r, (char *)HDR(slot, blk) + 0x80 + (i << 7));
+        spr->type = 1;
+        SetPolyFT4(&spr->poly);
+        spr->x = 0;
+        spr->y = 0;
+        spr_set_size(spr, 32, 32);
+        spr->tpage = GetTPage(0, 0, px, py);
+        spr->poly.tpage = spr->tpage;
+        setXYWH(&spr->poly, 0, 0, spr->w, spr->h);
+        setUVWH(&spr->poly, px % 64 + i * 16, py % 256, 16, 16);
+        spr->poly.clut = GetClut(cx, cy);
+        spr->ix = px;
+        spr->iw = 4;
+        spr->ih = 16;
+        spr->iy = py;
+        spr->cx = cx;
+        spr->cw = 16;
+        spr->ch = 1;
+        spr->cy = cy;
+        spr_set_color(spr, 0x80, 0x80, 0x80);
+        spr_set_depth(spr, 0x203);
+        r.x += 4;
+    }
+    r.x = cx;
+    r.y = cy;
+    r.w = 16;
+    r.h = 1;
+    LoadImage(&r, HDR(slot, blk)->data);
+}
+#endif
 
 /* NON_MATCHING: 329/347 instructions; the ROM's save-entry rectangle stores (q[]) and prologue allocation differ slightly (size 0x558 vs 0x56c). The ROM keeps `slot` in $s5 from entry (move $s5,$a0) and recomputes slot*0x1E00 each use; a `sl = slot` copy as first statement reproduces the $s5 but CSEs the address math (0x528, too short), and merging x1/y1 into x0/y0 trims the frame by 8 */
 /* build the two title-line strings for card `slot` and fill its 16 save-icon entries (ent[0..15]; ent[k] is offset k*16 in y).
@@ -689,7 +837,11 @@ void mc_handle_pad_file_list(pad)
         }
     }
 #else
+#ifdef SHELL_V41ON
+    int unused;
+#else
     int unused[2];
+#endif
     if (mc_input_lock != 0)
         return;
     if (pad & 0xF000F0) {
@@ -708,7 +860,7 @@ void mc_handle_pad_file_list(pad)
         }
 #endif
         if (obj_pop_selection() < 0) {
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
             /* the button and its two shadow objects */
             obj_select(mc_state);
             obj_push_selection();
@@ -756,7 +908,7 @@ void mc_handle_pad_file_list(pad)
 void mc_init_screen(mode)
     int mode;
 {
-    
+
     disp_buffer_index = 0;
     if (mode == 0) {
         mc_confirm_request = 0;
@@ -801,7 +953,11 @@ void mc_init_screen(mode)
     else
         mc_state = 0;
     mc_last_button = 3;
+#ifdef SHELL_V41ON
+    if (vram_alloc_rects(0x40, 0x100, 0x10, 1, &mc_pixel_rects[mode], &mc_clut_rects[mode])) {
+#else
     if (vram_alloc_rects(0x40, 0x100, 0x10, 1, &mc_pixel_rects[mode], &mc_clut_rects[mode]) != 0) {
+#endif
         vram_mark_pixel_rect(&mc_pixel_rects[mode]);
         vram_mark_clut_rect(&mc_clut_rects[mode]);
 #ifdef SHELL_V40
@@ -846,7 +1002,7 @@ void mc_handle_pad_cursor(pad)
         mc_refresh_cursor(1);
         mc_select_entry(sel);
     } else if (pad & 0x09000900) {
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
         sel = obj_pop_selection(pad);
         if (sel < 0)
             sel = 4;
@@ -856,7 +1012,9 @@ void mc_handle_pad_cursor(pad)
         mc_state = 0;
         mc_refresh_cursor(0);
         ptr_set_bounds_center_panel();
+#ifdef SHELL_EU
         ptr_debug_stub_13(2);
+#endif
 #else
         n = obj_pop_selection(pad);
         if (n < 0)
@@ -877,7 +1035,7 @@ void mc_handle_pad_cursor(pad)
     } else if (pad & 0xF000F0) {
         mc_selected_entry = obj_get_selected_id(pad);
         sel = obj_pop_selection();
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
         obj_select(sel);
         obj_push_selection();
 #endif
@@ -885,7 +1043,7 @@ void mc_handle_pad_cursor(pad)
             obj_push_selection();
             obj_select(mc_last_button);
         } else {
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
             if (sel % 10 == 5) {        /* COPY ALL (or one of its shadows) */
 #else
             if (sel == 5) {
@@ -982,9 +1140,20 @@ void mc_create_icon_sprites(slot, x0, blkno)
     spr = &mc_icon_sprites[slot][cs->f08];
     if (blk->icons > 0) {
         do {
+#ifdef SHELL_V41ON
+            n = 1;
+            if (shell_is_pal) {
+                pos = &mc_icon_positions_pal[slot][cs->f00];
+                spr_set_position(spr, pos->x + MC_ICON_OFS, pos->y + MC_ICON_OFS);
+            } else {
+                pos = &mc_icon_positions[slot][cs->f00];
+                spr_set_position(spr, pos->x + MC_ICON_OFS, pos->y + MC_ICON_OFS);
+            }
+#else
             pos = &mc_icon_positions[slot][cs->f00];
             n = 1;
             spr_set_position(spr, pos->x + MC_ICON_OFS, pos->y + MC_ICON_OFS);
+#endif
             win = obj_create_from_sprite(&menu, spr);
             if (w >= 2) {
                 Spr *s = spr + 1;
@@ -1081,8 +1250,10 @@ int mc_render_label_sprite(tex, text, x)
         vram_free_pixel_rect(&mc_pixel_rects[mc_label_count]);
         vram_free_pixel_rect(&mc_clut_rects[mc_label_count]);
         spr_init_from_tim(CUR_SPR, tex, 1);
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
         spr_set_position(CUR_SPR, (x << 8) - 0x53E, 0x196);
+#elif defined(SHELL_V41ON)
+        spr_set_position(CUR_SPR, (x << 8) - 0x540, PAL_Y(0x19B));
 #else
         spr_set_position(CUR_SPR, (x << 8) - 0x540, 0x19B);
 #endif
@@ -1493,9 +1664,21 @@ void mc_start_copy_file(void)
     file = obj_duplicate_group(mc_selected_entry, i);
     for (k = 0; k < obj_count_by_id_alt(file); k++) {
         a = obj_find_nth_slot_by_id(file, k);
+#ifdef SHELL_V41ON
+        if (shell_is_pal) {
+            p = &mc_icon_positions_pal[dst][off + k];
+            obj_move_state[a].dx = p->x + MC_ICON_OFS;
+            obj_move_state[a].dy = p->y + MC_ICON_OFS_PAL;
+        } else {
+            p = &mc_icon_positions[dst][off + k];
+            obj_move_state[a].dx = p->x + MC_ICON_OFS;
+            obj_move_state[a].dy = p->y + MC_ICON_OFS;
+        }
+#else
         p = &mc_icon_positions[dst][off + k];
         obj_move_state[a].dx = p->x + MC_ICON_OFS;
         obj_move_state[a].dy = p->y + MC_ICON_OFS;
+#endif
         v = (abs(obj_move_state[a].dx - obj_move_state[a].sx) +
              abs(obj_move_state[a].dy - obj_move_state[a].sy)) / 128 + 1;
         if (obj_move_state[a].dx > obj_move_state[a].sx)
@@ -1515,6 +1698,16 @@ void mc_start_copy_file(void)
 /* copy every file that fits on the other card */
 void mc_start_copy_all(void)
 {
+#ifdef SHELL_V41ON
+    /* (every local has a frame slot, in this order; idx, src and base_src live there) */
+    int idx;
+    int a, k;
+    int src;
+    int dst;
+    int file;
+    int base_src;
+    int size, base_dst, i, off, v;
+#else
     /* the original frame has 4 dead words between these (and 0x2C bytes below):
        unused locals of the compiled-out code, kept to reproduce the frame/slot layout */
     int idx;
@@ -1530,6 +1723,7 @@ void mc_start_copy_all(void)
     int a, v, k;
     Pt *p;
     int unused3[11];
+#endif
 
     size = 0;
     util_clear_bytes(mc_target_path, 0x40);
@@ -1550,10 +1744,17 @@ void mc_start_copy_all(void)
         if (mc_check_name_free(mc_dir_entries[src][idx + 1].name, dst) == -1)
             continue;
         for (i = 0, off = 0; i != 0xF; i++) {
+#ifdef SHELL_V41ON
+            v = obj_count_by_id(base_dst + i);
+            if (v == 0)
+                break;
+            off += v;
+#else
             int n = obj_count_by_id(base_dst + i);
             if (n == 0)
                 break;
             off += n;
+#endif
         }
         if (i == 0xF)
             break;
@@ -1566,10 +1767,17 @@ void mc_start_copy_all(void)
             if (mc_check_name_free(mc_dir_entries[src][idx + 1].name, dst) == -1)
                 continue;
             for (i = 0, off = 0; i != 0xF; i++) {
+#ifdef SHELL_V41ON
+                v = obj_count_by_id(base_dst + i);
+                if (v == 0)
+                    break;
+                off += v;
+#else
                 int n = obj_count_by_id(base_dst + i);
                 if (n == 0)
                     break;
                 off += n;
+#endif
             }
             if (i == 0xF)
                 break;
@@ -1579,9 +1787,19 @@ void mc_start_copy_all(void)
                 continue;
             for (k = 0; k < obj_count_by_id_alt(file); k++) {
                 a = obj_find_nth_slot_by_id(file, k);
+#ifdef SHELL_V41ON
+                if (shell_is_pal) {
+                    obj_move_state[a].dx = mc_icon_positions_pal[dst][off + k].x + MC_ICON_OFS;
+                    obj_move_state[a].dy = mc_icon_positions_pal[dst][off + k].y + MC_ICON_OFS_PAL;
+                } else {
+                    obj_move_state[a].dx = mc_icon_positions[dst][off + k].x + MC_ICON_OFS;
+                    obj_move_state[a].dy = mc_icon_positions[dst][off + k].y + MC_ICON_OFS;
+                }
+#else
                 p = &mc_icon_positions[dst][off + k];
                 obj_move_state[a].dx = p->x + MC_ICON_OFS;
                 obj_move_state[a].dy = p->y + MC_ICON_OFS;
+#endif
                 v = (abs(obj_move_state[a].dx - obj_move_state[a].sx) +
                      abs(obj_move_state[a].dy - obj_move_state[a].sy)) / 128 + 1;
                 if (obj_move_state[a].dx > obj_move_state[a].sx)
@@ -1607,7 +1825,9 @@ int mc_poll_card_event(slot)
     int r;
     int period;
     int ev;
+#ifndef SHELL_V41ON
     int unused[3];
+#endif
 
     if (slot == 0) {
         ev = 0;
@@ -1625,6 +1845,7 @@ int mc_poll_card_event(slot)
     }
     if (r == -1) {
         if (mc_card_file_count[slot] != 0) {
+#ifndef SHELL_PSONE                     /* (PS one: the buttons stay as they are) */
             spr_set_depth(obj_get_sprite(0xA, slot), 0x3FE);
             spr_set_depth(obj_get_sprite(0xB), 0x3FE);
 #ifdef SHELL_V1X
@@ -1652,6 +1873,7 @@ int mc_poll_card_event(slot)
             spr_set_depth(obj_get_sprite(5), 5);
 #endif
 #endif
+#endif /* SHELL_PSONE */
             mc_remove_card_entry_objects(period);
             while (obj_pop_selection() != -1)
                 ;
@@ -1669,7 +1891,11 @@ int mc_poll_card_event(slot)
     }
     if (r == 1) {
         mc_selected_entry = 0;
+#ifdef SHELL_PSONE
+        mc_close_card_events();
+#else
         mc_close_card_events(r, slot);
+#endif
         ClearOTagR(disp_cur_buffer + 0x70, 0x400);
         menu_setup_screen(1);
 #ifndef SHELL_V1X

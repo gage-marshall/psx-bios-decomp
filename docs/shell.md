@@ -277,14 +277,17 @@ fixmath/transform (hand-written), tim, sprite, object, shape, libmcrd (src/shell
 and the step stack mcrdstep.c) and scopecap.c everywhere; also menuinit, intro, display, logo,
 notps (v4.0J), ring/bitmap (v4.0J, v4.1), menu (v4.0J, v4.1), and all of v4.0J's shell code up to
 pointer: main, menu, dispbuf, cdplayer, cdctrl, memcard (mc_select_entry in mcselect.c, included
-where each shell defines it: v4.0J moved it to the end), framequeue, pointer; v4.1's main,
-menuinit, dispbuf, cdplayer, cdctrl, framequeue and pointer (2026-11-28). Still listings: the
+where each shell defines it: v4.0J moved it to the end), framequeue, pointer; all of v4.1's
+shell code from main to pointer (memcard included: the icon upload split out of
+mc_load_file_headers_step is mc_upload_icons, the PAL icon grid mc_icon_positions_pal) and its
+notps, logo, intro and display (2026-11-28). Still listings: the
 PsyQ GCC sound scope graphics, the sound scope itself (2.x, after libmcrd; scope_* in v4.0J's
 symbols; in v4.1 on followed by seven display-buffer helpers: src/shell/dbuf.c in v4.1, a listing
 in the PS one shells, where they sit elsewhere and three of the seven differ), the
-menudata of v4.0J and v4.1 (the menu screens: data only), v4.1's memcard (an icon-upload
-function split out of mc_load_file_headers_step, a PAL icon grid in its data), main .. pointer of
-the PS one shells, notps/logo/intro/display (v4.1 on), the reordered ring/bitmap code (PS one),
+menudata of v4.0J and v4.1 (the menu screens: data only), main .. cdplayer and pointer of the
+PS one shells (their cdctrl, memcard, framequeue, notps, logo, intro and display are C; their
+cdplayer differs from v4.1's in 15 functions, much of it in the European shells' direction, but
+SHELL_EU's branches don't carry over as they are), the reordered ring/bitmap code (PS one),
 and a new libgte object (CORDIC sin/cos with a 0x9B7 gain constant, log/exp helpers, a RotMatrix
 variant; tools/fingerprint.py: MIPS 2.x, so in scope).
 
@@ -299,7 +302,23 @@ v4.1 frame is smaller than the C gives, look for a dead local first. NON_MATCHIN
 cdp_highlight_transport_button and cdp_shuffle_tracks (loop/register allocation),
 cdp_update_time_display and cdp_update_transport_highlight (stack layout: frames 8 bytes
 smaller than the C gives, no dead local to drop), menu_build_buttons (saved-register slots 4
-higher); the rest are SCPH-5501's or v4.0J's own NON_MATCHING functions.
+higher), mc_upload_icons (new in v4.1: register allocation); the rest are SCPH-5501's or v4.0J's
+own NON_MATCHING functions. Further v4.1 changes: memcard's icon grid and label sprites move on
+PAL (mc_icon_positions_pal, PAL_Y), mc_card_status_table shrinks; notps, logo and intro use one
+set of sprites/meshes for both buffers and the dbuf_*/disp_present helpers (display.c is down
+to six functions, no .data); the logo has PAL images (logo_tim_0_pal/1_pal) and a taller mesh
+(logo_mesh_height); the intro resets shell_screen_height to 480. The object table is followed by
+the sound scope's buffers (scope_buffer), the sprite pool 0x2800 later (as in v4.0J).
+The PS one shells (SHELL_PSONE) run v4.1's code with the European shells' icon-menu habits in
+the memory card manager: the button and its two shadow objects (as SHELL_EU, without the
+debug-stub calls or button depths), the European icon grid and label position for NTSC and PAL
+alike, labels not moved on PAL; the CD player's track buttons sized as in the European shells; the NotPS screen always shows its first logo; the boot logo has
+its own PAL second image and small image. Their display buffers are 0x20F0 apart (v4.1: 0x1420).
+Frames: 2.11 often keeps a slot for a declared local even when it lives in a register (in declaration
+order from the top): mc_start_copy_all and logo_build_mesh_objects match with their locals
+reordered or an unused `b`, disp_fade_bg_in/out with unused accumulators `ar, ag, ab`, so a
+frame that is a few words off may want a declaration, not a dead array. A chained assignment
+`a = b = x;` stores `a` first.
 
 Link order of the new code: v4.0J pointer, GCC graphics, scopecap, libmcrd, sound scope; v4.1
 pointer, libmcrd, GCC graphics, scopecap, sound scope; PS one pointer, libmcrd, scopecap, the rest.

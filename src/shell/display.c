@@ -64,6 +64,76 @@ extern int VSync();
 extern int PadRead();
 extern void util_copy_bytes_b();
 
+#ifdef SHELL_V41ON
+/*
+ * v4.1 on: the menus' buffer helpers (dbuf.c) took over the environments and the background, so
+ * all that is left here is presenting a buffer and two background fades (not called); no .data
+ */
+extern void dbuf_flip(), dbuf_add_prim(), dbuf_submit(), gfx_present_queued_frame();
+extern void dbuf_set_bg_color();
+
+/* submit the buffer, wait for the vertical blank and switch to the queued frame */
+void disp_present(buf)
+    char *buf;
+{
+    dbuf_submit(buf, 0);
+    VSync(0);
+    gfx_present_queued_frame();
+}
+
+/* show the background alone for n frames */
+void disp_hold_frames(cur, pbuf, n)
+    char *cur;
+    char **pbuf;
+    int n;
+{
+    int i;
+
+    for (i = 0; i < n; i++) {
+        dbuf_flip(cur, pbuf);
+        dbuf_add_prim(*pbuf, 1);
+        disp_present(*pbuf);
+    }
+}
+
+/* fade the background in from black to (r, g, b) over n frames */
+void disp_fade_bg_in(cur, pbuf, r, g, b, n)
+    char *cur;
+    char **pbuf;
+    int r, g, b;
+    short n;
+{
+    int i;
+    int ar, ag, ab;             /* (not used) */
+
+    for (i = 0; i <= n; i++) {
+        dbuf_flip(cur, pbuf);
+        dbuf_set_bg_color(*pbuf, (short)(r * i / n), (short)(g * i / n), (short)(b * i / n));
+        dbuf_add_prim(*pbuf, 2);
+        disp_present(*pbuf);
+    }
+    disp_hold_frames(cur, pbuf, 1);
+}
+
+/* fade the background out from (r, g, b) to black over n frames */
+void disp_fade_bg_out(cur, pbuf, r, g, b, n)
+    char *cur;
+    char **pbuf;
+    int r, g, b;
+    short n;
+{
+    int i;
+    int ar, ag, ab;             /* (not used) */
+
+    for (i = n; i > 0; i--) {
+        dbuf_flip(cur, pbuf);
+        dbuf_set_bg_color(*pbuf, (short)(r * i / n), (short)(g * i / n), (short)(b * i / n));
+        dbuf_add_prim(*pbuf, 1);
+        disp_present(*pbuf);
+    }
+    disp_hold_frames(cur, pbuf, 1);
+}
+#else
 extern char *disp_cur_buffer;
 #ifdef SHELL_JP10
 extern int disp_pad_last;               /* (v1.0: first in the data) */
@@ -398,6 +468,7 @@ void disp_disable_overlay_prims()
 {
     disp_overlay_enabled = 0;
 }
+#endif /* SHELL_V41ON */
 
 /* fill in a TIM-style image packet (header, clut, pixels): 4bpp (0), 8bpp (1) or 16bpp (2) */
 void tim_build_image_packet(tim, w, h, mode, pix, clut)
@@ -457,6 +528,7 @@ void tim_build_image_packet(tim, w, h, mode, pix, clut)
     }
 }
 
+#ifndef SHELL_V41ON
 /* upload an image row-pair by row-pair (every other line, for the interlaced field) */
 void gfx_load_image_interlaced(r, buf)
     short *r;
@@ -477,6 +549,7 @@ void gfx_load_image_interlaced(r, buf)
         rc[1] += 2;
     }
 }
+#endif
 
 /* byte copy (src, dst, n) */
 void util_copy_bytes_c(src, dst, n)

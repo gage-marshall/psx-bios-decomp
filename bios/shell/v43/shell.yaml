@@ -11,21 +11,26 @@
   bss_size: 0
   packed: 0x64000
   subsegments:
-    - [0x18000, asm, v43/shell/text_18000]   # main .. pointer
+    - [0x18000, asm, v43/shell/text_18000]   # main, menu, menuinit, dispbuf, cdplayer
+    - [0x1D350, c, shell/cdctrl]
+    - [0x21A20, c, shell/memcard]
+    - [0x25AC0, c, shell/framequeue]
+    - [0x262F0, asm, v43/shell/text_262f0]   # pointer
     - [0x27A80, c, shell/libmcrd/mcrd]
     - [0x29C80, c, shell/libmcrd/mcrdstep]
     - [0x29DB0, c, shell/scopecap]
     - [0x29DE0, asm, v43/shell/text_29de0]   # the sound scope, its graphics (PsyQ GCC)
     - [0x34F70, c, shell/disccheck]
-    - [0x354F0, asm, v43/shell/text_354f0]   # notps
+    - [0x354F0, c, shell/notps]
     - [0x35BA0, c, shell/jingle]
-    - [0x36720, asm, v43/shell/text_36720]   # logo, intro
+    - [0x36720, c, shell/logo]
+    - [0x37750, c, shell/intro]
     - [0x38130, c, shell/font]
     - [0x38F60, c, shell/kanji]
     - [0x39C00, c, shell/tim]
     - [0x3A000, c, shell/sprite]
     - [0x3A930, c, shell/object]
-    - [0x3CF90, asm, v43/shell/text_3cf90]   # display (smaller here)
+    - [0x3CF90, c, shell/display]   # (as in v4.1)
     - [0x3D530, c, shell/shape]
     - [0x3E000, c, shell/genimage]
     - [0x3E490, asm, v43/shell/text_3e490]   # ring and bitmap, reordered
@@ -118,7 +123,8 @@
     - [0x51010, asm, shell/libapi/setjmp]
     - [0x51020, asm, shell/libapi/HookEntryInt]
     - [0x51030, asm, shell/libapi/ChangeClearRCnt]
-    - [0x51040, rodata, v43/shell/text_18000]   # cdplayer, cdctrl
+    - [0x51040, rodata, v43/shell/text_18000]   # cdplayer
+    - [0x510B0, .rodata, shell/cdctrl]
     - [0x511B0, .rodata, shell/libmcrd/mcrd]
     - [0x511D0, rodata, v43/shell/text_29de0]   # the sound scope's jump tables
     - [0x51280, .rodata, shell/jingle]
@@ -127,14 +133,19 @@
     - [0x512D0, .rodata, shell/libgte/regmat]
     - [0x51300, .rodata, shell/libgpu/sys]
     - [0x51310, .rodata, shell/libcd/cdrom]
-    - [0x51330, data, v43/shell/text_18000]   # main .. pointer, the menus
+    - [0x51330, data, v43/shell/text_18000]   # main .. cdplayer, the menus
+    - [0x62190, .data, shell/cdctrl]
+    - [0x62250, .data, shell/memcard]
+    - [0x624D0, .data, shell/framequeue]
+    - [0x624E0, data, v43/shell/text_262f0]   # pointer
     - [0x627B0, .data, shell/libmcrd/mcrd]
     - [0x62A60, .data, shell/libmcrd/mcrdstep]
     - [0x62A80, data, v43/shell/text_29de0]   # the sound scope
     - [0x63720, .data, shell/disccheck]
-    - [0x63770, data, v43/shell/text_354f0]   # notps
+    - [0x63770, .data, shell/notps]
     - [0x657D0, .data, shell/jingle]
-    - [0x71440, data, v43/shell/text_36720]   # logo, intro
+    - [0x71440, .data, shell/logo]
+    - [0x76340, .data, shell/intro]
     - [0x763A0, .data, shell/font]
     - [0x76510, .data, shell/kanji]
     - [0x76620, .data, shell/tim]
