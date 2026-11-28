@@ -284,9 +284,10 @@ notps, logo, intro and display (2026-11-28). Still listings: the
 PsyQ GCC sound scope graphics, the sound scope itself (2.x, after libmcrd; scope_* in v4.0J's
 symbols; in v4.1 on followed by seven display-buffer helpers: src/shell/dbuf.c in v4.1, a listing
 in the PS one shells, where they sit elsewhere and three of the seven differ), the
-menudata of v4.0J and v4.1 (the menu screens: data only), main .. cdctrl and pointer of the
-PS one shells (their memcard, framequeue, notps, logo, intro and display are C), the reordered
-ring/bitmap code (PS one),
+menudata of v4.0J and v4.1 (the menu screens: data only), main .. cdplayer and pointer of the
+PS one shells (their cdctrl, memcard, framequeue, notps, logo, intro and display are C; their
+cdplayer differs from v4.1's in 15 functions, much of it in the European shells' direction, but
+SHELL_EU's branches don't carry over as they are), the reordered ring/bitmap code (PS one),
 and a new libgte object (CORDIC sin/cos with a 0x9B7 gain constant, log/exp helpers, a RotMatrix
 variant; tools/fingerprint.py: MIPS 2.x, so in scope).
 
@@ -311,7 +312,7 @@ the sound scope's buffers (scope_buffer), the sprite pool 0x2800 later (as in v4
 The PS one shells (SHELL_PSONE) run v4.1's code with the European shells' icon-menu habits in
 the memory card manager: the button and its two shadow objects (as SHELL_EU, without the
 debug-stub calls or button depths), the European icon grid and label position for NTSC and PAL
-alike, labels not moved on PAL; the NotPS screen always shows its first logo; the boot logo has
+alike, labels not moved on PAL; the CD player's track buttons sized as in the European shells; the NotPS screen always shows its first logo; the boot logo has
 its own PAL second image and small image. Their display buffers are 0x20F0 apart (v4.1: 0x1420).
 Frames: 2.11 often keeps a slot for a declared local even when it lives in a register (in declaration
 order from the top): mc_start_copy_all and logo_build_mesh_objects match with their locals

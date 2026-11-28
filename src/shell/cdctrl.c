@@ -10,9 +10,9 @@
 #include "common.h"
 
 /* the track number buttons' sizes: an available track's, a played or missing one's (_MIN: the
-   European shells shrink these further) */
+   European and PS one shells shrink these further) */
 #define TRACK_SCALE_OFF 8
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
 #define TRACK_SCALE_ON  0x2C
 #define TRACK_SCALE_MIN 4
 #else

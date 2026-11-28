@@ -11,7 +11,8 @@
   bss_size: 0
   packed: 0x64000
   subsegments:
-    - [0x18000, asm, v43/shell/text_18000]   # main, menu, menuinit, dispbuf, cdplayer, cdctrl
+    - [0x18000, asm, v43/shell/text_18000]   # main, menu, menuinit, dispbuf, cdplayer
+    - [0x1D350, c, shell/cdctrl]
     - [0x21A20, c, shell/memcard]
     - [0x25AC0, c, shell/framequeue]
     - [0x262F0, asm, v43/shell/text_262f0]   # pointer
@@ -122,7 +123,8 @@
     - [0x51010, asm, shell/libapi/setjmp]
     - [0x51020, asm, shell/libapi/HookEntryInt]
     - [0x51030, asm, shell/libapi/ChangeClearRCnt]
-    - [0x51040, rodata, v43/shell/text_18000]   # cdplayer, cdctrl
+    - [0x51040, rodata, v43/shell/text_18000]   # cdplayer
+    - [0x510B0, .rodata, shell/cdctrl]
     - [0x511B0, .rodata, shell/libmcrd/mcrd]
     - [0x511D0, rodata, v43/shell/text_29de0]   # the sound scope's jump tables
     - [0x51280, .rodata, shell/jingle]
@@ -131,7 +133,8 @@
     - [0x512D0, .rodata, shell/libgte/regmat]
     - [0x51300, .rodata, shell/libgpu/sys]
     - [0x51310, .rodata, shell/libcd/cdrom]
-    - [0x51330, data, v43/shell/text_18000]   # main .. cdctrl, the menus
+    - [0x51330, data, v43/shell/text_18000]   # main .. cdplayer, the menus
+    - [0x62190, .data, shell/cdctrl]
     - [0x62250, .data, shell/memcard]
     - [0x624D0, .data, shell/framequeue]
     - [0x624E0, data, v43/shell/text_262f0]   # pointer
