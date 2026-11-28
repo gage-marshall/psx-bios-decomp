@@ -62,6 +62,14 @@ which for a few images runs into the next image's header: their last pixels come
 
 ## Other BIOS versions (2026-11-27)
 
+Shells built from the shared sources (configure.py SHELLS, bios/shell/<id>/): us21 (SCPH-1001
+v2.1/v2.2), jp21 (SCPH-3500, SCPH-5000), dtlh1100 (DTL-H1100: jp21 with the license
+comparisons patched to nops), jp30 (SCPH-5500: jp21 with SCPH-5501's cdp_poll_events and
+mc_continue_copy). The Japanese shells (SHELL_JP) have no mouse pointer (no pointer.c; the pad
+through PadInit/PadRead/PadStop), the strict license check on with the intro TMD in main.c's
+.data, their own menu images and positions, and link tim.c after object.c and libetc's pad.c
+before sio.c.
+
 SCPH-5501 shell functions found unchanged in each other ROM (relocations masked), by code bytes:
 SCPH-7003 100%, SCPH-1001/DTL-H1101/DTL-H3000 96%, SCPH-5500 92%, SCPH-3500/5000 89%,
 DTL-H1202/3002/SCPH-5552 83%, DTL-H1001 82%, SCPH-1002 75%, SCPH-3000 57%, SCPH-5502 56%,

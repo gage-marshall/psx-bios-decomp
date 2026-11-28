@@ -118,6 +118,20 @@ void disp_set_video_mode(arg)
             SetDefDispEnv(&disp_buffer1, 0, 0, disp_width, disp_height);
             SetDefDrawEnv(D_800EA904, 0, 2, disp_width, disp_height - 2);
             SetDefDrawEnv(D_800EBD24, 0, 2, disp_width, disp_height - 2);
+#ifdef SHELL_US20
+            if (shell_is_pal != 0) {        /* (v2.0: only PAL sets the screen) */
+                D_800EA90C = 2;
+                D_800EA90E = 28;
+                D_800EA910 = 0;
+                D_800EA912 = (disp_height - 2) / 2;
+                D_800EBD2C = 2;
+                D_800EBD2E = 28;
+                D_800EBD30 = 0;
+                D_800EBD32 = (disp_height - 2) / 2;
+                D_800EBD36 = 1;
+                D_800EA916 = 1;
+            }
+#else
             if (shell_is_pal != 0) {
                 D_800EA90C = D_800EBD2C = 3;
                 D_800EA90E = D_800EBD2E = 27;
@@ -125,6 +139,7 @@ void disp_set_video_mode(arg)
                 D_800EA916 = D_800EBD36 = 1;
             }
             D_800EA912 = D_800EBD32 = (disp_height - 2) / 2;
+#endif
         } else {
             disp_width = 640;
             disp_height = 240;
@@ -132,6 +147,20 @@ void disp_set_video_mode(arg)
             SetDefDispEnv(&disp_buffer1, 0, 241, disp_width, disp_height);
             SetDefDrawEnv(D_800EA904, 0, 241, disp_width, disp_height - 1);
             SetDefDrawEnv(D_800EBD24, 0, 1, disp_width, disp_height - 1);
+#ifdef SHELL_US20
+            if (shell_is_pal != 0) {        /* (v2.0: only PAL sets the screen) */
+                D_800EA90C = 2;
+                D_800EA90E = 28;
+                D_800EA910 = 0;
+                D_800EA912 = disp_height - 1;
+                D_800EBD2C = 2;
+                D_800EBD2E = 28;
+                D_800EBD30 = 0;
+                D_800EBD32 = disp_height - 1;
+                D_800EBD36 = 1;
+                D_800EA916 = 1;
+            }
+#else
             if (shell_is_pal != 0) {
                 D_800EA90C = D_800EBD2C = 3;
                 D_800EA90E = D_800EBD2E = 27;
@@ -139,6 +168,7 @@ void disp_set_video_mode(arg)
                 D_800EA916 = D_800EBD36 = 1;
             }
             D_800EA912 = D_800EBD32 = disp_height - 1;
+#endif
         }
         SetPolyF4(&disp_buffers.bg);
         setXYWH(&disp_buffers.bg, disp_buffers.clip.x, disp_buffers.clip.y, disp_width, disp_height);

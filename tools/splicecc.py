@@ -48,9 +48,14 @@ def marked(src_text):
     """Functions whose comment block (the comments directly above the definition) has a
     /* NON_MATCHING ... */ comment."""
     out = []
+    pp = re.compile(r"\n[ \t]*#[^\n]*$")   # preprocessor lines and cpp line markers
     for m in DEF.finditer(src_text):
         head = src_text[:m.start()].rstrip()
-        while head.endswith("*/"):
+        while True:
+            while pp.search(head):      # (a marker or definition for one BIOS sits in an #ifdef)
+                head = head[:pp.search(head).start()].rstrip()
+            if not head.endswith("*/"):
+                break
             k = head.rfind("/*")
             if re.match(r"/\*[\s*]*NON_MATCHING", head[k:]):
                 out.append(m.group(1))

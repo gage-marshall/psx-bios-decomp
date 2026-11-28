@@ -58,6 +58,7 @@ int disc_check_license(arg0)
     if (disc_read_sector(7, 5, disc_sector_buffer) <= 0)
         return -1;
     i = 0;
+#ifndef SHELL_DTLH1100  /* (the debugging station: the comparison overwritten by nops in its ROM) */
     if (shell_strict_license_check != 0) {
         src = disc_sector_buffer;
         ref = disc_license_ref;
@@ -70,6 +71,7 @@ int disc_check_license(arg0)
             i++;
         } while (i != 0x3278);
     }
+#endif
     for (i = 0; i < 8; i++)
         info[i] = 0;
     r = disc_poll_status(&info[0], &sp44);

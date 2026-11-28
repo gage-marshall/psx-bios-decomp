@@ -171,15 +171,27 @@ extern int mc_selected_entry;
 #endif
 
 /* swap the button-assignment bytes of two entries (e.g. cross <-> circle) */
+#ifdef SHELL_US20
+/* NON_MATCHING: v2.0 only: same loads and stores in the same order; the ROM keeps the first byte
+ * in a temporary ($t6) and gives the others $v0/$a2/$a3/$t1/$t0/$a1/$v1, ours $v0-$t2 in order */
+#endif
 void obj_flip_sprite_horizontal(p)
     unsigned char *p;
 {
     unsigned char a, b, c, d, e, f, g, h;
 
+#ifdef SHELL_US20
+    /* (v2.0: copies the right edge over the left, then back: no flip) */
+    a = p[0x2C]; b = p[0x2D]; p[0x24] = a; p[0x25] = b;
+    c = p[0x3C]; d = p[0x3D]; p[0x34] = c; p[0x35] = d;
+    e = p[0x35]; f = p[0x34]; g = p[0x25]; h = p[0x24];
+    p[0x3D] = e; p[0x3C] = f; p[0x2D] = g; p[0x2C] = h;
+#else
     a = p[0x24]; b = p[0x2C]; p[0x2C] = a; p[0x24] = b;
     c = p[0x34]; d = p[0x3C]; p[0x3C] = c; p[0x34] = d;
     e = p[0x25]; f = p[0x2D]; g = p[0x35]; h = p[0x3D];
     p[0x2D] = e; p[0x25] = f; p[0x3D] = g; p[0x35] = h;
+#endif
 }
 
 void ptr_set_cursor_sprite(n)
@@ -256,6 +268,16 @@ int ptr_read_pad(port, dx, dy, buttons)
         if (~p->b3 & 8) {
             *buttons |= 0x200020;
         }
+#ifdef SHELL_US20
+        if (menu_current_screen == 1) {
+            if (~p->b3 & 4) {
+                *buttons |= 0x08000800;
+            }
+        }
+        if ((*buttons & 0xFFFF) == 0x820) {
+            *buttons = 0xF000F;
+        }
+#else
         if (menu_current_screen == 1) {
             if (~p->b3 & 4) {
                 *buttons |= 0x08000800;
@@ -264,6 +286,7 @@ int ptr_read_pad(port, dx, dy, buttons)
                 *buttons = 0xF000F;
             }
         }
+#endif
         ret = p->type & 0xF0;
         if (ptr_wait_release == 1) {
             if (*buttons == 0) {
@@ -661,9 +684,13 @@ int ptr_init_cursor_sprites()
         spr_set_shade_tex(&ptr_cursor_sprites[i], 1);
         ptr_cursor_sprites[i].flag = 1;
     }
+#ifdef SHELL_US20
+    mc_input_lock = 0;
+#else
     if (menu_current_screen != 1) {
         mc_input_lock = 0;
     }
+#endif
     return 0;
 }
 
@@ -684,7 +711,9 @@ int ptr_init()
 {
     ptr_reset_state();
     func_8005AB80(ptr_pad_buf, 2, D_80083E90, 2);
-#ifdef SHELL_EU
+#ifdef SHELL_US20
+    ptr_set_bounds(1, 0x11, 0x268, 0x1B0);
+#elif defined(SHELL_EU)
     ptr_set_bounds(0, 0, 0x264, 0x1C4);
 #else
     ptr_set_bounds(0, 8, 0x260, 0x1B0);
@@ -845,7 +874,9 @@ int ptr_check_hot_buttons(pad)
 
 void ptr_reset_bounds_full_screen()
 {
-#ifdef SHELL_EU
+#ifdef SHELL_US20
+    ptr_set_bounds(1, 0x11, 0x268, 0x1B0);
+#elif defined(SHELL_EU)
     ptr_set_bounds(0, 0, 0x264, 0x1C4);
 #else
     ptr_set_bounds(0, 8, 0x260, 0x1B0);
@@ -1181,5 +1212,7 @@ void ptr_reset_state()
     ptr_unused_cb0 = 0x40;
     ptr_unused_cb4 = 0x40;
     D_80083D0C = 0x3FE;
+#ifndef SHELL_US20
     ptr_click_ready = 1;
+#endif
 }

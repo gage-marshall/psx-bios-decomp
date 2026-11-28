@@ -38,6 +38,8 @@ tools/xmap.py <bios> --segments shell --symbols > syms.txt
 tools/xmap.py <bios> --segments shell --bss    > bss.txt
 tools/shell/genshell.py detail.txt data.txt pieces.txt <id>
 ```
+  (SCPH-5903's shell is at ROM 0x80000: give genshell.py the shell's ROM start as a 5th argument,
+  and list the ROM pieces around it in shell.yaml as binaries; see bios/shell/vcd22/shell.yaml.)
 - Put pieces.txt into shell.yaml (the full piece list, as SCPH-5501's shell). Fix by hand: the
   first piece starts at 0x18000; sort the libapi stubs by address if their order changed; drop a
   `.data` piece whose file has no data in this shell (two pieces at one address).
@@ -47,6 +49,15 @@ tools/shell/genshell.py detail.txt data.txt pieces.txt <id>
 - Shell bss and commons usually move as a whole (us21: -0x40): add SCPH-5501's missing bss names
   and the `D_<address>` names the shell C code uses there, shifted (`link_symbols.txt` for D_ ones).
   The SHA1 check catches a wrong guess; a variable that moved differently shows up as a few words.
+
+- An object ends after its last function's `jr ra` and delay slot (xmap's sizes stop one word
+  short): pad that to 16 for the next piece. Zero words (nops) between two functions of one
+  file mean an object boundary SCPH-5501 doesn't show (its text happened to end on 16 bytes
+  there): split the C file (jp21 found menuinit.c, cdctrl.c, tim.c and libetc/sio.c so; .rdata
+  and .data split at the same 16-byte places). Pieces moved to another place in the link order
+  (jp21: tim.c after object.c, pad.c before sio.c) get their own entry where they are.
+- The shell's data may run past 0x64000 (jp21: to 0x64BF0): the font piece then starts at the
+  next 0x2000 (`- [0x66000, bin, fonts]`).
 
 ## 3. Build, then fix the differences
 
@@ -64,6 +75,13 @@ tools/fdiff.py roms/3.0a_SCPH-5501.bin <addr> roms/<this>.bin <addr> <len>   # w
   a new frame-wait block). Read the function's disassembly; keep the code idiomatic.
 - Hand-written assembly with split %hi/%lo words (fixmath.s, libgte/transform.s): per-shell word
   macros at the top of the file.
+- A NON_MATCHING marker for one shell only goes inside an `#ifdef SHELL_<ID>` right above the
+  function (splicecc skips the preprocessor lines between the comment and the definition).
+- Padding at a 16-byte boundary inside a file, or a run of functions found elsewhere, means a
+  separate object (cdctrl.c, menuinit.c, tim.c, libetc/sio.c): give it its own piece where the
+  shell links it (the US v2.0 shell links tim.c after object.c).
+- Check the .data too: a file that includes asset headers, initialised tables or rcsid strings
+  may differ (link with a high bss address and compare each data symbol with the symbol file).
 - Last words that differ: line layout (as1 won't fill a delay slot across source lines: see
   docs/codegen-patterns.md), a variable's address, register allocation. A function that can't be
   matched in a reasonable time: NON_MATCHING for that shell only, with a note.

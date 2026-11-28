@@ -1293,3 +1293,4 @@ grid_make_vline = 0x80049D50; // type:func
 gfx_flip_display_buffer = 0x80031470; // type:func
 menu_grid_color_dark = 0x8005A770;
 menu_grid_color_light = 0x8005A774;
+shell_run_frame_loop = 0x80030258; // type:func

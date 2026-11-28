@@ -33,7 +33,11 @@ unsigned long _getctl();
 extern void func_8005A950();    /* printf */
 
 /* this file's .data (ROM 0x61220) */
+#ifdef SHELL_US20
+static char gpu_sys_rcsid[] = "sys.c,v 1.2 1995/03/10 11:38:53 shima Exp";
+#else
 static char gpu_sys_rcsid[] = "sys.c,v 1.5 1995/06/02 01:51:14 shima Exp";
+#endif
 static GPUFUNCS gpu_funcs_default = {
     gpu_sys_rcsid, _addque, _addque2, _clr, _ctl, _cwb,
     _cwc, _drs, _dws, _exeque, _getctl, _otc,
@@ -82,7 +86,9 @@ int ResetGraph(mode)
         DMACallback(2, gpu_funcs->f9);
         gpu_cw_masked(gpu_funcs);
         gpu_type = gpu_funcs->f13(0);
+#ifndef SHELL_US20
         gpu_clear_ctl_shadow();
+#endif
         break;
     case 1:
     case 2:
@@ -90,6 +96,9 @@ int ResetGraph(mode)
         break;
     case 3:
         gpu_type = gpu_funcs->f13(1);
+#ifdef SHELL_US20
+        DMACallback(2, gpu_funcs->f9);  /* (v2.0) */
+#endif
         break;
     }
     v = gpu_reverse ? 0x80 : 0;
@@ -351,10 +360,12 @@ DISPENV *GetDispEnv(env)
     return env;
 }
 
+#ifndef SHELL_US20     /* (not in the v2.0 shell's libgpu) */
 int GetODE()
 {
     return (gpu_funcs->f14() & 0x80000000) ? 1 : 0;
 }
+#endif
 
 void SetTexWindow(p, tw)
     unsigned long *p;
@@ -711,10 +722,12 @@ int _drs(rect, p)
     return 0;
 }
 
+#ifndef SHELL_US20     /* (not in the v2.0 shell's libgpu) */
 void gpu_clear_ctl_shadow()
 {
     func_8005ABC0(gpu_param_cache, 0x84);
 }
+#endif
 
 void _ctl(v)
     unsigned long v;

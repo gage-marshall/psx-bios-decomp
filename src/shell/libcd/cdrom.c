@@ -45,6 +45,9 @@ extern void cd_toc_start_gettd();
 extern void cd_toc_end_result();
 extern void cd_toc_gettn_result();
 extern void cd_toc_gettd_result();
+#ifdef SHELL_US20
+extern void cd_cmd18_result();
+#endif
 extern void cdlib_dma_start();
 extern void cdlib_nop();
 extern void cd_clear_param_fifo();
@@ -56,10 +59,12 @@ extern void cd_int5_handler();
 
 /* The register pointers and the driver state are file-local (static) in the original: the
  * compiler then keeps them in registers across stores through other pointers. */
+#ifndef SHELL_US20     /* (for cd_ack_irq_flags to cd_cmd_readtoc) */
 static volatile unsigned char *cd_reg0 = (volatile unsigned char *)0x1F801800;  /* CD index */
 static volatile unsigned char *cd_reg1 = (volatile unsigned char *)0x1F801801;
 static volatile unsigned char *cd_reg2 = (volatile unsigned char *)0x1F801802;
 static volatile unsigned char *cd_reg3 = (volatile unsigned char *)0x1F801803;
+#endif
 static int *cd_delay_reg = (int *)0x1F801018;     /* CD delay */
 static int *cd_com_delay_reg = (int *)0x1F801020;     /* common delay */
 static volatile unsigned char *cd_reg0_b = (volatile unsigned char *)0x1F801800;
@@ -89,6 +94,9 @@ static int cd_read_sector_words;
 static int cd_unused_800deecc;            /* unreferenced */
 static unsigned char *cd_getlocl_out;
 static unsigned char *cd_toc_out;
+#ifdef SHELL_US20
+static unsigned char *cd_cmd18_out;       /* (v2.0) read only, by cd_cmd18_result */
+#endif
 static unsigned char *cd_getid_out;
 static unsigned char *cd_getid_out2;
 static unsigned char cd_error_code0;
@@ -99,11 +107,15 @@ static unsigned char cd_toc_cur_track;
 static int cd_init_result;
 static int cd_toc_busy;
 static int cd_unused_800deef0;
+#ifndef SHELL_US20
 static int cd_unused_800deef4;            /* unreferenced */
+#endif
 static unsigned char cd_report_buf[8];
 static unsigned char cd_last_stat;
 static unsigned char *cd_getlocp_out;
 
+/* (cd_ack_irq_flags to cd_cmd_readtoc came after v2.0) */
+#ifndef SHELL_US20
 void cd_ack_irq_flags()
 {
     int i;
@@ -188,6 +200,7 @@ int cd_cmd_readtoc()
     cd_irq_enable_1f();
     return 0;
 }
+#endif
 
 void CD_init()
 {
@@ -997,6 +1010,11 @@ void cd_int3_handler()
         case 0x14:
             cd_toc_gettd_result(r);
             break;
+#ifdef SHELL_US20
+        case 0x18:
+            cd_cmd18_result(r);
+            break;
+#endif
         case 0xE:
         case 0x17:
             cd_setmode_done(r);
@@ -1433,6 +1451,22 @@ void cd_toc_gettd_result()
     cd_cmd = 0x14;
     *cd_reg1_b = 0x14;
 }
+
+#ifdef SHELL_US20
+/* (v2.0) the 7 result bytes of command 0x18 */
+void cd_cmd18_result()
+{
+    cd_cmd18_out[0] = *cd_reg1_b;
+    cd_cmd18_out[1] = *cd_reg1_b;
+    cd_cmd18_out[2] = *cd_reg1_b;
+    cd_cmd18_out[3] = *cd_reg1_b;
+    cd_cmd18_out[4] = *cd_reg1_b;
+    cd_cmd18_out[5] = *cd_reg1_b;
+    cd_cmd18_out[6] = *cd_reg1_b;
+    cd_cmd = 0xFFFF;
+    func_8005ABD0(0xF0000003, 0x20);
+}
+#endif
 
 void cdlib_dma_start(addr, size)
     int addr;

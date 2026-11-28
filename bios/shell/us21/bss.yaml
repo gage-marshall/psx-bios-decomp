@@ -2,7 +2,8 @@ shell:
   vram: 0x80079DE0   # right after the shell's .data (SCPH-5501's - 0x40)
   end: 0x800DFF70    # commons follow
   owners:
-    - [0x80079F60, 0x1C0, shell/cdplayer]
+    - [0x80079F60, 0x50, shell/cdplayer]
+    - [0x80079FB0, 0x170, shell/cdctrl]
     - [0x80083D40, 0x10, shell/pointer]
     - [0x80089DB0, 0x10, shell/object]
     - [0x800CDDF0, 0x10030, shell/vram]

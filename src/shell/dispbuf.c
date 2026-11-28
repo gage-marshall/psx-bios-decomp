@@ -22,6 +22,10 @@ extern void grid_add_to_ot();
 #define BUF_SIZE 0x1420
 #endif
 extern void gfx_wait_frame_queue(), gfx_queue_frame();
+#ifdef SHELL_JP
+extern SPRITE menu_btn_c_sprites[];
+extern void menu_draw_pointer_sprite();
+#endif
 
 void gfx_flip_display_buffer(cur, pbuf, arg2)
     char *cur;
@@ -52,6 +56,10 @@ void gfx_flip_display_buffer(cur, pbuf, arg2)
                 spr_add_to_ot_by_depth(*pbuf, &menu_btn_a_sprites[disp_buffer_index][i]);
             }
         }
+#ifdef SHELL_JP
+        /* (no mouse pointer: the menu cursor is drawn here) */
+        menu_draw_pointer_sprite(*pbuf, &menu_btn_c_sprites[disp_buffer_index]);
+#endif
     }
 }
 

@@ -35,7 +35,9 @@ typedef struct {
 
 /* declared in ROM order, the cursor image last: the data follows the order of first declaration,
    and menu_btn_common refers to the cursor before its definition */
+#ifndef SHELL_US20
 extern unsigned long menu_main_btn_tim[];
+#endif
 extern unsigned long menu_main_image[];
 extern unsigned long menu_card_btn_tim[];
 extern unsigned long menu_card_image[];
@@ -65,36 +67,78 @@ extern char obj_malloc_fail_pixels_fmt[];
 extern int menu_button_obj_header[];
 extern int menu_card_lib_ready;
 extern unsigned long menu_cursor_tim[];
+#ifdef SHELL_US20
+extern unsigned long menu_main_btn_tim[];       /* (v2.0: after the cursor) */
+#endif
 
 extern int cdp_exit_to_main_menu(), cdp_handle_mode_button(), cdp_handle_number_key(), cdp_handle_transport_button(), mc_handle_confirm_dialog(), mc_handle_pad_file_list(), mc_handle_pad_no_card(), menu_enter_card_manager(), menu_enter_cd_player();
 
+#ifndef SHELL_US20
 unsigned long menu_main_btn_tim[] = {
+#ifdef SHELL_JP
+#include "assets/menu_main_btn_tim_ja.h"
+#else
 #include "assets/menu_main_btn_tim.h"
+#endif
 };
+#endif
 unsigned long menu_main_image[] = {
+#ifdef SHELL_JP
+#include "assets/menu_main_image_ja.h"
+#else
 #include "assets/menu_main_image.h"
+#endif
 };
 unsigned long menu_card_btn_tim[] = {
+#ifdef SHELL_JP
+#include "assets/menu_card_btn_tim_ja.h"
+#else
 #include "assets/menu_card_btn_tim.h"
+#endif
 };
 unsigned long menu_card_image[] = {
+#ifdef SHELL_JP
+#include "assets/menu_card_image_ja.h"
+#else
 #include "assets/menu_card_image.h"
+#endif
 };
 unsigned long menu_cdp_btn_tim[] = {
+#ifdef SHELL_JP
+#include "assets/menu_cdp_btn_tim_ja.h"
+#else
 #include "assets/menu_cdp_btn_tim.h"
+#endif
 };
 unsigned long menu_cdp_image[] = {
+#ifdef SHELL_US20
+#include "assets/menu_cdp_image_v1.h"
+#else
 #include "assets/menu_cdp_image.h"
+#endif
 };
 unsigned long menu_nodisc_image[] = {
+#ifdef SHELL_JP
+#include "assets/menu_nodisc_image_ja.h"
+#else
 #include "assets/menu_nodisc_image.h"
+#endif
 };
 MenuItem menu_items_main[3] = {
+#ifdef SHELL_JP
+    { 0, 2, { 0, 0x80, 0xE8, 0xD8, 0x46, 0, 0, 1, 3, 1, 0 }, menu_enter_card_manager, 0xF0, 0xF0 },
+    { 0, 3, { 0, 0x80, 0x14C, 0xD8, 0x46, 0, 0, 2, 1, 1, 0 }, menu_enter_cd_player, 0xF0, 0xF0 },
+#else
     { 0, 2, { 0, 0xA0, 0xE8, 0xD8, 0x46, 0, 0, 1, 3, 1, 0 }, menu_enter_card_manager, 0xF0, 0xF0 },
     { 0, 3, { 0, 0xA0, 0x14C, 0xD8, 0x46, 0, 0, 2, 1, 1, 0 }, menu_enter_cd_player, 0xF0, 0xF0 },
+#endif
     { 0, 0, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0xF0, 0xF0 },
 };
+#ifdef SHELL_JP
+MenuItem menu_items_card[14] = {
+#else
 MenuItem menu_items_card[16] = {
+#endif
     { 0, 1, { 0, 0x6B, 0x55, 0xAC, 0x32, 0, 2, 0, 0, 1, 0 }, 0, 0x0, 0x0 },
     { 0, 2, { 0, 0x215, 0x55, 0xAC, 0x32, 1, 0, 0, 0, 1, 0 }, 0, 0x0, 0x0 },
     { 2, 3, { 0, 0x140, 0x8A, 0xAC, 0x32, 0, 0, 6, 4, 1, 0 }, mc_handle_pad_no_card, 0x50F0, 0x50F0 },
@@ -103,16 +147,29 @@ MenuItem menu_items_card[16] = {
     { 2, 6, { 0, 0x140, 0x15F, 0xAC, 0x32, 0x1E, 0x3C, 5, 3, 1, 0 }, mc_handle_pad_file_list, 0xF9FF, 0xF9FF },
     { 0x64, 0xA, { 0, 0x111, 0x10A, 0x3C, 0x20, 0, 0xB, 0, 0, 1, 0 }, mc_handle_confirm_dialog, 0xF0, 0xF0 },
     { 0x64, 0xB, { 0, 0x16F, 0x10A, 0x3C, 0x20, 0xA, 0, 0, 0, 1, 0 }, mc_handle_confirm_dialog, 0xF0, 0xF0 },
+#ifdef SHELL_JP
+    { 0x64, 0xC, { 0, 0x153, 0xC3, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0xF0, 0xF0 },
+    { 0x64, 0xD, { 0, 0x153, 0xC3, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0xF0, 0xF0 },
+#else
     { 0x64, 0xC, { 0, 0x118, 0xC8, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0xF0, 0xF0 },
     { 0x64, 0xD, { 0, 0x118, 0xC8, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0xF0, 0xF0 },
+#endif
     { 0, 0xE, { 0, 0xB0, 0x19B, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0xF0, 0xF0 },
     { 0, 0xF, { 0, 0x1D0, 0x19B, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0xF0, 0xF0 },
+#ifdef SHELL_JP
+    { 0x64, 0x11, { 0, 0x140, 0xD0, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0xF0, 0xF0 },
+#else
     { 0x64, 0x11, { 0, 0x140, 0xE4, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0xF0, 0xF0 },
     { 0x64, 0x12, { 0, 0x172, 0xC8, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0xF0, 0xF0 },
     { 0x64, 0x13, { 0, 0x16D, 0xC8, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0xF0, 0xF0 },
+#endif
     { 0, 0, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0 }, 0, 0xF0, 0xF0 },
 };
+#ifdef SHELL_US20
+MenuItem menu_items_cdp[49] = {         /* (v2.0: no repeat icon, 0x37) */
+#else
 MenuItem menu_items_cdp[50] = {
+#endif
     { 0, 1, { 0, 0x192, 0x88, 0x20, 0x20, 0xCA, 2, 0, 6, 0, 0 }, cdp_handle_number_key, 0x9FF, 0x9FF },
     { 0, 2, { 0, 0x1C2, 0x88, 0x20, 0x20, 1, 3, 0, 7, 0, 0 }, cdp_handle_number_key, 0x9FF, 0x9FF },
     { 0, 3, { 0, 0x1F2, 0x88, 0x20, 0x20, 2, 4, 0, 8, 0, 0 }, cdp_handle_number_key, 0x9FF, 0x9FF },
@@ -143,10 +200,16 @@ MenuItem menu_items_cdp[50] = {
     { 0, 0x26, { 0, 0x1E0, 0x19A, 0xDC, 0x3C, 0x23, 0xCF, 0x12, 0, 0, 0 }, cdp_exit_to_main_menu, 0x9FF, 0x9FF },
     { 0, 0x32, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
     { 0, 0x33, { 0, 0xA4, 0x114, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
+#ifdef SHELL_US20
+    { 0, 0x34, { 0, 0x122, 0x114, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
+    { 0x64, 0x35, { 0, 0x21C, 0x43, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
+    { 0x64, 0x36, { 0, 0x21C, 0x43, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
+#else
     { 0, 0x34, { 0, 0x144, 0x114, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
     { 0x64, 0x35, { 0, 0x144, 0x114, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
     { 0x64, 0x36, { 0, 0x144, 0x114, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
     { 0x64, 0x37, { 0, 0x110, 0x114, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
+#endif
     { 0, 0x29, { 0, 0x78, 0x5E, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
     { 0, 0x2A, { 0, 0x88, 0x5E, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
     { 0, 0x2B, { 0, 0xD9, 0x5E, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
@@ -165,15 +228,26 @@ MenuItem menu_items_cdp[50] = {
     { 0, 0, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0xF0, 0xF0 },
 };
 MenuItem menu_items_nodisc[4] = {
+#ifdef SHELL_JP
+    { 0, 1, { 0, 0xB0, 0xD7, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
+    { 0, 2, { 0, 0x1B0, 0xD7, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
+    { 0, 3, { 0, 0x23E, 0x102, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
+#else
     { 0, 1, { 0, 0x136, 0xB9, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
     { 0, 2, { 0, 0x140, 0xF0, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
     { 0, 3, { 0, 0x140, 0x122, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0x0, 0x0 },
+#endif
     { 0, 0, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0xF0, 0xF0 },
 };
 MenuBtn menu_btnB_main[4] = {
     { (char *)menu_main_btn_tim, 0x21C, 0x43, 5, -1, 0, 0, 0, -1 },
+#ifdef SHELL_JP
+    { (char *)0x801AA800, 0x80, 0xE7, 5, -1, 1, 0xD8, 0x46, -1 },
+    { (char *)0x801AC800, 0x80, 0x14B, 5, -1, 1, 0xD8, 0x46, -1 },
+#else
     { (char *)0x801AA800, 0xA0, 0xE7, 5, -1, 1, 0xD8, 0x46, -1 },
     { (char *)0x801AC800, 0xA0, 0x14B, 5, -1, 1, 0xD8, 0x46, -1 },
+#endif
     { 0, 0, 0, 0, 0, 0, 0, 0, 0 },
 };
 MenuBtn menu_btnB_card[10] = {
@@ -321,10 +395,19 @@ MenuBtn menu_btn_common[2] = {
     { 0, 0, 0, 0, 0, 0, 0, 0, 0 },
 };
 MenuRect menu_rects_main[2] = {
+#ifdef SHELL_JP
+    { 0, 0, 160, 24, 0, 0 },
+    { 0, 24, 160, 25, 0, 24 },
+#else
     { 0, 0, 220, 24, 0, 0 },
     { 0, 24, 160, 24, 0, 24 },
+#endif
 };
+#ifdef SHELL_JP
+MenuRect menu_rects_card[13] = {
+#else
 MenuRect menu_rects_card[15] = {
+#endif
     { 0, 0, 88, 24, 0, 0 },
     { 88, 0, 88, 24, 22, 0 },
     { 0, 24, 58, 19, 0, 24 },
@@ -337,11 +420,19 @@ MenuRect menu_rects_card[15] = {
     { 0, 43, 88, 19, 0, 43 },
     { 168, 43, 80, 13, 42, 43 },
     { 168, 43, 80, 13, 42, 43 },
+#ifdef SHELL_JP
+    { 0, 62, 236, 42, 0, 62 },
+#else
     { 0, 104, 168, 26, 0, 104 },
     { 176, 0, 48, 19, 44, 0 },
     { 0, 5, 72, 19, 0, 5 },
+#endif
 };
+#ifdef SHELL_US20
+MenuRect menu_rects_cdp[48] = {
+#else
 MenuRect menu_rects_cdp[49] = {
+#endif
     { 16, 0, 16, 18, 4, 0 },
     { 32, 0, 16, 18, 8, 0 },
     { 48, 0, 16, 18, 12, 0 },
@@ -373,9 +464,14 @@ MenuRect menu_rects_cdp[49] = {
     { 104, 95, 88, 13, 26, 95 },
     { 104, 95, 88, 13, 26, 95 },
     { 104, 95, 88, 13, 26, 95 },
+#ifdef SHELL_US20
+    { 64, 82, 96, 13, 16, 82 },
+    { 160, 82, 96, 13, 40, 82 },
+#else
     { 96, 82, 32, 13, 24, 82 },
     { 64, 82, 32, 13, 16, 82 },
     { 108, 82, 96, 13, 27, 82 },
+#endif
     { 0, 0, 16, 18, 0, 0 },
     { 0, 0, 16, 18, 0, 0 },
     { 0, 0, 16, 18, 0, 0 },
@@ -393,9 +489,15 @@ MenuRect menu_rects_cdp[49] = {
     { 72, 95, 32, 13, 18, 95 },
 };
 MenuRect menu_rects_nodisc[3] = {
+#ifdef SHELL_JP
+    { 0, 0, 256, 104, 0, 0 },
+    { 0, 104, 256, 104, 0, 104 },
+    { 0, 208, 28, 18, 0, 208 },
+#else
     { 0, 0, 236, 29, 0, 0 },
     { 0, 29, 256, 50, 0, 29 },
     { 0, 79, 164, 28, 0, 79 },
+#endif
 };
 MenuScreen menu_screens[5] = {
     { menu_items_main, menu_btnA_main, menu_btnB_main, menu_btn_common, 2, { 0, 0x1E00280 }, { 0x1E00000, 0x200280 }, menu_rects_main },
@@ -409,5 +511,14 @@ char obj_malloc_fail_pixels_fmt[] = "Can't Malloc Size [%d]\n";
 int menu_button_obj_header[15] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0 };    /* object header template */
 int menu_card_lib_ready = 0;
 unsigned long menu_cursor_tim[] = {
+#ifdef SHELL_JP
+#include "assets/menu_cursor_tim_v1.h"       /* the green v1 cursor */
+#else
 #include "assets/menu_cursor_tim.h"
+#endif
 };
+#ifdef SHELL_US20
+unsigned long menu_main_btn_tim[] = {
+#include "assets/menu_main_btn_tim.h"
+};
+#endif

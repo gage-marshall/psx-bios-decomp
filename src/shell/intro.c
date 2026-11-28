@@ -108,6 +108,20 @@ void intro_run_scene(flag)
     SetDefDrawEnv(D_800EBD24, 0, 2, 0x280, 0x1DE);
     D_800EBCDF = 0;
     D_800EA8BF = 0;
+#ifdef SHELL_US20
+    if (shell_is_pal) {                 /* (v2.0: only PAL sets the screen) */
+        D_800EA90C = 2;
+        D_800EA90E = 0x1C;
+        D_800EA910 = 0;
+        D_800EA912 = 0xEF;
+        D_800EBD2C = 2;
+        D_800EBD2E = 0x1C;
+        D_800EBD30 = 0;
+        D_800EBD32 = 0xEF;
+        D_800EBD36 = 1;
+        D_800EA916 = 1;
+    }
+#else
     if (shell_is_pal) {
         D_800EBD2C = 3;
         D_800EA90C = 3;
@@ -120,6 +134,7 @@ void intro_run_scene(flag)
     }
     D_800EBD32 = 0xEC;
     D_800EA912 = 0xEC;
+#endif
     SetGeomOffset(0x140, 0xF0);
     SetGeomScreen(0x400);
     SetBackColor(0x64, 0x64, 0x64);

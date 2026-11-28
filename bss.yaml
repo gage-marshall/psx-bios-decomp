@@ -32,7 +32,8 @@ shell:
   vram: 0x80079E20   # right after the shell's .data; the ROM image's zero fill up to 0x8007C000 is .bss
   end: 0x800DFFB0    # commons follow
   owners:
-    - [0x80079FA0, 0x1C0, shell/cdplayer]             # CD player state, track table, time offsets
+    - [0x80079FA0, 0x50, shell/cdplayer]              # CD player UI state
+    - [0x80079FF0, 0x170, shell/cdctrl]              # track table, command queue, time offsets
     - [0x80083D80, 0x10, shell/pointer]              # one file static (D_80083D80)
     - [0x80089DF0, 0x10, shell/object]              # sprite system: one file static (D_80089DF0)
     - [0x800CDE30, 0x10030, shell/vram]          # VRAM page allocator: cell storage, bitmaps, rects

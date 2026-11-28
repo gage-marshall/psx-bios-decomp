@@ -249,6 +249,41 @@ void audio_set_reverb_mode(mode)
     int buf[0x400];
     int mask = 0;
 
+#ifdef SHELL_US20
+    spu_set_input_volume(0, 0x3FFF, 0x3FFF);
+    switch (mode) {
+    case 0:
+        SsUtSetReverbType(0);
+        spu_set_input_volume(0, 0x7FFF, 0x7FFF);
+        break;
+    case 1:
+        SsUtSetReverbType(1);
+        break;
+    case 2:
+        SsUtSetReverbType(2);
+        break;
+    case 3:
+        SsUtSetReverbType(3);
+        break;
+    case 4:
+        SsUtSetReverbType(4);
+        break;
+    case 5:
+        SsUtSetReverbType(5);
+        break;
+    case 6:
+        for (i = 0; i < 0x400; i++)
+            buf[i] = 0;
+        spu_ioctl(0, 0x21, &mask);
+        for (i = 0; i < 16; i++) {
+            addr = 0xE000 + i * 0x200;
+            spu_ioctl(0, 0x20, &addr);
+            spu_write_block(buf, 0x1000);
+        }
+        SsUtSetReverbType(6);
+        break;
+    }
+#else
     switch (mode) {
     case 0:
         audio_set_master_volume(0);
@@ -287,6 +322,7 @@ void audio_set_reverb_mode(mode)
         spu_set_input_volume(0, 0x3FFF, 0x3FFF);
         break;
     }
+#endif
     SsUtReverbOn();
 }
 

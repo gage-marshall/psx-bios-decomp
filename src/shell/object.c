@@ -343,8 +343,12 @@ void obj_update_and_draw_all(layer)
                             first = 0;
                             idx = cur - 0x3C;
                         }
+#ifdef SHELL_US20
+                        if (mc_copy_file_step(first, mc_dir_entries[which][idx + 1].name) != -1) {
+#else
                         if (mc_copy_file_step(first, mc_dir_entries[which][idx + 1].name,
                                           mc_dir_entries[which][idx + 1].blocks) != -1) {
+#endif
                             mc_copy_group_id = cur;
                             obj_select(mc_last_button);
                             mc_select_entry(1);

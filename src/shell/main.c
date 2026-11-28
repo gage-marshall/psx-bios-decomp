@@ -34,19 +34,42 @@ extern void util_clear_bytes();
 #ifdef SHELL_EU
 extern void SsSetMVol(), jingle_step_script1();
 #endif
+#ifdef SHELL_VCD22
+extern void cdp_check_video_cd();
+#endif
+#ifdef SHELL_US20
+extern void func_8005ABA0(), SetDefDrawEnv(), PutDispEnv(), PadStop(), obj_stub();
+extern short D_800EA904[], D_800EA90C, D_800EA90E, D_800EA910, D_800EA912;
+extern short D_800EBD24[], D_800EBD2C, D_800EBD2E, D_800EBD30, D_800EBD32;
+extern char D_800EA916, D_800EBD36;
+#endif
+#ifdef SHELL_JP
+extern void PadInit(), PadStop();
+#endif
 
-#ifndef SHELL_EU
+#if !defined(SHELL_JP) && !defined(SHELL_EU)
 int menu_prev_pad = 0;
 int main_unused_ae54 = 0;
+#ifndef SHELL_US20      /* (v2.0 checks no license text) */
 int shell_license_check_arg = 0;
+#endif
 char *disp_cur_buffer = 0;
 #endif
+#ifndef SHELL_US20
 char shell_license_ref_text[] = "          Licensed  by          Sony Computer Entertainment Inc.";
+#endif
 char shell_default_version_text[] = "System ROM Version 1.0\n";
 char shell_default_copyright_text[] = "Copyright 1993,1994 (C) Sony Computer Entertainment Inc.\n";
 char shell_version_line_fmt[] = "%s\n";
 char shell_copyright_line_fmt[] = "%s\n";
-#ifdef SHELL_EU          /* (defined after the strings: they come first in the data) */
+#if defined(SHELL_JP) || defined(SHELL_EU)   /* (defined after the strings: they come first in the data) */
+#ifdef SHELL_JP
+/* the intro model (a TMD, src/shell/assets/): the strict license check compares the disc's
+   sector 5 with it (disc_check_license) */
+unsigned long disc_license_ref[] = {
+#include "assets/intro_logo_tmd.h"
+};
+#endif
 int menu_prev_pad = 0;
 int main_unused_ae54 = 0;
 int shell_license_check_arg = 0;
@@ -64,12 +87,92 @@ int shell_check_disc_and_show_logo();
 void shell_set_post_code();
 int shell_format_bios_version();
 
+#ifdef SHELL_US20
+/* v2.0: no firmware flag (a bad controller is a SystemError) and no TOC read; the display is set
+ * up here, and the pad and CD are shut down after the menu loop */
+void shell_main()
+{
+    func_8005A900();
+    shell_exit_flag = 0;
+    func_8005A910(0x80140000, 0x20000);
+    shell_is_pal = shell_format_bios_version();
+    disc_license_lba = 4;
+    obj_select_scale_off = 0;
+    shell_strict_license_check = 0;
+    jingle_scale_timing_for_pal(shell_is_pal);
+    SetGraphDebug(0);
+    audio_init_mixer(1);
+    audio_open_sound_bank();
+    jingle_catch_up_script1(shell_is_pal);
+    logo_run_until_done(0);
+    shell_set_post_code(0);
+    VSync(0);
+    ResetGraph(3);
+    cdp_install_event_handlers();
+    shell_set_post_code(1);
+    cdp_init_state();
+    cdp_disc_unidentified = 1;
+    cdp_lid_open = 1;
+    cdp_licensed_disc = 0;
+    cdp_audio_disc = 0;
+    shell_exit_flag = 0;
+    cdp_left_player = 0;
+    if (cdp_check_controller_firmware() < 0) {
+        func_8005ABA0(0x42, 0x39A);     /* SystemError */
+    }
+    shell_set_post_code(2);
+    if (cdp_check_disc_status(1) >= 0 && cdp_licensed_disc != 0) {
+        audio_send_startup_notes();
+        if (shell_check_disc_and_show_logo(1) < 0) {
+            cdp_licensed_disc = 0;
+            cdp_lid_open = 1;
+            cdp_disc_unidentified = 1;
+            cdp_audio_disc = 0;
+        } else {
+            cdp_remove_event_handlers();
+            shell_set_post_code(5);
+            return;
+        }
+    }
+    menu_pad = 0x02000200;
+    menu_prev_pad = 0x04000400;
+    ptr_init();
+    sio_init_port(0xF2000002, 0x1000, 0x1000);
+    sio_enable_port(0xF2000002);
+    ResetGraph(1);
+    SetDefDrawEnv(D_800EA904, 0, 2, 640, 478);
+    SetDefDrawEnv(D_800EBD24, 0, 2, 640, 478);
+    if (shell_is_pal != 0) {
+        D_800EA90C = 2;
+        D_800EA90E = 28;
+        D_800EA910 = 0;
+        D_800EA912 = 239;
+        D_800EBD2C = 2;
+        D_800EBD2E = 28;
+        D_800EBD30 = 0;
+        D_800EBD32 = 239;
+        D_800EA916 = D_800EBD36 = 1;
+    }
+    PutDispEnv(D_800EA904);
+    PutDispEnv(D_800EBD24);
+    fx_init_gte();
+    mc_card_icon_count = 0;
+    D_80079E54 = 0;
+    shell_run_frame_loop();
+    PadStop();
+    VSync(0);
+    ResetGraph(3);
+    cdp_remove_event_handlers();
+}
+#else
 void shell_main()
 {
     func_8005A900();
     shell_exit_flag = 0;
     shell_license_check_arg = 0;
-#ifdef SHELL_EU
+#ifdef SHELL_JP
+    func_8005A910(0x80100000, 0x20000);
+#elif defined(SHELL_EU)
     func_8005A910(0x80100000, 0x60000);
 #else
     func_8005A910(0x80140000, 0x20000);
@@ -81,7 +184,11 @@ void shell_main()
 #else
     obj_select_scale_off = 0;
 #endif
+#ifdef SHELL_JP
+    shell_strict_license_check = 1;
+#else
     shell_strict_license_check = 0;
+#endif
     jingle_scale_timing_for_pal(shell_is_pal);
     SetGraphDebug(0);
     audio_init_mixer(1);
@@ -106,6 +213,31 @@ void shell_main()
         cdp_firmware_ok = 1;
     }
     shell_set_post_code(2);
+#ifdef SHELL_VCD22
+    if (cdp_check_disc_status(1) >= 0) {
+        if (cdp_licensed_disc != 0) {
+            if (cdp_firmware_ok != 0) {
+                cd_cmd_readtoc();
+            }
+            if (cdp_check_disc_status(1) >= 0 && cdp_licensed_disc != 0) {
+                audio_send_startup_notes();
+                if (shell_check_disc_and_show_logo(1) < 0) {
+                    cdp_licensed_disc = 0;
+                    cdp_lid_open = 1;
+                    cdp_disc_unidentified = 1;
+                    cdp_audio_disc = 0;
+                } else {
+                    cdp_remove_event_handlers();
+                    shell_set_post_code(5);
+                    gfx_stop_frame_queue();
+                    return;
+                }
+            }
+        } else {
+            cdp_check_video_cd();       /* SCPH-5903: an unlicensed disc may be a Video CD */
+        }
+    }
+#else
     if (cdp_check_disc_status(1) >= 0 && cdp_licensed_disc != 0) {
         if (cdp_firmware_ok != 0) {
             cd_cmd_readtoc();
@@ -125,19 +257,31 @@ void shell_main()
             }
         }
     }
+#endif
     menu_pad = 0x02000200;
     menu_prev_pad = 0x04000400;
+#ifdef SHELL_JP
+    PadInit(0);
+#else
     ptr_init();
+#endif
     sio_init_port(0xF2000002, 0x1000, 0x1000);
     sio_enable_port(0xF2000002);
     fx_init_gte();
     mc_card_icon_count = 0;
     D_80079E54 = 0;
     shell_run_frame_loop();
-#if !defined(SHELL_US21) && !defined(SHELL_EU21)
+#if defined(SHELL_JP)
+    PadStop();
+#elif defined(SHELL_VCD22)
+    /* SCPH-5903: clear the kernel's InitPAD2 buffer pointers (pad_bufs) instead */
+    ((int *)0x74C8)[0] = 0;
+    ((int *)0x74C8)[1] = 0;
+#elif !defined(SHELL_US21) && !defined(SHELL_EU21)
     func_8005A920(0x20000001, 0);       /* PAD_init2 (added after v2.2) */
 #endif
 }
+#endif
 
 void shell_run_frame_loop()
 {
@@ -148,7 +292,9 @@ void shell_run_frame_loop()
 #endif
     int n, i;
 
+#if !defined(SHELL_JP) && !defined(SHELL_US20)
     gfx_reset_vram_pages();
+#endif
 #ifdef SHELL_EU
     i = sio_get_status(0xF2000002);
     while (i-- != 0) {
@@ -208,7 +354,11 @@ void shell_run_frame_loop()
     SetDispMask(1);
     gfx_start_frame_queue();
     while (menu_poll_frame() == 0 && shell_exit_flag == 0) {
+#ifdef SHELL_JP
+        if (menu_pending_screen >= 0) {
+#else
         if (menu_pending_screen >= 0 && ptr_get_press_anim_timer() == 0) {
+#endif
             gfx_flip_display_buffer(disp_buffers, &disp_cur_buffer, 0);
             gfx_submit_buffer(disp_cur_buffer);
             gfx_flip_display_buffer(disp_buffers, &disp_cur_buffer, 0);
@@ -216,11 +366,17 @@ void shell_run_frame_loop()
             menu_setup_screen(menu_pending_screen);
             menu_pending_screen = -1;
             audio_set_master_volume(0);
+#ifdef SHELL_JP
+        } else if (menu_pending_screen == -2) {
+#else
         } else if (menu_pending_screen == -2 && ptr_get_press_anim_timer() == 0) {
+#endif
             menu_setup_screen(1);
             menu_pending_screen = -1;
         } else {
+#ifndef SHELL_JP
             ptr_poll_pad(disp_cur_buffer);
+#endif
             gfx_flip_display_buffer(disp_buffers, &disp_cur_buffer, 1);
             cdp_poll_events();
             if (menu_current_screen == 1) {
@@ -233,27 +389,49 @@ void shell_run_frame_loop()
                     spr_add_to_ot_by_depth(disp_cur_buffer, &menu_btn_b_sprites.spr[disp_buffer_index][i]);
                 }
             }
+#ifndef SHELL_JP
             ptr_update_press_anim_and_draw(disp_cur_buffer);
+#endif
             gfx_submit_buffer(disp_cur_buffer);
         }
     }
+#ifdef SHELL_US20
+    gfx_stop_frame_queue();
+    obj_stub();
+#endif
 }
 
+#ifdef SHELL_DTLH1100
+/* NON_MATCHING: the debugging station's ROM is the Japanese v2.2 code with the license text
+ * comparison (and its failure return) overwritten by nops, a patch of the binary that no source
+ * compiles to; the C says what it does */
+#endif
 int shell_check_disc_and_show_logo(arg0)
     int arg0;
 {
+#ifdef SHELL_US20
+    if (disc_check_license() < 0) {     /* (v2.0: no license text check) */
+        return -1;
+    }
+    notps_build_text_sprites(1);
+#else
     if (disc_check_license(&shell_license_check_arg) < 0) {
         return -1;
     }
     if (shell_strict_license_check != 0) {
+#ifdef SHELL_DTLH1100
+        notps_build_text_sprites(1);
+#else
         if (func_8005A940(disc_license_text, shell_license_ref_text) == 0) {
             notps_build_text_sprites(1);
         } else {
             return -1;
         }
+#endif
     } else {
         notps_build_text_sprites(1);
     }
+#endif
     gfx_stop_frame_queue();
     SetGraphDebug(1);
     if (arg0 == 0) {
@@ -283,8 +461,10 @@ int shell_format_bios_version()
     int i;
 
     p = (unsigned char *)0xBFC7FF32;
+#ifndef SHELL_US20
     util_clear_bytes(a, 0x40);
     util_clear_bytes(b, 0x40);
+#endif
     i = 0;
     for (;;) {
         if (*p == 0) {

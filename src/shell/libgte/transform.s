@@ -47,7 +47,8 @@
 
 /*
  * Split %hi/%lo pairs are spelled out as words (the assembler has no %lo): their low halves are
- * this shell's data addresses (the US v2.1/v2.2 shell's data sits 0x40 lower).
+ * this shell's data addresses (the US v2.1/v2.2 shell's data sits 0x40 lower, SCPH-5903's 0x110
+ * higher, the US v2.0 shell's 0x690 lower).
  */
 #define LUI_A0_GTE_ERROR_MSG	0x3C048008
 #define LUI_T7_MATRIX_STACK	0x3C0F8008
@@ -71,6 +72,22 @@
 #define ADDIU_A0_PUSH_ERROR_MSG	0x24846CF0
 #define ADDIU_T7_MATRIX_STACK	0x25EF6A70
 #define ADDIU_A0_POP_ERROR_MSG	0x24846D21
+#elif defined(SHELL_VCD22)	/* (0x110 higher) */
+#define ADDIU_A0_PUSH_ERROR_MSG	0x248492B0
+#define ADDIU_T7_MATRIX_STACK	0x25EF9030
+#define ADDIU_A0_POP_ERROR_MSG	0x248492E1
+#elif defined(SHELL_US20)	/* (0x690 lower) */
+#define ADDIU_A0_PUSH_ERROR_MSG	0x24848B10
+#define ADDIU_T7_MATRIX_STACK	0x25EF8890
+#define ADDIU_A0_POP_ERROR_MSG	0x24848B41
+#elif defined(SHELL_JP21) || defined(SHELL_DTLH1100)
+#define ADDIU_A0_PUSH_ERROR_MSG	0x2484BF70	/* (the Japanese v2.1/v2.2 shell's data: 0x2DD0 higher) */
+#define ADDIU_T7_MATRIX_STACK	0x25EFBCF0
+#define ADDIU_A0_POP_ERROR_MSG	0x2484BFA1
+#elif defined(SHELL_JP30)
+#define ADDIU_A0_PUSH_ERROR_MSG	0x2484BF40	/* (the Japanese v3.0 shell's: 0x2DA0 higher) */
+#define ADDIU_T7_MATRIX_STACK	0x25EFBCC0
+#define ADDIU_A0_POP_ERROR_MSG	0x2484BF71
 #else
 #define ADDIU_A0_PUSH_ERROR_MSG	0x248491A0
 #define ADDIU_T7_MATRIX_STACK	0x25EF8F20
