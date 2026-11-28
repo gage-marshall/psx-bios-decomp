@@ -533,18 +533,23 @@ void cdp_set_no_disc_state()
     cdp_audio_disc = 0;
     cdp_disc_handled = 0;
     cdp_left_player = 0;
-#ifndef SHELL_US20
+#if !defined(SHELL_US20) && !defined(SHELL_V1X)
     cdp_unused_f00 = 0;
 #endif
 }
 
+#ifdef SHELL_V1X
+#define CDP_STAT_WAIT 600       /* frames to wait for the drive status (v1.x: 10 s) */
+#else
+#define CDP_STAT_WAIT 6
+#endif
 int cdp_check_disc_status(arg0)
     int arg0;
 {
     cdp_error_flag = 0;
     cdp_cmd_state = 0;
     cdp_next_cmd = 5;
-    if (cdp_wait_state(0x37, 6) == 0) {
+    if (cdp_wait_state(0x37, CDP_STAT_WAIT) == 0) {
         cdp_set_no_disc_state();
         cdp_reset_ui_for_no_disc();
         return 0;
@@ -554,7 +559,7 @@ int cdp_check_disc_status(arg0)
         cdp_reset_ui_for_no_disc();
         cdp_cmd_state = 0;
         cdp_next_cmd = 5;
-        if (cdp_wait_state(0x37, 6) == 0) {
+        if (cdp_wait_state(0x37, CDP_STAT_WAIT) == 0) {
             cdp_set_no_disc_state();
             return 0;
         }
@@ -672,7 +677,9 @@ void cdp_init_state()
     cdp_prog_elapsed_sec = 0;
     cdp_prog_elapsed_min = 0;
     cdp_prog_cache_index = 0;
+#ifndef SHELL_V1X
     cdp_unused_f00 = 0;
+#endif
 }
 
 /* check the CD-ROM controller firmware date; returns -1 for a version older than 95/07/06 */
@@ -680,7 +687,7 @@ int cdp_check_controller_firmware()
 {
     int i;
 
-#ifndef SHELL_V20
+#if !defined(SHELL_V20) && !defined(SHELL_V1X)
     *(int *)0xA000DFFC = 0;
 #endif
     cdp_test_param[0] = 0x20;
@@ -703,8 +710,8 @@ int cdp_check_controller_firmware()
         break;
     } while (1);
     func_8005A950(cdp_controller_version_fmt, cdp_test_result[0], cdp_test_result[2], cdp_test_result[3], cdp_test_result[4]);
-#ifdef SHELL_V20
-    return 0;                           /* (v2.0: any controller version will do) */
+#if defined(SHELL_V20) || defined(SHELL_V1X)
+    return 0;                           /* (v2.0 and older: any controller version will do) */
 #else
     if (cdp_test_result[0] < 0x95) {
         return -1;
@@ -1431,8 +1438,10 @@ void cdp_stop()
     cdp_skip_dir = 0;
     cdp_scan_dir = 0;
     cdp_seek_pending = 0;
+#ifndef SHELL_V1X
     cdp_play_settle_count = 0;
     cdp_cancel_digit_entry();
+#endif
     cdp_requested_state = 0x32;
     cdp_next_cmd = 0xB;
 }
@@ -1504,7 +1513,11 @@ void cdp_play_track(arg0)
 /* the condition spans two lines: as1 then keeps the lbu before the lw as in the ROM */
 void cdp_prev_track()
 {
+#ifdef SHELL_V1X
+    int unused[4];
+#else
     int unused[3];
+#endif
     int i;
 
     if (cdp_get_program_flag() != 0) {
@@ -1550,10 +1563,15 @@ void cdp_prev_track()
         }
     }
     if (cdp_play_state == 0x32) {
+#ifdef SHELL_V1X
+        cdp_set_time_mode(0);
+        cdp_update_time_display();
+#else
         if (cdp_get_program_flag() == 0 && cdp_get_shuffle_flag() == 0) {
             cdp_set_time_mode(0);
             cdp_update_time_display();
         }
+#endif
     } else if (cdp_play_state == 0x34) {
         cdp_queue_play_current(1);
     } else if (cdp_play_state == 0x33) {
@@ -1896,7 +1914,7 @@ int cdp_wait_state(want, limit)
 {
     int i;
 
-#ifndef SHELL_V20
+#if !defined(SHELL_V20) && !defined(SHELL_V1X)
     cdp_error_flag = 0;
 #endif
     for (i = 0; i < limit; i++) {
