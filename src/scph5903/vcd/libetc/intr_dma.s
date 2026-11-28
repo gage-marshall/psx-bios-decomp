@@ -12,14 +12,14 @@ vcd_startIntrDMA:
 	.word	0x3C048002	/* lui         $a0, 0x8002 */
 	.word	0x2484A334	/* addiu       $a0, $a0, -0x5CCC */
 	.word	0xAFBF0010	/* sw          $ra, 0x10($sp) */
-	.word	0x0C004BFB	/* jal         func_80012FEC */
+	.word	0x0C004BFB	/* jal         vcd_dma_memclr */
 	.word	0x24050008	/* addiu       $a1, $zero, 0x8 */
 	.word	0x3C028002	/* lui         $v0, 0x8002 */
 	.word	0x8C42A330	/* lw          $v0, -0x5CD0($v0) */
 	.word	0x3C058001	/* lui         $a1, 0x8001 */
 	.word	0x24A52DC8	/* addiu       $a1, $a1, 0x2DC8 */
 	.word	0x24040003	/* addiu       $a0, $zero, 0x3 */
-	.word	0x0C0048EC	/* jal         func_800123B0 */
+	.word	0x0C0048EC	/* jal         vcd_InterruptCallback */
 	.word	0xAC400000	/* sw          $zero, 0x0($v0) */
 	.word	0x8FBF0010	/* lw          $ra, 0x10($sp) */
 	.word	0x3C028001	/* lui         $v0, 0x8001 */
@@ -100,7 +100,7 @@ vcd_trapIntrDMA:
 	.word	0x3C048002	/* lui         $a0, 0x8002 */
 	.word	0x8CA50000	/* lw          $a1, 0x0($a1) */
 	.word	0x24848B60	/* addiu       $a0, $a0, -0x74A0 */
-	.word	0x0C005F48	/* jal         func_80017D20 */
+	.word	0x0C005F48	/* jal         vcd_printf */
 	.word	0x00008021	/* addu        $s0, $zero, $zero */
 	.word	0x3C028002	/* lui         $v0, 0x8002 */
 	.word	0x8C42A354	/* lw          $v0, -0x5CAC($v0) */
@@ -110,7 +110,7 @@ vcd_trapIntrDMA:
 	.word	0x8C660000	/* lw          $a2, 0x0($v1) */
 	.word	0x24848B7C	/* addiu       $a0, $a0, -0x7484 */
 	.word	0x02002821	/* addu        $a1, $s0, $zero */
-	.word	0x0C005F48	/* jal         func_80017D20 */
+	.word	0x0C005F48	/* jal         vcd_printf */
 	.word	0x26100001	/* addiu       $s0, $s0, 0x1 */
 	.word	0x2A020007	/* slti        $v0, $s0, 0x7 */
 	.word	0x1440FFF4	/* bnez        $v0, . + 4 + (-0xC << 2) */

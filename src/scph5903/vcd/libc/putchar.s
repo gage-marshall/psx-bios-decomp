@@ -18,7 +18,7 @@ vcd_putchar:
 	.word	0x2402000A	/* addiu       $v0, $zero, 0xA */
 	.word	0x14820011	/* bne         $a0, $v0, . + 4 + (0x11 << 2) */
 	.word	0x00000000	/* nop */
-	.word	0x0C006180	/* jal         func_80018600 */
+	.word	0x0C006180	/* jal         vcd_putchar */
 	.word	0x2404000D	/* addiu       $a0, $zero, 0xD */
 	.word	0x3C018002	/* lui         $at, 0x8002 */
 	.word	0xAC206F90	/* sw          $zero, 0x6F90($at) */
@@ -26,7 +26,7 @@ vcd_putchar:
 	.word	0x24040001	/* addiu       $a0, $zero, 0x1 */
 	.globl	func_80018640
 func_80018640:
-	.word	0x0C006180	/* jal         func_80018600 */
+	.word	0x0C006180	/* jal         vcd_putchar */
 	.word	0x24040020	/* addiu       $a0, $zero, 0x20 */
 	.word	0x3C028002	/* lui         $v0, 0x8002 */
 	.word	0x8C426F90	/* lw          $v0, 0x6F90($v0) */
@@ -52,7 +52,7 @@ func_80018640:
 	.globl	func_8001869C
 func_8001869C:
 	.word	0x27A50010	/* addiu       $a1, $sp, 0x10 */
-	.word	0x0C00621C	/* jal         func_80018870 */
+	.word	0x0C00621C	/* jal         vcd_write */
 	.word	0x24060001	/* addiu       $a2, $zero, 0x1 */
 	.word	0x8FBF0018	/* lw          $ra, 0x18($sp) */
 	.word	0x27BD0020	/* addiu       $sp, $sp, 0x20 */

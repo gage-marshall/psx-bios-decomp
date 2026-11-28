@@ -25,15 +25,15 @@ D_80010004:
 	.word	0x00000000	/* nop */
 	.word	0x1000000B	/* b           . + 4 + (0xB << 2) */
 	.word	0x00000000	/* nop */
-	.word	0x0C00406B	/* jal         func_800101AC */
+	.word	0x0C00406B	/* jal         vcd_check_disc */
 	.word	0x00000000	/* nop */
 	.word	0x10000008	/* b           . + 4 + (0x8 << 2) */
 	.word	0x00000000	/* nop */
-	.word	0x0C0040CB	/* jal         func_8001032C */
+	.word	0x0C0040CB	/* jal         vcd_wait_response */
 	.word	0x00000000	/* nop */
 	.word	0x10000004	/* b           . + 4 + (0x4 << 2) */
 	.word	0x00000000	/* nop */
-	.word	0x0C004836	/* jal         func_800120D8 */
+	.word	0x0C004836	/* jal         vcd_play */
 	.word	0x00000000	/* nop */
 	.word	0x00001025	/* move        $v0, $zero */
 	.word	0x8FBF001C	/* lw          $ra, 0x1C($sp) */

@@ -17,12 +17,12 @@ vcd_GetTPage:
 	.word	0x00A09021	/* addu        $s2, $a1, $zero */
 	.word	0x00808021	/* addu        $s0, $a0, $zero */
 	.word	0xAFBF0020	/* sw          $ra, 0x20($sp) */
-	.word	0x0C004CE0	/* jal         func_80013380 */
+	.word	0x0C004CE0	/* jal         vcd_GetGraphType */
 	.word	0x00E08821	/* addu        $s1, $a3, $zero */
 	.word	0x24030001	/* addiu       $v1, $zero, 0x1 */
 	.word	0x10430006	/* beq         $v0, $v1, . + 4 + (0x6 << 2) */
 	.word	0x32030003	/* andi        $v1, $s0, 0x3 */
-	.word	0x0C004CE0	/* jal         func_80013380 */
+	.word	0x0C004CE0	/* jal         vcd_GetGraphType */
 	.word	0x00000000	/* nop */
 	.word	0x24030002	/* addiu       $v1, $zero, 0x2 */
 	.word	0x1443000B	/* bne         $v0, $v1, . + 4 + (0xB << 2) */
@@ -72,12 +72,12 @@ vcd_DumpTPage:
 	.word	0x27BDFFE0	/* addiu       $sp, $sp, -0x20 */
 	.word	0xAFB00018	/* sw          $s0, 0x18($sp) */
 	.word	0xAFBF001C	/* sw          $ra, 0x1C($sp) */
-	.word	0x0C004CE0	/* jal         func_80013380 */
+	.word	0x0C004CE0	/* jal         vcd_GetGraphType */
 	.word	0x00808021	/* addu        $s0, $a0, $zero */
 	.word	0x24030001	/* addiu       $v1, $zero, 0x1 */
 	.word	0x10430006	/* beq         $v0, $v1, . + 4 + (0x6 << 2) */
 	.word	0x00000000	/* nop */
-	.word	0x0C004CE0	/* jal         func_80013380 */
+	.word	0x0C004CE0	/* jal         vcd_GetGraphType */
 	.word	0x00000000	/* nop */
 	.word	0x24030002	/* addiu       $v1, $zero, 0x2 */
 	.word	0x14430012	/* bne         $v0, $v1, . + 4 + (0x12 << 2) */
@@ -429,12 +429,12 @@ vcd_SetDrawTPage:
 	.word	0x00809821	/* addu        $s3, $a0, $zero */
 	.word	0xAFBF0020	/* sw          $ra, 0x20($sp) */
 	.word	0x24020001	/* addiu       $v0, $zero, 0x1 */
-	.word	0x0C004CE0	/* jal         func_80013380 */
+	.word	0x0C004CE0	/* jal         vcd_GetGraphType */
 	.word	0xA2620003	/* sb          $v0, 0x3($s3) */
 	.word	0x24030001	/* addiu       $v1, $zero, 0x1 */
 	.word	0x10430006	/* beq         $v0, $v1, . + 4 + (0x6 << 2) */
 	.word	0x00000000	/* nop */
-	.word	0x0C004CE0	/* jal         func_80013380 */
+	.word	0x0C004CE0	/* jal         vcd_GetGraphType */
 	.word	0x00000000	/* nop */
 	.word	0x24030002	/* addiu       $v1, $zero, 0x2 */
 	.word	0x14430009	/* bne         $v0, $v1, . + 4 + (0x9 << 2) */
@@ -555,12 +555,12 @@ vcd_DumpDrawEnv:
 	.word	0x3C048002	/* lui         $a0, 0x8002 */
 	.word	0x0040F809	/* jalr        $v0 */
 	.word	0x24848F44	/* addiu       $a0, $a0, -0x70BC */
-	.word	0x0C004CE0	/* jal         func_80013380 */
+	.word	0x0C004CE0	/* jal         vcd_GetGraphType */
 	.word	0x00000000	/* nop */
 	.word	0x24030001	/* addiu       $v1, $zero, 0x1 */
 	.word	0x10430006	/* beq         $v0, $v1, . + 4 + (0x6 << 2) */
 	.word	0x00000000	/* nop */
-	.word	0x0C004CE0	/* jal         func_80013380 */
+	.word	0x0C004CE0	/* jal         vcd_GetGraphType */
 	.word	0x00000000	/* nop */
 	.word	0x24030002	/* addiu       $v1, $zero, 0x2 */
 	.word	0x14430012	/* bne         $v0, $v1, . + 4 + (0x12 << 2) */
