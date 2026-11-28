@@ -28,7 +28,8 @@
     - [0x34A10, c, shell/disccheck]   # 5501 0x26C40 +0xDDD0
     - [0x34F90, c, shell/notps]
     - [0x35660, c, shell/jingle]   # 5501 0x27940 +0xDD20
-    - [0x361E0, asm, v41/shell/text_361e0]   # logo, intro
+    - [0x361E0, c, shell/logo]
+    - [0x37210, c, shell/intro]
     - [0x37BF0, c, shell/font]   # 5501 0x2A460 +0xD790
     - [0x38A20, c, shell/kanji]
     - [0x396C0, c, shell/tim]   # 5501 0x2BF30 +0xD790
@@ -149,7 +150,8 @@
     - [0x5DB00, .data, shell/disccheck]
     - [0x5DB50, .data, shell/notps]
     - [0x5FBB0, .data, shell/jingle]
-    - [0x6B820, data, v41/shell/text_361e0]   # logo, intro
+    - [0x6B820, .data, shell/logo]
+    - [0x70720, .data, shell/intro]
     - [0x70780, .data, shell/font]
     - [0x708F0, .data, shell/kanji]
     - [0x70A00, .data, shell/tim]

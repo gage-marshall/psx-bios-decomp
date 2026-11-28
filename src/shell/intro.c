@@ -325,6 +325,10 @@ extern BUF *disp_cur_buffer;
 extern BUF disp_buffer1, disp_buffers;
 extern char D_800EA904[], D_800EBD24[];
 extern int shell_is_pal;
+#ifdef SHELL_V41ON
+extern int shell_screen_height;
+extern void disp_fade_bg_out();
+#endif
 
 /* GTE parameters: MATRIX { short m[3][3]; long t[3]; }, VECTOR { long vx, vy, vz, pad; },
    SVECTOR { short vx, vy, vz, pad; } */
@@ -350,6 +354,30 @@ void intro_run_scene(flag)
     intro_frame = 0;
     fx_init_gte();
     nfaces = intro_unpack_model(disc_sector_buffer);
+#ifdef SHELL_V41ON
+    /* (v4.1 on: the screen height reset to NTSC's, the menus' background fade) */
+    if (flag)
+        disp_fade_bg_out(&disp_buffers, &disp_cur_buffer, 0xB4, 0xB4, 0xB4, 0xC);
+    shell_screen_height = 0x1E0;
+    SetDefDispEnv(&disp_buffers, 0, 0, 0x280, shell_screen_height);
+    SetDefDispEnv(&disp_buffer1, 0, 0, 0x280, shell_screen_height);
+    SetDefDrawEnv(D_800EA904, 0, 2, 0x280, shell_screen_height - 2);
+    SetDefDrawEnv(D_800EBD24, 0, 2, 0x280, shell_screen_height - 2);
+    D_800EBCDF = 0;
+    D_800EA8BF = 0;
+    if (shell_is_pal) {
+        D_800EBD2C = 3;
+        D_800EA90C = 3;
+        D_800EBD2E = 0x1B;
+        D_800EA90E = 0x1B;
+        D_800EBD30 = 0;
+        D_800EA910 = 0;
+        D_800EBD36 = 1;
+        D_800EA916 = 1;
+    }
+    D_800EA912 = D_800EBD32 = (shell_screen_height - 8) / 2;
+    SetGeomOffset(0x140, shell_screen_height / 2);
+#else
     if (flag)
         disp_fade_out(0xC);
     SetDefDispEnv(&disp_buffers, 0, 0, 0x280, 0x1E0);
@@ -386,6 +414,7 @@ void intro_run_scene(flag)
     D_800EA912 = 0xEC;
 #endif
     SetGeomOffset(0x140, 0xF0);
+#endif /* SHELL_V41ON */
     SetGeomScreen(0x400);
     SetBackColor(0x64, 0x64, 0x64);
     SetFarColor(0, 0, 0);
@@ -552,6 +581,23 @@ int intro_camera_step()
     RotMatrix(intro_rotation, intro_matrix);
     TransMatrix(intro_matrix, intro_translation);
     return 0;
+}
+#elif defined(SHELL_V41ON)
+void intro_init_buffer_bg(buf)
+    BUF *buf;
+{
+    int i;
+    POLY3 *p;
+
+    SetPolyF4(&buf->bg);
+    setXYWH(&buf->bg, buf->clip.x, buf->clip.y, 0x280, shell_screen_height);
+    buf->bg.b0 = 0;
+    buf->bg.g0 = 0;
+    buf->bg.r0 = 0;
+    for (i = 0; i < 0x258; i++) {
+        p = intro_polys[buf == &disp_buffers ? 0 : 1];     /* this buffer's polygon row */
+        SetPolyF3(&p[i]);
+    }
 }
 #else
 void intro_init_buffer_bg(buf)
