@@ -30,10 +30,19 @@ PlayStation CD-ROM.") and the VAB were not linked in as separate objects by a bu
 
 So the originals were `unsigned long` arrays in header files included into the C files that use
 them. A faithful rebuild generates those headers from the extracted `.tim` files
-(`tools/shell/assets.py` writes `.tim`, `.png` previews and `.vab` to the untracked
-`assets/shell/`). Quirks to keep: three TIM headers state twice the height that is stored (the
-next image starts where the stored rows end; the same happens in every BIOS version), and one
-image is a sprite sheet with each label twice (normal and highlighted, by palette).
+(`tools/shell/assets.py` writes `.tim`, `.png` previews, `.vab` and `.tmd` to the untracked
+`assets/shell/`; `--all` does every BIOS, v4.x unpacked first, each distinct asset once, with a
+manifest of which shell has which). Quirks to keep: many TIMs store less pixel data than their
+header states because they are packed, decoded by obj_init_from_packed_image (shell/cdplayer.c):
+2 bits per pixel (exactly half the size; SCPH-5501's three "half-height" images) or run-length
+coded (pixel value in the high nibble, run in the low nibble, 0 = 16); and one image is a sprite
+sheet with each label twice (normal and highlighted, by palette).
+
+Across all 25 BIOSes (2026-11-27): 18 distinct shells, 89 distinct assets: 87 TIMs, one VAB (the
+jingle, the same in every shell) and one TMD (337 vertices, 560 flat triangles: the intro's 3D
+model, stored in every Japanese shell and the PS one shells, built by code in the US/European
+v2.0-v4.1 ones). A few large images of the Japanese shells fit neither packed form yet (SCPH-1000's
+obj_init_from_packed_image differs from SCPH-5501's).
 
 ## Other BIOS versions (2026-11-27)
 

@@ -1,49 +1,87 @@
 #!/usr/bin/env python3
-"""Extract the shell's embedded assets (TIM images, VAB sound bank) from a BIOS ROM.
+"""Extract the shell's embedded assets (TIM images, VAB sound bank, TMD model) from BIOS ROMs.
 
-    tools/shell/assets.py [ROM] [--out assets/shell]
+    tools/shell/assets.py [ROM] [--out assets/shell]      # one BIOS
+    tools/shell/assets.py --all [--out assets/shell]      # every BIOS in roms/, deduplicated
 
-Writes <name>.tim (+ .png preview) for every TIM image and <name>.vab for the sound bank.
-The images were C arrays compiled into the shell's objects (they share objects with ordinary
-data and aren't 16-byte aligned), so these files are what the original headers were made from.
+Writes <name>.tim (+ .png preview) for every TIM image, <name>.vab for the sound bank and
+<name>.tmd for the 3D model. The images were C arrays compiled into the shell's objects (they
+share objects with ordinary data and aren't 16-byte aligned), so these files are what the
+original headers were made from.
 
-Quirk: some TIM headers state twice the height that is stored; the next image starts where the
-stored rows end. The files keep the header as is; the previews show the stored rows.
+Any BIOS works: v1.0-v3.0 keep the shell uncompressed at ROM 0x18000 (SCPH-5903 at 0x80000, the
+second half of its 1 MB ROM); v4.x shells are compressed and go through unpack.py first. Names
+are <kind>_<shell address>, as the shell (run at 0x80030000) sees them.
+
+--all writes each distinct asset once, named after the first BIOS that has it (SCPH-5501 first,
+so its names don't depend on the other ROMs: tim_80042f20; others tim_<model>_<address>), and
+manifest.txt: for every BIOS, each asset's shell address and file. Identical shells (e.g. v2.1A
+and v2.2A) are listed once with all their BIOSes.
+
+Packed images: many TIMs store less pixel data than their header states. They are decoded by the
+shell's obj_init_from_packed_image (shell/cdplayer.c), in one of two forms: 2 bits per pixel
+(exactly half the stated size: each byte holds four pixels, values 0-3) or run-length coded (each
+byte: pixel value in the high nibble, run length in the low nibble, 0 = 16). The stored data ends
+where the next image starts. The files keep the bytes as stored; the previews are decoded (the
+form is the one whose decode uses exactly the stored bytes).
 """
 import argparse
+import hashlib
 import os
 import re
 import struct
+import sys
 import zlib
 
-SHELL = (0x18000, 0x64000)          # uncompressed shell (v1.0-v3.0 layout)
-VRAM = lambda off: 0x80030000 + off - 0x18000
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import unpack
+
+SHELL_VRAM = 0x80030000
 
 
-def find(rom):
-    lo, hi = SHELL
+def shell_bytes(rom):
+    """The shell as it runs at 0x80030000 (v4.x: unpacked), and where it came from."""
+    if struct.unpack_from("<I", rom, 0x18000)[0] >> 16 == 0x3C04:        # v4.x: the unpacking stub
+        p = unpack.find_payload(rom)
+        return unpack.unpack(rom, p)[0], f"ROM {p:#x}, compressed"
+    if len(rom) > 0x80000 and rom[0x80000:0x80004] != b"\xff" * 4:         # SCPH-5903 (1 MB)
+        return rom[0x80000:0xCE000], "ROM 0x80000"
+    return rom[0x18000:0x66000], "ROM 0x18000"
+
+
+def find(sh):
+    """TIMs, VABs and TMDs in a shell image: dicts with off/end (shell offsets) and details."""
     tims = []
-    for m in re.finditer(rb"\x10\x00\x00\x00[\x08\x09\x00\x01\x02]\x00\x00\x00", rom[lo:hi]):
-        o = lo + m.start()
-        flags, p = rom[o + 4], o + 8
+    for m in re.finditer(rb"\x10\x00\x00\x00[\x08\x09\x00\x01\x02]\x00\x00\x00", sh):
+        o = m.start()
+        flags, p = sh[o + 4], o + 8
         clut = None
         if flags & 8:
-            clen, cx, cy, cw, ch = struct.unpack_from("<IHHHH", rom, p)
+            clen, cx, cy, cw, ch = struct.unpack_from("<IHHHH", sh, p)
             if clen != 12 + cw * ch * 2:
                 continue
-            clut = struct.unpack_from(f"<{cw}H", rom, p + 12)
+            clut = struct.unpack_from(f"<{cw}H", sh, p + 12)
             p += clen
-        ilen, ix, iy, iw, ih = struct.unpack_from("<IHHHH", rom, p)
+        ilen, ix, iy, iw, ih = struct.unpack_from("<IHHHH", sh, p)
         if ilen != 12 + iw * ih * 2 or not iw or not ih:
             continue
-        tims.append(dict(off=o, end=p + ilen, pix=p + 12, bpp=flags & 3, clut=clut, iw=iw, ih=ih, xy=(ix, iy)))
+        tims.append(dict(kind="tim", off=o, end=p + ilen, pix=p + 12, bpp=flags & 3, clut=clut, iw=iw, ih=ih,
+                         xy=(ix, iy)))
     for a, b in zip(tims, tims[1:]):           # half-height headers: stored rows end at the next image
         a["end"] = min(a["end"], b["off"])
-    vab = []
-    for m in re.finditer(rb"pBAV", rom[lo:hi]):
-        o = lo + m.start()
-        vab.append(dict(off=o, end=o + struct.unpack_from("<I", rom, o + 12)[0]))
-    return tims, vab
+    vabs = []
+    for m in re.finditer(rb"pBAV", sh):
+        o = m.start()
+        vabs.append(dict(kind="vab", off=o, end=o + struct.unpack_from("<I", sh, o + 12)[0]))
+    tmds = []
+    for m in re.finditer(rb"\x41\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00", sh):   # id 0x41, no flags, 1 object
+        o = m.start()
+        # object table (offsets from the table at o + 12): vertices, n, normals, n, primitives, n, scale
+        vtop, nv, ntop, nn, ptop, npr, scale = struct.unpack_from("<7I", sh, o + 12)
+        end = o + 12 + max(vtop + nv * 8, ntop + nn * 8, ptop)
+        if 0 < nv < 0x10000 and 0 < npr < 0x10000 and end <= len(sh):
+            tmds.append(dict(kind="tmd", off=o, end=end, nv=nv, nn=nn, npr=npr))
+    return sorted(tims + vabs + tmds, key=lambda r: r["off"])
 
 
 def png(path, w, h, rgb):
@@ -54,40 +92,113 @@ def png(path, w, h, rgb):
                 + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
-def preview(rom, t, path):
+def pixels(sh, t):
+    """(form, 4bpp pixel bytes) of a TIM: stored as is, 2bpp-packed or run-length coded (see the
+    module notes); form None if no decode fits the stored bytes."""
+    want, src = t["iw"] * 2 * t["ih"], sh[t["pix"]:t["end"]]
+    if len(src) == want:
+        return "raw", src
+    if len(src) * 2 == want:                    # 2 bits per pixel: four pixels per byte
+        out = bytearray()
+        for b in src:
+            out += bytes((((b & 0xC0) >> 2) | ((b & 0x30) >> 4), ((b & 0xC) << 2) | (b & 3)))
+        return "2bpp", bytes(out)
+    out, p = bytearray(), 0                     # run-length: value << 4 | run (0 = 16), one nibble per pixel
+    nib = []
+    while len(nib) < want * 2 and p < len(src):
+        run = src[p] & 0xF or 16
+        nib += [src[p] >> 4] * run
+        p += 1
+    if len(nib) != want * 2:                    # the runs must end exactly at the image's last pixel
+        return None, None                       # (other data may follow: the stored size is to the next image)
+    for i in range(want):
+        out.append(nib[2 * i] << 4 | nib[2 * i + 1])
+    return "rle", bytes(out)
+
+
+def preview(sh, t, path):
     if t["bpp"] != 0 or not t["clut"]:
         return False
-    rows = min(t["ih"], (t["end"] - t["pix"]) // (t["iw"] * 2))
-    w = t["iw"] * 4
+    form, pix = pixels(sh, t)
+    if form is None:
+        return False
+    w, rows = t["iw"] * 4, t["ih"]
     pal = [((v & 31) << 3, ((v >> 5) & 31) << 3, ((v >> 10) & 31) << 3) for v in t["clut"]]
     rgb = bytearray()
     for y in range(rows):
         for x in range(w):
-            b = rom[t["pix"] + y * t["iw"] * 2 + x // 2]
+            b = pix[y * t["iw"] * 2 + x // 2]
             rgb += bytes(pal[(b >> 4) if x & 1 else (b & 15)])
     png(path, w, rows, rgb)
     return True
 
 
+def describe(sh, r):
+    if r["kind"] == "tim":
+        form = pixels(sh, r)[0]
+        return (f"{r['iw'] * (4 if r['bpp'] == 0 else 2)}x{r['ih']} at vram {r['xy']}"
+                + {"raw": "", "2bpp": ", 2bpp-packed", "rle": ", run-length coded"}.get(
+                    form, f", {r['end'] - r['pix']:#x} bytes stored: no decode fits"))
+    if r["kind"] == "vab":
+        return f"{r['end'] - r['off']:#x} bytes"
+    return f"{r['nv']} vertices, {r['nn']} normals, {r['npr']} primitives"
+
+
+def write(sh, r, out, name):
+    ext = r["kind"]
+    open(os.path.join(out, f"{name}.{ext}"), "wb").write(sh[r["off"]:r["end"]])
+    if ext == "tim":
+        preview(sh, r, os.path.join(out, name + ".png"))
+
+
+def bios_list():
+    """roms/*.bin with a shell, SCPH-5501 first (stable names), then by version."""
+    fs = sorted(f for f in os.listdir("roms") if f.endswith(".bin") and "DTL-H2000" not in f)
+    return sorted(fs, key=lambda f: (f != "3.0a_SCPH-5501.bin", f))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("rom", nargs="?", default="roms/3.0a_SCPH-5501.bin")
+    ap.add_argument("--all", action="store_true", help="every BIOS in roms/, each distinct asset once")
     ap.add_argument("--out", default="assets/shell")
     a = ap.parse_args()
-    rom = open(a.rom, "rb").read()
     os.makedirs(a.out, exist_ok=True)
-    tims, vabs = find(rom)
-    for t in tims:
-        name = f"tim_{VRAM(t['off']):08x}"
-        open(os.path.join(a.out, name + ".tim"), "wb").write(rom[t["off"]:t["end"]])
-        ok = preview(rom, t, os.path.join(a.out, name + ".png"))
-        rows = (t["end"] - t["pix"]) // (t["iw"] * 2)
-        print(f"{name}  {t['iw'] * (4 if t['bpp'] == 0 else 2)}x{rows}"
-              + (f" (header says {t['ih']})" if rows != t["ih"] else "") + ("" if ok else "  [no preview]"))
-    for v in vabs:
-        name = f"vab_{VRAM(v['off']):08x}"
-        open(os.path.join(a.out, name + ".vab"), "wb").write(rom[v["off"]:v["end"]])
-        print(f"{name}  {v['end'] - v['off']:#x} bytes")
+    if not a.all:
+        sh, where = shell_bytes(open(a.rom, "rb").read())
+        for r in find(sh):
+            name = f"{r['kind']}_{SHELL_VRAM + r['off']:08x}"
+            write(sh, r, a.out, name)
+            print(f"{name}  {describe(sh, r)}")
+        return
+    names = {}                      # asset md5 -> file name
+    shells = {}                     # shell md5 -> [BIOS names, lines]
+    for f in bios_list():
+        sh, where = shell_bytes(open(os.path.join("roms", f), "rb").read())
+        key = hashlib.md5(sh).hexdigest()
+        bios = f[:-4]
+        if key in shells:
+            shells[key][0].append(bios)
+            continue
+        model = bios.split("_", 1)[1].lower().replace("-", "")
+        lines = []
+        for r in find(sh):
+            h = hashlib.md5(sh[r["off"]:r["end"]]).hexdigest()
+            if h not in names:
+                addr = SHELL_VRAM + r["off"]
+                names[h] = f"{r['kind']}_{addr:08x}" if f == "3.0a_SCPH-5501.bin" else f"{r['kind']}_{model}_{addr:08x}"
+                write(sh, r, a.out, names[h])
+            lines.append(f"  {SHELL_VRAM + r['off']:08x}  {names[h]}.{r['kind']}  {describe(sh, r)}")
+        shells[key] = [[bios], lines, where, len(sh)]
+    with open(os.path.join(a.out, "manifest.txt"), "w") as m:
+        m.write("# Shell assets of every BIOS (tools/shell/assets.py --all): shell address, file, details\n")
+        for bioses, lines, where, size in shells.values():
+            m.write(f"\n{', '.join(bioses)}  (shell {size:#x} bytes from {where})\n" + "\n".join(lines) + "\n")
+    kinds = {}
+    for n in names.values():
+        k = n.split("_")[0]
+        kinds[k] = kinds.get(k, 0) + 1
+    print(f"{len(shells)} distinct shells, {len(names)} distinct assets ({kinds}) -> {a.out}/, manifest.txt")
 
 
 if __name__ == "__main__":
