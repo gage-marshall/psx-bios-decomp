@@ -70,7 +70,7 @@ void mc_select_entry(sel)
         rect[3] = SPR(mc_sprite_count - 2)->r0.h;
         vram_free_clut_rect(rect);
         spr_init_from_tim(TPL(first), first * 0x8040 + 0x80166000, 1);
-#ifdef SHELL_V41ON
+#if defined(SHELL_V41ON) && !defined(SHELL_PSONE)
         spr_set_position(TPL(first), 0xC0, PAL_Y(0x19B));
 #else
         spr_set_position(TPL(first), 0xC0, 0x19B);
@@ -88,7 +88,7 @@ void mc_select_entry(sel)
         rect[3] = SPR(mc_sprite_count - 1)->r0.h;
         vram_free_clut_rect(rect);
         spr_init_from_tim(TPL(second), second * 0x8040 + 0x80166000, 1);
-#ifdef SHELL_V41ON
+#if defined(SHELL_V41ON) && !defined(SHELL_PSONE)
         spr_set_position(TPL(second), 0x1C0, PAL_Y(0x19B));
 #else
         spr_set_position(TPL(second), 0x1C0, 0x19B);

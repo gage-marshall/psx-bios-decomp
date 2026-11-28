@@ -47,10 +47,15 @@ typedef struct {
 } CardBlock;
 
 /* an icon's centre in its slot */
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
 #define MC_ICON_OFS     0x18
 #else
 #define MC_ICON_OFS     0x19
+#endif
+#ifdef SHELL_PSONE
+#define MC_ICON_OFS_PAL MC_ICON_OFS     /* (PS one: the same grid on PAL) */
+#else
+#define MC_ICON_OFS_PAL (MC_ICON_OFS * 512 / 440)   /* (v4.1: stretched to the PAL screen) */
 #endif
 
 /* block header `n` read from card `slot` (0x1E00 bytes per card, 0x200 per header) */
@@ -119,7 +124,7 @@ int mc_last_button = 0;
 int mc_selected_entry = 0;
 int mc_state = 0;
 Pt mc_icon_positions[2][15] = {      /* icon slots of each card: 3 columns x 5 rows */
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
     {
         { 0x03A, 0x11E }, { 0x06A, 0x11E }, { 0x09A, 0x11E }, { 0x09A, 0x0EE }, { 0x06A, 0x0EE },
         { 0x03A, 0x0EE }, { 0x03A, 0x0BE }, { 0x06A, 0x0BE }, { 0x09A, 0x0BE }, { 0x09A, 0x08E },
@@ -143,7 +148,20 @@ Pt mc_icon_positions[2][15] = {      /* icon slots of each card: 3 columns x 5 r
     },
 #endif
 };
-#ifdef SHELL_V41ON
+#ifdef SHELL_PSONE
+Pt mc_icon_positions_pal[2][15] = {  /* (PS one: the same as on NTSC) */
+    {
+        { 0x03A, 0x11E }, { 0x06A, 0x11E }, { 0x09A, 0x11E }, { 0x09A, 0x0EE }, { 0x06A, 0x0EE },
+        { 0x03A, 0x0EE }, { 0x03A, 0x0BE }, { 0x06A, 0x0BE }, { 0x09A, 0x0BE }, { 0x09A, 0x08E },
+        { 0x06A, 0x08E }, { 0x03A, 0x08E }, { 0x03A, 0x05E }, { 0x06A, 0x05E }, { 0x09A, 0x05E },
+    },
+    {
+        { 0x1BA, 0x11E }, { 0x1EA, 0x11E }, { 0x21A, 0x11E }, { 0x21A, 0x0EE }, { 0x1EA, 0x0EE },
+        { 0x1BA, 0x0EE }, { 0x1BA, 0x0BE }, { 0x1EA, 0x0BE }, { 0x21A, 0x0BE }, { 0x21A, 0x08E },
+        { 0x1EA, 0x08E }, { 0x1BA, 0x08E }, { 0x1BA, 0x05E }, { 0x1EA, 0x05E }, { 0x21A, 0x05E },
+    },
+};
+#elif defined(SHELL_V41ON)
 Pt mc_icon_positions_pal[2][15] = {  /* the same on the PAL screen (rows 0x3A apart) */
     {
         { 0x020, 0x161 }, { 0x052, 0x161 }, { 0x084, 0x161 }, { 0x084, 0x127 }, { 0x052, 0x127 },
@@ -363,11 +381,13 @@ void mc_update_screen(pad)
 #ifndef SHELL_JP
             ptr_set_bounds_confirm_dialog();
 #endif
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
 #ifdef SHELL_EU
             spr_set_depth(obj_get_sprite(0xA), 5);
             spr_set_depth(obj_get_sprite(0xB), 5);
             spr_set_depth(obj_get_sprite(0x6E), 6);
             spr_set_depth(obj_get_sprite(0x6F), 6);
+#endif
             switch (mc_state) {
             case 4:
                 obj_select(0xA);
@@ -840,7 +860,7 @@ void mc_handle_pad_file_list(pad)
         }
 #endif
         if (obj_pop_selection() < 0) {
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
             /* the button and its two shadow objects */
             obj_select(mc_state);
             obj_push_selection();
@@ -982,7 +1002,7 @@ void mc_handle_pad_cursor(pad)
         mc_refresh_cursor(1);
         mc_select_entry(sel);
     } else if (pad & 0x09000900) {
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
         sel = obj_pop_selection(pad);
         if (sel < 0)
             sel = 4;
@@ -992,7 +1012,9 @@ void mc_handle_pad_cursor(pad)
         mc_state = 0;
         mc_refresh_cursor(0);
         ptr_set_bounds_center_panel();
+#ifdef SHELL_EU
         ptr_debug_stub_13(2);
+#endif
 #else
         n = obj_pop_selection(pad);
         if (n < 0)
@@ -1013,7 +1035,7 @@ void mc_handle_pad_cursor(pad)
     } else if (pad & 0xF000F0) {
         mc_selected_entry = obj_get_selected_id(pad);
         sel = obj_pop_selection();
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
         obj_select(sel);
         obj_push_selection();
 #endif
@@ -1021,7 +1043,7 @@ void mc_handle_pad_cursor(pad)
             obj_push_selection();
             obj_select(mc_last_button);
         } else {
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
             if (sel % 10 == 5) {        /* COPY ALL (or one of its shadows) */
 #else
             if (sel == 5) {
@@ -1228,7 +1250,7 @@ int mc_render_label_sprite(tex, text, x)
         vram_free_pixel_rect(&mc_pixel_rects[mc_label_count]);
         vram_free_pixel_rect(&mc_clut_rects[mc_label_count]);
         spr_init_from_tim(CUR_SPR, tex, 1);
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
         spr_set_position(CUR_SPR, (x << 8) - 0x53E, 0x196);
 #elif defined(SHELL_V41ON)
         spr_set_position(CUR_SPR, (x << 8) - 0x540, PAL_Y(0x19B));
@@ -1646,7 +1668,7 @@ void mc_start_copy_file(void)
         if (shell_is_pal) {
             p = &mc_icon_positions_pal[dst][off + k];
             obj_move_state[a].dx = p->x + MC_ICON_OFS;
-            obj_move_state[a].dy = p->y + MC_ICON_OFS * 512 / 440;
+            obj_move_state[a].dy = p->y + MC_ICON_OFS_PAL;
         } else {
             p = &mc_icon_positions[dst][off + k];
             obj_move_state[a].dx = p->x + MC_ICON_OFS;
@@ -1768,7 +1790,7 @@ void mc_start_copy_all(void)
 #ifdef SHELL_V41ON
                 if (shell_is_pal) {
                     obj_move_state[a].dx = mc_icon_positions_pal[dst][off + k].x + MC_ICON_OFS;
-                    obj_move_state[a].dy = mc_icon_positions_pal[dst][off + k].y + MC_ICON_OFS * 512 / 440;
+                    obj_move_state[a].dy = mc_icon_positions_pal[dst][off + k].y + MC_ICON_OFS_PAL;
                 } else {
                     obj_move_state[a].dx = mc_icon_positions[dst][off + k].x + MC_ICON_OFS;
                     obj_move_state[a].dy = mc_icon_positions[dst][off + k].y + MC_ICON_OFS;
@@ -1823,6 +1845,7 @@ int mc_poll_card_event(slot)
     }
     if (r == -1) {
         if (mc_card_file_count[slot] != 0) {
+#ifndef SHELL_PSONE                     /* (PS one: the buttons stay as they are) */
             spr_set_depth(obj_get_sprite(0xA, slot), 0x3FE);
             spr_set_depth(obj_get_sprite(0xB), 0x3FE);
 #ifdef SHELL_V1X
@@ -1850,6 +1873,7 @@ int mc_poll_card_event(slot)
             spr_set_depth(obj_get_sprite(5), 5);
 #endif
 #endif
+#endif /* SHELL_PSONE */
             mc_remove_card_entry_objects(period);
             while (obj_pop_selection() != -1)
                 ;
@@ -1867,7 +1891,11 @@ int mc_poll_card_event(slot)
     }
     if (r == 1) {
         mc_selected_entry = 0;
+#ifdef SHELL_PSONE
+        mc_close_card_events();
+#else
         mc_close_card_events(r, slot);
+#endif
         ClearOTagR(disp_cur_buffer + 0x70, 0x400);
         menu_setup_screen(1);
 #ifndef SHELL_V1X
