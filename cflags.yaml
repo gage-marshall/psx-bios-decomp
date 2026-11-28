@@ -44,6 +44,7 @@ shell/libspu/spu: -signed
 shell/libspu/malloc: -signed
 shell/libcd/cdrom: -signed
 shell/libetc/vsync: -signed
+shell/libetc/sio: -signed
 shell/libetc/pad: -signed
 shell/libetc/intr: -signed
 shell/libetc/intr_vb: -signed
@@ -51,6 +52,7 @@ shell/libetc/intr_dma: -signed
 shell/vram: -signed
 shell/logo: -signed
 shell/menu: -signed
+shell/menuinit: -signed
 shell/jingle: -signed
 shell/memcard: -signed
 shell/framequeue: -signed
@@ -64,11 +66,13 @@ shell/libspu/reverb: -signed
 shell/font: -signed
 shell/object: -signed
 shell/kanji: -signed
+shell/tim: -signed
 shell/pointer: -signed
 shell/notps: -signed
 shell/libgpu/sys: -signed
 shell/libgte/regmat: -signed
 shell/cdplayer: -signed
+shell/cdctrl: -signed
 shell/libgpu/otag: -signed
 shell/libsnd/voice: -signed
 rom/nullcon: -signed

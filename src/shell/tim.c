@@ -1,11 +1,11 @@
 /*
  * shell: TIM loading. tim_upload_to_vram uploads a TIM to VRAM using the page allocator in vram.c,
- * tim_parse_header is its TIM header parser. The later shells have this at the end of kanji.c
- * (which includes this file); in the v2.0 shell it is an object of its own, linked after object.c.
+ * tim_parse_header is its TIM header parser; plus the hi-res flag and the VRAM page reset. Its own
+ * object: SCPH-5501 links it right after kanji.c (on a 16-byte boundary), the Japanese shells after
+ * object.c.
  */
 #include "common.h"
 
-#ifdef SHELL_US20
 typedef struct {
     short x, y, w, h;
 } RECT;
@@ -24,7 +24,6 @@ typedef struct {            /* parsed TIM, like libgpu's TIM_IMAGE with the rect
     URECT crect;             /* palette rectangle */
     unsigned long *caddr;
 } TIMIMG;
-#endif
 
 extern void vram_init(), vram_mark_pixel_rect(), vram_mark_clut_rect();
 extern int vram_alloc_rects();
@@ -32,6 +31,7 @@ extern void LoadImage();
 extern short GetTPage();
 extern void tim_parse_header();
 
+/* this file's .data (ROM 0x60350) */
 static int vram_tim_pixel_x = 640, vram_tim_pixel_y = 0, vram_tim_clut_x = 0, vram_tim_clut_y = 480;
 extern int gfx_hires_flag;
 

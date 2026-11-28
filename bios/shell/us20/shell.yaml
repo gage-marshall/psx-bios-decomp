@@ -1,10 +1,8 @@
 # The US v2.0 shell (SCPH-1001 v2.0): segments from ROM 0x18000 on, appended by configure.py to the
-# base layout (SCPH-1000's ROM and kernel). Pieces as SCPH-5501's, in this shell's link order
-# (disccheck after logo, the TIM loader (tim.c, in kanji.c later) after object); framequeue has no
-# .data, and there is no A_28 stub. v2.0 also ended files after menu_poll_card_status and
-# cdp_get_program_seconds (16-byte padding there): those two are NON_MATCHING for this shell, so
-# the padding comes with their ROM words. Data and bss sit 0x6A0 below SCPH-5501's (main .data
-# 0x40 smaller, no license text).
+# base layout (SCPH-1000's ROM and kernel). Pieces as SCPH-5501's, in this shell's link order:
+# disccheck after logo, the TIM loader (tim.c) after object.c. framequeue has no .data and there
+# is no A_28 stub. Data and bss sit 0x6A0 below SCPH-5501's (main .data 0x40 smaller, no license
+# text).
 - name: shell
   type: code
   start: 0x18000
@@ -13,8 +11,10 @@
   subsegments:
     - [0x18000, c, shell/main]
     - [0x18930, c, shell/menu]
+    - [0x18D10, c, shell/menuinit]
     - [0x193C0, c, shell/dispbuf]
     - [0x19630, c, shell/cdplayer]
+    - [0x1CBC0, c, shell/cdctrl]
     - [0x21230, c, shell/memcard]
     - [0x250F0, c, shell/framequeue]
     - [0x255D0, c, shell/pointer]
@@ -57,7 +57,8 @@
     - [0x3DBC0, c, shell/libspu/malloc]
     - [0x3EA20, c, shell/libcd/cdrom]
     - [0x416C0, c, shell/libetc/vsync]
-    - [0x41870, c, shell/libetc/pad]
+    - [0x41870, c, shell/libetc/sio]
+    - [0x41A00, c, shell/libetc/pad]
     - [0x41AA0, c, shell/libetc/intr]
     - [0x41F80, c, shell/libetc/intr_vb]
     - [0x42080, c, shell/libetc/intr_dma]
@@ -111,6 +112,7 @@
     - [0x42620, asm, shell/libapi/HookEntryInt]
     - [0x42630, asm, shell/libapi/ChangeClearRCnt]
     - [0x42640, .rodata, shell/cdplayer]
+    - [0x426A0, .rodata, shell/cdctrl]
     - [0x427A0, .rodata, shell/jingle]
     - [0x427C0, .rodata, shell/font]
     - [0x427D0, .rodata, shell/shape]
@@ -119,8 +121,9 @@
     - [0x42830, .rodata, shell/libcd/cdrom]
     - [0x42850, .data, shell/main]
     - [0x428C0, .data, shell/menu]
+    - [0x428D0, .data, shell/menuinit]
     - [0x428E0, .data, shell/menudata]
-    - [0x4E2F0, .data, shell/cdplayer]
+    - [0x4E2F0, .data, shell/cdctrl]
     - [0x4E3B0, .data, shell/memcard]
     - [0x4E600, .data, shell/pointer]
     - [0x4E8C0, .data, shell/notps]
@@ -147,7 +150,8 @@
     - [0x615A0, .data, shell/libspu/malloc]
     - [0x615C0, .data, shell/libcd/cdrom]
     - [0x615F0, .data, shell/libetc/vsync]
-    - [0x61650, .data, shell/libetc/pad]
+    - [0x61650, .data, shell/libetc/sio]
+    - [0x61670, .data, shell/libetc/pad]
     - [0x616A0, .data, shell/libetc/intr]
     - [0x61730, .data, shell/libetc/intr_vb]
     - [0x61740, .data, shell/libetc/intr_dma]

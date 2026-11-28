@@ -1,30 +1,11 @@
 /*
- * shell: Shift-JIS text rendering and TIM loading.
+ * shell: Shift-JIS text rendering.
  * kanji_render_string renders a string ("bad sjis code" is its error message) from the 16x15 kanji
  * and kana fonts stored in the BIOS ROM (0xBFC66000 kana/symbols, 0xBFC69D68 level-1 kanji,
- * 0x1E bytes per glyph) into a 4bpp TIM image with a 2-entry palette. The TIM loader (tim.c)
- * follows.
+ * 0x1E bytes per glyph) into a 4bpp TIM image with a 2-entry palette. (TIM loading, which follows
+ * it in SCPH-5501's link, is its own object: tim.c; the Japanese shells link it after object.c.)
  */
 #include "common.h"
-
-typedef struct {
-    short x, y, w, h;
-} RECT;
-
-#define setRECT(r, _x, _y, _w, _h) ((r)->x = (_x), (r)->y = (_y), (r)->w = (_w), (r)->h = (_h))
-
-typedef struct {
-    short x, y;
-    unsigned short w, h;
-} URECT;
-
-typedef struct {            /* parsed TIM, like libgpu's TIM_IMAGE with the rects inline */
-    unsigned long mode;
-    URECT prect;            /* pixel rectangle */
-    unsigned long *paddr;
-    URECT crect;             /* palette rectangle */
-    unsigned long *caddr;
-} TIMIMG;
 
 typedef struct {
     unsigned short shift;
@@ -206,8 +187,3 @@ int kanji_render_string(str, out, a2, a3, x, y, c1, c0, bold)
     }
     return 0;
 }
-
-/* the TIM loader: an object of its own in the v2.0 shell (linked after object.c) */
-#ifndef SHELL_US20
-#include "tim.c"
-#endif

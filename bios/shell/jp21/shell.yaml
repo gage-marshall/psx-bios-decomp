@@ -1,0 +1,155 @@
+# The Japanese v2.1/v2.2 shell (SCPH-3500 and SCPH-5000 have the same shell bytes): segments from
+# ROM 0x18000 on, appended by configure.py to the base layout (SCPH-5501's ROM and kernel). Pieces
+# as SCPH-5501's (comments: their SCPH-5501 start and the shift), except: no pointer.c (no mouse),
+# tim.c after object.c, libetc's pad.c before sio.c, no B_InitPAD2/B_StartPAD2 stubs; main.c's
+# .data holds the intro model (TMD); framequeue has no .data.
+- name: shell
+  type: code
+  start: 0x18000
+  vram: 0x80030000
+  bss_size: 0
+  subsegments:
+    - [0x18000, c, shell/main]   # 5501 0x18000
+    - [0x188C0, c, shell/menu]   # 5501 0x18900 -0x40
+    - [0x18D00, c, shell/menuinit]   # 5501 0x18D20 -0x20
+    - [0x193B0, c, shell/dispbuf]   # 5501 0x193D0 -0x20
+    - [0x19640, c, shell/cdplayer]
+    - [0x1CD50, c, shell/cdctrl]   # 5501 0x1CDA0 -0x50
+    - [0x21470, c, shell/memcard]   # 5501 0x21510 -0xA0
+    - [0x251F0, c, shell/framequeue]   # 5501 0x253A0 -0x1B0
+    - [0x25720, c, shell/disccheck]   # 5501 0x26C40 -0x1520
+    - [0x25CA0, c, shell/notps]   # 5501 0x271C0 -0x1520
+    - [0x26420, c, shell/jingle]   # 5501 0x27940 -0x1520
+    - [0x26FA0, c, shell/logo]   # 5501 0x284C0 -0x1520
+    - [0x285F0, c, shell/intro]   # 5501 0x29B10 -0x1520
+    - [0x28F40, c, shell/font]   # 5501 0x2A460 -0x1520
+    - [0x29D70, c, shell/kanji]   # 5501 0x2B290 -0x1520
+    - [0x2AA10, c, shell/sprite]   # 5501 0x2C320 -0x1910
+    - [0x2B330, c, shell/object]   # 5501 0x2CC40 -0x1910
+    - [0x2D930, c, shell/tim]   # 5501 0x2BF30 +0x1A00
+    - [0x2DD20, c, shell/display]   # 5501 0x2F240 -0x1520
+    - [0x2EA80, c, shell/shape]   # 5501 0x2FFA0 -0x1520
+    - [0x2F470, c, shell/genimage]   # 5501 0x30990 -0x1520
+    - [0x2F900, c, shell/ring]   # 5501 0x30E20 -0x1520
+    - [0x302E0, c, shell/vram]   # 5501 0x31800 -0x1520
+    - [0x30B20, c, shell/bitmap]   # 5501 0x32040 -0x1520
+    - [0x31500, c, shell/bgfx]   # 5501 0x32A20 -0x1520
+    - [0x31CB0, c, shell/swdraw]   # 5501 0x331D0 -0x1520
+    - [0x31F10, c, shell/median]   # 5501 0x33430 -0x1520
+    - [0x32200, asm, shell/fixmath]   # 5501 0x33720 -0x1520
+    - [0x32980, asm, shell/libgte/regs]   # 5501 0x33EA0 -0x1520
+    - [0x32C20, c, shell/libgte/regmat]   # 5501 0x34140 -0x1520
+    - [0x33AB0, asm, shell/libgte/transform]   # 5501 0x34FD0 -0x1520
+    - [0x35800, c, shell/libgpu/sys]   # 5501 0x36D20 -0x1520
+    - [0x37F20, c, shell/libgpu/env]   # 5501 0x39440 -0x1520
+    - [0x38140, c, shell/libgpu/prim]   # 5501 0x39660 -0x1520
+    - [0x38A40, c, shell/libgpu/otag]   # 5501 0x39F60 -0x1520
+    - [0x38DD0, c, shell/libsnd/voice]   # 5501 0x3A2F0 -0x1520
+    - [0x3A9A0, c, shell/libsnd/mvol]   # 5501 0x3BEC0 -0x1520
+    - [0x3AA20, c, shell/libspu/mute]   # 5501 0x3BF40 -0x1520
+    - [0x3AB00, c, shell/libspu/spu]   # 5501 0x3C020 -0x1520
+    - [0x3C380, c, shell/libspu/reverb_on]   # 5501 0x3D8A0 -0x1520
+    - [0x3C3D0, c, shell/libspu/reverb]   # 5501 0x3D8F0 -0x1520
+    - [0x3C9E0, c, shell/libspu/write]   # 5501 0x3DF00 -0x1520
+    - [0x3CA30, c, shell/libspu/trmode]   # 5501 0x3DF50 -0x1520
+    - [0x3CAA0, c, shell/libspu/trstart]   # 5501 0x3DFC0 -0x1520
+    - [0x3CB30, c, shell/libspu/malloc]   # 5501 0x3E050 -0x1520
+    - [0x3D990, c, shell/libcd/cdrom]   # 5501 0x3EEB0 -0x1520
+    - [0x40790, c, shell/libetc/vsync]   # 5501 0x41CB0 -0x1520
+    - [0x40940, c, shell/libetc/pad]   # 5501 0x41FF0 -0x16B0
+    - [0x409E0, c, shell/libetc/sio]   # 5501 0x41E60 -0x1480
+    - [0x40B70, c, shell/libetc/intr]   # 5501 0x42090 -0x1520
+    - [0x41050, c, shell/libetc/intr_vb]   # 5501 0x42570 -0x1520
+    - [0x41150, c, shell/libetc/intr_dma]   # 5501 0x42670 -0x1520
+    - [0x413E0, asm, shell/libapi/_96_remove]   # 5501 0x42900 -0x1520
+    - [0x413F0, asm, shell/libapi/InitHeap]   # 5501 0x42910 -0x1520
+    - [0x41400, asm, shell/libapi/A_2F]   # 5501 0x42930 -0x1530
+    - [0x41410, asm, shell/libapi/strcmp]   # 5501 0x42940 -0x1530
+    - [0x41420, asm, shell/libapi/printf]   # 5501 0x42950 -0x1530
+    - [0x41430, asm, shell/libapi/strlen]   # 5501 0x42960 -0x1530
+    - [0x41440, asm, shell/libapi/malloc]   # 5501 0x42970 -0x1530
+    - [0x41450, asm, shell/libapi/free]   # 5501 0x42980 -0x1530
+    - [0x41460, asm, shell/libapi/A_memcpy]   # 5501 0x42990 -0x1530
+    - [0x41470, asm, shell/libapi/B_InitCARD2]   # 5501 0x429A0 -0x1530
+    - [0x41480, asm, shell/libapi/B_StartCARD2]   # 5501 0x429B0 -0x1530
+    - [0x41490, asm, shell/libapi/ChangeClearPAD]   # 5501 0x429C0 -0x1530
+    - [0x414A0, asm, shell/libapi/_bu_init]   # 5501 0x429D0 -0x1530
+    - [0x414B0, asm, shell/libapi/_card_auto]   # 5501 0x429E0 -0x1530
+    - [0x414C0, asm, shell/libapi/abs]   # 5501 0x429F0 -0x1530
+    - [0x414D0, asm, shell/libapi/C_SysEnqIntRP]   # 5501 0x42A00 -0x1530
+    - [0x414E0, asm, shell/libapi/B_OpenEvent]   # 5501 0x42A10 -0x1530
+    - [0x414F0, asm, shell/libapi/B_EnableEvent]   # 5501 0x42A20 -0x1530
+    - [0x41500, asm, shell/libapi/C_SysDeqIntRP]   # 5501 0x42A30 -0x1530
+    - [0x41510, asm, shell/libapi/B_TestEvent]   # 5501 0x42A40 -0x1530
+    - [0x41520, asm, shell/libapi/ExitCriticalSection]   # 5501 0x42A50 -0x1530
+    - [0x41540, asm, shell/libapi/firstfile2]   # 5501 0x42A70 -0x1530
+    - [0x41550, asm, shell/libapi/nextfile]   # 5501 0x42A80 -0x1530
+    - [0x41560, asm, shell/libapi/strcat]   # 5501 0x42A90 -0x1530
+    - [0x41570, asm, shell/libapi/strncat]   # 5501 0x42AA0 -0x1530
+    - [0x41580, asm, shell/libapi/strncmp]   # 5501 0x42AB0 -0x1530
+    - [0x41590, asm, shell/libapi/undelete]   # 5501 0x42AC0 -0x1530
+    - [0x415A0, asm, shell/libapi/EnterCriticalSection]   # 5501 0x42AD0 -0x1530
+    - [0x415C0, asm, shell/libapi/B_open]   # 5501 0x42AF0 -0x1530
+    - [0x415D0, asm, shell/libapi/B_read]   # 5501 0x42B00 -0x1530
+    - [0x415E0, asm, shell/libapi/B_close]   # 5501 0x42B10 -0x1530
+    - [0x415F0, asm, shell/libapi/B_write]   # 5501 0x42B20 -0x1530
+    - [0x41600, asm, shell/libapi/rename]   # 5501 0x42B30 -0x1530
+    - [0x41610, asm, shell/libapi/B__new_card]   # 5501 0x42B40 -0x1530
+    - [0x41620, asm, shell/libapi/_card_info]   # 5501 0x42B50 -0x1530
+    - [0x41630, asm, shell/libapi/B_UnDeliverEvent]   # 5501 0x42B60 -0x1530
+    - [0x41640, asm, shell/libapi/B_CloseEvent]   # 5501 0x42B70 -0x1530
+    - [0x41650, asm, shell/libapi/SystemError]   # 5501 0x42BA0 -0x1550
+    - [0x41660, asm, shell/libapi/GPU_cw]   # 5501 0x42BB0 -0x1550
+    - [0x41670, asm, shell/libapi/A_28]   # 5501 0x42BC0 -0x1550
+    - [0x41680, asm, shell/libapi/B_DeliverEvent]   # 5501 0x42BD0 -0x1550
+    - [0x41690, asm, shell/libapi/B_ReturnFromException]   # 5501 0x42BE0 -0x1550
+    - [0x416A0, asm, shell/libapi/B_PAD_init2]   # 5501 0x42920 -0x1280
+    - [0x416B0, asm, shell/libapi/B_PAD_dr]   # 5501 0x42BF0 -0x1540
+    - [0x416C0, asm, shell/libapi/StopPAD2]   # 5501 0x42C00 -0x1540
+    - [0x416D0, asm, shell/libapi/setjmp]   # 5501 0x42C10 -0x1540
+    - [0x416E0, asm, shell/libapi/HookEntryInt]   # 5501 0x42C20 -0x1540
+    - [0x416F0, asm, shell/libapi/ChangeClearRCnt]   # 5501 0x42C30 -0x1540
+    - [0x41700, .rodata, shell/cdplayer]   # 5501 0x42C40 -0x1540
+    - [0x41760, .rodata, shell/cdctrl]   # 5501 0x42CA0 -0x1540
+    - [0x41860, .rodata, shell/jingle]   # 5501 0x42DA0 -0x1540
+    - [0x41880, .rodata, shell/font]   # 5501 0x42DC0 -0x1540
+    - [0x41890, .rodata, shell/shape]   # 5501 0x42DD0 -0x1540
+    - [0x418B0, .rodata, shell/libgte/regmat]   # 5501 0x42DF0 -0x1540
+    - [0x418E0, .rodata, shell/libgpu/sys]   # 5501 0x42E20 -0x1540
+    - [0x418F0, .rodata, shell/libcd/cdrom]   # 5501 0x42E30 -0x1540
+    - [0x41910, .data, shell/main]   # 5501 0x42E50 -0x1540
+    - [0x44C40, .data, shell/menu]   # 5501 0x42F00 +0x1D40
+    - [0x44C50, .data, shell/menuinit]   # 5501 0x42F10 +0x1D40
+    - [0x44C60, .data, shell/menudata]   # 5501 0x42F20 +0x1D40
+    - [0x51A10, .data, shell/cdctrl]   # 5501 0x4E970 +0x30A0
+    - [0x51AD0, .data, shell/memcard]   # 5501 0x4EA30 +0x30A0
+    - [0x51D20, .data, shell/disccheck]   # 5501 0x4EF50 +0x2DD0
+    - [0x51D70, .data, shell/notps]   # 5501 0x4EFA0 +0x2DD0
+    - [0x53DD0, .data, shell/jingle]   # 5501 0x51000 +0x2DD0
+    - [0x5FA40, .data, shell/logo]   # 5501 0x5CC70 +0x2DD0
+    - [0x62E40, .data, shell/intro]   # 5501 0x60070 +0x2DD0
+    - [0x62EA0, .data, shell/font]   # 5501 0x600D0 +0x2DD0
+    - [0x63010, .data, shell/kanji]   # 5501 0x60240 +0x2DD0
+    - [0x63120, .data, shell/object]   # 5501 0x60360 +0x2DC0
+    - [0x63150, .data, shell/tim]   # 5501 0x60350 +0x2E00
+    - [0x63160, .data, shell/display]   # 5501 0x60390 +0x2DD0
+    - [0x63190, .data, shell/vram]   # 5501 0x603C0 +0x2DD0
+    - [0x631A0, .data, shell/bgfx]   # 5501 0x603D0 +0x2DD0
+    - [0x631C0, .data, shell/fixmath]   # 5501 0x603F0 +0x2DD0
+    - [0x634E0, .data, shell/libgte/transform]   # 5501 0x60710 +0x2DD0
+    - [0x63FF0, .data, shell/libgpu/sys]   # 5501 0x61220 +0x2DD0
+    - [0x64110, .data, shell/libgpu/env]   # 5501 0x61340 +0x2DD0
+    - [0x64140, .data, shell/libgpu/prim]   # 5501 0x61370 +0x2DD0
+    - [0x64290, .data, shell/libgpu/otag]   # 5501 0x614C0 +0x2DD0
+    - [0x64400, .data, shell/libsnd/voice]   # 5501 0x61630 +0x2DD0
+    - [0x645A0, .data, shell/libspu/spu]   # 5501 0x617D0 +0x2DD0
+    - [0x64720, .data, shell/libspu/reverb]   # 5501 0x61950 +0x2DD0
+    - [0x64A00, .data, shell/libspu/malloc]   # 5501 0x61C30 +0x2DD0
+    - [0x64A20, .data, shell/libcd/cdrom]   # 5501 0x61C50 +0x2DD0
+    - [0x64A60, .data, shell/libetc/vsync]   # 5501 0x61C90 +0x2DD0
+    - [0x64AC0, .data, shell/libetc/pad]   # 5501 0x61D10 +0x2DB0
+    - [0x64AF0, .data, shell/libetc/sio]   # 5501 0x61CF0 +0x2E00
+    - [0x64B10, .data, shell/libetc/intr]   # 5501 0x61D40 +0x2DD0
+    - [0x64BA0, .data, shell/libetc/intr_vb]   # 5501 0x61DD0 +0x2DD0
+    - [0x64BB0, .data, shell/libetc/intr_dma]   # 5501 0x61DE0 +0x2DD0
+- [0x66000, bin, fonts]

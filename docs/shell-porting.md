@@ -50,6 +50,15 @@ tools/shell/genshell.py detail.txt data.txt pieces.txt <id>
   and the `D_<address>` names the shell C code uses there, shifted (`link_symbols.txt` for D_ ones).
   The SHA1 check catches a wrong guess; a variable that moved differently shows up as a few words.
 
+- An object ends after its last function's `jr ra` and delay slot (xmap's sizes stop one word
+  short): pad that to 16 for the next piece. Zero words (nops) between two functions of one
+  file mean an object boundary SCPH-5501 doesn't show (its text happened to end on 16 bytes
+  there): split the C file (jp21 found menuinit.c, cdctrl.c, tim.c and libetc/sio.c so; .rdata
+  and .data split at the same 16-byte places). Pieces moved to another place in the link order
+  (jp21: tim.c after object.c, pad.c before sio.c) get their own entry where they are.
+- The shell's data may run past 0x64000 (jp21: to 0x64BF0): the font piece then starts at the
+  next 0x2000 (`- [0x66000, bin, fonts]`).
+
 ## 3. Build, then fix the differences
 
 ```
@@ -68,10 +77,9 @@ tools/fdiff.py roms/3.0a_SCPH-5501.bin <addr> roms/<this>.bin <addr> <len>   # w
   macros at the top of the file.
 - A NON_MATCHING marker for one shell only goes inside an `#ifdef SHELL_<ID>` right above the
   function (splicecc skips the preprocessor lines between the comment and the definition).
-- Older shells were linked from other files: a run of functions found elsewhere (v2.0: the TIM
-  loader after object.c) becomes its own source file that the later file `#include`s
-  (src/shell/tim.c); 8 bytes of padding inside a file (an old file boundary) can ride along with
-  the function before it, made NON_MATCHING for that shell.
+- Padding at a 16-byte boundary inside a file, or a run of functions found elsewhere, means a
+  separate object (cdctrl.c, menuinit.c, tim.c, libetc/sio.c): give it its own piece where the
+  shell links it (the US v2.0 shell links tim.c after object.c).
 - Check the .data too: a file that includes asset headers, initialised tables or rcsid strings
   may differ (link with a high bss address and compare each data symbol with the symbol file).
 - Last words that differ: line layout (as1 won't fill a delay slot across source lines: see

@@ -34,5 +34,36 @@
 #if defined(BIOS_SCPH5903)
 #define SHELL_VCD22     /* SCPH-5903, v2.2 Video CD model (the shell is at ROM 0x80000) */
 #endif
+#if defined(BIOS_SCPH3500) || defined(BIOS_SCPH5000)
+#define SHELL_JP21      /* Japanese v2.1/v2.2 */
+#endif
+#if defined(BIOS_DTLH1100)
+#define SHELL_DTLH1100  /* v2.2 debugging station (the Japanese v2.2 shell, a few words changed) */
+#endif
+#if defined(BIOS_SCPH5500)
+#define SHELL_JP30      /* Japanese v3.0 */
+#endif
+/*
+ * The Japanese shells (to v3.0): no mouse pointer (no pointer.c), Japanese-text menu images, the
+ * green v1 cursor, the "not a PlayStation disc" screen as one 256x226 atlas, the intro model
+ * stored as a TMD (compared against the disc's in the strict license check).
+ */
+#if defined(SHELL_JP21) || defined(SHELL_DTLH1100) || defined(SHELL_JP30)
+#define SHELL_JP
+#endif
+/*
+ * Behaviours several shells share (v2.x builds, before SCPH-5501's changes):
+ *   SHELL_CDHOOKS_ONCE  the CD player's hook pointer advanced once at install, removed in order
+ *   SHELL_FQ_NOFLAG     the frame queue's event in bss, no active flag
+ *   SHELL_MC_COPY_WAIT  mc_continue_copy waits a frame on every other step (strict license check)
+ */
+#if defined(SHELL_US21) || defined(SHELL_JP) || defined(SHELL_US20)
+#define SHELL_CDHOOKS_ONCE
+#define SHELL_FQ_NOFLAG
+#endif
+#if defined(SHELL_US21) || defined(SHELL_JP21) || defined(SHELL_DTLH1100) || defined(SHELL_VCD22) || \
+    defined(SHELL_US20)
+#define SHELL_MC_COPY_WAIT
+#endif
 
 #endif
