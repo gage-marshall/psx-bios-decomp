@@ -1312,3 +1312,7 @@ dbuf_set_bg_color = 0x8004C88C; // type:func
 dbuf_flip = 0x8004C89C; // type:func
 dbuf_add_prim = 0x8004C8E8; // type:func
 dbuf_submit = 0x8004C920; // type:func
+menu_button_obj_header = 0x80074540;
+menu_button_first = 0x8011E9F8;
+menu_button_count = 0x8011E9FC;
+D_800DFFB4 = 0x801141F4;

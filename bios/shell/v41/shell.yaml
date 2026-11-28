@@ -14,7 +14,9 @@
     - [0x18990, c, shell/menu]
     - [0x18DE0, c, shell/menuinit]
     - [0x193B0, c, shell/dispbuf]
-    - [0x19580, asm, v41/shell/text_19580]   # cdplayer .. pointer
+    - [0x19580, c, shell/cdplayer]
+    - [0x1CDD0, c, shell/cdctrl]
+    - [0x21480, asm, v41/shell/text_21480]   # memcard .. pointer
     - [0x27510, c, shell/libmcrd/mcrd]
     - [0x29710, c, shell/libmcrd/mcrdstep]
     - [0x29840, asm, v41/shell/text_29840]   # the sound scope's graphics (PsyQ GCC)
@@ -120,7 +122,8 @@
     - [0x50780, asm, shell/libapi/setjmp]
     - [0x50790, asm, shell/libapi/HookEntryInt]
     - [0x507A0, asm, shell/libapi/ChangeClearRCnt]
-    - [0x507B0, rodata, v41/shell/text_19580]   # cdplayer, cdctrl
+    - [0x507B0, .rodata, shell/cdplayer]
+    - [0x50810, .rodata, shell/cdctrl]
     - [0x50910, .rodata, shell/libmcrd/mcrd]
     - [0x50930, rodata, v41/shell/text_29840]   # the sound scope's jump tables
     - [0x509E0, .rodata, shell/jingle]
@@ -132,7 +135,9 @@
     - [0x50A90, .data, shell/main]
     - [0x50B40, .data, shell/menu]
     - [0x50B50, .data, shell/menuinit]
-    - [0x50B60, data, v41/shell/text_19580]   # the menus, cdplayer .. pointer
+    - [0x50B60, data, v41/shell/menudata]   # the menu screens (menudata.c's counterpart)
+    - [0x5C580, .data, shell/cdctrl]
+    - [0x5C640, data, v41/shell/text_21480]   # memcard .. pointer
     - [0x5CB90, .data, shell/libmcrd/mcrd]
     - [0x5CE40, .data, shell/libmcrd/mcrdstep]
     - [0x5CE60, data, v41/shell/text_29840]   # the sound scope

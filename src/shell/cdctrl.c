@@ -140,16 +140,16 @@ extern unsigned char cdp_first_track;
 extern unsigned char cdp_last_track;
 extern int cdp_play_settle_count;
 extern int cdp_ui_ready;
-#ifndef SHELL_V40
+#ifndef SHELL_V4X
 extern int cdp_event_ack;
 #endif
 extern int cdp_event_complete;
-#ifndef SHELL_V40
+#ifndef SHELL_V4X
 extern int cdp_event_report;
 #endif
 extern int cdp_event_data_end;
 extern int cdp_event_error;
-#ifndef SHELL_V40
+#ifndef SHELL_V4X
 extern int cdp_event_0200;
 #endif
 extern unsigned char cdp_position_buf[];
@@ -160,13 +160,13 @@ extern unsigned char cdp_status_byte;
 extern int cdp_play_track_bcd;
 extern int cdp_resume_restart;
 extern int cdp_unused_f00;
-#ifndef SHELL_V40
+#ifndef SHELL_V4X
 extern Hook *cdp_event_hooks;
 #endif
 #ifdef SHELL_EU
 extern int cdp_fade_volume_step();
 #endif
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
 /* this file's .bss (0x8008BF70): v4.0J keeps the events and the command buffers here */
 static int cdp_event_ack;
 static int cdp_event_report;
@@ -202,7 +202,7 @@ extern char D_800EA834[];
 extern char D_800ED12C;
 extern int cdp_track_order[];
 extern int D_800ED134;
-#ifndef SHELL_V40
+#ifndef SHELL_V4X
 extern char cdp_test_param[];
 extern char D_800ED2C1;
 extern unsigned char cdp_test_result[];
@@ -319,7 +319,7 @@ extern void cdc_get_media_status();
 extern void cdc_get_position();
 extern void cdc_send_cmd_23();
 extern void cdc_test_command();
-#ifndef SHELL_V40
+#ifndef SHELL_V4X
 extern char cdp_seekp_msf[];
 extern char cdp_getlocp_buf[];
 #endif
@@ -633,7 +633,7 @@ int cdp_check_disc_status(arg0)
 
 /* (matched only when compiled alone until the file's other functions settled: uopt CSE'd
  * cdp_event_hooks after the ++ in the joined file, where the ROM reloads it) */
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
 /* (no heap: the caller passes the two hooks) */
 void cdp_install_event_handlers(hooks)
     Hook *hooks;
@@ -788,7 +788,7 @@ int cdp_check_controller_firmware()
 #endif
 }
 
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
 void cdp_remove_event_handlers(hooks)
     Hook *hooks;
 {
@@ -1198,6 +1198,11 @@ void cdp_poll_events()
             if (cdp_cmd_state == 0x33) {
                 cdp_play_state = 0x32;
             }
+#ifdef SHELL_V41ON
+            if (cdp_cmd_state == 0x3A || cdp_cmd_state == 0x3B) {   /* (v4.1 on: scanning too) */
+                cdp_play_state = 0x32;
+            }
+#endif
             cdp_reset_ui_for_no_disc();
             return;
         }
@@ -1816,7 +1821,7 @@ void cdc_pause()
 
 void cdc_unused_cmd()
 {
-#ifndef SHELL_V40                       /* (v4.0J: emptied) */
+#ifndef SHELL_V4X                       /* (v4.0J: emptied) */
     int i;
 
     i = 0xa;
