@@ -12,7 +12,7 @@ its committed words (src/<dir>/nonmatching/<file>/<func>.s, SCPH-5501's).
 Columns: rom/draft = instructions; edits = instructions inserted, deleted or replaced after
 aligning the two by opcode (registers ignored); regs = aligned instructions whose registers or
 immediates differ. Relocated fields (j/jal targets, the immediates of lui/addiu/ori and loads/
-stores, which may be %hi/%lo) are masked, so the counts are a ranking, not a guarantee: only
+stores, which may be %hi/%lo, except $sp-relative ones) are masked, so the counts are a ranking, not a guarantee: only
 ninja's .bin: OK says a function matches. Run ./configure.py (the default target) first.
 """
 import argparse
@@ -41,7 +41,7 @@ def norm(w):
     op = w >> 26
     if op in (2, 3):
         return w & 0xFC000000
-    if op in RELOC_I:
+    if op in RELOC_I and (w >> 21) & 31 != 29:      # ($sp-relative: frame offsets, never relocated)
         return w & 0xFFFF0000
     return w
 
@@ -62,6 +62,20 @@ def words_file(src, func):
         if os.path.exists(p):
             return p
     return None
+
+
+def rom_words(path):
+    """The function's words from its words file: .word lines, and calls/jumps written by name."""
+    out = []
+    for line in open(path):
+        m = re.match(r"\s*\.word\s+0x([0-9A-Fa-f]+)", line)
+        if m:
+            out.append(int(m.group(1), 16))
+            continue
+        m = re.match(r"\s*(jal|j)\s+\w+", line)
+        if m:
+            out.append(0x0C000000 if m.group(1) == "jal" else 0x08000000)
+    return out
 
 
 def compile_funcs(src, extra):
@@ -114,7 +128,7 @@ def show(func):
         if func not in splicecc.marked(open(os.path.join(ROOT, src)).read()):
             continue
         path = words_file(src, func)
-        rom = [int(m, 16) for m in re.findall(r"\.word\s+0x([0-9A-Fa-f]+)", open(path).read())]
+        rom = rom_words(path)
         dr, ops, edits, regs = compare(rom, compile_funcs(src, extra)[func])
         print(f"{func} ({src}): ROM {len(rom)}, draft {len(dr)}, edits {edits}, regs {regs}")
         print(f"{'ROM':48s} | draft")
@@ -150,7 +164,7 @@ def main():
             if funcs is None or n not in funcs:
                 rows.append(dict(src=src, func=n, note="draft does not compile"))
                 continue
-            rom = [int(m, 16) for m in re.findall(r"\.word\s+0x([0-9A-Fa-f]+)", open(path).read())]
+            rom = rom_words(path)
             dr, ops, edits, regs = compare(rom, funcs[n])
             rows.append(dict(src=src, func=n, rom=len(rom), draft=len(dr), edits=edits, regs=regs))
     rows.sort(key=lambda r: ("note" in r, r.get("edits", 0), r.get("regs", 0)))
