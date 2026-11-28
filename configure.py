@@ -84,6 +84,7 @@ DERIVED = {
 SHELLS = {
     "scph1001_v21": "us21", "scph1001_v22": "us21",
     "scph1002_v21": "eu21", "scph1002_v22": "eu21",
+    "scph5502": "eu30",
 }
 SHELL_RANGE = (0x80030000, 0x80200000)  # shell code, data and bss (the base's symbols there are its own shell's)
 for _id, (_base, *_) in DERIVED.items():

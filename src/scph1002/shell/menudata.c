@@ -37,7 +37,7 @@ typedef struct {
 
 /* declared in ROM order: the data follows the order of first declaration */
 extern unsigned long menu_console_tim[];
-extern unsigned long menu_tiny_pattern_tim_v21[];
+extern unsigned long menu_tiny_pattern_tim_v21[];  /* (also v3.0's: menu_tiny_pattern_tim_v30 differs only past its 0x5C bytes) */
 extern MenuItem menu_items_main[];
 extern MenuItem menu_items_card[];
 extern MenuItem menu_items_cdp[];

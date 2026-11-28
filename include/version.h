@@ -31,7 +31,10 @@
 #if defined(BIOS_SCPH1002_V21) || defined(BIOS_SCPH1002_V22)
 #define SHELL_EU21      /* European v2.1/v2.2 */
 #endif
-#if defined(SHELL_EU21)
+#if defined(BIOS_SCPH5502)
+#define SHELL_EU30      /* European v3.0 */
+#endif
+#if defined(SHELL_EU21) || defined(SHELL_EU30)
 #define SHELL_EU        /* the European shells: the language-free icon menu */
 #endif
 
