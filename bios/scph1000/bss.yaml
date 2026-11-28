@@ -26,6 +26,7 @@ shell:
     - [0x800A72E0, 0x10, shell/object]
     - [0x800EB340, 0x10030, shell/vram]
     - [0x800FB370, 0x3DC, scph1000/shell/libgpu/sys]
+    - [0x800FB750, 0x3C0, scph1000/shell/libsnd/voice]
     - [0x800FBB10, 0x20, shell/libspu/spu]
     - [0x800FBB30, 0x10, shell/libspu/malloc]
     - [0x800FBBD0, 0x1080, scph1000/shell/libetc/intr]
