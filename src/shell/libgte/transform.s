@@ -88,6 +88,14 @@
 #define ADDIU_A0_PUSH_ERROR_MSG	0x2484BF40	/* (the Japanese v3.0 shell's: 0x2DA0 higher) */
 #define ADDIU_T7_MATRIX_STACK	0x25EFBCC0
 #define ADDIU_A0_POP_ERROR_MSG	0x2484BF71
+#elif defined(SHELL_V40)	/* (v4.0J: 0x8008B120; the atan table before it) */
+#undef LUI_A0_GTE_ERROR_MSG
+#undef LUI_T7_MATRIX_STACK
+#define LUI_A0_GTE_ERROR_MSG	0x3C048009
+#define LUI_T7_MATRIX_STACK	0x3C0F8009
+#define ADDIU_A0_PUSH_ERROR_MSG	0x2484B120
+#define ADDIU_T7_MATRIX_STACK	0x25EFAEA0
+#define ADDIU_A0_POP_ERROR_MSG	0x2484B151
 #elif defined(SHELL_V41)	/* (v4.1: 0x8008A0C0; the atan table before it) */
 #undef LUI_A0_GTE_ERROR_MSG
 #undef LUI_T7_MATRIX_STACK

@@ -67,7 +67,10 @@
 #if defined(BIOS_SCPH7001) || defined(BIOS_SCPH7002) || defined(BIOS_SCPH7000W)
 #define SHELL_V41       /* v4.1 USA/Europe */
 #endif
-#if defined(SHELL_V41)
+#if defined(BIOS_SCPH7000)
+#define SHELL_V40       /* Japanese v4.0 */
+#endif
+#if defined(SHELL_V40) || defined(SHELL_V41)
 #define SHELL_V4X       /* any v4.x shell: libgte with ratan2 */
 #endif
 /*

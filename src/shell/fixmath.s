@@ -50,6 +50,10 @@
 #elif defined(SHELL_JP30)
 #define LH_T5_FX_SQRT_TABLE	0x85ADB1A4	/* (the Japanese v3.0 shell's: 0x2DA0 higher) */
 #define LH_T5_FX_RSQRT_TABLE	0x85ADB324
+#elif defined(SHELL_V40)	/* (v4.0J: 0x80089B04) */
+#define LUI_T5_FX_TABLE		0x3C0D8009
+#define LH_T5_FX_SQRT_TABLE	0x85AD9B04
+#define LH_T5_FX_RSQRT_TABLE	0x85AD9C84
 #elif defined(SHELL_V41)	/* (v4.1: 0x80088AA4) */
 #define LUI_T5_FX_TABLE		0x3C0D8009
 #define LH_T5_FX_SQRT_TABLE	0x85AD8AA4

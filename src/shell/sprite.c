@@ -92,7 +92,7 @@ void spr_init_from_tim(spr, tim, mode)
     unsigned int *p;
     int x, y;
 
-#ifdef SHELL_V41
+#ifdef SHELL_V4X
     /* (the STP bits are set in the TIM itself, before it is uploaded) */
     if (mode == 2) {
         tim_parse_header(tim + 4, &img);
