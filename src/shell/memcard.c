@@ -60,8 +60,14 @@ char mc_empty_name_bad_blocks[] = "";
 char mc_empty_name_bad_icons[] = "";
 char mc_card0_blank_line1[36] = { 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40 };   /* SJIS spaces */
 char mc_card0_blank_line2[36] = { 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40 };   /* SJIS spaces */
+#ifdef SHELL_JP
+/* SJIS "tadaima kopii shite imasu. shibaraku" / "omachi kudasai." (copying now, please wait) */
+char mc_card1_blank_line1[36] = { 0x82, 0xBD, 0x82, 0xBE, 0x8D, 0xA1, 0x83, 0x52, 0x83, 0x73, 0x81, 0x5B, 0x82, 0xB5, 0x82, 0xC4, 0x82, 0xA2, 0x82, 0xDC, 0x82, 0xB7, 0x81, 0x42, 0x82, 0xB5, 0x82, 0xCE, 0x82, 0xE7, 0x82, 0xAD };
+char mc_card1_blank_line2[36] = { 0x82, 0xA8, 0x91, 0xD2, 0x82, 0xBF, 0x82, 0xAD, 0x82, 0xBE, 0x82, 0xB3, 0x82, 0xA2, 0x81, 0x42, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40 };
+#else
 char mc_card1_blank_line1[36] = { 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40 };   /* SJIS spaces */
 char mc_card1_blank_line2[36] = { 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40, 0x81, 0x40 };   /* SJIS spaces */
+#endif
 char mc_label_nl_a[] = "\n";
 char mc_label_nl_b[] = "\n";
 char mc_label_nl_c[] = "\n";
@@ -105,7 +111,7 @@ int mc_unused_6c6c[3] = { 0, 30, 60 };
 extern int mc_card_icon_count[];
 extern int disp_buffer_index;
 extern int mc_input_lock, mc_fly_slot, mc_copy_group_id, mc_copy_slot;
-#ifdef SHELL_US21
+#if defined(SHELL_US21) || defined(SHELL_JP21) || defined(SHELL_DTLH1100)
 extern int shell_strict_license_check;
 extern int mc_copy_wait;                /* (v2.2) alternates: wait a frame on every other copy step */
 extern int VSync();
@@ -250,7 +256,9 @@ void mc_update_screen(pad)
             mc_read_directory(0);
             mc_read_directory(1);
             mc_refresh_flag = 1;
+#ifndef SHELL_JP
             ptr_set_bounds_center_panel();
+#endif
         }
         mc_init_frame++;
         if (mc_init_frame >= 3)
@@ -269,7 +277,9 @@ void mc_update_screen(pad)
             mc_load_file_headers_step(1);
     } else if (mc_state != 0 && mc_selected_entry != 0) {
         if (mc_confirm_request != 0) {
+#ifndef SHELL_JP
             ptr_set_bounds_confirm_dialog();
+#endif
             spr_set_depth(obj_get_sprite(0xA), 2);
             spr_set_depth(obj_get_sprite(0xB), 2);
             spr_set_depth(obj_get_sprite(0x11), 3);
@@ -282,17 +292,23 @@ void mc_update_screen(pad)
             switch (mc_state) {
             case 4:
                 spr_set_depth(obj_get_sprite(0xC), 3);
+#ifndef SHELL_JP
                 spr_set_depth(obj_get_sprite(0x12), 3);
+#endif
                 obj_select(0xA);
                 break;
             case 5:
                 spr_set_depth(obj_get_sprite(0xC), 3);
+#ifndef SHELL_JP
                 spr_set_depth(obj_get_sprite(0x13), 3);
+#endif
                 obj_select(0xA);
                 break;
             case 6:
                 spr_set_depth(obj_get_sprite(0xD), 3);
+#ifndef SHELL_JP
                 spr_set_depth(obj_get_sprite(0x12), 3);
+#endif
                 obj_select(0xB);
                 break;
             }
@@ -555,6 +571,22 @@ void mc_build_card_labels(slot)
 void mc_handle_pad_file_list(pad)
     int pad;
 {
+#ifdef SHELL_JP
+    if (mc_input_lock != 0)
+        return;
+    if (pad & 0xF000F0) {
+        mc_state = obj_get_selected_id();
+        if (obj_pop_selection() < 0) {
+            obj_push_selection();
+            if (obj_select(0x1E) != -1)
+                mc_select_entry(0x1E);
+            else if (obj_select(0x3C) != -1)
+                mc_select_entry(0x3C);
+        } else {
+            mc_refresh_cursor(0);
+        }
+    }
+#else
     int unused[2];
     if (mc_input_lock != 0)
         return;
@@ -578,7 +610,9 @@ void mc_handle_pad_file_list(pad)
             while (obj_pop_selection() != -1)
                 ;
         }
-    } else if (pad & 0x50005000) {
+    }
+#endif
+    else if (pad & 0x50005000) {
         obj_navigate_keys();
     } else if ((pad & 0x80008) && (pad & 0x20002) && (pad & 0x40004)) {
         if (pad & 0x10001) {
@@ -685,12 +719,18 @@ void mc_handle_pad_cursor(pad)
         n = obj_pop_selection(pad);
         if (n < 0)
             n = 4;
+#ifdef SHELL_JP
+        obj_select(n);
+        mc_state = 0;
+        mc_refresh_cursor(0);
+#else
         obj_select(n % 10);
         while (obj_pop_selection() != -1)
             ;
         mc_state = 0;
         mc_refresh_cursor(0);
         ptr_set_bounds_center_panel();
+#endif
     } else if (pad & 0xF000F0) {
         mc_selected_entry = obj_get_selected_id(pad);
         sel = obj_pop_selection();
@@ -706,19 +746,25 @@ void mc_handle_pad_cursor(pad)
                 }
             }
             mc_confirm_request = 1;
+#ifndef SHELL_JP
             ptr_set_bounds_confirm_dialog();
+#endif
         }
     } else if (pad & 0x80008000) {
         if (sel >= 0x3C && obj_select(0x1E) >= 0) {
             mc_refresh_cursor(1);
             mc_select_entry(0x1E);
+#ifndef SHELL_JP
             ptr_set_bounds_card1_list();
+#endif
         }
     } else if (pad & 0x20002000) {
         if (sel < 0x3C && obj_select(0x3C) >= 0) {
             mc_refresh_cursor(1);
             mc_select_entry(0x3C);
+#ifndef SHELL_JP
             ptr_set_bounds_card2_list();
+#endif
         }
     }
 }
@@ -766,8 +812,10 @@ void mc_create_icon_sprites(slot, x0, blkno)
     menu.c = 0;
     menu.d = 0x140;
     menu.e = 0x140;
+#ifndef SHELL_JP
     menu.f = 0x32;
     menu.g = 0x32;
+#endif
     menu.h = 0;
     menu.i = 0;
     menu.j = 0;
@@ -1141,7 +1189,7 @@ void mc_continue_copy(void)
 
     if (mc_copy_group_id != -1) {
         if (mc_copy_slot != -1) {
-#ifdef SHELL_US21
+#if defined(SHELL_US21) || defined(SHELL_JP21) || defined(SHELL_DTLH1100)
             if (shell_strict_license_check) {   /* slow the copy down */
                 /* (on one line: as1 then fills the branch delay slot as the ROM has it) */
                 if (mc_copy_wait != 0) { VSync(0); mc_copy_wait = 0; } else mc_copy_wait++;
@@ -1397,8 +1445,10 @@ int mc_poll_card_event(slot)
             spr_set_depth(obj_get_sprite(0xC), 0x3FE);
             spr_set_depth(obj_get_sprite(0xD), 0x3FE);
             spr_set_depth(obj_get_sprite(0x11), 0x3FE);
+#ifndef SHELL_JP
             spr_set_depth(obj_get_sprite(0x12), 0x3FE);
             spr_set_depth(obj_get_sprite(0x13), 0x3FE);
+#endif
             spr_set_depth(D_800E86E8 + disp_buffer_index * 0x1C00, 0x3FE);
             spr_set_depth(obj_get_sprite(4), 4);
             spr_set_depth(obj_get_sprite(5), 5);
@@ -1406,7 +1456,9 @@ int mc_poll_card_event(slot)
             while (obj_pop_selection() != -1)
                 ;
             obj_select(mc_last_button);
+#ifndef SHELL_JP
             ptr_set_bounds_center_panel();
+#endif
             mc_selected_entry = 0;
             mc_refresh_cursor(0);
             mc_card_file_count[slot] = 0;

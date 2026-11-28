@@ -25,7 +25,7 @@ extern void SYS_ExitCriticalSection();
 extern void SYS_EnterCriticalSection();
 extern void func_8005AB70();
 
-#ifdef SHELL_US21
+#if defined(SHELL_US21) || defined(SHELL_JP)
 extern int gfx_queue_event;             /* (v2.2: uninitialised, and no active flag) */
 #else
 int gfx_queue_event = 0;
@@ -69,13 +69,13 @@ void gfx_start_frame_queue() {
     gfx_queue_pending = 0;
     gfx_queue_unused = 0;
     gfx_queue_index = 0;
-#ifndef SHELL_US21
+#if !defined(SHELL_US21) && !defined(SHELL_JP)
     gfx_queue_active = 1;
 #endif
 }
 
 void gfx_stop_frame_queue() {
-#ifdef SHELL_US21
+#if defined(SHELL_US21) || defined(SHELL_JP)
     func_8005AB70(gfx_queue_event);
     sio_init_port(0xF2000002, 0, 0x2000);
     sio_disable_port(0xF2000002);

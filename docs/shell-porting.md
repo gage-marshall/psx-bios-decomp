@@ -48,6 +48,15 @@ tools/shell/genshell.py detail.txt data.txt pieces.txt <id>
   and the `D_<address>` names the shell C code uses there, shifted (`link_symbols.txt` for D_ ones).
   The SHA1 check catches a wrong guess; a variable that moved differently shows up as a few words.
 
+- An object ends after its last function's `jr ra` and delay slot (xmap's sizes stop one word
+  short): pad that to 16 for the next piece. Zero words (nops) between two functions of one
+  file mean an object boundary SCPH-5501 doesn't show (its text happened to end on 16 bytes
+  there): split the C file (jp21 found menuinit.c, cdctrl.c, tim.c and libetc/sio.c so; .rdata
+  and .data split at the same 16-byte places). Pieces moved to another place in the link order
+  (jp21: tim.c after object.c, pad.c before sio.c) get their own entry where they are.
+- The shell's data may run past 0x64000 (jp21: to 0x64BF0): the font piece then starts at the
+  next 0x2000 (`- [0x66000, bin, fonts]`).
+
 ## 3. Build, then fix the differences
 
 ```

@@ -9,8 +9,10 @@
   subsegments:
     - [0x18000, c, shell/main]
     - [0x188F0, c, shell/menu]   # 5501 0x18900 -0x10
+    - [0x18D10, c, shell/menuinit]   # 5501 0x18D20 -0x10
     - [0x193C0, c, shell/dispbuf]   # 5501 0x193D0 -0x10
     - [0x19630, c, shell/cdplayer]   # 5501 0x19640 -0x10
+    - [0x1CD90, c, shell/cdctrl]   # 5501 0x1CDA0 -0x10
     - [0x214B0, c, shell/memcard]   # 5501 0x21510 -0x60
     - [0x25390, c, shell/framequeue]   # 5501 0x253A0 -0x10
     - [0x258C0, c, shell/pointer]   # 5501 0x258F0 -0x30
@@ -21,6 +23,7 @@
     - [0x29AE0, c, shell/intro]   # 5501 0x29B10 -0x30
     - [0x2A430, c, shell/font]   # 5501 0x2A460 -0x30
     - [0x2B260, c, shell/kanji]   # 5501 0x2B290 -0x30
+    - [0x2BF00, c, shell/tim]   # 5501 0x2BF30 -0x30
     - [0x2C2F0, c, shell/sprite]   # 5501 0x2C320 -0x30
     - [0x2CC10, c, shell/object]   # 5501 0x2CC40 -0x30
     - [0x2F210, c, shell/display]   # 5501 0x2F240 -0x30
@@ -52,7 +55,8 @@
     - [0x3E020, c, shell/libspu/malloc]   # 5501 0x3E050 -0x30
     - [0x3EE80, c, shell/libcd/cdrom]   # 5501 0x3EEB0 -0x30
     - [0x41C80, c, shell/libetc/vsync]   # 5501 0x41CB0 -0x30
-    - [0x41E30, c, shell/libetc/pad]   # 5501 0x41E60 -0x30
+    - [0x41E30, c, shell/libetc/sio]   # 5501 0x41E60 -0x30
+    - [0x41FC0, c, shell/libetc/pad]   # 5501 0x41FF0 -0x30
     - [0x42060, c, shell/libetc/intr]   # 5501 0x42090 -0x30
     - [0x42540, c, shell/libetc/intr_vb]   # 5501 0x42570 -0x30
     - [0x42640, c, shell/libetc/intr_dma]   # 5501 0x42670 -0x30
@@ -107,6 +111,7 @@
     - [0x42BF0, asm, shell/libapi/HookEntryInt]   # 5501 0x42C20 -0x30
     - [0x42C00, asm, shell/libapi/ChangeClearRCnt]   # 5501 0x42C30 -0x30
     - [0x42C10, .rodata, shell/cdplayer]   # 5501 0x42C40 -0x30
+    - [0x42C70, .rodata, shell/cdctrl]   # 5501 0x42CA0 -0x30
     - [0x42D70, .rodata, shell/jingle]   # 5501 0x42DA0 -0x30
     - [0x42D90, .rodata, shell/font]   # 5501 0x42DC0 -0x30
     - [0x42DA0, .rodata, shell/shape]   # 5501 0x42DD0 -0x30
@@ -115,8 +120,9 @@
     - [0x42E00, .rodata, shell/libcd/cdrom]   # 5501 0x42E30 -0x30
     - [0x42E20, .data, shell/main]   # 5501 0x42E50 -0x30
     - [0x42ED0, .data, shell/menu]   # 5501 0x42F00 -0x30
+    - [0x42EE0, .data, shell/menuinit]   # 5501 0x42F10 -0x30
     - [0x42EF0, .data, shell/menudata]   # 5501 0x42F20 -0x30
-    - [0x4E940, .data, shell/cdplayer]   # 5501 0x4E970 -0x30
+    - [0x4E940, .data, shell/cdctrl]   # 5501 0x4E970 -0x30
     - [0x4EA00, .data, shell/memcard]   # 5501 0x4EA30 -0x30
     - [0x4EC50, .data, shell/pointer]   # 5501 0x4EC90 -0x40
     - [0x4EF10, .data, shell/disccheck]   # 5501 0x4EF50 -0x40
@@ -126,6 +132,7 @@
     - [0x60030, .data, shell/intro]   # 5501 0x60070 -0x40
     - [0x60090, .data, shell/font]   # 5501 0x600D0 -0x40
     - [0x60200, .data, shell/kanji]   # 5501 0x60240 -0x40
+    - [0x60310, .data, shell/tim]   # 5501 0x60350 -0x40
     - [0x60320, .data, shell/object]   # 5501 0x60360 -0x40
     - [0x60350, .data, shell/display]   # 5501 0x60390 -0x40
     - [0x60380, .data, shell/vram]   # 5501 0x603C0 -0x40
@@ -142,7 +149,8 @@
     - [0x61BF0, .data, shell/libspu/malloc]   # 5501 0x61C30 -0x40
     - [0x61C10, .data, shell/libcd/cdrom]   # 5501 0x61C50 -0x40
     - [0x61C50, .data, shell/libetc/vsync]   # 5501 0x61C90 -0x40
-    - [0x61CB0, .data, shell/libetc/pad]   # 5501 0x61CF0 -0x40
+    - [0x61CB0, .data, shell/libetc/sio]   # 5501 0x61CF0 -0x40
+    - [0x61CD0, .data, shell/libetc/pad]   # 5501 0x61D10 -0x40
     - [0x61D00, .data, shell/libetc/intr]   # 5501 0x61D40 -0x40
     - [0x61D90, .data, shell/libetc/intr_vb]   # 5501 0x61DD0 -0x40
     - [0x61DA0, .data, shell/libetc/intr_dma]   # 5501 0x61DE0 -0x40

@@ -28,5 +28,22 @@
 #if defined(BIOS_SCPH1001_V21) || defined(BIOS_SCPH1001_V22)
 #define SHELL_US21      /* US v2.1/v2.2 */
 #endif
+#if defined(BIOS_SCPH3500) || defined(BIOS_SCPH5000)
+#define SHELL_JP21      /* Japanese v2.1/v2.2 */
+#endif
+#if defined(BIOS_DTLH1100)
+#define SHELL_DTLH1100  /* v2.2 debugging station (the Japanese v2.2 shell, a few words changed) */
+#endif
+#if defined(BIOS_SCPH5500)
+#define SHELL_JP30      /* Japanese v3.0 */
+#endif
+/*
+ * The Japanese shells (to v3.0): no mouse pointer (no pointer.c), Japanese-text menu images, the
+ * green v1 cursor, the "not a PlayStation disc" screen as one 256x226 atlas, the intro model
+ * stored as a TMD (compared against the disc's in the strict license check).
+ */
+#if defined(SHELL_JP21) || defined(SHELL_DTLH1100) || defined(SHELL_JP30)
+#define SHELL_JP
+#endif
 
 #endif

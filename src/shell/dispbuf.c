@@ -16,6 +16,10 @@ extern char menu_btn_b_sprites[];
 extern SPRITE menu_btn_a_sprites[][0x40];
 extern void ClearOTagR(), AddPrim(), ring_add_to_ot(), spr_add_to_ot_by_depth();
 extern void gfx_wait_frame_queue(), gfx_queue_frame();
+#ifdef SHELL_JP
+extern SPRITE menu_btn_c_sprites[];
+extern void menu_draw_pointer_sprite();
+#endif
 
 void gfx_flip_display_buffer(cur, pbuf, arg2)
     char *cur;
@@ -39,6 +43,10 @@ void gfx_flip_display_buffer(cur, pbuf, arg2)
                 spr_add_to_ot_by_depth(*pbuf, &menu_btn_a_sprites[disp_buffer_index][i]);
             }
         }
+#ifdef SHELL_JP
+        /* (no mouse pointer: the menu cursor is drawn here) */
+        menu_draw_pointer_sprite(*pbuf, &menu_btn_c_sprites[disp_buffer_index]);
+#endif
     }
 }
 

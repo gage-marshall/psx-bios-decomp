@@ -28,6 +28,9 @@
 #ifdef SHELL_US21
 #define LH_T5_FX_SQRT_TABLE	0x85AD83C4
 #define LH_T5_FX_RSQRT_TABLE	0x85AD8544
+#elif defined(SHELL_JP21) || defined(SHELL_DTLH1100)
+#define LH_T5_FX_SQRT_TABLE	0x85ADB1D4	/* (the Japanese v2.1/v2.2 shell's data: 0x2DD0 higher) */
+#define LH_T5_FX_RSQRT_TABLE	0x85ADB354
 #else
 #define LH_T5_FX_SQRT_TABLE	0x85AD8404
 #define LH_T5_FX_RSQRT_TABLE	0x85AD8584

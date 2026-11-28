@@ -214,7 +214,13 @@ it to a fresh agent with minimal context; record what it finds here.
   not 16-aligned (the only such boundary in the ROM), and every aligned start before it
   (cdp_get_track_start_time, ...D90, ...D80, ...D50, ...B00) breaks the match: so it is NOT a file
   boundary. Suspect our cdp_get_track_start_time (cdp_toc index, /10 and %10) differs from the
-  original in a way that changes uopt's treatment of a later function. Unresolved.
+  original in a way that changes uopt's treatment of a later function. (Now matches in the
+  whole file.) The Japanese v2.1 shell settles the boundary question: it pads the text with three
+  nops before cdp_get_track_start_time and its .rdata before cdp_build_time_display's table (the
+  8 bytes once filed as RDATA_PAD), so cdp_get_track_start_time does start an object: cdctrl.c
+  (2026-11-27). Look at another BIOS's layout of the same code when a boundary is in doubt:
+  where its neighbour has a different size the padding shows (menuinit.c, tim.c and
+  libetc/sio.c were found the same way).
 
 ### Locals in odd slots below the others: declared in a block
 - **Symptom:** some locals (loop counters) sit at stack slots below the function-scope ones
