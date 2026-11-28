@@ -11,7 +11,7 @@ typedef struct {
 } SjisRun;
 
 #if defined(SHELL_JP11)
-int font_unused_80d0[4] = { 0, 0, 0, 0 };
+/* (v1.1: the four words before the strings are intro.c's last variables and padding) */
 #elif defined(SHELL_JP10)
 int font_unused_80d0[4] = { 0, -0x20, 0x1400, 0 };
 #else

@@ -50,15 +50,82 @@ extern char D_800EA916, D_800EBD36;
 long notps_logo_tim_a[] = {             /* top logo when shell_strict_license_check */
 #include "assets/notps_logo_tim_a.h"
 };
+#ifndef SHELL_V1X                       /* (v1.x: one logo) */
 long notps_logo_tim_b[] = {             /* top logo otherwise */
 #include "assets/notps_logo_tim_b.h"
 };
+#endif
 long notps_small_tim[] = {              /* the small image below (20x8) */
 #include "assets/notps_small_tim.h"
 };
+#ifndef SHELL_V1X
 char notps_blank_text[] = " ";
+#endif
 char notps_label_text[] = "NotPS";
 
+#ifdef SHELL_V1X
+/*
+ * v1.x: one logo, the full screen height, no PAL setting; the four text sprites of the first
+ * buffer are drawn whatever buffer is shown, and the licence text is cut up in place
+ */
+void notps_fade_in()
+{
+    int unused[4];
+    int fade, frame, i, buf;
+
+    ResetGraph(3);
+    gfx_set_hires_flag(1);
+    SetDefDispEnv(disp_buffers, 0, 0, 0x280, 0x1E0);
+    SetDefDispEnv(disp_buffer1, 0, 0, 0x280, 0x1E0);
+    SetDefDrawEnv(D_800EA904, 0, 0, 0x280, 0x1E0);
+    SetDefDrawEnv(D_800EBD24, 0, 0, 0x280, 0x1E0);
+    for (fade = 0, frame = 0; frame < 0x1E; frame++) {
+        buf = disp_swap_buffer();
+        disp_buffer_index = buf;
+        spr_set_color(shell_sprite_pool[buf][0], fade, fade, fade);
+        for (i = 0; i < 3; i++)
+            spr_add_to_ot(disp_cur_buffer + 0x84, shell_sprite_pool[disp_buffer_index][i]);
+        for (i = 3; i < 7; i++)
+            spr_add_to_ot(disp_cur_buffer + 0x84, shell_sprite_pool[0][i]);
+        disp_end_frame();
+        jingle_step_script2();
+        fade += 5;
+    }
+}
+
+/* NON_MATCHING: v1.x: register allocation: uopt hoists the TIM, text and sprite row addresses
+ * into $s3-$fp and keeps disp_buffer_index in $s2 between calls, where the ROM hoists only the
+ * first three sprite rows and reloads everything else at each use (as in the later version);
+ * 296/285 instructions differ */
+void notps_build_text_sprites(show)
+    int show;
+{
+    int hires = 1;              /* resolution scale flag (see above) */
+
+    for (disp_buffer_index = 0; disp_buffer_index < 2; disp_buffer_index++) {
+        spr_init_from_tim(shell_sprite_pool[disp_buffer_index][0], notps_logo_tim_a, NOTPS_TIM_MODE);
+        spr_init_from_tim(shell_sprite_pool[disp_buffer_index][1], notps_small_tim, NOTPS_TIM_MODE);
+        spr_set_color(shell_sprite_pool[disp_buffer_index][0], 0x80, 0x80, 0x80);
+        spr_set_color(shell_sprite_pool[disp_buffer_index][1], 0x80, 0x80, 0x80);
+        spr_set_position(shell_sprite_pool[disp_buffer_index][0], 0x148, 0x122 / (hires ? 1 : 2));
+        spr_set_size(shell_sprite_pool[disp_buffer_index][0], 0xC8, 0x26 / (hires ? 1 : 2));
+        spr_set_position(shell_sprite_pool[disp_buffer_index][1], 0x168, 0x193 / (hires ? 1 : 2));
+        spr_set_size(shell_sprite_pool[disp_buffer_index][1], 0x14, 8 / (hires ? 1 : 2));
+        if (show) {
+            disc_license_text[64] = '\0';
+            notps_draw_text(shell_sprite_pool[disp_buffer_index][6], &disc_license_text[48], 0x1D6, 0x168, 0x10);
+            disc_license_text[48] = '\0';
+            notps_draw_text(shell_sprite_pool[disp_buffer_index][5], &disc_license_text[32], 0x118, 0x168, 0x10);
+            disc_license_text[32] = '\0';
+            notps_draw_text(shell_sprite_pool[disp_buffer_index][4], &disc_license_text[16], 0x1CD, 0x154, 0x10);
+            disc_license_text[16] = '\0';
+            notps_draw_text(shell_sprite_pool[disp_buffer_index][3], &disc_license_text[0], 0x15D, 0x154, 0x10);
+            notps_draw_text(shell_sprite_pool[disp_buffer_index][2], disc_region_id, 0x140, 0x190, 4);
+        } else
+            notps_draw_text(shell_sprite_pool[disp_buffer_index][2], notps_label_text, 0x140, 0x190, 4);
+    }
+}
+#else
 void notps_fade_in()
 {
     int fade, frame, i, buf;
@@ -161,16 +228,26 @@ void notps_build_text_sprites(int show)
         c += 12 * 0x70;
     }
 }
+#endif /* SHELL_V1X */
 
 void notps_draw_text(sprite, str, x, y, size)
     char *sprite;
     char *str;
     int x, y, size;
 {
+#ifdef SHELL_V1X
+    /* (v1.x: no check for an empty string; the sprite is sized to the text) */
+    kanji_render_string(str, 0x801E0000, 0x280, 0, 0x280, 0x1E0, 0xDAD6, 0, 1);
+    spr_init_from_tim(sprite, 0x801E0000, NOTPS_TIM_MODE);
+    spr_set_position(sprite, x, y);
+    spr_set_size(sprite, size * 16, 0x10);
+    func_8005A980(0x801E0000);
+#else
     if (*str != '\0') {
         kanji_render_string(str, 0x801E0000, 0x280, 0, 0x280, 0x1E0, 0xDAD6, 0, 1);
         spr_init_from_tim(sprite, 0x801E0000, NOTPS_TIM_MODE);
         spr_set_position(sprite, x, y);
         func_8005A980(0x801E0000);
     }
+#endif
 }
