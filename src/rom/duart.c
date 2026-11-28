@@ -210,18 +210,22 @@ int dev_tty_ioctl(struct FCB *fcb, int cmd, int arg)
 }
 
 /* program the baud rate of channel ch */
-/* NON_MATCHING: save/spill area 8 bytes higher in the ROM; code kept in $4 */
+/* NON_MATCHING: 2/12 (was 2/34): locals and frame size now match (declaration order below, no dead
+ * array); the ROM's save/spill area ($ra, the $s0 home, the baud spill) sits 8 bytes higher, its
+ * uopt M area being 44 (ccom 36 + 2 homes) where ours is 52 (ccom 44: n, sr and the
+ * `(code = f()) < 0` VREG), and as1 schedules the duart_regs load one slot later. (The
+ * head/tail chain order is the ROM's: it stores +8 first.) */
 int duart_set_baud(unsigned int ch)
 {
-    int unused[2];
     volatile struct duart *u;
     long *baud;
-    volatile int d1, d2;
+    int code;
+    unsigned char stat;
     volatile unsigned char mr1;
     unsigned char mr2;
-    int code;
-    unsigned char stat;         /* status register sample */
-    int n, sr;
+    volatile int d1, d2;
+    int n;
+    int sr;
 
     baud = &duart_baud[ch];
     if ((code = duart_baud_code(*baud)) < 0)
@@ -258,7 +262,7 @@ int duart_set_baud(unsigned int ch)
     delay4_rom();
     u->cr = 0x40;
     delay4_rom();
-    duart_ttybuf[ch].tail = duart_ttybuf[ch].head = duart_ttybuf[ch].buf;
+    duart_ttybuf[ch].head = duart_ttybuf[ch].tail = duart_ttybuf[ch].buf;
     post_code(0xB);
 }
 

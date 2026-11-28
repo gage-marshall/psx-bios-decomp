@@ -302,7 +302,10 @@ clear:
 
 /* check the block chain of directory entry n; if it runs into another file's first block,
    free the whole chain and return 1 */
-/* NON_MATCHING: register allocation (ROM: want=$v0 shares the attr temp, dir=$v1, e=$a2) */
+/* NON_MATCHING: 4/31 (was 11/39): want reads the attr byte itself (shares its register as in the
+ * ROM), the first loop indexes dir[next] (no b), the second loop's next goes through ok (the ROM's
+ * $a0 copy) and ok = 1 comes first; left is the register order: ROM want $v0, dir $v1, e $a2,
+ * blocks $a3, k $a1, first $t1 (ours dir $v0, e $v1, want $a2, blocks $a1, k $t1, first $a3) */
 int card_check_chain(int port, int n)
 {
     struct cardent *dir, *e, *b;
@@ -311,23 +314,23 @@ int card_check_chain(int port, int n)
 
     dir = card_dir[port];
     e = &dir[n];
-    if ((unsigned char)e->attr == 0x51)
+    want = (unsigned char)e->attr;
+    if (want == 0x51)
         want = 0xA0;
-    else if ((unsigned char)e->attr == 0xA1)
+    else if (want == 0xA1)
         want = 0x50;
     else
         return 0;
+    ok = 1;
     blocks = e->size / 0x2000 - 1;
     first = e->next;
-    ok = 1;
     next = first;
     for (k = blocks; k > 0 && next != 0xFFFF; k--) {
-        b = &dir[next];
-        if (want == (b->attr & 0xF0)) {
+        if (want == (dir[next].attr & 0xF0)) {
             ok = 0;
             break;
         }
-        next = b->next;
+        next = dir[next].next;
     }
     if (ok == 0) {
         e->name[0] = 0;
@@ -337,10 +340,11 @@ int card_check_chain(int port, int n)
         next = first;
         for (k = blocks; k > 0 && next != 0xFFFF; k--) {
             b = &dir[next];
-            next = b->next;
+            ok = b->next;
             b->attr = 0xA0;
             b->size = 0;
             b->next = 0xFFFF;
+            next = ok;
         }
         return 1;
     }
@@ -981,15 +985,18 @@ int dev_card_rename(struct FCB *f, char *old, struct FCB *f2, char *new)
     return 0;
 }
 
-/* NON_MATCHING: register allocation / frame layout */
+/* NON_MATCHING: 2/50: frame and every stack slot now match (no call-result VREGs: `!f()`,
+ * `n = f(); if (n != -1)`, bare `if (f())`; n declared second, so it spills to its own slot at
+ * sp+0x88); left is register choice: the ROM keeps n in $a3, the element pointer in $a2 and the
+ * 0xA1/0xFFFF/0x52 constants in $t3/$a0/$v1 (ours $t4, $a3, $a2/$a3/$a2) */
 int dev_card_undelete(struct FCB *f, char *name)
 {
     int blk;
-    unsigned next;
+    int n;
     long attr[15];
     int port;
     int chan;
-    int n;
+    unsigned next;
     int k;
 
     chan = f->unit;
@@ -998,10 +1005,11 @@ int dev_card_undelete(struct FCB *f, char *name)
     if (card_async_state[port] != 0)
         return 1;
     card_reset_events();
-    if (card_check_header(chan) == 0)
+    if (!card_check_header(chan))
         return 1;
     C_set_card_find_mode(0);
-    if (card_find_file(chan, 0, name) != -1) {
+    n = card_find_file(chan, 0, name);
+    if (n != -1) {
         f->errno = 17;
         return 1;
     }
@@ -1039,7 +1047,7 @@ int dev_card_undelete(struct FCB *f, char *name)
                         attr[blk] = 0x52;
                     }
                 }
-                if (card_flush_dir(chan, attr) != 0) {
+                if (card_flush_dir(chan, attr)) {
                     for (blk = 0; blk != 15; blk++) {
                         if (attr[blk] != 0) {
                             card_dir[port][blk].size = 0;
