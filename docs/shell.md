@@ -280,7 +280,8 @@ pointer: main, menu, dispbuf, cdplayer, cdctrl, memcard (mc_select_entry in mcse
 where each shell defines it: v4.0J moved it to the end), framequeue, pointer; v4.1's main,
 menuinit, dispbuf, cdplayer, cdctrl, framequeue and pointer (2026-11-28). Still listings: the
 PsyQ GCC sound scope graphics, the sound scope itself (2.x, after libmcrd; scope_* in v4.0J's
-symbols; in v4.1 on followed by seven display-buffer helpers, dbuf_* in v4.1's symbols), the
+symbols; in v4.1 on followed by seven display-buffer helpers: src/shell/dbuf.c in v4.1, a listing
+in the PS one shells, where they sit elsewhere and three of the seven differ), the
 menudata of v4.0J and v4.1 (the menu screens: data only), v4.1's memcard (an icon-upload
 function split out of mc_load_file_headers_step, a PAL icon grid in its data), main .. pointer of
 the PS one shells, notps/logo/intro/display (v4.1 on), the reordered ring/bitmap code (PS one),
