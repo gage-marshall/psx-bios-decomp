@@ -32,9 +32,15 @@ extern int disc_check_license(), func_8005A940(), jingle_step_script2(), func_80
 extern void notps_build_text_sprites(), intro_run_scene(), notps_fade_in(), func_8005A950();
 extern void util_clear_bytes();
 
-extern int menu_prev_pad, shell_license_check_arg;
-extern char *disp_cur_buffer;
-extern char shell_license_ref_text[], shell_default_version_text[], shell_default_copyright_text[], shell_version_line_fmt[], shell_copyright_line_fmt[];
+int menu_prev_pad = 0;
+int main_unused_ae54 = 0;
+int shell_license_check_arg = 0;
+char *disp_cur_buffer = 0;
+char shell_license_ref_text[] = "          Licensed  by          Sony Computer Entertainment Inc.";
+char shell_default_version_text[] = "System ROM Version 1.0\n";
+char shell_default_copyright_text[] = "Copyright 1993,1994 (C) Sony Computer Entertainment Inc.\n";
+char shell_version_line_fmt[] = "%s\n";
+char shell_copyright_line_fmt[] = "%s\n";
 extern int shell_is_pal, disc_license_lba, obj_select_scale_off, shell_strict_license_check, cdp_firmware_ok, cdp_disc_unidentified;
 extern int cdp_lid_open, cdp_licensed_disc, cdp_audio_disc, cdp_unused_e44, mc_card_icon_count, D_80079E54;
 extern int cdp_left_player, menu_pad, disp_buffer_index, shell_exit_flag, menu_current_screen;

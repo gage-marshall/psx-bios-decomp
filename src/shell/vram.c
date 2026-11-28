@@ -23,6 +23,9 @@ static BITMAP vram_pixel_map, vram_clut_map;
 static RECT vram_pixel_area, vram_clut_area;
 extern char vram_map_char_fmt[], vram_map_newline_fmt[];
 
+char vram_map_char_fmt[] = "%c";
+char vram_map_newline_fmt[] = "\n";
+
 extern void bmp_init(), bmp_clear(), bmp_invert(), bmp_fill_rect();
 extern int bmp_find_free_rect(), bmp_get_pixel();
 extern void func_8005A950();

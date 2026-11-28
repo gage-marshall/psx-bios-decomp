@@ -830,3 +830,11 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   first local at 0x30/0x54 instead of 0x28/0x4C). Local order, types, dead locals in between,
   and the tail structure don't move it. Both functions have calls with a register live across
   them (spilled at 0x18) and printf/ternary; candidate for a pattern card.
+
+## Data layout: first declaration order (2026-11-27)
+
+A file's `.data` follows the order in which each name is **first declared**, extern declarations
+included, not the order of the definitions. A definition of a name that an earlier `extern`
+already declared takes that extern's place; an unreferenced filler defined later lands at the
+end. So data definitions go where the names are first declared (replace the `extern` lines).
+Initialised `short` globals take a word each (`.word`), and every item is word-aligned.

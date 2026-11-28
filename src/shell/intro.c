@@ -74,8 +74,16 @@ extern void intro_init_buffer_bg();
 extern BUF *disp_cur_buffer;
 extern BUF disp_buffer1, disp_buffers;
 extern char D_800EA904[], D_800EBD24[];
-extern char intro_light_matrix[], intro_color_matrix[], intro_scale_vector[], intro_rotation[], intro_translation[];
-extern int intro_frame, shell_is_pal;
+extern int shell_is_pal;
+
+/* GTE parameters: MATRIX { short m[3][3]; long t[3]; }, VECTOR { long vx, vy, vz, pad; },
+   SVECTOR { short vx, vy, vz, pad; } */
+short intro_light_matrix[16] = { 0, 0, 0xFA0, 0, -0xFA0, 0, -0xFA0, 0, 0 };
+short intro_color_matrix[16] = { 0xFA0, 0xBB8, 0xFA0, 0xFA0, 0xBB8, 0xFA0, 0xFA0, 0xBB8, 0xFA0 };
+long intro_scale_vector[4] = { 0x23E8, 0x1000, 0x1000, 0 };
+int intro_frame = 0;
+short intro_rotation[4] = { 0x104, -0x1E, 0, 0 };
+long intro_translation[1] = { 0 };
 extern int *disc_sector_buffer;
 extern char intro_matrix[];
 extern FACE intro_faces[], D_80138F30[], D_80138F38[], D_80138F40[], D_80138F48[];

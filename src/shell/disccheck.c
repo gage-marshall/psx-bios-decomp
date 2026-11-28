@@ -23,6 +23,10 @@ extern unsigned char D_80079F1D, D_80079F1E, D_80079F1F;
 extern char disc_license_text[], cdp_track_order[];
 extern char disc_not_ps_disk_msg[], disc_audio_disk_msg[], disc_shell_opened_msg[];
 
+char disc_not_ps_disk_msg[] = "!!!WARNING!!! : Not PS Disk \n";
+char disc_audio_disk_msg[] = "Audio Disk !!\n";
+char disc_shell_opened_msg[] = "Shell Opened !!\n";
+
 extern int disc_poll_status();
 extern int disc_read_sector();
 

@@ -65,13 +65,14 @@ extern int PadRead();
 extern void util_copy_bytes_b();
 
 extern char *disp_cur_buffer;
-extern int disp_overlay_enabled;
-extern int disp_fade_r;
-extern int disp_fade_g;
-extern int disp_fade_b;
-extern int disp_pad_filter_mask;
-extern int disp_video_refcount;
-extern int disp_pad_last;
+int disp_overlay_enabled = 0;
+int disp_fade_r = 0;
+int disp_fade_g = 0;
+int disp_fade_b = 0;
+int disp_unused_83a0[4] = { 640, 0, 0, 480 };   /* (screen width and height: not read) */
+int disp_pad_filter_mask = 0;
+int disp_video_refcount = 0;
+int disp_pad_last = 0;
 extern int shell_is_pal;
 extern int disp_buffer_index;
 extern struct bytes8 disp_overlay_bytes;

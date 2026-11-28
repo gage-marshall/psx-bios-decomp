@@ -6,8 +6,12 @@
  */
 #include "common.h"
 
-extern int menu_prev_pad, menu_nodisc_ui_done;
-extern char menu_ring_color_dark[], menu_ring_color_light[];
+extern int menu_prev_pad;
+int menu_unused_af00 = 0;
+int menu_nodisc_ui_done = 0;
+int menu_unused_af08[2] = { 0, 0 };
+char menu_ring_color_dark[4] = { 0x00, 0x00, 0x20, 0x00 };      /* r, g, b, (code) */
+char menu_ring_color_light[12] = { 0x80, 0x80, 0xFF, 0x00 };
 extern int cdp_play_state;
 extern int shell_is_pal, cdp_firmware_ok, cdp_disc_unidentified, cdp_lid_open, cdp_licensed_disc, cdp_audio_disc, cdp_unused_e44;
 extern int cdp_left_player, menu_pad, shell_exit_flag, menu_current_screen, cdp_just_entered, menu_disc_poll_counter, cdp_disc_handled;
