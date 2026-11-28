@@ -95,7 +95,7 @@ SHELLS = {
     # v4.x: stored packed (`packed:` in shell.yaml; write_unpacked)
     "scph7000": "v40",
     "scph7001": "v41", "scph7002": "v41",
-    "scph7000w": "v41w",
+    "scph7000w": "v41",     # (the same code; its libmcrd functions in another order)
     "scph100": "v43",
     "scph101_v44": "v44", "scph102_v44": "v44",
     "scph101_v45": "v45", "scph102_v45": "v45",

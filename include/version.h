@@ -64,7 +64,7 @@
  * The v4.x shells (stored packed in the ROM): v4.0J, v4.1 (US/Europe; the Net Yaroze's has the
  * same code), v4.3J, v4.4 and v4.5 (PS one). They add Sony's libmcrd (memory card library).
  */
-#if defined(BIOS_SCPH7001) || defined(BIOS_SCPH7002)
+#if defined(BIOS_SCPH7001) || defined(BIOS_SCPH7002) || defined(BIOS_SCPH7000W)
 #define SHELL_V41       /* v4.1 USA/Europe */
 #endif
 #if defined(SHELL_V41)

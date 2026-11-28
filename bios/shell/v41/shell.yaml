@@ -1,5 +1,5 @@
-# The v4.1 USA/Europe shell (SCPH-7001 and SCPH-7002 have the same shell bytes; SCPH-7000W the
-# same code with other data). Stored packed in the ROM: offsets are in the unpacked image
+# The v4.1 shell: SCPH-7001 and SCPH-7002 (the same shell bytes) and SCPH-7000W (Net Yaroze: the
+# same code, its libmcrd functions in another order). Stored packed in the ROM: offsets are in the unpacked image
 # (build/<bios>/unpacked.bin: the shell at 0x18000, then the ROM from 0x64000); the build packs
 # the linked shell back into ROM 0x18000-0x64000 (src/shellpack/, configure.py write_unpacked).
 # SCPH-5501's files where they reappear; the rest still listings (text_*).

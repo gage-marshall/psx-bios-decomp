@@ -1,1 +1,0 @@
-shell: {vram: 0x8008AD40, end: 0x8008AD40, owners: []}   # right after the shell's .data (not mapped yet)
