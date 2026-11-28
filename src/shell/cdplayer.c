@@ -240,22 +240,19 @@ static int cdp_fade_limit;             /* (European shells) end of the volume fa
 static int cdp_unused_ec;              /* unreferenced */
 #endif
 extern int menu_btn_b_sprites;
-extern char D_800DFFB4[];
-extern char D_800E37B4[];
+extern char menu_btn_b_sprite_buf0[];
+extern char menu_btn_b_sprite_buf1[];
 extern int menu_btn_a_count;
 extern char menu_btn_a_sprites[];
-extern char D_800E86E8[];
-extern char D_800E8BB8[];
+extern char menu_btn_a_sprite53[];        /* menu_btn_a_sprites[0][53] (+0x1C00: buffer 1) */
+extern char menu_btn_a_sprites1[];
 extern int menu_button_first;
 extern int menu_button_count;
 extern int menu_pending_screen;
 extern char menu_btn_c_sprites[];
-extern char D_800EA834[];
-extern char D_800ED12C;
+extern char menu_btn_c_sprites1[];
 extern int cdp_track_order[];
-extern int D_800ED134;
 extern char cdp_test_param[];
-extern char D_800ED2C1;
 extern unsigned char cdp_test_result[];
 extern int mc_init_screen();
 extern int mc_refresh_cursor();
@@ -670,11 +667,11 @@ void menu_setup_screen(n)
         cdp_ui_ready = 0;
         scope_enable(0);
     }
-    menu_btn_a_count = menu_build_buttons(scr->btnA, menu_btn_a_sprites, D_800E8BB8);
-    menu_btn_b_sprites = menu_build_buttons(scr->btnB, D_800DFFB4, D_800E37B4);
-    menu_build_buttons(scr->btnC, menu_btn_c_sprites, D_800EA834);
+    menu_btn_a_count = menu_build_buttons(scr->btnA, menu_btn_a_sprites, menu_btn_a_sprites1);
+    menu_btn_b_sprites = menu_build_buttons(scr->btnB, menu_btn_b_sprite_buf0, menu_btn_b_sprite_buf1);
+    menu_build_buttons(scr->btnC, menu_btn_c_sprites, menu_btn_c_sprites1);
     spr_set_semi_trans(menu_btn_c_sprites, 1);
-    spr_set_semi_trans(D_800EA834, 1);
+    spr_set_semi_trans(menu_btn_c_sprites1, 1);
     ptr_init_cursor_sprites();
 }
 #elif defined(SHELL_EU)
@@ -769,11 +766,11 @@ void menu_setup_screen(n)
     if (scr == &menu_screens[3]) {
         cdp_ui_ready = 0;
     }
-    menu_btn_a_count = menu_build_buttons(scr->btnA, menu_btn_a_sprites, D_800E8BB8);
-    menu_btn_b_sprites = menu_build_buttons(scr->btnB, D_800DFFB4, D_800E37B4);
-    menu_build_buttons(scr->btnC, menu_btn_c_sprites, D_800EA834);
+    menu_btn_a_count = menu_build_buttons(scr->btnA, menu_btn_a_sprites, menu_btn_a_sprites1);
+    menu_btn_b_sprites = menu_build_buttons(scr->btnB, menu_btn_b_sprite_buf0, menu_btn_b_sprite_buf1);
+    menu_build_buttons(scr->btnC, menu_btn_c_sprites, menu_btn_c_sprites1);
     spr_set_semi_trans(menu_btn_c_sprites, 1);
-    spr_set_semi_trans(D_800EA834, 1);
+    spr_set_semi_trans(menu_btn_c_sprites1, 1);
     ptr_init_cursor_sprites();
 }
 #else
@@ -866,11 +863,11 @@ void menu_setup_screen(n)
         scope_enable(0);
 #endif
     }
-    menu_btn_a_count = menu_build_buttons(scr->btnA, menu_btn_a_sprites, D_800E8BB8);
-    menu_btn_b_sprites = menu_build_buttons(scr->btnB, D_800DFFB4, D_800E37B4);
-    menu_build_buttons(scr->btnC, menu_btn_c_sprites, D_800EA834);
+    menu_btn_a_count = menu_build_buttons(scr->btnA, menu_btn_a_sprites, menu_btn_a_sprites1);
+    menu_btn_b_sprites = menu_build_buttons(scr->btnB, menu_btn_b_sprite_buf0, menu_btn_b_sprite_buf1);
+    menu_build_buttons(scr->btnC, menu_btn_c_sprites, menu_btn_c_sprites1);
     spr_set_semi_trans(menu_btn_c_sprites, 1);
-    spr_set_semi_trans(D_800EA834, 1);
+    spr_set_semi_trans(menu_btn_c_sprites1, 1);
 #ifndef SHELL_JP
     ptr_init_cursor_sprites();
 #endif
@@ -1044,14 +1041,14 @@ void mc_handle_confirm_dialog(arg0)
         spr_set_depth(obj_get_sprite(0x6F), 0x3FE);
 #ifdef SHELL_V1X
         spr_set_depth(obj_get_sprite(0x10), 0x3FE);
-        spr_set_depth(D_800E86E8 + disp_buffer_index * 0x1C00, 0x3FE);
+        spr_set_depth(menu_btn_a_sprite53 + disp_buffer_index * 0x1C00, 0x3FE);
         spr_set_depth(obj_get_sprite(4), 4);
         spr_set_depth(obj_get_sprite(5), 5);
 #elif !defined(SHELL_EU)
         spr_set_depth(obj_get_sprite(0x11), 0x3FE);
         spr_set_depth(obj_get_sprite(0x12), 0x3FE);
         spr_set_depth(obj_get_sprite(0x13), 0x3FE);
-        spr_set_depth(D_800E86E8 + disp_buffer_index * 0x1C00, 0x3FE);
+        spr_set_depth(menu_btn_a_sprite53 + disp_buffer_index * 0x1C00, 0x3FE);
         spr_set_depth(obj_get_sprite(4), 4);
         spr_set_depth(obj_get_sprite(5), 5);
 #endif
@@ -1405,25 +1402,25 @@ void cdp_update_time_display()
             idx = 2;
         }
         if (t.f2 == 0) {
-            spr_set_position(D_800DFFB4 + disp_buffer_index * 0x3800 + idx * 0x70, 0xB8, PAL_Y(0x5E));
+            spr_set_position(menu_btn_b_sprite_buf0 + disp_buffer_index * 0x3800 + idx * 0x70, 0xB8, PAL_Y(0x5E));
             return;
         }
         if (t.f0 != 0) {
-            spr_set_position(D_800DFFB4 + disp_buffer_index * 0x3800 + idx * 0x70, 0xB8, PAL_Y(0x5E));
+            spr_set_position(menu_btn_b_sprite_buf0 + disp_buffer_index * 0x3800 + idx * 0x70, 0xB8, PAL_Y(0x5E));
             return;
         }
-        spr_set_position(D_800DFFB4 + disp_buffer_index * 0x3800 + idx * 0x70, 0xDA, PAL_Y(0x5E));
+        spr_set_position(menu_btn_b_sprite_buf0 + disp_buffer_index * 0x3800 + idx * 0x70, 0xDA, PAL_Y(0x5E));
 #else
         idx = menu_current_screen != 3 ? t.f8 : 2;
         if (t.f2 == 0) {
-            spr_set_position(D_800DFFB4 + disp_buffer_index * 0x3800 + idx * 0x70, 0xB8, 0x5E);
+            spr_set_position(menu_btn_b_sprite_buf0 + disp_buffer_index * 0x3800 + idx * 0x70, 0xB8, 0x5E);
             return;
         }
         if (t.f0 != 0) {
-            spr_set_position(D_800DFFB4 + disp_buffer_index * 0x3800 + idx * 0x70, 0xB8, 0x5E);
+            spr_set_position(menu_btn_b_sprite_buf0 + disp_buffer_index * 0x3800 + idx * 0x70, 0xB8, 0x5E);
             return;
         }
-        spr_set_position(D_800DFFB4 + disp_buffer_index * 0x3800 + idx * 0x70, 0xDA, 0x5E);
+        spr_set_position(menu_btn_b_sprite_buf0 + disp_buffer_index * 0x3800 + idx * 0x70, 0xDA, 0x5E);
 #endif
     }
 }

@@ -196,13 +196,13 @@ extern int mc_confirm_request;
 extern char mc_copy_name[];
 extern int mc_card_last_event[];
 extern int mc_copy_header_buf[];
-extern s8 D_8007A213;
+extern s8 mc_copy_block_count;
 extern int mc_copy_phase, mc_copy_offset;
 extern char mc_copy_block_buf[];
 extern char mc_copy_src_path[], mc_copy_dst_prefix[];
 extern char mc_template_sprites[];
-extern char D_8007A5D8[];
-extern char D_8007A818[], D_8007A888[];
+extern char mc_template_sprite1[];      /* mc_template_sprites + 0x70 */
+extern char mc_sprites_minus2[], mc_sprites_minus1[];   /* mc_sprites - 2 and - 1 sprites: + count * 0x70 = SPR(count - 2/1) */
 extern s8 mc_label_count;
 extern int mc_refresh_flag;
 extern Spr mc_sprites[][99];
@@ -214,14 +214,14 @@ extern int mc_sprite_count;
 extern int mc_card_file_count[];
 extern char mc_header_buf[];
 extern int mc_cursor_entry_id, mc_event_ioe;
-extern char D_800E86E8[];
+extern char menu_btn_a_sprite53[];
 extern SaveEnt mc_dir_entries[2][16];
 extern CardSlot mc_card_state[];
-extern int D_800F0ED0, D_800F0EE4;
+extern int mc_card0_load_index, mc_card1_load_index;    /* mc_card_state[0/1].f10 */
 typedef struct { int a, b; } E8;
 extern E8 mc_pixel_rects[], mc_clut_rects[];
 extern Spr mc_icon_sprites[][45];
-extern char D_800EE144[];
+extern char mc_dir_entries_last[];      /* mc_dir_entries[0][15] (+0x5C0: card 1's) */
 
 extern int util_copy_bytes_b();
 extern int menu_setup_screen();
@@ -406,14 +406,14 @@ void mc_update_screen(pad)
             spr_set_depth(obj_get_sprite(0x10), 2);
             spr_set_depth(obj_get_sprite(0x6E), 2);
             spr_set_depth(obj_get_sprite(0x6F), 2);
-            spr_set_depth(D_800E86E8 + disp_buffer_index * 0x1C00, 3);
+            spr_set_depth(menu_btn_a_sprite53 + disp_buffer_index * 0x1C00, 3);
 #else
             spr_set_depth(obj_get_sprite(0xA), 2);
             spr_set_depth(obj_get_sprite(0xB), 2);
             spr_set_depth(obj_get_sprite(0x11), 3);
             spr_set_depth(obj_get_sprite(0x6E), 3);
             spr_set_depth(obj_get_sprite(0x6F), 3);
-            spr_set_depth(D_800E86E8 + disp_buffer_index * 0x1C00, 4);
+            spr_set_depth(menu_btn_a_sprite53 + disp_buffer_index * 0x1C00, 4);
 #endif
             spr_set_depth(obj_get_sprite(4), 0x3FE);
             spr_set_depth(obj_get_sprite(5), 0x3FE);
@@ -529,7 +529,7 @@ int mc_load_file_headers_step(slot)
     if (mc_poll_card_event(slot) == -2)
         return -1;
     cs->f0C = 0;
-    if (D_800F0ED0 == -1 && D_800F0EE4 == -1) {
+    if (mc_card0_load_index == -1 && mc_card1_load_index == -1) {
         mc_build_card_labels(0);
         mc_build_card_labels(1);
         mc_state = 0;
@@ -784,13 +784,13 @@ void mc_build_card_labels(slot)
         /* (both cards have their labels here, each with its own pair of templates) */
         {
             mc_sprite_count += 2;
-            util_copy_bytes(&spr[slot * 2], D_8007A818 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
-            util_copy_bytes(D_8007A5D8 + disp_buffer_index * 0x1C0 + slot * 0xE0, D_8007A888 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
+            util_copy_bytes(&spr[slot * 2], mc_sprites_minus2 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
+            util_copy_bytes(mc_template_sprite1 + disp_buffer_index * 0x1C0 + slot * 0xE0, mc_sprites_minus1 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
 #else
         if (ent == mc_dir_entries[0]) {
             mc_sprite_count += 2;
-            util_copy_bytes(spr, D_8007A818 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
-            util_copy_bytes(D_8007A5D8 + disp_buffer_index * 0x1C0, D_8007A888 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
+            util_copy_bytes(spr, mc_sprites_minus2 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
+            util_copy_bytes(mc_template_sprite1 + disp_buffer_index * 0x1C0, mc_sprites_minus1 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
 #endif
             x0 = ent->f00;
             SPR(mc_sprite_count - 2)->u0 = x0;
@@ -1212,7 +1212,7 @@ void mc_remove_file_from_list(card)
 #ifdef SHELL_JP10
             util_clear_bytes(mc_dir_entries[card][15], 0x5C);  /* (v1.0: the entry is passed by value) */
 #else
-            util_clear_bytes(D_800EE144 + card * 0x5C0, 0x5C);
+            util_clear_bytes(mc_dir_entries_last + card * 0x5C0, 0x5C);
 #endif
             return;
         }
@@ -1445,10 +1445,10 @@ int mc_copy_file_step(slot, name, nblk)
         }
         retry = 0;
 #if !defined(SHELL_US20) && !defined(SHELL_V1X)
-        D_8007A213 = nblk;
+        mc_copy_block_count = nblk;
 #endif
         B_erase(tmp);
-        fd = B_open(tmp, (D_8007A213 << 16) | 0x200);
+        fd = B_open(tmp, (mc_copy_block_count << 16) | 0x200);
         if (fd == -1) {
             mc_dst_fd = fd;
             B_close(mc_src_fd);
@@ -1514,7 +1514,7 @@ int mc_copy_file_step(slot, name, nblk)
         }
         mc_copy_phase = 0;
         mc_copy_offset += 0x80;
-        if (mc_copy_offset >= (D_8007A213 << 13)) {
+        if (mc_copy_offset >= (mc_copy_block_count << 13)) {
             B_close(mc_dst_fd);
             B_close(mc_src_fd);
             mc_src_fd = 0;
@@ -1522,7 +1522,7 @@ int mc_copy_file_step(slot, name, nblk)
             A_strcpy(tmp, mc_copy_dst_prefix);
             strcat(tmp, mc_tmp_name_done);
             rename(tmp, mc_copy_src_path);
-            return D_8007A213;
+            return mc_copy_block_count;
         }
         if (mc_copy_offset % 8192 == 0)
             mc_copy_slot = -1;
@@ -1601,7 +1601,7 @@ void mc_delete_selected_file(void)
 #ifdef SHELL_JP10
         util_clear_bytes(mc_dir_entries[card][15], 0x5C);      /* (v1.0: the entry is passed by value) */
 #else
-        util_clear_bytes(D_800EE144 + card * 0x5C0, 0x5C);
+        util_clear_bytes(mc_dir_entries_last + card * 0x5C0, 0x5C);
 #endif
         obj_set_flags(mc_selected_entry, 0x10);
         mc_selected_entry = 0;
@@ -1854,7 +1854,7 @@ int mc_poll_card_event(slot)
             spr_set_depth(obj_get_sprite(0x10), 0x3FE);
             spr_set_depth(obj_get_sprite(0x6E), 0x3FE);
             spr_set_depth(obj_get_sprite(0x6F), 0x3FE);
-            spr_set_depth(D_800E86E8 + disp_buffer_index * 0x1C00, 0x3FE);
+            spr_set_depth(menu_btn_a_sprite53 + disp_buffer_index * 0x1C00, 0x3FE);
             spr_set_depth(obj_get_sprite(4), 4);
             spr_set_depth(obj_get_sprite(5), 5);
 #else
@@ -1868,7 +1868,7 @@ int mc_poll_card_event(slot)
             spr_set_depth(obj_get_sprite(0x12), 0x3FE);
             spr_set_depth(obj_get_sprite(0x13), 0x3FE);
 #endif
-            spr_set_depth(D_800E86E8 + disp_buffer_index * 0x1C00, 0x3FE);
+            spr_set_depth(menu_btn_a_sprite53 + disp_buffer_index * 0x1C00, 0x3FE);
             spr_set_depth(obj_get_sprite(4), 4);
             spr_set_depth(obj_get_sprite(5), 5);
 #endif

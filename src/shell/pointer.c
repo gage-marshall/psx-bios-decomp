@@ -186,9 +186,9 @@ extern int disp_buffer_index;
 extern int menu_current_screen;
 extern int mc_input_lock;
 extern char ptr_aux_sprite[];
-extern int D_80083D0C;
-extern short D_80083D52;
-extern short D_80083D54;
+extern int ptr_aux_sprite_flag;     /* ptr_aux_sprite's flag (0x3FE: hidden); _cx/_cy: buffer 1's sprite centre */
+extern short ptr_aux_sprite1_cx;
+extern short ptr_aux_sprite1_cy;
 static struct Sprite *ptr_press_sprite_ptr;
 #ifdef SHELL_EU20
 /* (v2.0: the press sprite's corners, kept; scalars: an array would be 8-aligned in .bss) */
@@ -200,12 +200,12 @@ extern int ptr_pad_type;
 extern char ptr_press_sprite[];
 extern struct Sprite ptr_cursor_sprites[];
 extern struct Pad ptr_pad_buf[];
-extern char D_80083E90[];
+extern char ptr_pad_buf1[];         /* the second pad's buffer (ptr_pad_buf + 0x20) */
 typedef struct { char b[0x70]; } Spr;
 extern Spr menu_btn_c_sprites[];
 extern struct Button obj_table[];
 struct SpritePair { struct Sprite spr[2]; char pad[0x688 - 0xE0]; };
-extern struct SpritePair D_80110F44[];   /* the object table's sprites (obj_table + 0x3C), indexed separately */
+extern struct SpritePair obj_table_sprites[];   /* the object table's sprites (obj_table + 0x3C), indexed separately */
 #ifdef PTR_EU
 extern struct Sprite ptr_marker_sprites[2];  /* the CD player's transport and reverb button markers */
 extern struct Sprite *ptr_aux_sprites;       /* (ptr_aux_sprite as two sprites) */
@@ -462,7 +462,7 @@ void ptr_debug_stub_1(ot)
         s = (struct Sprite *)obj_get_sprite(0x10);
         spr_set_depth(s, 6);
         spr_set_size(s, 0x20, 0x20);
-        if (D_80083D0C != 0x3FE) {
+        if (ptr_aux_sprite_flag != 0x3FE) {
             spr_add_to_ot_by_depth(ot, ptr_aux_sprite);
         }
     }
@@ -833,7 +833,7 @@ void ptr_set_bounds(x, y, w, h)
 int ptr_init()
 {
     ptr_reset_state();
-    B_InitPAD2(ptr_pad_buf, 2, D_80083E90, 2);
+    B_InitPAD2(ptr_pad_buf, 2, ptr_pad_buf1, 2);
 #if defined(SHELL_PSONE)
     ptr_set_bounds(0, 0, 0x264, 0x1C4);         /* (the European bounds) */
 #elif defined(SHELL_V41ON)
@@ -916,7 +916,7 @@ int ptr_hit_test_buttons(x, y, hit, pad, result)
     y += cur->w / 2;
     for (i = 0; i != 0x60; i++) {
         if (obj_table[i].id != 0 && obj_table[i].func != 0 && obj_table[i].spr[disp_buffer_index].flag != 0x3FE) {
-            spr = &D_80110F44[i].spr[disp_buffer_index];
+            spr = &obj_table_sprites[i].spr[disp_buffer_index];
             bx = spr->cx - obj_table[i].w / 2;
             by = spr->cy - obj_table[i].h / 2;
             if (bx < x && x < bx + obj_table[i].w && by < y && y < by + obj_table[i].h) {
@@ -1055,7 +1055,7 @@ void ptr_set_bounds_center_panel()
     if (ptr_aux_sprite_shown == 1) {
         ptr_aux_sprite_shown = 0;
         spr_set_depth(ptr_aux_sprite, 0x3FE);
-        spr_set_position(ptr_aux_sprite, D_80083D52, D_80083D54);
+        spr_set_position(ptr_aux_sprite, ptr_aux_sprite1_cx, ptr_aux_sprite1_cy);
     }
 #if defined(SHELL_PSONE)
     ptr_set_bounds(0xF2, 0x76, 0x82, 0xD6);
@@ -1107,7 +1107,7 @@ void ptr_set_bounds_confirm_dialog()
         A_memcpy(ptr_aux_sprite + 0x70, card, 0x70);
         A_memcpy(ptr_aux_sprite, file, 0x70);
         spr_set_depth(ptr_aux_sprite, 5);
-        spr_set_position(ptr_aux_sprite, D_80083D52, D_80083D54);
+        spr_set_position(ptr_aux_sprite, ptr_aux_sprite1_cx, ptr_aux_sprite1_cy);
         spr_set_color(ptr_aux_sprite, 0x80, 0x80, 0x80);
         ptr_aux_sprite_shown = 1;
     }
@@ -1441,7 +1441,7 @@ void ptr_reset_state()
     ptr_flash_timer = 0;
     ptr_unused_cb0 = 0x40;
     ptr_unused_cb4 = 0x40;
-    D_80083D0C = 0x3FE;
+    ptr_aux_sprite_flag = 0x3FE;
 #ifndef SHELL_US20
     ptr_click_ready = 1;
 #endif

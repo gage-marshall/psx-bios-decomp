@@ -19,7 +19,7 @@
 	.ent	clear_user_ram
 	.globl	clear_user_ram
 clear_user_ram:
-	la	t1, D_A0010000		/* first user RAM address (uncached) */
+	la	t1, user_ram_start		/* first user RAM address (uncached) */
 	move	t2, sp		/* end = current sp */
 	lui	$at, (0xA0000000 >> 16)		/* make it a KSEG1 address to match t1 */
 	or	t2, t2, $at

@@ -27,13 +27,13 @@
 FlushCache:
 	mfc0	t0, $12		/* save caller SR (restored at the end) */
 	nop
-	la	k0, D_BFC0193C		/* address of the loop body */
+	la	k0, flush_cache_body		/* address of the loop body */
 	lui	$at, (0xA0000000 >> 16)		/* KSEG1 bit: force the uncached alias */
 	or	k0, k0, $at
 	/* continue at the uncached address (cache is about to be isolated) */
 	j	k0
-	.globl	D_BFC0193C
-D_BFC0193C:
+	.globl	flush_cache_body
+flush_cache_body:
 	/* cache ctl: 0x800 I-cache en, 0x4 tag test (unverified bit names) */
 	li	t1, 0x804
 	lui	$at, (0xFFFE0130 >> 16)

@@ -45,8 +45,8 @@ extern short logo_clut_src[3][16], logo_clut_cur[3][16];
 extern short logo_slide_step, logo_slide_dx, logo_slide_dy, logo_slide_left_x, logo_slide_left_y, logo_slide_right_x, logo_slide_right_y;
 extern int logo_slide_scale_start, logo_slide_scale_delta, logo_slide_length, logo_fade_step, logo_fade_total;
 #ifndef SHELL_V41ON
-extern SET shell_sprite_pool[], D_80138278[], D_801382E8[];
-extern SET logo_mesh_quad[], D_80138C94[], logo_mesh_tri_left[], D_80138CE8[], logo_mesh_tri_right[], D_80138D3C[];
+extern SET shell_sprite_pool[], logo_tim1_sprites[], logo_tim2_sprites[];
+extern SET logo_mesh_quad[], logo_mesh_quad_prim[], logo_mesh_tri_left[], logo_mesh_tri_left_prim[], logo_mesh_tri_right[], logo_mesh_tri_right_prim[];
 #endif
 
 /* the images were compiled in as C arrays; initializers in src/shell/assets/ */
@@ -130,7 +130,7 @@ extern void ResetGraph(), dbuf_init_env(), dbuf_init_bg_poly(), dbuf_set_bg_colo
 extern void gfx_reset_frame_queue(), disp_fade_bg_in(), dbuf_flip(), dbuf_add_prim(), disp_present();
 extern char disp_buffers[], disp_buffer1[];
 extern char shell_sprite_pool[][0x70];
-extern short logo_mesh_quad[], D_80138C94[], logo_mesh_tri_left[], D_80138CE8[], logo_mesh_tri_right[], D_80138D3C[];
+extern short logo_mesh_quad[], logo_mesh_quad_prim[], logo_mesh_tri_left[], logo_mesh_tri_left_prim[], logo_mesh_tri_right[], logo_mesh_tri_right_prim[];
 
 int logo_run_until_done(arg0)
     short arg0;
@@ -174,9 +174,9 @@ int logo_run_sequence()
         if (n >= 0x2329) {
             n = 1;
         }
-        AddPrim(disp_cur_buffer + 0x80, D_80138CE8);
-        AddPrim(disp_cur_buffer + 0x80, D_80138D3C);
-        AddPrim(disp_cur_buffer + 0x84, D_80138C94);
+        AddPrim(disp_cur_buffer + 0x80, logo_mesh_tri_left_prim);
+        AddPrim(disp_cur_buffer + 0x80, logo_mesh_tri_right_prim);
+        AddPrim(disp_cur_buffer + 0x84, logo_mesh_quad_prim);
         if (n != 0) {
             logo_fade_palettes(0);
             spr_add_to_ot(disp_cur_buffer + 0x74, shell_sprite_pool[0]);
@@ -367,14 +367,14 @@ int logo_run_sequence()
         if (n >= 0x2329) {
             n = 1;
         }
-        AddPrim(disp_cur_buffer + 0x80, &D_80138CE8[disp_buffer_index]);
-        AddPrim(disp_cur_buffer + 0x84, &D_80138D3C[disp_buffer_index]);
-        AddPrim(disp_cur_buffer + 0x88, &D_80138C94[disp_buffer_index]);
+        AddPrim(disp_cur_buffer + 0x80, &logo_mesh_tri_left_prim[disp_buffer_index]);
+        AddPrim(disp_cur_buffer + 0x84, &logo_mesh_tri_right_prim[disp_buffer_index]);
+        AddPrim(disp_cur_buffer + 0x88, &logo_mesh_quad_prim[disp_buffer_index]);
         if (n != 0) {
             logo_fade_palettes(0);
             spr_add_to_ot(disp_cur_buffer + 0x74, &shell_sprite_pool[1]);
-            spr_add_to_ot(disp_cur_buffer + 0x78, &D_80138278[1]);
-            spr_add_to_ot(disp_cur_buffer + 0x7C, &D_801382E8[1]);
+            spr_add_to_ot(disp_cur_buffer + 0x78, &logo_tim1_sprites[1]);
+            spr_add_to_ot(disp_cur_buffer + 0x7C, &logo_tim2_sprites[1]);
         }
         disp_set_fade_color(0xB4, 0xB4, 0xB4);
         disp_apply_fade_color();
@@ -411,15 +411,15 @@ int logo_run_sequence()
         if (n >= 0x2329) {
             n = 1;
         }
-        AddPrim(disp_cur_buffer + 0x80, &D_80138CE8[disp_buffer_index]);
-        AddPrim(disp_cur_buffer + 0x80, &D_80138D3C[disp_buffer_index]);
-        AddPrim(disp_cur_buffer + 0x84, &D_80138C94[disp_buffer_index]);
+        AddPrim(disp_cur_buffer + 0x80, &logo_mesh_tri_left_prim[disp_buffer_index]);
+        AddPrim(disp_cur_buffer + 0x80, &logo_mesh_tri_right_prim[disp_buffer_index]);
+        AddPrim(disp_cur_buffer + 0x84, &logo_mesh_quad_prim[disp_buffer_index]);
         if (n != 0) {
             disp_buffer_index = 1;
             logo_fade_palettes(0);
             spr_add_to_ot(disp_cur_buffer + 0x74, &shell_sprite_pool[disp_buffer_index]);
-            spr_add_to_ot(disp_cur_buffer + 0x78, &D_80138278[disp_buffer_index]);
-            spr_add_to_ot(disp_cur_buffer + 0x7C, &D_801382E8[disp_buffer_index]);
+            spr_add_to_ot(disp_cur_buffer + 0x78, &logo_tim1_sprites[disp_buffer_index]);
+            spr_add_to_ot(disp_cur_buffer + 0x7C, &logo_tim2_sprites[disp_buffer_index]);
         }
         disp_set_fade_color(0xB4, 0xB4, 0xB4);
         disp_apply_fade_color();
@@ -435,14 +435,14 @@ void logo_build_sprites(arg0)
     gfx_reset_vram_pages();
     for (disp_buffer_index = 0; disp_buffer_index < 2; disp_buffer_index++) {
         spr_init_from_tim(&shell_sprite_pool[disp_buffer_index], logo_tim_0, LOGO_TIM_MODE);
-        spr_init_from_tim(&D_80138278[disp_buffer_index], logo_tim_1, LOGO_TIM_MODE);
-        spr_init_from_tim(&D_801382E8[disp_buffer_index], logo_tim_2, LOGO_TIM_MODE);
+        spr_init_from_tim(&logo_tim1_sprites[disp_buffer_index], logo_tim_1, LOGO_TIM_MODE);
+        spr_init_from_tim(&logo_tim2_sprites[disp_buffer_index], logo_tim_2, LOGO_TIM_MODE);
         spr_set_color(&shell_sprite_pool[disp_buffer_index], 0x80, 0x80, 0x80);
-        spr_set_color(&D_80138278[disp_buffer_index], 0x80, 0x80, 0x80);
-        spr_set_color(&D_801382E8[disp_buffer_index], 0x80, 0x80, 0x80);
+        spr_set_color(&logo_tim1_sprites[disp_buffer_index], 0x80, 0x80, 0x80);
+        spr_set_color(&logo_tim2_sprites[disp_buffer_index], 0x80, 0x80, 0x80);
         spr_set_position(&shell_sprite_pool[disp_buffer_index], 0x140, LOGO_Y0 / (arg0 ? 1 : 2));
-        spr_set_position(&D_80138278[disp_buffer_index], 0x140, LOGO_Y1 / (arg0 ? 1 : 2));
-        spr_set_position(&D_801382E8[disp_buffer_index], LOGO_X2, LOGO_Y2 / (arg0 ? 1 : 2));
+        spr_set_position(&logo_tim1_sprites[disp_buffer_index], 0x140, LOGO_Y1 / (arg0 ? 1 : 2));
+        spr_set_position(&logo_tim2_sprites[disp_buffer_index], LOGO_X2, LOGO_Y2 / (arg0 ? 1 : 2));
     }
 #ifdef SHELL_V1X
     disp_buffer_index = 0;

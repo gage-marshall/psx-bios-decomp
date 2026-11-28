@@ -201,15 +201,15 @@ LBFC002A0:
  * deliberate delay (each uncached RAM read costs several bus cycles) before
  * the cache is switched on.  (Left as raw words by the assembler listing.)
  */
-	.word	0x3C08A000		/* lui t0, %hi(D_A0000000); split pair */
-	.word	0x8D090000		/* lw t1, %lo(D_A0000000)(t0); split pair */
-	.word	0x8D090000		/* lw t1, %lo(D_A0000000)(t0) */
-	.word	0x8D090000		/* lw t1, %lo(D_A0000000)(t0) */
-	.word	0x8D090000		/* lw t1, %lo(D_A0000000)(t0) */
-	.word	0x8D090000		/* lw t1, %lo(D_A0000000)(t0) */
-	.word	0x8D090000		/* lw t1, %lo(D_A0000000)(t0) */
-	.word	0x8D090000		/* lw t1, %lo(D_A0000000)(t0) */
-	.word	0x8D090000		/* lw t1, %lo(D_A0000000)(t0) */
+	.word	0x3C08A000		/* lui t0, %hi(ram_uncached); split pair */
+	.word	0x8D090000		/* lw t1, %lo(ram_uncached)(t0); split pair */
+	.word	0x8D090000		/* lw t1, %lo(ram_uncached)(t0) */
+	.word	0x8D090000		/* lw t1, %lo(ram_uncached)(t0) */
+	.word	0x8D090000		/* lw t1, %lo(ram_uncached)(t0) */
+	.word	0x8D090000		/* lw t1, %lo(ram_uncached)(t0) */
+	.word	0x8D090000		/* lw t1, %lo(ram_uncached)(t0) */
+	.word	0x8D090000		/* lw t1, %lo(ram_uncached)(t0) */
+	.word	0x8D090000		/* lw t1, %lo(ram_uncached)(t0) */
 	nop
 	/* normal run-time cache control value 0x0001E988 */
 	lui	t1, (0x1E988 >> 16)
@@ -234,11 +234,11 @@ LBFC002A0:
 	mtc0	zero, $13		/* Cause = 0 */
 	nop
 #ifdef BIOS_DTLH2000
-	la	v0, D_A0009000		/* start of the area to clear */
-	la	v1, D_A000C100		/* end of the cleared area */
+	la	v0, rom_bss_start		/* start of the area to clear */
+	la	v1, rom_bss_end		/* end of the cleared area */
 #else
 	la	v0, heap_top		/* start of the area to clear (0xA0009000) */
-	la	v1, D_A000C160		/* end of the cleared area */
+	la	v1, rom_bss_end		/* end of the cleared area */
 #endif
 LBFC003B8:
 	sw	zero, 0x0(v0)
@@ -258,7 +258,7 @@ LBFC003B8:
 	move	fp, sp
 #ifdef BIOS_DTLH2000
 	li	t0, 0xB80		/* RAM_SIZE value: 8MB */
-	sw	t0, D_1F801060		/* RAM_SIZE (0x1F801060) */
+	sw	t0, hw_ram_size		/* RAM_SIZE (0x1F801060) */
 	li	t0, 0x8
 	sw	t0, 0x60(zero)		/* word at 0x60 = 8 (RAM size in MB) */
 	li	v0, 0x0
@@ -272,7 +272,7 @@ LBFC003B8:
 #else
 	li	t0, 0xB88		/* RAM_SIZE value (as in reset) */
 #endif
-	sw	t0, D_1F801060		/* RAM_SIZE (0x1F801060) */
+	sw	t0, hw_ram_size		/* RAM_SIZE (0x1F801060) */
 	li	t0, 0x2
 	/* word at 0x60 = 2 (RAM size in MB, as kernel variable) */
 	sw	t0, 0x60(zero)
@@ -306,8 +306,8 @@ LBFC003B8:
 	.globl	copy_kernel
 copy_kernel:
 #ifdef BIOS_DTLH2000
-	la	a0, D_BFC20000		/* first the SN target stub, to 0x1FA00000 (expansion RAM) */
-	la	a1, D_1FA00000
+	la	a0, sn_stub_rom_image		/* first the SN target stub, to 0x1FA00000 (expansion RAM) */
+	la	a1, sn_stub_ram
 	li	a2, 0x1D00
 LBFC00428:
 	lw	a3, 0x0(a0)
@@ -316,13 +316,13 @@ LBFC00428:
 	addi	a1, a1, 0x4
 	sw	a3, -0x4(a1)
 	bnez	a2, LBFC00428
-	la	a0, D_BFC30000
-	la	a1, D_A0000500
+	la	a0, kernel_rom_image
+	la	a1, kernel_ram_base
 	ori	a2, zero, 0x8B00		/* byte count */
 #else
-	la	a0, D_BFC10000
+	la	a0, kernel_rom_image
 	ori	a2, zero, 0x8BF0		/* byte count */
-	la	a1, D_A0000500
+	la	a1, kernel_ram_base
 #endif
 LBFC00434:
 	lw	a3, 0x0(a0)
@@ -331,7 +331,7 @@ LBFC00434:
 	addi	a1, a1, 0x4
 	sw	a3, -0x4(a1)
 	bnez	a2, LBFC00434		/* copy loop, 1 word per iteration */
-	la	a0, D_A0000500
+	la	a0, kernel_ram_base
 	j	a0		/* run kernel trampoline at 0x500 (returns to our caller) */
 	.set	noat
 	.set	noreorder

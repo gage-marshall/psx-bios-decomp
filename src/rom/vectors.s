@@ -27,8 +27,8 @@
 	.set	at
 	.globl	init_a0_b0_c0_vectors
 init_a0_b0_c0_vectors:
-	la	a0, D_A0000510
-	la	a1, D_A0000540
+	la	a0, kernel_vector_trampolines
+	la	a1, kernel_vector_trampolines_end
 	li	a2, 0xA0		/* destination: A0 vector (B0 and C0 follow) */
 LBFC042B4:
 	lw	a3, 0x0(a0)

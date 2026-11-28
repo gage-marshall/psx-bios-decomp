@@ -293,7 +293,7 @@ for one v4.5 change): v4.1's code in the European shells' direction.
   except on an "A" ROM; on PAL the license text may be either of SCEE's two
   (shell_license_ref_text_eu/_eu2; .data from intro_logo_tmd on). The frame loop resets
   shell_screen_height, fades the jingle out (as SHELL_EU), writes both buffers' PAL display
-  heights (`D_800EA912 = D_800EBD32 = (shell_screen_height - 2) / 2;`: the chained assignment
+  heights (`disp_buffer0_screen_h = disp_buffer1_screen_h = (shell_screen_height - 2) / 2;`: the chained assignment
   gives the ROM's short sign extension) and draws the background (dbuf_draw_background).
 - menu.c: v4.x's scope check, the European reverb reset; the no-disc screen also gets the red
   background (menu_init_bg_polygon_alt on both buffers). v4.5 only: the no-disc screen also

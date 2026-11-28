@@ -37,7 +37,7 @@ int menu_anim_prev = 0;           /* (anim.c: the animation's previous value) */
 char *disp_cur_buffer = 0;
 
 extern int cdp_disc_unidentified, cdp_lid_open, cdp_licensed_disc, cdp_audio_disc, cdp_unused_e44;
-extern int mc_card_icon_count, D_80079E54, cdp_left_player, menu_pad, disp_buffer_index;
+extern int mc_card_icon_count, shell_unused_e54, cdp_left_player, menu_pad, disp_buffer_index;
 extern int shell_exit_flag, menu_current_screen;
 typedef struct {                /* libgte */
     short m[3][3];
@@ -159,7 +159,7 @@ int shell_main()
     SetGraphDebug(1);
     fx_init_gte();
     mc_card_icon_count = 0;
-    D_80079E54 = 0;
+    shell_unused_e54 = 0;
     shell_run_frame_loop();
     PadStop();
     ResetGraph(3);
