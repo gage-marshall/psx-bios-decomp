@@ -47,6 +47,8 @@ NEWSOS = os.environ.get("IRIX4_OS") == "newsos"
 # IRIX4_OS=osf1: DEC OSF/1 1.x MIPS binaries (little-endian ECOFF, BSD/Mach numbering without +1000)
 OSF1 = os.environ.get("IRIX4_OS") == "osf1"
 E = "<" if OSF1 else ">"
+# IRIX4_OS=riscos5: MIPS RISC/os 5.x SVR3 binaries (SVR3 numbering like IRIX; different struct stat)
+RISCOS5 = os.environ.get("IRIX4_OS") == "riscos5"
 if NEWSOS or OSF1:
     O_MAP = [(0x08, os.O_APPEND), (0x200, os.O_CREAT), (0x400, os.O_TRUNC), (0x800, os.O_EXCL)]
 
@@ -112,6 +114,8 @@ class Process:
         self._load(exe)
         for lib in exe.libs:
             self._load(ECOFF(rt.host_path(lib)))
+        if any(n == ".liblist" for n, *_ in exe.sections):
+            self._load_quickstart(exe)
         self.brk = (exe.end + PAGE - 1) & ~(PAGE - 1)
         self._map(STACK_TOP - STACK_SIZE, STACK_SIZE)
         self._map(PARK, PAGE)
@@ -211,6 +215,97 @@ class Process:
                 self._map(vaddr, size)
                 if data:
                     self.uc.mem_write(vaddr, data)
+
+    # -- RISC/os 5 (SVR4-style) shared objects ---------------------------------
+    # Executables with .dynamic/.liblist are "quickstarted": every library has a fixed
+    # address and the GOTs are pre-resolved. Instead of running /lib/rld we load the
+    # libraries at those addresses, apply the conflict lists (symbols such as _iob or
+    # exit that the executable overrides) and mark GOT[0] so crt1 skips rld.
+    RLD_PATH = ("/svr3/lib", "/svr3/usr/lib", "/svr3/lib/cmplrs/cc", "/svr3/usr/lib/cmplrs/cc")
+
+    @staticmethod
+    def _dyn(obj):
+        sec = {n: (v, s, d) for n, v, s, d in obj.sections}
+
+        def rd(a, n):
+            for v, s, d in sec.values():
+                if d and v <= a and a + n <= v + s:
+                    return d[a - v:a - v + n]
+            raise KeyError(hex(a))
+        v, s, d = sec[".dynamic"]
+        tags = {}
+        for i in range(0, s, 8):
+            t, val = struct.unpack_from(">II", d, i)
+            if t == 0:
+                break
+            tags.setdefault(t, []).append(val)
+        g = tags.get
+        strtab, symtab = g(5)[0], g(6)[0]
+
+        def cstr(a):
+            out = bytearray()
+            while rd(a + len(out), 1)[0]:
+                out += rd(a + len(out), 1)
+            return out.decode()
+        syms = {}
+        for i in range(g(0x70000011)[0]):
+            nm, val, _, _, _, sh = struct.unpack(">IIIBBH", rd(symtab + 16 * i, 16))
+            syms[i] = (cstr(strtab + nm) if nm else "", val, sh)
+        libs = []
+        if 0x70000009 in tags:
+            for i in range(g(0x70000010)[0]):
+                nm = struct.unpack(">I", rd(g(0x70000009)[0] + 20 * i, 4))[0]
+                libs.append(cstr(strtab + nm))
+        conf = [struct.unpack(">I", rd(g(0x70000008)[0] + 4 * i, 4))[0]
+                for i in range(g(0x7000000b, [0])[0])] if 0x70000008 in tags else []
+        rels = [struct.unpack(">II", rd(g(0x11)[0] + i, 8)) for i in range(0, g(0x12)[0], 8)] if 0x11 in tags else []
+        return dict(got=g(3)[0], lgot=g(0x7000000a)[0], gotsym=g(0x70000013)[0], syms=syms, libs=libs,
+                    conf=conf, rels=rels)
+
+    def _load_quickstart(self, exe):
+        objs, todo, seen = [self._dyn(exe)], list(self._dyn(exe)["libs"]), set()
+        while todo:
+            name = todo.pop(0)
+            if name in seen:
+                continue
+            seen.add(name)
+            path = next((self.rt.host_path(d + "/" + name) for d in self.RLD_PATH
+                         if os.path.exists(self.rt.host_path(d + "/" + name))), None)
+            if path is None:
+                raise SystemExit(f"{self.exe_path}: shared library {name} not found in sysroot")
+            lib = ECOFF(path)
+            self._load(lib)
+            dyn = self._dyn(lib)
+            objs.append(dyn)
+            todo += dyn["libs"]
+        # rld's own entry points: libc's exit calls _rld_new_interface(0) to run fini code
+        self.uc.mem_write(PARK + 8, bytes.fromhex("03e0000800001025"))  # jr ra; move v0,zero
+        defs = {"_rld_new_interface": PARK + 8}
+        for d in objs:  # first definition in load order wins
+            for n, v, sh in d["syms"].values():
+                if n and sh not in (0, 0xfff2):
+                    defs.setdefault(n, v)
+
+        def gotslot(d, i):
+            return d["got"] + 4 * (d["lgot"] + i - d["gotsym"])
+        for o in objs:
+            for i in range(o["gotsym"], len(o["syms"])):  # undefined references not prelinked (_end, environ)
+                n, _, sh = o["syms"][i]
+                if sh == 0 and n in defs and self.rd32(gotslot(o, i)) == 0:
+                    self.uc.mem_write(gotslot(o, i), struct.pack(">I", defs[n]))
+            for off, inf in o["rels"]:  # R_MIPS_REL32 against such symbols (libc: _curbrk = _end)
+                n, _, sh = o["syms"].get(inf >> 8, ("", 0, 0))
+                if inf & 0xFF == 3 and sh == 0 and n in defs and self.rd32(off) == 0:
+                    self.uc.mem_write(off, struct.pack(">I", defs[n]))
+            for idx in o["conf"]:  # symbols the executable (or a later library) overrides
+                n = o["syms"][idx][0]
+                if n not in defs:
+                    continue
+                for d in objs:
+                    for i in range(d["gotsym"], len(d["syms"])):
+                        if d["syms"][i][0] == n:
+                            self.uc.mem_write(gotslot(d, i), struct.pack(">I", defs[n]))
+        self.uc.mem_write(objs[0]["got"], struct.pack(">I", PARK))  # "rld present": crt1 skips loading it
 
     def rd(self, addr, n):
         return bytes(self.uc.mem_read(addr, n))
@@ -472,6 +567,12 @@ class Process:
         raise GuestError(ENOTTY)
 
     def _stat(self, st, buf):
+        if RISCOS5:  # o_dev_t dev; ino_t ino; ushort mode; short nlink; ushort uid, gid; o_dev_t rdev; off_t size; ...
+            self.uc.mem_write(buf, struct.pack(
+                ">hxxIHhHHhxxiiii", st.st_dev & 0x7FFF, st.st_ino & 0xFFFFFFFF, st.st_mode & 0xFFFF,
+                min(st.st_nlink, 0x7FFF), 0, 0, 0, min(st.st_size, 0x7FFFFFFF),
+                int(st.st_atime), int(st.st_mtime), int(st.st_ctime)))
+            return 0
         self.uc.mem_write(buf, struct.pack(
             ">IhHhHHhiiii", st.st_ino & 0xFFFFFFFF, st.st_dev & 0x7FFF, st.st_mode & 0xFFFF,
             min(st.st_nlink, 0x7FFF), 0, 0, 0, min(st.st_size, 0x7FFFFFFF),
@@ -574,7 +675,9 @@ class Process:
             return 64
         raise GuestError(EINVAL)
 
-    def sys_riscos169(self, *_):
+    def sys_riscos169(self, *args):
+        if RISCOS5:
+            return self.sys_fcntl(*args)  # RISC/os 5 libc's fcntl
         return 0  # RISC/os signal-mask style call made by its driver
 
     def sys_riscos158(self, *args):
@@ -695,7 +798,7 @@ class Runtime:
     def host_path(self, p):
         if p == "/tmp" or p.startswith("/tmp/"):
             return self.tmp + p[4:]
-        if p.startswith("/") and p.split("/")[1] in ("usr", "lib", "bin"):
+        if p.startswith("/") and p.split("/")[1] in ("usr", "lib", "bin", "svr3"):
             return self.root + p
         return p
 

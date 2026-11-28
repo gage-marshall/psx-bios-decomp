@@ -55,6 +55,21 @@ block of about 500 instructions crashes the host process (reproduced on arm64 an
 or more instructions and cuts them every 200 with Unicorn "exits". A one-instruction code
 hook records where execution stopped, because PC isn't reliable after an exit.
 
+## Other MIPS systems
+
+`IRIX4_OS=newsos` (Sony NEWS-OS 4.x), `IRIX4_OS=osf1` (DEC OSF/1 1.x, little-endian) and
+`IRIX4_OS=riscos5` (MIPS RISC/os 5.x SVR3 binaries: its struct stat; syscall 169 is fcntl).
+
+RISC/os 5.01's MIPS compilers 3.11 are SVR4-style dynamically linked ECOFF (`.dynamic`,
+`.liblist`, quickstarted). Instead of running `/lib/rld`, the loader maps the libraries at their
+fixed addresses (searched under `<root>/svr3/lib`, `<root>/svr3/lib/cmplrs/cc`, ...), fills
+undefined GOT entries and R_MIPS_REL32 words that are still 0 (libc's `_curbrk = _end`), applies
+the conflict lists (`_iob`, `exit`, ...), stubs `_rld_new_interface`, and sets GOT[0] so crt1
+skips loading rld. Sysroot: `usr/lib/cmplrs/cc3.11/<pass>` (names without the `3.11` suffix),
+`usr/lib/cmplrs/driver -> cc3.11` (the driver finds its passes under /usr/lib/cmplrs/<argv0>),
+`svr3/lib/{libc.so,libbsd.so}`, `svr3/lib/cmplrs/cc/libmld.so` (from the 5.01 root package,
+ro501pk_2_subpkg1). Then `irix4cc /usr/lib/cmplrs/cc3.11/driver -c -O1 -G 0 -EL foo.c` works.
+
 ## Status / roadmap
 - Verified: the full `cc` pipeline (acpp → accom → uopt → ugen → as1) produces objects that
   match the PS1 BIOS byte-for-byte (`bcopy`, `bzero`, `bcmp`).
