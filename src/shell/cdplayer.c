@@ -330,6 +330,11 @@ extern int cd_irq_handler();
 extern int cd_dma_irq_handler();
 extern int cd_irq_return();
 extern int cd_irq_return2();
+#ifdef SHELL_V40
+extern void scope_enable(), scope_build_sprites();
+/* (no heap: the decoded menu image is built here) */
+#define PACKED_TIM      ((char *)0x801DFA00)
+#endif
 
 void menu_draw_pointer_sprite(arg0, arg1)
     int arg0;
@@ -350,6 +355,67 @@ void menu_set_screen_id(arg0)
     menu_current_screen = arg0;
 }
 
+#ifdef SHELL_V40
+/* NON_MATCHING: v4.0J (no heap: the TIM is built in a fixed buffer); same size and flow, but the
+ * ROM computes src before the first call and spills it (ours spills spr and adds 0x40 after), so
+ * the temporaries are numbered differently throughout */
+int obj_init_from_packed_image(dst, spr, mode)
+    char *dst;
+    char *spr;
+    int mode;
+{
+    char *out;
+    char *hdr;
+    char *src;
+    char *p;
+    int n;
+    int i;
+    int run;
+
+    if (*(short *)(spr + 0x10) == 8 && *(short *)(spr + 0x12) == 8) {
+        return 1;
+    }
+    n = *(int *)(spr + 0x34) & 0xFFF3;
+    src = spr + 0x40;
+    hdr = PACKED_TIM;
+    util_copy_bytes(spr, hdr, 0x44);
+    out = hdr + 0x40;
+    if (mode != 0) {
+        for (i = 0; i < n / 2; i++) {
+            out[i * 2] = ((src[i] & 0xC0) >> 2) | ((src[i] & 0x30) >> 4);
+            out[i * 2 + 1] = ((src[i] & 0xC) * 4) | (src[i] & 3);
+        }
+    } else {
+        p = src;
+        run = *src & 0xF;
+        if (run == 0) {
+            run = 0x10;
+        }
+        for (i = 0; i < n; i++) {
+            run--;
+            out[i] = *p & 0xF0;
+            if (run <= 0) {
+                run = p[1] & 0xF;
+                p++;
+                if (run == 0) {
+                    run = 0x10;
+                }
+            }
+            run--;
+            out[i] |= (*p & 0xF0) >> 4;
+            if (run <= 0) {
+                run = p[1] & 0xF;
+                p++;
+                if (run == 0) {
+                    run = 0x10;
+                }
+            }
+        }
+    }
+    spr_init_from_tim(dst, hdr, 1);
+    return 0;
+}
+#else
 /* NON_MATCHING: spr stays in a1 until the first call and lives in its home slot (0x4C) afterwards in the ROM, with only src/n/out in
  * registers and hdr in memory; ours register-allocates spr (move t4,a1; frame 0x40 vs 0x48). 5040 declaration permutations: no change. */
 int obj_init_from_packed_image(dst, spr, mode)
@@ -417,6 +483,7 @@ int obj_init_from_packed_image(dst, spr, mode)
     func_8005A980(hdr);
     return 0;
 }
+#endif
 
 #ifdef SHELL_EU
 /*
@@ -541,6 +608,11 @@ void menu_setup_screen(n)
 #ifndef SHELL_JP
     ptr_reset_bounds_full_screen();
 #endif
+#ifdef SHELL_V40
+    if (n == 3) {
+        scope_build_sprites();
+    }
+#endif
     vram_init(menu_screens[n].f14, menu_screens[n].f1C);
     obj_reset_all();
     if (n == 0) {
@@ -598,6 +670,9 @@ void menu_setup_screen(n)
     menu_current_screen = n;
     if (scr == &menu_screens[3]) {
         cdp_ui_ready = 0;
+#ifdef SHELL_V40
+        scope_enable(0);
+#endif
     }
     menu_btn_a_count = menu_build_buttons(scr->btnA, menu_btn_a_sprites, D_800E8BB8);
     menu_btn_b_sprites = menu_build_buttons(scr->btnB, D_800DFFB4, D_800E37B4);
@@ -1796,8 +1871,15 @@ void cdp_handle_pad_buttons(arg0)
                     } else {
                         cdp_play_track(0);
                     }
+#ifdef SHELL_V40
+                } else if (arg0 & 0x01000100) {     /* (SELECT: the sound scope) */
+                    if (menu_current_screen == 3) {
+                        scope_enable(1);
+                    }
+#else
                 } else if (arg0 & 0x01000100) {
                     cdp_stop();
+#endif
 #ifdef SHELL_EU20
                 /* (a direction counts only when pressed alone) */
                 } else if ((arg0 & 0x80008) && !(arg0 & 0x40004) && !(arg0 & 0x20002) && !(arg0 & 0x10001)) {
