@@ -1,7 +1,8 @@
 # The SCPH-5903 (v2.2 Video CD) shell: SCPH-5501's ROM and kernel load it from ROM 0x80000 (run_shell
 # copies 0x4DFF0 bytes from 0xBFC80000). ROM 0x0-0x80000 is SCPH-5000's v2.2J image byte for byte (but the
-# 5-byte patch): its shell at 0x18000 is still there, unused, and comes from SCPH-5000's build; 0xD0000-0xDB000
-# is the Video CD control module the shell copies to 0x80010000 and calls (cdplayer.c), binary. Pieces as SCPH-5501's
+# 5-byte patch): its shell at 0x18000 is still there, unused, and comes from SCPH-5000's build; 0xD0000-0xDA710
+# is the Video CD control module the shell copies to 0x80010000 and calls (cdctrl.c): segment vcd at the end.
+# Shell pieces as SCPH-5501's
 # (comments: their SCPH-5501 start and the shift); the code is the US v2.1/v2.2 shell's (us21) plus the
 # Video CD hooks, the data 0x110 above SCPH-5501's.
 - name: scph5000_half    # ROM 0x18000-0x80000: SCPH-5000's (v2.2J) shell, font and version text, byte
@@ -162,4 +163,90 @@
     - [0xC9E50, .data, shell/libetc/intr]   # 5501 0x61D40 +0x68110
     - [0xC9EE0, .data, shell/libetc/intr_vb]   # 5501 0x61DD0 +0x68110
     - [0xC9EF0, .data, shell/libetc/intr_dma]   # 5501 0x61DE0 +0x68110
-- [0xC9F30, bin, tail]   # 0xFF padding, then the Video CD helper (0xD0000)
+- name: vcd_pad          # ROM 0xC9F30-0xD0000: erased flash (0xFF) between the shell and the module
+  type: bin
+  start: 0xC9F30
+  fill: 0xFF
+# The Video CD control module (ROM 0xD0000-0xDA710): cdp_run_vcd_helper (shell/cdctrl.c) copies 0x20000
+# bytes from here to 0x80010000 and calls vcd_main(step). Its own code (main to vcdplay) was built with
+# a MIPS cc 3.x at -O1, the Sony libraries after it with the PsyQ GCC; neither is the NEWS-OS 2.11 this
+# project builds with, so the objects are listings for now (docs/shell.md, "SCPH-5903"). Hand-written
+# assembly (setjmp, the BIOS call stubs) is source. bss 0x8001A710-0x80030000 (bss.yaml).
+- name: vcd
+  type: code
+  start: 0xD0000
+  vram: 0x80010000
+  bss_size: 0
+  subsegments:
+    - [0xD0000, asm, scph5903/vcd/main]   # vcd_main: the entry, step 0/1/2
+    - [0xD0080, asm, scph5903/vcd/vcdctl]   # the Video CD handshake: status out, requests in (CD command 0x1F)
+    - [0xD1120, asm, scph5903/vcd/cdctl]   # CD controller driver: command/parameter/response registers, interrupt handler, VBlank counter
+    - [0xD1D30, asm, scph5903/vcd/vcdplay]   # pad, CD init, system init, the step-2 loop, an on-screen text log
+    - [0xD22E0, asm, scph5903/vcd/libetc/pad]   # (Sony libraries from here, built with the PsyQ GCC: see docs/shell.md)
+    - [0xD2380, asm, scph5903/vcd/libetc/intr]   # intr.c 1.73
+    - [0xD2A50, asm, scph5903/vcd/libetc/video]
+    - [0xD2A80, asm, scph5903/vcd/libetc/vsync]
+    - [0xD2C60, asm, scph5903/vcd/libetc/intr_vb]
+    - [0xD2D80, asm, scph5903/vcd/libetc/intr_dma]
+    - [0xD3020, asm, scph5903/vcd/libgpu/sys]   # sys.c 1.120
+    - [0xD5C10, asm, scph5903/vcd/libgpu/kanjifnt]   # Kanji font stream (KanjiFntOpen/Print/Flush)
+    - [0xD6AA0, asm, scph5903/vcd/libgpu/krom]   # Shift-JIS code -> kanji ROM glyph
+    - [0xD71D0, asm, scph5903/vcd/libgpu/ext]
+    - [0xD7490, asm, scph5903/vcd/libgpu/prim]
+    - [0xD7D20, asm, scph5903/vcd/libc/printf]
+    - [0xD7D60, asm, scph5903/vcd/libc/memcpy]
+    - [0xD7DA0, asm, scph5903/vcd/libc/bzero]
+    - [0xD7DD0, asm, scph5903/vcd/libc/strcpy]
+    - [0xD7E20, asm, scph5903/vcd/libc/setjmp]   # hand-written
+    - [0xD7EA0, asm, scph5903/vcd/libc/puts]
+    - [0xD7EF0, asm, scph5903/vcd/libc/bcopy]
+    - [0xD7F30, asm, scph5903/vcd/libc/memset]
+    - [0xD7F60, asm, scph5903/vcd/libc/strlen]
+    - [0xD7F90, asm, scph5903/vcd/libc/prnt]   # the printf engine
+    - [0xD8600, asm, scph5903/vcd/libc/putchar]
+    - [0xD86C0, asm, scph5903/vcd/libc/toupper]   # toupper, tolower
+    - [0xD8730, asm, scph5903/vcd/libc/memchr]
+    - [0xD8780, asm, scph5903/vcd/libapi/SysDeqIntRP]   # hand-written
+    - [0xD8790, asm, scph5903/vcd/libapi/SysEnqIntRP]
+    - [0xD87A0, asm, scph5903/vcd/libapi/ChangeClearPAD]
+    - [0xD87B0, asm, scph5903/vcd/libapi/PAD_init]
+    - [0xD87C0, asm, scph5903/vcd/libapi/PAD_dr]
+    - [0xD87D0, asm, scph5903/vcd/libapi/StopPAD]
+    - [0xD87E0, asm, scph5903/vcd/libapi/HookEntryInt]
+    - [0xD87F0, asm, scph5903/vcd/libapi/_96_remove]
+    - [0xD8800, asm, scph5903/vcd/libapi/ExitCriticalSection]
+    - [0xD8810, asm, scph5903/vcd/libapi/ReturnFromException]
+    - [0xD8820, asm, scph5903/vcd/libapi/ChangeClearRCnt]
+    - [0xD8830, asm, scph5903/vcd/libapi/EnterCriticalSection]
+    - [0xD8840, asm, scph5903/vcd/libapi/ResetEntryInt]
+    - [0xD8850, asm, scph5903/vcd/libapi/GPU_cw]
+    - [0xD8860, asm, scph5903/vcd/libapi/Krom2RawAdd]
+    - [0xD8870, asm, scph5903/vcd/libapi/write]
+    - [0xD8880, rodata, scph5903/vcd/vcdctl]
+    - [0xD8A10, rodata, scph5903/vcd/cdctl]
+    - [0xD8A60, rodata, scph5903/vcd/vcdplay]
+    - [0xD8AE0, rodata, scph5903/vcd/libetc/intr]
+    - [0xD8B50, rodata, scph5903/vcd/libetc/vsync]
+    - [0xD8B60, rodata, scph5903/vcd/libetc/intr_dma]
+    - [0xD8B90, rodata, scph5903/vcd/libgpu/sys]
+    - [0xD8DD0, rodata, scph5903/vcd/libgpu/kanjifnt]
+    - [0xD8E90, rodata, scph5903/vcd/libgpu/krom]
+    - [0xD8ED0, rodata, scph5903/vcd/libgpu/prim]
+    - [0xD8FA0, rodata, scph5903/vcd/libc/puts]
+    - [0xD8FB0, rodata, scph5903/vcd/libc/prnt]
+    - [0xD91D0, data, scph5903/vcd/main]   # "VideoCD ver. 1.00"
+    - [0xD91F0, data, scph5903/vcd/vcdctl]
+    - [0xD9210, data, scph5903/vcd/cdctl]   # register addresses
+    - [0xD9240, data, scph5903/vcd/libetc/intr]
+    - [0xDA2E0, data, scph5903/vcd/libetc/video]
+    - [0xDA2F0, data, scph5903/vcd/libetc/vsync]
+    - [0xDA300, data, scph5903/vcd/libetc/intr_vb]
+    - [0xDA330, data, scph5903/vcd/libetc/intr_dma]
+    - [0xDA360, data, scph5903/vcd/libgpu/sys]
+    - [0xDA4D0, data, scph5903/vcd/libgpu/kanjifnt]
+    - [0xDA510, data, scph5903/vcd/libgpu/krom]   # Shift-JIS conversion tables
+    - [0xDA680, data, scph5903/vcd/libc/ctype]   # the ctype table (no code of its own)
+- name: vcd_tail         # ROM 0xDA710-0x100000: erased flash (0xFF) to the end of the 1 MB ROM
+  type: bin
+  start: 0xDA710
+  fill: 0xFF

@@ -229,7 +229,7 @@ def needs_splat(cfg):
             if len(seg) >= 3:
                 return True
             continue
-        if seg.get("type") == "bin":
+        if seg.get("type") == "bin" and "fill" not in seg:
             return True
         for sub in seg.get("subsegments", []):
             start, kind, name = (sub[0], sub[1], sub[2]) if isinstance(sub, list) else (sub["start"], sub["type"], sub["name"])
