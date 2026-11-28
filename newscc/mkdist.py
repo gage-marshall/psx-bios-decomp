@@ -45,18 +45,24 @@ def unpack(src, dest, members=()):
         shutil.copytree(src, dest, symlinks=True, dirs_exist_ok=True)
         return
     with open(src, "rb") as f:
-        data = f.read()
-    if data[:2] == b"\x1f\x9d":
+        magic = f.read(2)
+    os.makedirs(dest, exist_ok=True)
+    tarfile_ = src
+    if magic == b"\x1f\x9d":
+        # (files, not pipes fed from Python: piping the data into uncompress/tar can stall)
+        tarfile_ = os.path.join(dest, ".unpack.tar")
         for tool in (["uncompress", "-c"], ["gzip", "-dc"]):
             try:
-                data = subprocess.run(tool, input=data, capture_output=True, check=True).stdout
+                with open(src, "rb") as fi, open(tarfile_, "wb") as fo:
+                    subprocess.run(tool, stdin=fi, stdout=fo, check=True)
                 break
             except (OSError, subprocess.CalledProcessError):
                 continue
         else:
             sys.exit(f"{src}: needs `uncompress` or `gzip` to decompress")
-    os.makedirs(dest, exist_ok=True)
-    subprocess.run(["tar", "-xf", "-", "-C", dest, *members], input=data, check=True)
+    subprocess.run(["tar", "-xf", tarfile_, "-C", dest, *members], check=True)
+    if tarfile_ != src:
+        os.remove(tarfile_)
 
 
 def is_mips_exec(path):

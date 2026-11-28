@@ -349,7 +349,7 @@ def main():
     layout = {"segments": [], "extra_symbol_files": [opts["undefined_syms_auto_path"],
                                                     opts["undefined_funcs_auto_path"], SYMS]}
     link_only = os.path.join(os.path.dirname(SYMS), "link_symbols.txt")  # bios/<id>/: not for splat
-    if a.bios != DEFAULT and os.path.exists(os.path.join(ROOT, link_only)):
+    if os.path.exists(os.path.join(ROOT, link_only)):
         layout["extra_symbol_files"].append(link_only)
     all_syms, rom_parts = [], []
     bss_cfg = load(BSS)

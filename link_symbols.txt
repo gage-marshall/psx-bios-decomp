@@ -1,0 +1,42 @@
+// Link-only symbols of the default target (SCPH-5501, and the BIOSes derived from its layout):
+// addresses the sources refer to that no object defines (hardware registers, boot addresses,
+// the shell's RAM beyond its own data). Read by tools/mkexterns.py, not by splat; formerly from
+// splat's linker/undefined_syms_auto.txt, which a build without a ROM does not have.
+D_1F801010 = 0x1F801010; // BIOS ROM delay/size register (reset.s)
+D_1F801060 = 0x1F801060; // RAM_SIZE register (reset.s, boot.s)
+D_80083D0C = 0x80083D0C;
+D_80083D52 = 0x80083D52;
+D_80083D54 = 0x80083D54;
+D_80083E90 = 0x80083E90;
+D_800DFFB4 = 0x800DFFB4;
+D_800E86E8 = 0x800E86E8;
+D_800EA8BF = 0x800EA8BF;
+D_800EA904 = 0x800EA904;
+D_800EA90C = 0x800EA90C;
+D_800EA90E = 0x800EA90E;
+D_800EA910 = 0x800EA910;
+D_800EA912 = 0x800EA912;
+D_800EA916 = 0x800EA916;
+D_800EBCDF = 0x800EBCDF;
+D_800EBD24 = 0x800EBD24;
+D_800EBD2C = 0x800EBD2C;
+D_800EBD2E = 0x800EBD2E;
+D_800EBD30 = 0x800EBD30;
+D_800EBD32 = 0x800EBD32;
+D_800EBD36 = 0x800EBD36;
+D_800EE144 = 0x800EE144;
+D_80138278 = 0x80138278;
+D_801382E8 = 0x801382E8;
+D_80138C94 = 0x80138C94;
+D_80138CE8 = 0x80138CE8;
+D_80138D3C = 0x80138D3C;
+D_80138F30 = 0x80138F30;
+D_80138F38 = 0x80138F38;
+D_80138F40 = 0x80138F40;
+D_80138F48 = 0x80138F48;
+D_A0000500 = 0xA0000500; // where the kernel runs (copy_kernel)
+D_A0000510 = 0xA0000510; // (boot.s)
+D_A0000540 = 0xA0000540; // (boot.s)
+D_A000C160 = 0xA000C160; // end of the ROM bss boot.s clears
+D_A0010000 = 0xA0010000; // (boot.s: gp base)
+D_BFC10000 = 0xBFC10000; // the kernel image in ROM (boot.s copy_kernel)
