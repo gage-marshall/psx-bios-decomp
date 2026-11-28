@@ -106,6 +106,11 @@ int cdp_last_report_track = 1;
 char cdp_pause_cancelled_msg[] = "<<cdPause() is Cancelled.>>\n";
 char cdp_gettoc_cancelled_msg[] = "CdGetToc() is Cancelled !!\n";
 char cdp_setmode_cancelled_msg[] = "CdSetMode() is Cancelled !!\n";
+#ifdef SHELL_V1X
+/* (v1.x: five unreferenced words and the card manager's button names live here, not in memcard.c) */
+int cdp_unused_v1a = 0, cdp_unused_v1b = 0, cdp_unused_v1c = 0, cdp_unused_v1d = 0, cdp_unused_v1e = 0;
+char *mc_button_labels[4] = { "EXIT", "COPY", "COPY ALL", "DELETE" };    /* (not read) */
+#endif
 extern int mc_last_button;
 extern int mc_selected_entry;
 extern int cdp_disc_unidentified;

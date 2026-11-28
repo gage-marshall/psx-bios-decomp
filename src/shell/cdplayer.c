@@ -831,6 +831,8 @@ void mc_handle_confirm_dialog(arg0)
 #ifdef SHELL_EU
         mc_select_entry(1);
         mc_select_entry(0);
+#elif defined(SHELL_V1X)
+        mc_select_entry(0);
 #else
         mc_refresh_cursor(0);
 #endif
