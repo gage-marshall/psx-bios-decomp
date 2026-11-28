@@ -1,0 +1,13 @@
+# The v4.1 USA/Europe (SCPH-7001, SCPH-7002) shell. Stored packed in the ROM: offsets are in the unpacked
+# image (build/<bios>/unpacked.bin: the shell at 0x18000, then the ROM from 0x64000); the build packs
+# the linked shell back into ROM 0x18000-0x64000 (src/shellpack/, configure.py write_unpacked).
+- name: shell
+  type: code
+  start: 0x18000
+  vram: 0x80030000
+  bss_size: 0
+  packed: 0x64000
+  subsegments:
+    - [0x18000, asm, v41/shell/all]
+    - [0x507B0, data, v41/shell/data]
+- [0x72D40, bin, fonts]

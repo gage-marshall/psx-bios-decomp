@@ -29,6 +29,19 @@ from source; a derived BIOS's shell is a binary piece until it gets a descriptio
   - `bss.yaml`: `shell: {vram: 0x8007C000, end: 0x800DFFB0, owners: []}` to start (fixed in step 3).
 - `./configure.py --bios <one of them> --split && ninja -f build/<bios>/build.ninja`: must say OK.
 
+### Packed shells (v4.x)
+
+The v4.x BIOSes store the shell compressed: at ROM 0x18000 a stub, the packed image, the
+decompressor, zeros, then the font. Their shell.yaml says so with `packed: <ROM end>` on the shell
+segment (where the next ROM piece starts: 0x64000, 0x66000 for v4.0J). configure then writes
+`build/<bios>/unpacked.bin` (the ROM with that area replaced by the unpacked shell,
+tools/shell/unpack.py) and splits that instead of the ROM: offsets in shell.yaml, xmap and
+splicecc are in the unpacked image, the shell at 0x18000 as usual, and the font piece starts right
+after the shell (`- [0x18000 + unpacked size, bin, fonts]`; configure checks it). The build links
+build/<bios>/shell.bin as for any shell, packs it (tools/shell/pack.py, the original tool's
+rules), assembles src/shellpack/stub.s and decompress.s with the payload size
+(build/<bios>/shellsize.h) and lays out the ROM piece (tools/shell/packrom.py).
+
 ## 2. Map SCPH-5501's files onto it
 
 ```
