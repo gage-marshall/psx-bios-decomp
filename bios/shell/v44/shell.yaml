@@ -33,13 +33,13 @@
     - [0x3CFB0, c, shell/display]   # (as in v4.1)
     - [0x3D550, c, shell/shape]
     - [0x3E020, c, shell/genimage]
-    - [0x3E4B0, asm, v44/shell/text_3e4b0]   # ring and bitmap, reordered
+    - [0x3E4B0, c, scph1002/shell/grid]   # (the European shells' menu grid)
     - [0x3E840, c, shell/vram]
-    - [0x3F080, asm, v44/shell/text_3f080]
+    - [0x3F080, c, shell/bitmap]   # (no flood fill, as in the European shells)
     - [0x3F780, c, shell/swdraw]
-    - [0x3F9E0, asm, v44/shell/text_3f9e0]
+    - [0x3F9E0, c, shell/bgimage]   # ring.c's image generators, bitmap.c's flood fill
     - [0x40250, c, shell/bgfx]
-    - [0x40A00, asm, v44/shell/text_40a00]
+    - [0x40A00, c, shell/ring]   # (the ring primitives only)
     - [0x40E50, c, shell/median]
     - [0x41140, asm, shell/fixmath]
     - [0x418C0, asm, shell/libgte/regs]

@@ -38,6 +38,7 @@ typedef struct {
     short data[1];
 } TIM;      /* simplified 16-bit image: header + pixels at +0x14 */
 
+#ifndef SHELL_PSONE   /* (the PS one shells: in bgimage.c's object, as gen_ring_image) */
 /* matches; two hints: a dead `int unused[3]` after sp84 (frame +12) and the loop test copy shares rx's register, i.e. `(rx = n--) != 0` (a plain `n-- != 0` puts the copy in $v0 and spills s0) */
 void gen_noise_image(tim, w, h, n)
     TIM *tim;
@@ -89,6 +90,7 @@ void gen_noise_image(tim, w, h, n)
     tim->h = h;
     tim->size = size * 2 + 0xC;
 }
+#endif
 
 typedef struct {            /* libgpu POLY_G3 */
     unsigned int tag;
@@ -119,6 +121,7 @@ typedef struct {            /* libgpu TILE */
 
 extern void ring_draw(), ring_init(), ring_make_slice();
 
+#ifndef SHELL_PSONE
 void gen_ring_image(tim, step, w, h, cx, cy, r, ox, oy, c1, c2)
     TIM *tim;
     int step, w, h, cx, cy, r, ox, oy;
@@ -160,6 +163,7 @@ void gen_ring_image(tim, step, w, h, cx, cy, r, ox, oy, c1, c2)
     tim->h = h;
     tim->size = w * h * 2 + 0xC;
 }
+#endif
 
 void ring_add_to_ot(ring, dr)
     RING *ring;
