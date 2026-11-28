@@ -1,0 +1,80 @@
+# Porting the shell to another BIOS
+
+How the US v2.1/v2.2 shell (`bios/shell/us21`, commit 4e819a6) was brought into the shared
+sources; the same steps work for the other shells. Every BIOS's ROM code and kernel already build
+from source; a derived BIOS's shell is a binary piece until it gets a description here.
+
+## 1. Set up the shell description
+
+- `configure.py`: add the BIOSes that share the shell to `SHELLS` (`"scph3500": "jp21"`, ...).
+  BIOSes share a shell when their shell bytes are identical (`tools/shell/assets.py --all` lists
+  them together in its manifest).
+- `include/version.h`: a `SHELL_<ID>` macro defined for those BIOS IDs (`BIOS_<ID>` macros: see
+  configure.py's `DERIVED` keys, upper-cased).
+- `bios/shell/<id>/`:
+  - `shell.yaml`: to start, one listing and one data piece, then the font as a binary:
+    ```
+    - name: shell
+      type: code
+      start: 0x18000
+      vram: 0x80030000
+      bss_size: 0
+      subsegments:
+        - [0x18000, asm, <id>/shell/all]
+        - [<code end>, data, <id>/shell/data]
+    - [0x64000, bin, fonts]
+    ```
+    The code end is the end of the last BIOS call stub (`li t2,0xA0/B0/C0; jr t2; li t1,n`).
+  - `symbol_addrs.txt`: a comment line to start.
+  - `bss.yaml`: `shell: {vram: 0x8007C000, end: 0x800DFFB0, owners: []}` to start (fixed in step 3).
+- `./configure.py --bios <one of them> --split && ninja -f build/<bios>/build.ninja`: must say OK.
+
+## 2. Map SCPH-5501's files onto it
+
+```
+tools/xmap.py <bios> --segments shell --detail > detail.txt   # per function: found where, or not
+tools/xmap.py <bios> --segments shell --data   > data.txt     # each data piece's new place
+tools/xmap.py <bios> --segments shell --symbols > syms.txt
+tools/xmap.py <bios> --segments shell --bss    > bss.txt
+tools/shell/genshell.py detail.txt data.txt pieces.txt <id>
+```
+- Put pieces.txt into shell.yaml (the full piece list, as SCPH-5501's shell). Fix by hand: the
+  first piece starts at 0x18000; sort the libapi stubs by address if their order changed; drop a
+  `.data` piece whose file has no data in this shell (two pieces at one address).
+- symbol_addrs.txt: syms.txt's lines in the shell range (0x80030000-0x80200000). Short functions
+  xmap can't match: place them by their neighbours when the gap equals SCPH-5501's. bss.yaml: the
+  owners from bss.txt; vram = right after the shell's .data, end shifted like the owners.
+- Shell bss and commons usually move as a whole (us21: -0x40): add SCPH-5501's missing bss names
+  and the `D_<address>` names the shell C code uses there, shifted (`link_symbols.txt` for D_ ones).
+  The SHA1 check catches a wrong guess; a variable that moved differently shows up as a few words.
+
+## 3. Build, then fix the differences
+
+```
+./configure.py --bios <bios> --update-nonmatching   # run twice if configure.py just changed
+ninja -f build/<bios>/build.ninja -k 0              # first: missing symbols ("no address for")
+./configure.py --bios <bios>                         # then normal builds
+tools/osize.py <bios> shell                          # objects whose size differs from the slot
+tools/fdiff.py roms/3.0a_SCPH-5501.bin <addr> roms/<this>.bin <addr> <len>   # what changed
+```
+- `--update-nonmatching` writes each NON_MATCHING function's code for this shell as
+  `src/.../nonmatching/<file>/<func>.<id>.s` (only where it differs from SCPH-5501's): commit them.
+- Differences go in the shared C file under `#ifdef SHELL_<ID>` / `#ifndef`, written as the
+  original would have been (us21: a call that came later, a pointer advanced once instead of twice,
+  a new frame-wait block). Read the function's disassembly; keep the code idiomatic.
+- Hand-written assembly with split %hi/%lo words (fixmath.s, libgte/transform.s): per-shell word
+  macros at the top of the file.
+- Last words that differ: line layout (as1 won't fill a delay slot across source lines: see
+  docs/codegen-patterns.md), a variable's address, register allocation. A function that can't be
+  matched in a reasonable time: NON_MATCHING for that shell only, with a note.
+- Done when `ninja` says `build/<bios>/<bios>.bin: OK` for every BIOS sharing the shell, and
+  `tools/buildall.sh` still passes for all 25.
+
+## Rules
+
+- Never post-process compiler output; never commit ROM images or splat output. Data as code
+  (C initializers, the asset headers in src/shell/assets/) is source.
+- The shell assets are already headers: `src/shell/assets/MANIFEST.txt` says which shell has which
+  at what address; include `assets/<name>.h` where SCPH-5501's code includes its counterpart.
+- Judge byte-exactness only by ninja's own `.bin: OK` line.
+- Delete files only by explicit name (no globs with rm).
