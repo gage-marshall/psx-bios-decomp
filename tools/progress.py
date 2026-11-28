@@ -66,7 +66,10 @@ def image(target):
 
 
 def pct(n, nm):
-    return f"{100 * (n - nm) / n:.1f}%" if n else "-"
+    """Rounded down: 100.0% only when nothing is left."""
+    if not n:
+        return "-"
+    return f"{int(1000 * (n - nm) / n) / 10:.1f}%"
 
 
 def tables():

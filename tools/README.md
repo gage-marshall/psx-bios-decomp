@@ -19,6 +19,7 @@
 | Tool | What |
 |---|---|
 | `nmstatus.py` | how close each NON_MATCHING function's C is; `-d FUNC`: words and C side by side |
+| `progress.py` | the matching progress tables (headline, per segment, per image); `--readme` updates README.md |
 | `check.py` | a C file against a splat listing of the code it replaces (`-d FUNC`: one function) |
 | `match.py`, `fdiff.py` | a function in an object against the ROM; an aligned diff of two code ranges |
 | `osize.py` | objects whose size differs from their place in the layout |
