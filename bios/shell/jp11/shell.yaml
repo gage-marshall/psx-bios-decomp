@@ -135,5 +135,18 @@
     - [0x64340, .data, shell/libetc/sio]
     - [0x64360, data, jp11/shell/libetc/intr]
 # stale bytes after the shell's data (an earlier build's libraries, left in the image builder's buffer)
-- [0x64410, bin, jp11/shell_stale]
-- [0x66000, bin, fonts]
+- name: stale_jp11_shell
+  type: code
+  start: 0x64410
+  vram: 0xBFC64410
+  bss_size: 0
+  subsegments:
+    - [0x64410, asm, scph1000/stale/stale_jp11_shell]
+# The ROM font, read in place (src/font/font.s: the glyphs, and this BIOS's version text).
+- name: fonts
+  type: code
+  start: 0x66000
+  vram: 0xBFC66000
+  bss_size: 0
+  subsegments:
+    - [0x66000, asm, font/font]

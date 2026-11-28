@@ -996,3 +996,4 @@ mc_icon_sprites = 0x8011F4A0;
 mc_update_screen = 0x80039370; // type:func
 mc_stub_a = 0x8003AD7C; // type:func
 mc_continue_copy = 0x8003BF60; // type:func
+not_a_symbol_B0000000 = 0xB0000000; // ignore:True  a data word, not an address (the fonts segment is code in KSEG1)

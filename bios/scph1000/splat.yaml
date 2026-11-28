@@ -288,8 +288,19 @@ segments:
       - [0x64B30, .data, shell/libetc/sio]
       - [0x64B50, data, jp10/shell/libetc/intr]
   # stale bytes after the shell's data (an earlier build's libraries, left in the image builder's buffer)
-  - [0x64C00, bin, jp10/shell_stale]
+  - name: stale_jp10_shell
+    type: code
+    start: 0x64C00
+    vram: 0xBFC64C00
+    bss_size: 0
+    subsegments:
+      - [0x64C00, asm, scph1000/stale/stale_jp10_shell]
+  # The ROM font, read in place (src/font/font.s: the glyphs; v1.0J has no version text).
   - name: fonts
-    type: bin
+    type: code
     start: 0x66000
+    vram: 0xBFC66000
+    bss_size: 0
+    subsegments:
+      - [0x66000, asm, font/font]
   - [0x80000]
