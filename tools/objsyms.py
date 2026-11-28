@@ -18,6 +18,6 @@ r = subprocess.run([NM, "-B", obj], capture_output=True, text=True, check=True,
 lines = []
 for line in r.stdout.splitlines():
     f = line.split()
-    if len(f) == 3 and f[1] in "Tt" and not f[2].startswith("$"):
+    if len(f) == 3 and f[1] in "TtDdRrSs" and not f[2].startswith("$"):    # (data pieces' labels too)
         lines.append(f"{f[2]} {base + int(f[0], 16)}")
 open(out, "w").write("\n".join(lines) + ("\n" if lines else ""))

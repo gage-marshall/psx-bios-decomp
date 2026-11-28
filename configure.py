@@ -322,13 +322,20 @@ def needs_splat(cfg):
             if len(seg) >= 3:
                 return True
             continue
-        if seg.get("type") == "bin" and "fill" not in seg:
+        if seg.get("type") == "bin" and "fill" not in seg and not seg.get("from_bios"):
             return True
         for sub in seg.get("subsegments", []):
             start, kind, name = (sub[0], sub[1], sub[2]) if isinstance(sub, list) else (sub["start"], sub["type"], sub["name"])
-            if kind in ("data", "rodata", "textbin", "bin") or (kind == "asm" and not os.path.exists(os.path.join(ROOT, f"src/{name}.s"))):
+            if kind in ("textbin", "bin") or (kind in ("asm", "data", "rodata") and not hand_source(kind, name)):
                 return True
     return False
+
+
+def hand_source(kind, name):
+    """The committed source of an asm/data/rodata piece (src/<name>.s, .data.s, .rodata.s), or None
+    while the piece is still splat's listing."""
+    path = f"src/{name}.s" if kind == "asm" else f"src/{name}.{kind}.s"
+    return path if os.path.exists(os.path.join(ROOT, path)) else None
 
 
 def subsegments(seg):
@@ -642,11 +649,12 @@ def main():
                 conv = f"{B}/sgi/{src}"
                 sy = conv[:-2] + ".syms"
                 flags = "--section text" if order == ".text" else ""
-                hand = f"src/{name}.s"
-                if kind == "asm" and os.path.exists(os.path.join(ROOT, hand)):
-                    # hand-written assembly source; its labels (for the other segments' equates)
-                    # come from the object, so no splat listing is needed
-                    obj = f"{B}/obj/{name}.o"
+                hand = hand_source(kind, name) if kind in ("asm", "data", "rodata") else None
+                if hand:
+                    # hand-written assembly source, or a listing committed as the ROM's words
+                    # (tools/listing2src.py); its labels (for the other segments' equates) come
+                    # from the object, so no splat listing is needed
+                    obj = f"{B}/obj/{name}.o" if kind == "asm" else f"{B}/obj/{name}.{kind}.o"
                     w(f"build {obj}: sas {hand} | {tool_dep} include/regdef.h\n")
                     w(f"build {sy}: objsyms {obj} | tools/objsyms.py\n  base = {sub_start:#x}\n")
                 else:
