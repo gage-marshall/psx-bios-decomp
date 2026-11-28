@@ -178,7 +178,11 @@ void notps_build_text_sprites(show)
     int i, n;
     int hires = 1;              /* resolution scale flag (see above) */
 
+#ifdef SHELL_PSONE
+    spr_init_from_tim(shell_sprite_pool[0][0], notps_logo_tim_a, NOTPS_TIM_MODE);  /* (PS one: always) */
+#else
     spr_init_from_tim(shell_sprite_pool[0][0], shell_strict_license_check ? notps_logo_tim_a : notps_logo_tim_b, NOTPS_TIM_MODE);
+#endif
     spr_init_from_tim(shell_sprite_pool[0][1], notps_small_tim, NOTPS_TIM_MODE);
     spr_set_color(shell_sprite_pool[0][0], 0x80, 0x80, 0x80);
     spr_set_color(shell_sprite_pool[0][1], 0x80, 0x80, 0x80);

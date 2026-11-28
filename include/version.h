@@ -103,6 +103,9 @@
 #if defined(BIOS_SCPH101_V45) || defined(BIOS_SCPH102_V45)
 #define SHELL_V45       /* v4.5 USA/Europe (PS one) */
 #endif
+#if defined(SHELL_V43) || defined(SHELL_V44) || defined(SHELL_V45)
+#define SHELL_PSONE     /* the PS one shells (one layout; v4.3J 0x20 lower, v4.5 0x10 higher than v4.4) */
+#endif
 #if defined(SHELL_V41) || defined(SHELL_V43) || defined(SHELL_V44) || defined(SHELL_V45)
 #define SHELL_V41ON     /* v4.1 and the PS one shells: the PAL screen's offsets, the new VRAM split */
 #endif

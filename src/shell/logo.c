@@ -63,11 +63,19 @@ long logo_tim_0_pal[] = {               /* the PAL screen's: wider and taller */
 #include "assets/logo_tim_0_scph7001.h"
 };
 long logo_tim_1_pal[] = {
+#ifdef SHELL_PSONE
+#include "assets/logo_tim_1_psone.h"
+#else
 #include "assets/logo_tim_1_scph7001.h"
+#endif
 };
 long logo_tim_2[] = {
+#ifdef SHELL_PSONE
+#include "assets/logo_tim_2_psone.h"
+#else
 #include "assets/logo_tim_2_scph7000.h"
     0
+#endif
 };
 short logo_mesh_width = 0;
 short logo_mesh_height = 0;             /* (v4.1 on: stretched on PAL) */

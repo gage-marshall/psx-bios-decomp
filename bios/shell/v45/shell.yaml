@@ -17,15 +17,16 @@
     - [0x29DC0, c, shell/scopecap]
     - [0x29DF0, asm, v45/shell/text_29df0]   # the sound scope, its graphics (PsyQ GCC)
     - [0x34FA0, c, shell/disccheck]
-    - [0x35520, asm, v45/shell/text_35520]   # notps
+    - [0x35520, c, shell/notps]
     - [0x35BD0, c, shell/jingle]
-    - [0x36750, asm, v45/shell/text_36750]   # logo, intro
+    - [0x36750, c, shell/logo]
+    - [0x37780, c, shell/intro]
     - [0x38160, c, shell/font]
     - [0x38F90, c, shell/kanji]
     - [0x39C30, c, shell/tim]
     - [0x3A030, c, shell/sprite]
     - [0x3A960, c, shell/object]
-    - [0x3CFC0, asm, v45/shell/text_3cfc0]   # display (smaller here)
+    - [0x3CFC0, c, shell/display]   # (as in v4.1)
     - [0x3D560, c, shell/shape]
     - [0x3E030, c, shell/genimage]
     - [0x3E4C0, asm, v45/shell/text_3e4c0]   # ring and bitmap, reordered
@@ -132,9 +133,10 @@
     - [0x62A90, .data, shell/libmcrd/mcrdstep]
     - [0x62AB0, data, v45/shell/text_29df0]   # the sound scope
     - [0x63750, .data, shell/disccheck]
-    - [0x637A0, data, v45/shell/text_35520]   # notps
+    - [0x637A0, .data, shell/notps]
     - [0x65800, .data, shell/jingle]
-    - [0x71470, data, v45/shell/text_36750]   # logo, intro
+    - [0x71470, .data, shell/logo]
+    - [0x76370, .data, shell/intro]
     - [0x763D0, .data, shell/font]
     - [0x76540, .data, shell/kanji]
     - [0x76650, .data, shell/tim]
