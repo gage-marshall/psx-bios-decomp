@@ -194,7 +194,7 @@ segments:
       - [0x15AB0, .data, dtlh2000/rom/mwin]
       - [0x15B20, .data, dtlh2000/rom/fiload]
       - [0x15CD0, .data, dtlh2000/rom/atcons]
-  - [0x15D50, bin, dtlh2000/fill_15d50]
+  - {start: 0x15D50, type: bin, name: dtlh2000/fill_15d50, fill: 0xFF}   # erased (0xFF)
   - name: sn
     type: code
     start: 0x20000
@@ -202,7 +202,7 @@ segments:
     bss_size: 0
     subsegments:
       - [0x20000, asm, dtlh2000/sn/psyq_target]   # SN Systems PSY-Q target stub (hand-written)
-  - [0x21C24, bin, dtlh2000/fill_21c24]
+  - {start: 0x21C24, type: bin, name: dtlh2000/fill_21c24, fill: 0xFF}   # erased (0xFF)
   - name: kernel
     type: code
     start: 0x30000
@@ -261,5 +261,5 @@ segments:
       - [0x35580, .data, kernel/pad]
       - [0x35630, .data, kernel/sio_fast]
       - [0x35640, .data, kernel/ctype]
-  - [0x356D0, bin, dtlh2000/fill_356d0]
+  - {start: 0x356D0, type: bin, name: dtlh2000/fill_356d0, fill: 0xFF}   # erased (0xFF)
   - [0x80000]

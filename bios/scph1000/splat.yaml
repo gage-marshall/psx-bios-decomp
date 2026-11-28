@@ -145,7 +145,13 @@ segments:
       - [0xDF70, .data, rom/card]
       - [0xE050, .data, rom/padtest]
       - [0xE0D0, .data, rom/duart]
-  - [0xE1A0, bin, scph1000/fill_e1a0]   # stale bytes from an earlier build (a duart table, old code)
+  - name: stale_e1a0   # stale bytes from earlier builds (src/scph1000/stale/stale_e1a0.s)
+    type: code
+    start: 0xE1A0
+    vram: 0xBFC0E1A0
+    bss_size: 0
+    subsegments:
+      - [0xE1A0, asm, scph1000/stale/stale_e1a0]
 
   - name: kernel
     type: code
@@ -196,7 +202,13 @@ segments:
       - [0x16DE0, .data, kernel/sio_fast]
       - [0x16DF0, .data, kernel/krom]
       - [0x16EC0, .data, kernel/ctype]
-  - [0x16F50, bin, scph1000/fill_16f50]   # stale bytes from an earlier build (shell help text)
+  - name: stale_16f50   # stale bytes from earlier builds (src/scph1000/stale/stale_16f50.s)
+    type: code
+    start: 0x16F50
+    vram: 0xBFC16F50
+    bss_size: 0
+    subsegments:
+      - [0x16F50, asm, scph1000/stale/stale_16f50]
 
   # copied to 0x80030000 and run (run_shell copies 0x67FF0 bytes: the fonts too)
   - name: shell

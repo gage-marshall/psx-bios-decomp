@@ -374,6 +374,8 @@ def main():
         w("\n")
     w(f"rule asm2mips\n  command = python3 tools/asm2mips.py $in $out --syms $syms $flags\n"
       "  description = CONVERT $in\n\n")
+    w("rule fillbin\n  command = python3 -c \"import sys; open(sys.argv[1], 'wb').write(bytes([$value]) * $size)\" $out\n"
+      "  description = FILL $out\n\n")
     w("rule frombios\n  command = python3 tools/frombios.py $bios $lo $hi $out\n"
       "  description = FROM $bios ${lo}-${hi}\n  restat = 1\n  pool = console\n\n")
     w("build always: phony\n\n")
@@ -432,6 +434,12 @@ def main():
     for i, seg in enumerate(segs):
         start = seg["start"]
         end = segs[i + 1]["start"] if i + 1 < len(segs) else rom_end
+        if seg["type"] == "bin" and "fill" in seg:
+            # erased space (an unprogrammed EPROM reads 0xFF): no data, just its value and length
+            part = f"{B}/fill_{start:x}.bin"
+            w(f"build {part}: fillbin\n  value = {seg['fill']:#x}\n  size = {end - start:#x}\n")
+            rom_parts.append(part)
+            continue
         if seg["type"] == "bin" and seg.get("from_bios"):
             # bytes another BIOS has identically (SCPH-5903's first half is SCPH-5000's): taken from
             # that BIOS's own build, which checks its SHA1 first
