@@ -77,32 +77,9 @@ typedef struct {
     long extMix;
 } CATTR;
 
-void spu_set_input_volume(which, left, right)
-    char which;
-    short left, right;
-{
-    int unused;
-    struct {
-        long mask;
-        char pad0[8];
-        short l0, r0;
-        char pad1[8];
-        short l1, r1;
-        char pad2[0x14];
-    } a;
-
-    if (which == 0) {
-        a.l0 = left;
-        a.mask = 0x30;
-        a.r0 = right;
-    }
-    if (which == 1) {
-        a.l1 = left;
-        a.mask = 0xC0;
-        a.r1 = right;
-    }
-    spu_ioctl(0, 0x100, &a.mask);
-}
+#ifndef SHELL_V1X
+#include "siv.c"    /* (spu_set_input_volume: its own object in the v1.x shells, linked before libsnd) */
+#endif
 
 void SpuInit()
 {
@@ -110,7 +87,11 @@ void SpuInit()
     int r;
 
     _spu_init();
+#ifdef SHELL_V1X
+    r = spu_open(spu_dev_name, 7);
+#else
     r = spu_open(spu_dev_name, 3);
+#endif
     spu_dev = r;
     spu_reverb_type = 0;
     spu_reverb_vol_l = 0;

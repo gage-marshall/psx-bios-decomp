@@ -931,3 +931,14 @@ spu_reverb_depth_r = 0x8014B6C8;
 // added by hand (code identical up to the address, or the name was ambiguous for xmap)
 LoadImage = 0x8004CEFC; // type:func
 spu_reverb_switch = 0x8007C544;
+gte_matrix_orthonormalize = 0x8004A9D8; // type:func
+ClearOTagR = 0x8004D35C; // type:func
+DrawOTag = 0x8004D3C4; // type:func
+PutDispEnv = 0x8004D8EC; // type:func
+SetDefDrawEnv = 0x8004F8CC; // type:func
+disp_cur_buffer = 0x80059358;
+disp_width = 0x800A6C34;
+disp_height = 0x800A6C38;
+disp_buffers = 0x8010B258;
+disp_buffer1 = 0x8010F670;
+SpuInit = 0x80052AE0; // type:func
