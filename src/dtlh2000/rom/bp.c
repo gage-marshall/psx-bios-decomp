@@ -66,9 +66,11 @@ extern unsigned long cmd_break[];  /* moncall.s: starts with the BREAK planted a
 extern struct PCB *pcb_table;
 extern unsigned long mon_regs[];
 extern struct bp bptable[NBREAKS];
-extern int step_count;
-extern int (*step_func)();
-extern int bp_kind;
+/* file-local (in the ROM's .bss at 0xA0009260): uopt keeps step_count in a register and stores
+   it on each path of step_cmd/Step_cmd */
+static int step_count;
+static int (*step_func)();
+static int bp_kind;
 
 int is_branch();
 int is_call();
@@ -146,22 +148,17 @@ void bp_nop()
 }
 
 /* s [count]: step count instructions */
-/* NON_MATCHING: the ROM keeps the count in $a1 and stores step_count on each path (a count
-   of 1 goes straight to do_step); this compiles to one store ahead of the test. */
 int step_cmd(c)
     struct cmdline *c;
 {
-    int n;
-
     if (c->argc > 2)
         return 1;
-    if (c->argc != 2)
-        n = 1;
-    else
-        n = c->argv[0].val;
-    step_count = n;
-    if (n <= 0)
-        bp_error("illegal count: %8x\n", n);
+    step_count = 1;
+    if (c->argc == 2) {
+        step_count = c->argv[0].val;
+        if (step_count <= 0)
+            bp_error("illegal count: %8x\n", step_count);
+    }
     do_step(BP_STEP);
 }
 
@@ -193,21 +190,17 @@ int do_step(type)
 }
 
 /* S [count]: step count instructions, over subroutine calls */
-/* NON_MATCHING: as step_cmd. */
 int Step_cmd(c)
     struct cmdline *c;
 {
-    int n;
-
     if (c->argc > 2)
         return 1;
-    if (c->argc != 2)
-        n = 1;
-    else
-        n = c->argv[0].val;
-    step_count = n;
-    if (n <= 0)
-        bp_error("illegal count: %8x\n", n);
+    step_count = 1;
+    if (c->argc == 2) {
+        step_count = c->argv[0].val;
+        if (step_count <= 0)
+            bp_error("illegal count: %8x\n", step_count);
+    }
     do_Step(BP_STEP);
 }
 

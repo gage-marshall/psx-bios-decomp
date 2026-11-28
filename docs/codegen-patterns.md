@@ -677,6 +677,23 @@ variants until one reproduces the ROM; record what it finds here.
   chasing a load: the default for files not in cflags.yaml is `-unsigned`, so a quick-compile
   harness must pass the same flag.
 
+### A global stored on every path, the default on its own path: static, default assigned first
+- **Symptom:** a count kept in `$a1` and stored to a global separately on each path (the default
+  path stores 1 and branches straight past the range check); ours stores once ahead of the test.
+- **Cause:** the global is file-static (uopt promotes it and stores it before each call), the
+  source assigns it directly with the default first, and only the explicit path is checked:
+  ```c
+  step_count = 1;
+  if (c->argc == 2) {
+      step_count = c->argv[0].val;
+      if (step_count <= 0)
+          bp_error("illegal count: %8x\n", step_count);
+  }
+  do_step(BP_STEP);
+  ```
+- **Found:** DTL-H2000 monitor step_cmd/Step_cmd (2026-11-28; bp.c's step_count, step_func and
+  bp_kind are statics in its .bss at 0xA0009260, bios/dtlh2000/bss.yaml).
+
 ### Frame smaller but save area higher: call-result temps in conditions
 - A call result compared explicitly in an `&&`/`||` chain (`f() != 0`, `f() == 0`) gets a
   ucode temporary (VREG) with its own stack home just below the locals; a bare call used as
