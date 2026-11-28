@@ -1,0 +1,3 @@
+[submodule "newscc"]
+	path = newscc
+	url = https://github.com/gage-marshall/newscc.git

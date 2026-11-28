@@ -25,7 +25,6 @@
 | `osize.py` | objects whose size differs from their place in the layout |
 | `linejoin.py` | join statements onto one line (as1 schedules within a source line) |
 | `xmap.py` | map one BIOS's functions and data onto another's (porting a shell) |
-| `fingerprint.py` | which compiler family built a piece of code (also part of newscc) |
 
 ## Making sources from a ROM
 

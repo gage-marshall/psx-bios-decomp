@@ -236,7 +236,7 @@ which `vcd_main` clears.
 - The Sony libraries (0x800122E0 on) are the **PsyQ SDK's**, built with GCC and SN's assembler:
   `sw $ra, 16($sp)` with $s0 lowest (GCC frames), temporaries in $v0/$v1/$a*, never $t6-$t9;
   intra-function `j` instead of `b` (146 of them; 2.11 code has none: an ASPSX trait), string
-  literals in .rdata, `$Id: ... $` idents behind a `static char *`. (tools/fingerprint.py's
+  literals in .rdata, `$Id: ... $` idents behind a `static char *`. (newscc/fingerprint.py's
   "MIPS 2.11" verdict comes from one mflo-first divide in this part; it doesn't apply.)
 - Hand-written assembly assembles fine with 2.11's as: the 16 BIOS stubs and libc's setjmp/longjmp
   are source (src/scph5903/vcd/).
@@ -374,7 +374,7 @@ What is new or different from SCPH-5501's code:
   stack's .data and .bss start where the first object's 16-padded sections end, and in v4.0J the
   GCC data ends 8 bytes into the line where libmcrd's starts (mcrd.c keeps those two words). Its
   card initialisation is the card manager's (menu_card_lib_ready). After it, 0x80041840-0x8004A690 is new graphics code (rsin/
-  rcos, a sprite pool) that tools/fingerprint.py calls "3.x" for its `or` moves but which is
+  rcos, a sprite pool) that newscc/fingerprint.py calls "3.x" for its `or` moves but which is
   PsyQ GCC-built (intra-function `j`, temporaries in $v0/$v1/$a*, $ra at 0x10 of a 0x18 frame,
   leaf functions saving s-registers at 0($sp)): an SN assembler that emits `or` for move, a newer
   SDK than the Video CD module's (`addu`). Neither MIPS 3.10 nor 3.11 comes near it; it stays a
@@ -420,7 +420,7 @@ Code built with the PsyQ SDK's GCC and ASPSX (SCPH-5903's 1996 libraries; the v4
 scope graphics block, rsin/rcos and the sprite pool) is out of this project's scope: it isn't the
 BIOS toolchain's output, and the PsyQ libraries are their own subject. Those pieces are kept as
 objects in the link (splat listings with their own names and data), which is an honest
-description of what they are. tools/fingerprint.py identifies them by their intra-function `j`.
+description of what they are. newscc/fingerprint.py identifies them by their intra-function `j`.
 
 ## The v1.x shells: SCPH-1000 (v1.0J) and SCPH-3000 (v1.1J)
 Both are described piece by piece and build byte-exact: v1.1J in bios/shell/jp11 (configure.py

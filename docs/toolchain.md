@@ -33,7 +33,7 @@ all three linked segments.
 - [newscc](https://github.com/gage-marshall/newscc) recompiles the whole CC.211 package (plus the
   tools' manual pages from MAN) into native executables; the build uses it as `build/newscc`
   (`configure.py --newscc PREFIX` for a prebuilt one, or built from `ref/newsos/CC.211` and `MAN`).
-- `tools/fingerprint.py` (also part of newscc) tells MIPS 2.x, MIPS 3.x and GCC/ASPSX code apart.
+- `newscc/fingerprint.py` tells MIPS 2.x, MIPS 3.x and GCC/ASPSX code apart.
 
 ## Divide expansions across every BIOS version
 

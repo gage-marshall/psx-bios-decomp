@@ -5,14 +5,20 @@ known BIOS images** byte for byte, from the DTL-H2000 development board's ROM to
 with the compiler Sony built them with. No ROM is needed to build; each image is checked against
 its SHA1.
 
+![SCPH-5501 built from this source with two images swapped, booting a game in DuckStation](docs/demo.gif)
+
+*Because it is source, it can be changed: SCPH-5501 rebuilt with the boot screen's PlayStation
+wordmark and logo model replaced (two assets and one line of `src/shell/intro.c`), booting a
+retail game in DuckStation.*
+
 ## Build
 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install pyyaml rabbitizer
-./configure.py --newscc newscc-bin/newscc-<os>-<arch>   # once: the bundled toolchain (see below)
-ninja                                                  # -> build/scph5501.bin: OK
+./configure.py                 # picks the bundled toolchain for this host (see below)
+ninja                          # -> build/scph5501.bin: OK
 ./configure.py --bios scph1002_v22 && ninja -f build/scph1002_v22/build.ninja
-tools/buildall.sh                                      # every BIOS, each with ninja's own verdict
+tools/buildall.sh              # every BIOS, each with ninja's own verdict
 ```
 
 `--bios` picks the image (default `scph5501`; the list is `configure.py`'s `TARGETS`). A build is
@@ -27,8 +33,11 @@ The BIOS was built with **MIPS compilers 2.11 as shipped on Sony NEWS-OS 4.2.1R*
 Sony's own NEWS workstations. [newscc](https://github.com/gage-marshall/newscc) recompiles those
 binaries to native executables; unpatched, they reproduce every byte. The release archive bundles
 newscc's prebuilt toolchains in `newscc-bin/` (macOS arm64, Linux x86-64 and arm64); configure
-picks the one for the host by itself, or takes `--newscc PREFIX`. Without them it builds the
-toolchain from the NEWS-OS disc's `CC.211` and `MAN` packages placed in `ref/newsos/`.
+picks the one for the host by itself, or takes `--newscc PREFIX`. Without them (a git clone
+has no `newscc-bin/`) it builds the toolchain with newscc, a submodule in `newscc/`
+(`git clone --recursive`, or `git submodule update --init`), from the NEWS-OS disc's `CC.211`
+and `MAN` packages placed in `ref/newsos/`; or point `--newscc` at a prefix unzipped from
+[newscc's releases](https://github.com/gage-marshall/newscc/releases).
 
 ## The BIOSes
 
