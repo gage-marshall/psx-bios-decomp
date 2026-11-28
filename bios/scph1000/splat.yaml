@@ -259,7 +259,7 @@ segments:
       - [0x3D0B0, c, shell/libspu/malloc]
       - [0x3DF10, asm, jp10/shell/libcd/cdrom]
       - [0x40840, asm, jp10/shell/libetc/pad]
-      - [0x40940, asm, jp10/shell/libetc/sio]
+      - [0x40940, c, shell/libetc/sio]
       - [0x40AE0, asm, jp10/shell/libetc/intr]
       - [0x41160, asm, jp10/shell/libapi]
       - [0x41510, rodata, jp10/shell/cdplayer]
@@ -285,6 +285,8 @@ segments:
       - [0x647C0, .data, shell/libspu/reverb]
       - [0x64AA0, .data, shell/libspu/malloc]
       - [0x64AC0, data, jp10/shell/libcd/cdrom]
+      - [0x64B30, .data, shell/libetc/sio]
+      - [0x64B50, data, jp10/shell/libetc/intr]
   # stale bytes after the shell's data (an earlier build's libraries, left in the image builder's buffer)
   - [0x64C00, bin, jp10/shell_stale]
   - name: fonts

@@ -54,7 +54,7 @@
     - [0x3CAA0, c, shell/libspu/malloc]
     - [0x3D900, c, shell/libcd/cdrom]
     - [0x40560, asm, jp11/shell/libetc/pad]
-    - [0x40660, asm, jp11/shell/libetc/sio]
+    - [0x40660, c, shell/libetc/sio]
     - [0x40800, asm, jp11/shell/libetc/intr]
     - [0x40E80, asm, shell/libapi/_96_remove]
     - [0x40E90, asm, shell/libapi/InitHeap]
@@ -132,6 +132,8 @@
     - [0x642B0, .data, shell/libspu/malloc]
     - [0x642D0, .data, shell/libcd/cdrom]
     - [0x64300, data, jp11/shell/libetc/pad]
+    - [0x64340, .data, shell/libetc/sio]
+    - [0x64360, data, jp11/shell/libetc/intr]
 # stale bytes after the shell's data (an earlier build's libraries, left in the image builder's buffer)
 - [0x64410, bin, jp11/shell_stale]
 - [0x66000, bin, fonts]

@@ -26,6 +26,24 @@ static struct Port *sio_ports = (struct Port *)0x1F801100;
 static int sio_enable_bits[2] = { 0x10, 0x20 };
 int pad_unused_words[4] = { 0x40, 1, 0, 0 };   /* two words nothing in the BIOS reads */
 
+#ifdef SHELL_V1X
+/*
+ * (v1.x: the ports are compared with root counter specs written without parentheses, so
+ * `port == SIO_PORT1` is `(port == SIO_PORT0) | 1`, always true; a 16-bit port never equals
+ * SIO_PORT0 itself)
+ */
+#define SIO_PORT0       0xF2000000
+#define SIO_PORT1       SIO_PORT0|1
+#define SIO_PORT2       SIO_PORT0|2
+#else
+#define SIO_PORT0       0
+#define SIO_PORT1       1
+#define SIO_PORT2       2
+#endif
+
+#ifdef SHELL_V1X
+/* NON_MATCHING: (v1.x) the ROM computes port * 16 before the first comparison's xor and the sltiu after the first store; ours the other way round (tried joining the statements onto one line) */
+#endif
 int sio_init_port(port, baud, flags)
     unsigned short port;
     unsigned short baud;
@@ -41,14 +59,14 @@ int sio_init_port(port, baud, flags)
     p->ctrl = 0;
     p->baud = baud;
     ctrl = 0x48;
-    if (port == 0 || port == 1) {
+    if (port == SIO_PORT0 || port == SIO_PORT1) {
         if (flags & 0x10) {
             ctrl = 0x49;
         }
         if ((flags & 1) == 0) {
             ctrl |= 0x100;
         }
-    } else if (port == 2) {
+    } else if (port == SIO_PORT2) {
         if (!(flags & 1)) {
             ctrl = 0x248;
         }
