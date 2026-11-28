@@ -40,7 +40,7 @@ segments:
       # the header (0x100-0x13C) is followed directly by code, so it's part of the first object
       # SCPH-5501's files where they reappear whole (tools/xmap.py dtlh2000 --yaml / --data)
       - [0x0, asm, rom/reset]
-      - [0x80, textbin, rom/header]
+      - [0x80, asm, rom/header]
       - [0x140, asm, rom/boot]
       - [0x480, c, rom/startup]
       - [0x760, c, rom/cnf]

@@ -38,7 +38,7 @@ segments:
     bss_size: 0
     subsegments:
       - [0x0, asm, rom/reset]
-      - [0x80, textbin, rom/header]
+      - [0x80, asm, rom/header]
       - [0x140, asm, rom/boot]
       - [0x450, c, rom/startup]
       - [0x890, c, rom/cnf]
