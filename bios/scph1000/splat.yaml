@@ -62,7 +62,7 @@ segments:
       - [0x3CE0, asm, rom/exec]
       - [0x3D70, c, rom/gpu]
       - [0x4290, asm, rom/vectors]
-      - {start: 0x42F0, type: data, name: rom/functable, linker_section_order: .text}
+      - [0x42F0, asm, rom/functable]
       - [0x45F0, c, rom/alloc]
       - [0x4830, c, rom/cdrom]
       - [0x6660, c, rom/main]

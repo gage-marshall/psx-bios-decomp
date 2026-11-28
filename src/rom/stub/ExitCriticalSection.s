@@ -40,10 +40,14 @@ SystemErrorUnresolvedException:
 	j	t2
 	li	t1, 0x40		/* (delay slot) function A(40h): SystemErrorUnresolvedException */
 	nop			/* pad the stub to 16 bytes */
+	.globl	A_4F		/* the A table's A(4Fh) slot points here (see rom/functable.s) */
+A_4F:
 	li	t2, 0xA0		/* the A0 dispatcher */
 	j	t2
 	li	t1, 0x4F		/* (delay slot) function A(4Fh) */
 	nop			/* pad the stub to 16 bytes */
+	.globl	A_50		/* the A table's A(50h) slot points here (see rom/functable.s) */
+A_50:
 	li	t2, 0xA0		/* the A0 dispatcher */
 	j	t2
 	li	t1, 0x50		/* (delay slot) function A(50h) */
@@ -58,14 +62,20 @@ GetSysSp:
 	j	t2
 	li	t1, 0x52		/* (delay slot) function A(52h): GetSysSp */
 	nop			/* pad the stub to 16 bytes */
+	.globl	A_53		/* the A table's A(53h) slot points here (see rom/functable.s) */
+A_53:
 	li	t2, 0xA0		/* the A0 dispatcher */
 	j	t2
 	li	t1, 0x53		/* (delay slot) function A(53h) */
 	nop			/* pad the stub to 16 bytes */
+	.globl	A_9A		/* the A table's A(9Ah) slot points here (see rom/functable.s) */
+A_9A:
 	li	t2, 0xA0		/* the A0 dispatcher */
 	j	t2
 	li	t1, 0x9A		/* (delay slot) function A(9Ah) */
 	nop			/* pad the stub to 16 bytes */
+	.globl	A_9B		/* the A table's A(9Bh) slot points here (see rom/functable.s) */
+A_9B:
 	li	t2, 0xA0		/* the A0 dispatcher */
 	j	t2
 	li	t1, 0x9B		/* (delay slot) function A(9Bh) */
