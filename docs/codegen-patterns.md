@@ -844,3 +844,16 @@ included, not the order of the definitions. A definition of a name that an earli
 already declared takes that extern's place; an unreferenced filler defined later lands at the
 end. So data definitions go where the names are first declared (replace the `extern` lines).
 Initialised `short` globals take a word each (`.word`), and every item is word-aligned.
+
+### File-static globals are promoted to registers (v4.0J, 2026-11-28)
+- **Symptom:** a global reloaded into the *same* s-register after every call (`lui $s0;
+  lh $s0, %lo(x)($s0)` again and again), or a few pointer globals all loaded up front into
+  $v0/$v1/$a0 and kept, where an `extern`/global version reloads at each use (or not at all).
+- **Cause:** uopt register-promotes `static` file-scope variables (it can see every use): the
+  value lives in a register within the function, reloaded after calls and stored back before
+  them and at the exits (a store `x = i` at the end can appear as `x ^= 1` on the promoted copy).
+  Globals and externs aren't promoted. `volatile` stops it.
+- **Found:** framequeue.c (v4.0J): gfx_queue_index and the SPU/DMA register pointers as statics
+  matched gfx_send_queued_frame and gfx_capture_spu at once; libmcrd's step statics.
+- Pairs of statics sharing one `lui` (cmd/result, done/chan): each pair is one 8-byte struct
+  (see "lui per pair" above); the 8-alignment explains the gaps between them in .bss.

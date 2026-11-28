@@ -273,23 +273,42 @@ lower and v4.5 0x10 higher than v4.4). All nine build byte-exact.
 
 From C so far: the libraries (libgte, libgpu, libsnd, libspu, libcd, libetc, the libapi stubs:
 five new ones for libmcrd), disccheck, jingle, font, kanji, genimage, vram, swdraw, bgfx, median,
-fixmath/transform (hand-written), tim, sprite, object, shape everywhere; also menuinit, intro,
-display, logo, notps (v4.0J), ring/bitmap (v4.0J, v4.1). Still listings: main, menu, dispbuf,
-cdplayer, cdctrl, memcard, framequeue, pointer, the new code after pointer, notps/logo/intro/
-display (v4.1 on), the reordered ring/bitmap code (PS one), and a new libgte
-object (CORDIC sin/cos with a 0x9B7 gain constant, log/exp helpers, a RotMatrix variant).
+fixmath/transform (hand-written), tim, sprite, object, shape, libmcrd (src/shell/libmcrd/: mcrd.c
+and the step stack mcrdstep.c) and scopecap.c everywhere; also menuinit, intro, display, logo,
+notps (v4.0J), ring/bitmap (v4.0J, v4.1), menu (v4.0J, v4.1), and all of v4.0J's shell code up to
+pointer: main, menu, dispbuf, cdplayer, cdctrl, memcard (mc_select_entry in mcselect.c, included
+where each shell defines it: v4.0J moved it to the end), framequeue, pointer. Still listings: the
+PsyQ GCC sound scope graphics, the sound scope itself (2.x, after libmcrd; scope_* in v4.0J's
+symbols), v4.0J's menudata (the menu screens: data only), main/menuinit .. pointer (v4.1 and the
+PS one shells), notps/logo/intro/display (v4.1 on), the reordered ring/bitmap code (PS one), and
+a new libgte object (CORDIC sin/cos with a 0x9B7 gain constant, log/exp helpers, a RotMatrix
+variant).
+
+Link order of the new code: v4.0J pointer, GCC graphics, scopecap, libmcrd, sound scope; v4.1
+pointer, libmcrd, GCC graphics, scopecap, sound scope; PS one pointer, libmcrd, scopecap, the rest.
 
 What is new or different from SCPH-5501's code:
 - Sony's libmcrd (memory card library: "libmcrd: event overflow", "Access Denied. : ...") is
-  0x8003F510-0x80041840 (v4.1 addresses) and **2.x code**: func_8003F510/F534/F55C match NEWS-OS
-  2.11 at -O2, so it can come from C. After it, 0x80041840-0x8004A690 is new graphics code (rsin/
+  0x8003F510-0x80041840 (v4.1 addresses) and **2.x code**, from C now (src/shell/libmcrd/, 42 of
+  51 functions matching, the same bytes in every v4.x shell). Two objects (the step stack from
+  0x80041710 is its own); as a library its sections are padded to 8 bytes, not 16: the step
+  stack's .data and .bss start where the first object's 16-padded sections end, and in v4.0J the
+  GCC data ends 8 bytes into the line where libmcrd's starts (mcrd.c keeps those two words). Its
+  card initialisation is the card manager's (menu_card_lib_ready). After it, 0x80041840-0x8004A690 is new graphics code (rsin/
   rcos, a sprite pool) that tools/fingerprint.py calls "3.x" for its `or` moves but which is
   PsyQ GCC-built (intra-function `j`, temporaries in $v0/$v1/$a*, $ra at 0x10 of a 0x18 frame,
   leaf functions saving s-registers at 0($sp)): an SN assembler that emits `or` for move, a newer
   SDK than the Video CD module's (`addu`). Neither MIPS 3.10 nor 3.11 comes near it; it stays a
   listing. From 0x8004A6C0 on it is 2.x code again.
 - No heap: InitHeap/malloc stubs are gone; obj_init_from_packed_image builds its TIM in a fixed
-  buffer (0x801CFA00); the menu images are built 64 KB higher (0x801B0000, v4.0J).
+  buffer (0x801DFA00 in v4.0J); the CD player's two interrupt hooks are a .bss array the caller
+  passes (cdp_install/remove_event_handlers(cdp_hook_buf)); the menu images are built 64 KB
+  higher (0x801B0000, v4.0J).
+- The CD player's sound scope (SELECT in the CD player; scope_enable/scope_update, its graphics
+  PsyQ GCC code): the frame loop hands it the frame while it runs (scope_active), the frame queue
+  takes a per-frame mode (bit 0: draw the list in place, bit 1: ResetGraph(1) first) and starts an
+  SPU capture DMA with the next frame (gfx_capture_spu); the CD player's events and command
+  buffers became cdctrl.c statics, the frame queue's state framequeue.c statics.
 - libgte gains ratan2 (its own object) with an atan table in .data before transform.s's data.
 - v4.1 on: PAL screen offsets (objects' y scaled 512/440 - 28, a PAL card-icon grid, shapes
   centred on a screen-height variable), a new VRAM page split, "VRAM is Full!!!", STP bits set in

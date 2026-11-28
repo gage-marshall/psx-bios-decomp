@@ -1220,3 +1220,16 @@ _mcrd_steps_done = 0x80041818; // type:func
 gfx_set_capture_buf = 0x8003DF68; // type:func
 scope_request_capture = 0x8004A690; // type:func
 scope_capture_data = 0x8014FAD0;
+// menu
+menu_poll_frame = 0x80030990; // type:func
+menu_poll_card_status = 0x80030A58; // type:func
+menu_prev_pad = 0x80068A90;
+menu_nodisc_ui_done = 0x80068B40;
+menu_unused_af00 = 0x80068B44;
+menu_unused_af08 = 0x80068B48;
+cdp_firmware_ok = 0x8008AD4C;
+cdp_unused_e44 = 0x8008AD64;
+shell_exit_flag = 0x8008AD88;
+scope_active = 0x8011EA04;
+cdp_hook_buf = 0x801231D8;
+cdp_remove_event_handlers = 0x800360A8; // type:func

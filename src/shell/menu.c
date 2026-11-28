@@ -7,6 +7,9 @@
 #include "common.h"
 
 extern int menu_prev_pad;
+#ifdef SHELL_V41
+extern int menu_nodisc_ui_done;    /* (v4.1: first in the data) */
+#endif
 int menu_unused_af00 = 0;
 int menu_nodisc_ui_done = 0;
 int menu_unused_af08[2] = { 0, 0 };
@@ -40,7 +43,7 @@ extern void menu_poll_card_status();
 #ifdef SHELL_EU
 extern void audio_set_reverb_mode();
 #endif
-#ifdef SHELL_V40
+#if defined(SHELL_V40) || defined(SHELL_V41)
 extern int scope_active;
 extern int cdp_hook_buf[];
 #endif
@@ -52,7 +55,7 @@ int menu_poll_frame()
     menu_pad = PadRead(0);
 #endif
     menu_poll_card_status();
-#ifdef SHELL_V40
+#if defined(SHELL_V40) || defined(SHELL_V41)
     if (menu_current_screen == 3 && scope_active != 0) {
         return 0;                       /* (the sound scope reads the pad itself) */
     }
@@ -115,7 +118,7 @@ void menu_poll_card_status()
                             cdp_disc_unidentified = 0;
                             VSync(0);
                             ResetGraph(3);
-#ifdef SHELL_V40
+#if defined(SHELL_V40) || defined(SHELL_V41)
                             cdp_remove_event_handlers(cdp_hook_buf);
 #else
                             cdp_remove_event_handlers();
