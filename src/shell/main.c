@@ -37,8 +37,10 @@ extern void SsSetMVol(), jingle_step_script1();
 #ifdef SHELL_VCD22
 extern void cdp_check_video_cd();
 #endif
-#ifdef SHELL_US20
+#ifdef SHELL_V20
 extern void func_8005ABA0(), SetDefDrawEnv(), PutDispEnv(), PadStop(), obj_stub();
+#endif
+#ifdef SHELL_US20
 extern short D_800EA904[], D_800EA90C, D_800EA90E, D_800EA910, D_800EA912;
 extern short D_800EBD24[], D_800EBD2C, D_800EBD2E, D_800EBD30, D_800EBD32;
 extern char D_800EA916, D_800EBD36;
@@ -55,7 +57,7 @@ int shell_license_check_arg = 0;
 #endif
 char *disp_cur_buffer = 0;
 #endif
-#ifndef SHELL_US20
+#ifndef SHELL_V20
 char shell_license_ref_text[] = "          Licensed  by          Sony Computer Entertainment Inc.";
 #endif
 char shell_default_version_text[] = "System ROM Version 1.0\n";
@@ -72,7 +74,9 @@ unsigned long disc_license_ref[] = {
 #endif
 int menu_prev_pad = 0;
 int main_unused_ae54 = 0;
+#ifndef SHELL_V20
 int shell_license_check_arg = 0;
+#endif
 char *disp_cur_buffer = 0;
 #endif
 extern int shell_is_pal, disc_license_lba, obj_select_scale_off, shell_strict_license_check, cdp_firmware_ok, cdp_disc_unidentified;
@@ -87,17 +91,30 @@ int shell_check_disc_and_show_logo();
 void shell_set_post_code();
 int shell_format_bios_version();
 
-#ifdef SHELL_US20
+#ifdef SHELL_V20
 /* v2.0: no firmware flag (a bad controller is a SystemError) and no TOC read; the display is set
- * up here, and the pad and CD are shut down after the menu loop */
+ * up here (US: and the pad and CD are shut down after the menu loop) */
+#ifdef SHELL_EU
+#define DISP_BUF1       0x20F0          /* (the European menu's 0x20F0-byte display buffers) */
+#define DISP_SHORT(o)   (*(short *)(disp_buffers + (o)))
+#define DISP_CHAR(o)    (*(char *)(disp_buffers + (o)))
+#endif
 void shell_main()
 {
     func_8005A900();
     shell_exit_flag = 0;
+#ifdef SHELL_EU
+    func_8005A910(0x80100000, 0x60000);
+#else
     func_8005A910(0x80140000, 0x20000);
+#endif
     shell_is_pal = shell_format_bios_version();
     disc_license_lba = 4;
+#ifdef SHELL_EU
+    obj_select_scale_off = 1;
+#else
     obj_select_scale_off = 0;
+#endif
     shell_strict_license_check = 0;
     jingle_scale_timing_for_pal(shell_is_pal);
     SetGraphDebug(0);
@@ -131,6 +148,9 @@ void shell_main()
         } else {
             cdp_remove_event_handlers();
             shell_set_post_code(5);
+#ifdef SHELL_EU
+            gfx_stop_frame_queue();
+#endif
             return;
         }
     }
@@ -140,6 +160,23 @@ void shell_main()
     sio_init_port(0xF2000002, 0x1000, 0x1000);
     sio_enable_port(0xF2000002);
     ResetGraph(1);
+#ifdef SHELL_EU
+    SetDefDrawEnv(disp_buffers + 0x5C, 0, 2, 640, 478);
+    SetDefDrawEnv(disp_buffers + DISP_BUF1 + 0x5C, 0, 2, 640, 478);
+    if (shell_is_pal != 0) {
+        DISP_SHORT(0x64) = 2;
+        DISP_SHORT(0x66) = 28;
+        DISP_SHORT(0x68) = 0;
+        DISP_SHORT(0x6A) = 239;
+        DISP_SHORT(DISP_BUF1 + 0x64) = 2;
+        DISP_SHORT(DISP_BUF1 + 0x66) = 28;
+        DISP_SHORT(DISP_BUF1 + 0x68) = 0;
+        DISP_SHORT(DISP_BUF1 + 0x6A) = 239;
+        DISP_CHAR(0x6E) = DISP_CHAR(DISP_BUF1 + 0x6E) = 1;
+    }
+    PutDispEnv(disp_buffers + 0x5C);
+    PutDispEnv(disp_buffers + DISP_BUF1 + 0x5C);
+#else
     SetDefDrawEnv(D_800EA904, 0, 2, 640, 478);
     SetDefDrawEnv(D_800EBD24, 0, 2, 640, 478);
     if (shell_is_pal != 0) {
@@ -155,14 +192,17 @@ void shell_main()
     }
     PutDispEnv(D_800EA904);
     PutDispEnv(D_800EBD24);
+#endif
     fx_init_gte();
     mc_card_icon_count = 0;
     D_80079E54 = 0;
     shell_run_frame_loop();
+#ifndef SHELL_EU
     PadStop();
     VSync(0);
     ResetGraph(3);
     cdp_remove_event_handlers();
+#endif
 }
 #else
 void shell_main()
@@ -409,7 +449,7 @@ void shell_run_frame_loop()
 int shell_check_disc_and_show_logo(arg0)
     int arg0;
 {
-#ifdef SHELL_US20
+#ifdef SHELL_V20
     if (disc_check_license() < 0) {     /* (v2.0: no license text check) */
         return -1;
     }

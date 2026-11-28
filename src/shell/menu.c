@@ -90,7 +90,7 @@ void menu_poll_card_status()
             if (cdp_lid_open == 0 && cdp_disc_unidentified == 0 && cdp_disc_handled == 0 && cdp_check_disc_status(1) > 0) {
                 if (menu_current_screen == 0) {
                     if (cdp_licensed_disc != 0) {
-#ifdef SHELL_US20
+#ifdef SHELL_V20
                         VSync(0);
                         ResetGraph(3);
                         if (shell_check_disc_and_show_logo(0) > 0) {
