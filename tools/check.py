@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile a C file with MIPS 2.10 and compare it, function by function, with the
+"""Compile a C file with the BIOS compiler (MIPS 2.11) and compare it, function by function, with the
 splat asm file it replaces.
 
     tools/check.py src/rom/foo.c asm/rom/text_1b80.s          # summary
@@ -20,14 +20,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from match import load_function, function_relocs  # noqa: E402
 
-# CHECK_NATIVE / CHECK_SYSROOT select another recompiled toolchain (e.g. build/irix4-native for
-# plain 2.10). The default is the build's: 2.10 with IDO 4.0.1's ugen (configure.py MIXDIR).
-NATIVE = os.path.join(ROOT, os.environ.get("CHECK_NATIVE", "build/bios-native"))
-# Default: the BIOS compiler, NEWS-OS MIPS compilers 2.11 (tools/news). CHECK_DRIVER=native selects the
-# patched 2.10 mix; any other value is a cc-like command.
-_cd = os.environ.get("CHECK_DRIVER", "news")
-DRIVER = os.path.join(ROOT, "tools/news/cc211") if _cd == "news" else os.path.join(NATIVE, "usr/lib/driver") if _cd == "native" else _cd
-SYSROOT = os.path.join(ROOT, os.environ.get("CHECK_SYSROOT", "ref/irix4-root"))
+# The build's compiler, NEWS-OS MIPS compilers 2.11 (newscc, build/newscc); CHECK_DRIVER gives any
+# other cc-like command.
+DRIVER = os.environ.get("CHECK_DRIVER", os.path.join(ROOT, "build/newscc/usr/bin/cc2.11"))
 ROM = os.path.join(ROOT, "roms/3.0a_SCPH-5501.bin")
 SYMS = os.path.join(ROOT, "symbol_addrs.txt")  # --bios switches both
 
@@ -106,9 +101,7 @@ def symbol_mismatches(obj, name, code, off, refs):
 
 
 def compile_c(src, obj, cflags):
-    # IRIX4_NATIVE must be explicit: otherwise the runtime follows the driver's symlink and runs
-    # that toolchain's passes instead of the mixed set
-    env = dict(os.environ, IRIX4_ROOT=SYSROOT, IRIX4_TIME="0", IRIX4_NATIVE=NATIVE)
+    env = dict(os.environ, NEWSCC_TIME="0")
     r = subprocess.run([DRIVER, "-c", "-EL", *cflags.split(), f"-I{ROOT}/include", "-o", obj, src],
                        env=env, capture_output=True, text=True)
     sys.stderr.write(r.stdout + r.stderr)

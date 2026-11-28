@@ -60,8 +60,7 @@ v2.0-v4.1 ones). Every image decodes; which form is the
 call site's choice (mode 1 = 2bpp). The 2bpp decoder reads (block length & 0xFFF3) / 2 bytes,
 which for a few images runs into the next image's header: their last pixels come from there.
 
-## Other BIOS versions (2026-11-27)
-
+## Other BIOS versions
 Shells built from the shared sources (configure.py SHELLS, bios/shell/<id>/): us21 (SCPH-1001
 v2.1/v2.2), jp21 (SCPH-3500, SCPH-5000), dtlh1100 (DTL-H1100: jp21 with the license
 comparisons patched to nops), jp30 (SCPH-5500: jp21 with SCPH-5501's cdp_poll_events and
@@ -79,8 +78,7 @@ compressed twice: the ROM loader's copy routine (func_BFC02B50) unpacks a GCC-bu
 Unpacked (by emulating both stages), the v4.1 shell is MIPS 2.11 code and contains 74% of
 SCPH-5501's shell code unchanged; it is ~0x5AD39 bytes. SCPH-18000 has a different layout.
 
-## DTL-H2000 (development board) BIOS (2026-11-27)
-
+## DTL-H2000 (development board) BIOS
 `BOOTSTRAP LOADER Type C Ver 2.1 03-JUL-1994`, MIPS 2.11 core. It predates SCPH-1000 and is an
 ancestor of it: of SCPH-5501's functions, almost everything the DTL ROM contains SCPH-1000 also
 contains (one 0x28-byte routine is DTL-only), while SCPH-1000 adds ~24 KB of ROM and ~14 KB of
@@ -103,8 +101,7 @@ Fully matching shell files linked into the byte-exact build (cflags `-signed`): 
 text_2ffa0 (owns its `.rdata` jump table), text_193d0, text_3dfc0, text_3d8a0, text_3df50,
 text_3bec0, text_3df00. First pass overall: 359/604 C functions match (agents, 2026-11-26).
 
-## Objects that own their data and .bss (2026-11-27)
-
+## Objects that own their data and .bss
 libetc's interrupt code was three original files, not one: intr.c (0x8005A090, data at
 0x80079D40 incl. its RCS id "intr.c,v 1.1 1995/02/15 shima", .bss 0x800DEF20..0x800DFF80: a
 1024-int handler stack, 11 IRQ callbacks, the mask and a jmp_buf whose sp is &stack[1004]),
@@ -115,8 +112,7 @@ at 0x80079D00 is pad.c's (two unused words + "pad.c,v 1.1 1995/02/15 shima") and
 pad.c with the SIO data before it. String literals of these files are in .data, in
 source order, among the variables. Commons start at 0x800DFFB0, right after the DMA .bss.
 
-## Data split per object (2026-11-26)
-
+## Data split per object
 The data region is cut into per-object pieces named after the code object that owns them, as in
 the ROM build (`scph5501.yaml`): 7 `.rdata` pieces (switch jump tables, 0x42C40-0x42E50), 28
 `.data` pieces (0x42E50-0x61E20) and one zero-filled tail (0x61E20-0x64000, the objects' `.bss`;
@@ -162,8 +158,7 @@ The `.data` also carries RCS ident strings of Sony's libraries: libetc `intr.c`,
 and libgpu `ext.c`, `font.c`, `prim.c`, `sys.c`, `otag.c` (authors suzu, shima, noda, 1994-96), and
 the kernel's `kmem.c` (kaol, 1994-01-24).
 
-## Two toolchains? (theory, 2026-11-26; evidence withdrawn the same day)
-
+## Two toolchains?
 The theory: system and library developers worked on Sony NEWS workstations (MIPS 2.11), the
 graphics people on SGI IRIX (MIPS 2.10), and their objects were linked into the shell. Its only
 evidence was the divide expansion order, and that evidence turned out to be invalid:
@@ -233,8 +228,7 @@ which `vcd_main` clears.
 **Toolchains: not the BIOS compiler.** The code is in two parts, neither from NEWS-OS 2.11:
 - Its own objects (0x80010000-0x800122E0) were built by a **MIPS cc 3.x at -O1**: moves are `or`,
   temporaries start at $t6, every variable lives in its frame slot, parameters are homed and
-  reloaded, `register` locals sit in $s0. IDO 4.1's cc (MIPS 3.10, in tools/irix4cc with
-  ref/ido41-root) at -O1 reproduces the frames, the homing and the prologues exactly, but puts a
+  reloaded, `register` locals sit in $s0. IDO 4.1's cc (MIPS 3.10, run in an emulator) at -O1 reproduces the frames, the homing and the prologues exactly, but puts a
   switch's compare chain or jump-table dispatch after the cases, string literals in .data, folds
   `buf[1]` into `0x45($sp)` and narrows `c & ~4` to `andi 0xFB`; the ROM has the dispatch first,
   literals in .rdata, `addiu $t7, $sp, 0x44; lbu 1($t7)` and `addiu $at, $zero, -5; and`: a later
@@ -262,8 +256,7 @@ data and kernel, left in the image builder's buffer by earlier builds (an older 
 code, and a ROM monitor's help text close to DTL-H2000's): documented garbage, committed as
 src/scph1000/stale/*.s so the image builds without a ROM. From v2.1 on those areas are zero.
 
-## The v4.x shells (2026-11-27)
-
+## The v4.x shells
 Packed in the ROM (stub, payload, decompressor: src/shellpack/, docs/shell-porting.md "Packed
 shells"); configure splits the unpacked image, so their shell.yaml offsets are unpacked-image
 offsets. Six descriptions cover the nine BIOSes: v40 (SCPH-7000), v41 (SCPH-7001, 7002 and the Net
@@ -403,10 +396,9 @@ What is new or different from SCPH-5501's code:
 - v4.0J: its own grey boot logos (each TIM followed by a zero word), spr_init_from_tim mode 0 for
   the logo and NotPS images.
 
-### MIPS cc 3.11 (RISC/os 5.01) and the Video CD module (smoke test, 2026-11-28)
-
-tools/irix4cc runs RISC/os 5.01's cc 3.11 (`IRIX4_OS=riscos5`: rld replaced by mapping the
-quickstarted libc/libbsd/libmld at their fixed addresses; see tools/irix4cc README). On drafts of
+### MIPS cc 3.11 (RISC/os 5.01) and the Video CD module
+RISC/os 5.01's cc 3.11 was run in an emulator (rld replaced by mapping the quickstarted
+libc/libbsd/libmld at their fixed addresses; the emulator is on the project's archive branch). On drafts of
 the module's own functions at -O1 it fixes three of IDO 4.1's (3.10) four differences (switch
 dispatch first, `buf[1]` via a base register, `&~4` via `addiu $at,-5; and`): 5 of 8 drafts match
 exactly, 3 match except the frame. Still wrong in 3.11: string literals in .data (the ROM: .rdata),
@@ -430,8 +422,7 @@ BIOS toolchain's output, and the PsyQ libraries are their own subject. Those pie
 objects in the link (splat listings with their own names and data), which is an honest
 description of what they are. tools/fingerprint.py identifies them by their intra-function `j`.
 
-## The v1.x shells: SCPH-1000 (v1.0J) and SCPH-3000 (v1.1J) (2026-11-28)
-
+## The v1.x shells: SCPH-1000 (v1.0J) and SCPH-3000 (v1.1J)
 Both are described piece by piece and build byte-exact: v1.1J in bios/shell/jp11 (configure.py
 SHELLS), v1.0J in the base target's own bios/scph1000/ files (SHELLS maps scph1000 to the shell id
 jp10, so its NON_MATCHING files are `*.jp10.s` and never shadow the derived shells' lookups).
@@ -486,7 +477,7 @@ there), font.c 1.15 (v1.1 only: FntLoad/FntOpen/FntPrint/FntFlush/SetDumpFnt, th
 as fntdata.h) and src/scph1000/shell/libsnd/voice.c. Each file's .data, .rodata and .bss come from
 the C. **The v1.x libsnd voice object was compiled with MIPS cc 2.0 (NEWS-OS CC.200), not 2.11**:
 frames of functions with a homed parameter are 8 bytes smaller (no reserved slot), and with
-tools/news/cc200 the later library's voice.c plus two changes (SsUtSetReverbDepth sets the reverb
+MIPS 2.0 (CC.200) the later library's voice.c plus two changes (SsUtSetReverbDepth sets the reverb
 depth through SpuSetReverbModeParam; snd_vm_set_voice_regs keeps the register offset in
 snd_vm_cur.regofs) compiles 20 of its 24 functions to the ROM's code; 2.11 matches 11. The build
 has no cc 2.0, so the other 13 are NON_MATCHING with that note (a per-file cc 2.0 would turn 9 of

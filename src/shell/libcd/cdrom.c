@@ -139,7 +139,7 @@ void cd_irq_enable_18()
     *cd_reg2 = 0x18;
 }
 
-/* NON_MATCHING: 2/29 (was 15): only the status spill slot differs (ROM sp+28, ours sp+24 at the same frame size 40); raw read into a local first and the compiled-out `if (status == 0) ;` rank raw/status above the register pointers, as in the ROM */
+/* NON_MATCHING: 2/29: only the status spill slot differs (ROM sp+28, ours sp+24 at the same frame size 40); raw read into a local first and the compiled-out `if (status == 0) ;` rank raw/status above the register pointers, as in the ROM */
 int cd_wait_response()
 {
     int r, raw, status;
@@ -158,7 +158,7 @@ int cd_wait_response()
     return r;
 }
 
-/* NON_MATCHING: 2/29 (was 15): same residue as cd_wait_response (status spill slot sp+28 vs sp+24) */
+/* NON_MATCHING: 2/29: same residue as cd_wait_response (status spill slot sp+28 vs sp+24) */
 int cd_wait_response2()
 {
     int r, raw, status;
@@ -1399,7 +1399,7 @@ void cd_toc_end_result()
     *cd_reg1_b = 0x13;
 }
 
-/* NON_MATCHING: 62/70 (was 64): ROM keeps the BCD value in $v1 (andi at the assignment, no re-narrowing, v=$3 b=$4 w=$5 st=$6 in definition order) with 4 stack words; ours puts v in $4 and re-narrows it for the +1; size 0x108 vs 0x118 */
+/* NON_MATCHING: 62/70: ROM keeps the BCD value in $v1 (andi at the assignment, no re-narrowing, v=$3 b=$4 w=$5 st=$6 in definition order) with 4 stack words; ours puts v in $4 and re-narrows it for the +1; size 0x108 vs 0x118 */
 void cd_toc_gettn_result()
 {
     unsigned char a, b, v;

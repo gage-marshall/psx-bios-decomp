@@ -1,4 +1,0 @@
-#!/bin/sh
-# Sony NEWS-OS 4.2.1R's older MIPS compilers 2.0 (package CC.200), in the reference emulator.
-here=$(cd "$(dirname "$0")/../.." && pwd)
-IRIX4_OS=newsos IRIX4_TIME=0 exec "$here/tools/irix4cc/irix4cc" --root "$here/ref/newsos/cc200" /usr/bin/cc2.0 "$@"

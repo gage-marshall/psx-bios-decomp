@@ -95,7 +95,7 @@ void bmp_and(a, b, dst)
 }
 
 /* get pixel (-1 when outside) */
-/* NON_MATCHING: 27/60 (was 32); the three divides and checks match. `if (mask == 0) ;` / `if (bits == 0) ;` compiled-out checks keep mask and shift-mod from being sunk to their use (as in the ROM); remaining: register numbering (ROM bpp in $t0, per $t1, mod $v1) and the subu placement. All 720 declaration orders tried */
+/* NON_MATCHING: 27/60; the three divides and checks match. `if (mask == 0) ;` / `if (bits == 0) ;` compiled-out checks keep mask and shift-mod from being sunk to their use (as in the ROM); remaining: register numbering (ROM bpp in $t0, per $t1, mod $v1) and the subu placement. All 720 declaration orders tried */
 unsigned bmp_get_pixel(b, x, y)
     struct bitmap *b;
     short x;
@@ -124,7 +124,7 @@ unsigned bmp_get_pixel(b, x, y)
 }
 
 /* set pixel */
-/* NON_MATCHING: 26/61 (was 42): same as bmp_get_pixel; v is shifted in place (`v <<= shift - mod`, the ROM copies it to $t3 at entry). Remaining: register numbering (ROM bpp in $a3, x copy in $v1). All 720 declaration orders tried */
+/* NON_MATCHING: 26/61: same as bmp_get_pixel; v is shifted in place (`v <<= shift - mod`, the ROM copies it to $t3 at entry). Remaining: register numbering (ROM bpp in $a3, x copy in $v1). All 720 declaration orders tried */
 void bmp_set_pixel(b, x, y, v)
     struct bitmap *b;
     short x;

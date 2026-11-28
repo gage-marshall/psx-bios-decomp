@@ -1277,7 +1277,7 @@ void cd_toc_end_result()
     *cd_reg1_b = 0x13;
 }
 
-/* NON_MATCHING: 62/70 (was 64): ROM keeps the BCD value in $v1 (andi at the assignment, no re-narrowing, v=$3 b=$4 w=$5 st=$6 in definition order) with 4 stack words; ours puts v in $4 and re-narrows it for the +1; size 0x108 vs 0x118 */
+/* NON_MATCHING: 62/70: ROM keeps the BCD value in $v1 (andi at the assignment, no re-narrowing, v=$3 b=$4 w=$5 st=$6 in definition order) with 4 stack words; ours puts v in $4 and re-narrows it for the +1; size 0x108 vs 0x118 */
 void cd_toc_gettn_result()
 {
     unsigned char a, b, v;

@@ -5,8 +5,8 @@ disassembly, the **source construct** that produces it, a minimal example, and w
 found. Check this list before calling any residue "compiler behaviour": several patterns first
 filed as compiler-side turned out to be source.
 
-When stuck on a pattern that isn't here, write a pattern card (`tools/patterncard.py`) and give
-it to a fresh agent with minimal context; record what it finds here.
+When stuck on a pattern that isn't here, reduce it to a small test function and compile minimal
+variants until one reproduces the ROM; record what it finds here.
 
 ## Solved patterns
 
@@ -97,8 +97,8 @@ it to a fresh agent with minimal context; record what it finds here.
 - **Found:** dev_card_undelete counts its loops with `blk` (no `i`).
 
 ### `x[i]` via an alias pointer vs indexing the global
-- **Cause:** the original mixes `dir[i]` and `GLOBAL[port][i]` per site. Tool:
-  `tools/aliasflip.py`. Found: func_BFC08B3C, shell table walks.
+- **Cause:** the original mixes `dir[i]` and `GLOBAL[port][i]` per site.
+  Found: func_BFC08B3C, shell table walks.
 
 ### Compiled-out checks
 - **Symptom:** registers/liveness only explained by a use that generates no code.
@@ -387,7 +387,7 @@ it to a fresh agent with minimal context; record what it finds here.
   handler cd_int3_handler (ten empty cases; 45 instructions short -> match).
 
 ### `volatile` sweep (2026-11-27): no further cases
-- `tools/staticsweep.py --volatile` tried `volatile` on every scalar global declared in the
+- Trying `volatile` on every scalar global declared in the
   unintegrated shell files. No function newly matched; four declarations only shrank diffs in
   still-non-matching functions (disp_buffer_index, the display-buffer index used by 10 files; menu_pad;
   ptr_press_anim_timer; spu_trans_addr) and were rejected. Real cases make a function match outright and are
@@ -889,8 +889,7 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   and the tail structure don't move it. Both functions have calls with a register live across
   them (spilled at 0x18) and printf/ternary; candidate for a pattern card.
 
-## Data layout: first declaration order (2026-11-27)
-
+## Data layout: first declaration order
 A file's `.data` follows the order in which each name is **first declared**, extern declarations
 included, not the order of the definitions. A definition of a name that an earlier `extern`
 already declared takes that extern's place; an unreferenced filler defined later lands at the
@@ -910,8 +909,7 @@ Initialised `short` globals take a word each (`.word`), and every item is word-a
 - Pairs of statics sharing one `lui` (cmd/result, done/chan): each pair is one 8-byte struct
   (see "lui per pair" above); the 8-alignment explains the gaps between them in .bss.
 
-## A global used as the loop counter (2026-11-28)
-
+## A global used as the loop counter
 `g = 0; while (busy) { if (++g >= LIMIT) { ...; break; } }` with `g` a file-scope variable: uopt
 promotes `g` to a register for the loop and stores it on every exit (`sw $v0`, the register, even
 where it is known to be 0), and rotates the loop. Counting in a local and assigning the global on
@@ -934,7 +932,7 @@ one's bgimage.c). An object that combines functions of two files needs their tex
   3)` lays the blocks out differently.
 
 
-### Levers from the PS one shells' main .. pointer (2026-11-28)
+### Levers from the PS one shells' main .. pointer
 - `sll 16; sra 16` on a value stored to two shorts: a chained assignment `a = b = expr;` (the
   assignment's value is a short); a short local or a cast gets folded away.
 - `x ? h : h` is folded to `h` by uopt; `x ? h * 1 : h` keeps the branch with two identical arms

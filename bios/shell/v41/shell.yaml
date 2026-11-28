@@ -25,19 +25,19 @@
     - [0x32690, c, shell/scopecap]
     - [0x326C0, c, shell/scope]   # the sound scope
     - [0x345C0, c, shell/dbuf]
-    - [0x34A10, c, shell/disccheck]   # 5501 0x26C40 +0xDDD0
+    - [0x34A10, c, shell/disccheck]
     - [0x34F90, c, shell/notps]
-    - [0x35660, c, shell/jingle]   # 5501 0x27940 +0xDD20
+    - [0x35660, c, shell/jingle]
     - [0x361E0, c, shell/logo]
     - [0x37210, c, shell/intro]
-    - [0x37BF0, c, shell/font]   # 5501 0x2A460 +0xD790
+    - [0x37BF0, c, shell/font]
     - [0x38A20, c, shell/kanji]
-    - [0x396C0, c, shell/tim]   # 5501 0x2BF30 +0xD790
-    - [0x39AC0, c, shell/sprite]   # 5501 0x2C320 +0xD7A0
-    - [0x3A3F0, c, shell/object]   # 5501 0x2CC40 +0xD7B0
+    - [0x396C0, c, shell/tim]
+    - [0x39AC0, c, shell/sprite]
+    - [0x3A3F0, c, shell/object]
     - [0x3CA90, c, shell/display]   # (v4.1: six functions)
-    - [0x3D030, c, shell/shape]   # 5501 0x2FFA0 +0xD090
-    - [0x3DB00, c, shell/genimage]   # 5501 0x30990 +0xD170
+    - [0x3D030, c, shell/shape]
+    - [0x3DB00, c, shell/genimage]
     - [0x3DF90, c, shell/ring]
     - [0x3E970, c, shell/vram]
     - [0x3F1B0, c, shell/bitmap]
@@ -45,17 +45,17 @@
     - [0x40340, c, shell/swdraw]
     - [0x405A0, c, shell/median]
     - [0x40890, asm, shell/fixmath]
-    - [0x41010, asm, shell/libgte/regs]   # 5501 0x33EA0 +0xD170
+    - [0x41010, asm, shell/libgte/regs]
     - [0x412B0, c, shell/libgte/cordic]   # new: CORDIC sin/cos, sqrt, log, atan
-    - [0x41B70, c, shell/libgte/regmat]   # 5501 0x34140 +0xDA30
+    - [0x41B70, c, shell/libgte/regmat]
     - [0x42A00, c, shell/libgte/ratan]   # new
-    - [0x42B10, asm, shell/libgte/transform]   # 5501 0x34FD0 +0xDB40
+    - [0x42B10, asm, shell/libgte/transform]
     - [0x43910, asm, shell/libgte/rottrans]
     - [0x43F10, asm, shell/libgte/rotnclip]
-    - [0x44860, c, shell/libgpu/sys]   # 5501 0x36D20 +0xDB40
+    - [0x44860, c, shell/libgpu/sys]
     - [0x46F80, c, shell/libgpu/prim]   # (prim before env here)
     - [0x47880, c, shell/libgpu/env]
-    - [0x47AA0, c, shell/libgpu/otag]   # 5501 0x39F60 +0xDB40
+    - [0x47AA0, c, shell/libgpu/otag]
     - [0x47E30, c, shell/libsnd/voice]
     - [0x49A00, c, shell/libsnd/mvol]
     - [0x49A80, c, shell/libspu/mute]
@@ -66,8 +66,8 @@
     - [0x4BA90, c, shell/libspu/trmode]
     - [0x4BB00, c, shell/libspu/trstart]
     - [0x4BB90, c, shell/libspu/malloc]
-    - [0x4C9F0, c, shell/libcd/cdrom]   # 5501 0x3EEB0 +0xDB40
-    - [0x4F7F0, c, shell/libetc/vsync]   # 5501 0x41CB0 +0xDB40
+    - [0x4C9F0, c, shell/libcd/cdrom]
+    - [0x4F7F0, c, shell/libetc/vsync]
     - [0x4F9A0, c, shell/libetc/sio]
     - [0x4FB30, c, shell/libetc/pad]
     - [0x4FBD0, c, shell/libetc/intr]

@@ -17,7 +17,8 @@ all three linked segments.
   those patches turned out to describe a real 2.10 -> 2.11 difference: 2.11 behaves that way
   natively. 2.11 also explains differences the patched 2.10 could not reproduce (constant
   order, hoisting above signed-divide fix-ups, compare canonicalisation, saved-register
-  allocation without `-do_opt_saved_regs`). See `docs/matching.md` for that history.
+  allocation without `-do_opt_saved_regs`). That history is in the git log and the project's
+  archive branch.
 
 ## What it tells us
 - **Sony was dogfooding.** The early PlayStation's system software was built on Sony's own
@@ -29,15 +30,14 @@ all three linked segments.
   NEWS-OS 4.2.1R compilers can and do.
 
 ## Using it
-- `tools/news/README.md`: extracting the compiler tree from the disc image.
-- `newscc/`: the self-contained native recompilation of the whole CC.211 package (plus the
-  tools' manual pages from MAN). `ninja` builds it into build/newscc.
-- `tools/irix4cc` with `IRIX4_OS=newsos`: the reference emulator for NEWS-OS binaries.
-- `tools/news/cc211`: a `cc` front door (native when built, emulated otherwise).
+- [newscc](https://github.com/gage-marshall/newscc) recompiles the whole CC.211 package (plus the
+  tools' manual pages from MAN) into native executables; the build uses it as `build/newscc`
+  (`configure.py --newscc PREFIX` for a prebuilt one, or built from `ref/newsos/CC.211` and `MAN`).
+- `tools/fingerprint.py` (also part of newscc) tells MIPS 2.x, MIPS 3.x and GCC/ASPSX code apart.
 
-## Divide expansions across every BIOS version (2026-11-26)
+## Divide expansions across every BIOS version
 
-`build/exp/divscan.py`-style scan of every `div`/`divu` in all retail and DTL ROMs (core =
+A scan of every `div`/`divu` in all retail and DTL ROMs (core =
 ROM + kernel images below 0x18000; shells unpacked for v4.x):
 
 - **Core, v1.0 through v4.5:** no signed divide by a variable at all (every signed divide is by a
@@ -52,10 +52,10 @@ ROM + kernel images below 0x18000; shells unpacked for v4.x):
 - One 2.10-style sequence in the 5501 shell (0x800419B8) tests the overflow case on the destination
   register instead of the dividend; neither 2.10 nor 2.11 reproduces that in a quick test. Open.
 
-## MIPS cc 2.0 in the v1.x shells' libsnd (2026-11-28)
+## MIPS cc 2.0 in the v1.x shells' libsnd
 
 The voice object of the v1.0/v1.1 shells (libsnd, linked from an older prebuilt library) is MIPS
-compilers 2.0 code (NEWS-OS 4.2.1R package CC.200, `tools/news/cc200`, emulated): its functions
+compilers 2.0 code (NEWS-OS 4.2.1R package CC.200): its functions
 that home a parameter have the minimal frame (0x18 for $ra only, the parameter at frame+0) where
 2.11 reserves 8 more bytes, and 2.0 compiles 20 of the 24 functions of
 src/scph1000/shell/libsnd/voice.c to the ROM's code (2.11: 11). Everything else checked in those
@@ -86,56 +86,15 @@ Decision (project owner): the build stays on 2.11 alone. The 2.0-only functions 
 per-object compiler to the build. MIPS 2.0 itself (package CC.200 on the same NEWS-OS 4.2.1R
 disc) reproduces them for anyone checking.
 
-## Residue classes in the NON_MATCHING functions
-
-`tools/residue.py` sorts each NON_MATCHING function's differing instructions into compare-operand
-swaps, register renumbering, stack-offset changes and structural (opcode) differences. Classes that
-recur across several functions with nothing else left were treated as compiler-side. **These are
-hypotheses, not findings**: every earlier "compiler" class (the frame gap, scheduling, much register
-allocation) has since turned out to have a source cause (dead locals, line layout, unsigned types,
-variable reuse, alias vs direct indexing, declaration order), which suggests 2.11 is the actual
-compiler and the residue is source not yet reconstructed:
-
-- ~~Compare operand order~~ — **withdrawn 2026-11-26: it is source-side.** A pattern-card agent
-  found that the hoisted constant register comes first when the comparison reads a fresh load
-  (`*p == '\n'`) and second when it reads a local copy (`c = *p; ... c == '\n'`). Every test before
-  had used a local `c`. Applied to cnf_get_boot, it now matches.
-- **One stack slot placed differently, everything else identical**: atoi, func_BFC0D11C (duart),
-  func_00004498 (pad), func_BFC08B3C and func_BFC09598 (card), part of dev_card_erase. In atoi our
-  2.11 output (`cc -S`) reserves a slot at sp+48 that no instruction touches and saves the lazily
-  saved $s1 at sp+52; the ROM saves $s1 at sp+48 and its frame is one aligned slot smaller. The
-  eager register mask and every other slot agree, and the reserved slot survives every variant of
-  atoi's only dead code (14 spellings), all local type changes, block scope, declaration order and
-  renaming. Tested 2026-11-26; treated as compiler-side (stack-slot assignment in ugen).
-
-  Per function, from the compiled objects (stack offsets used by any instruction, ROM vs ours):
-
-  | Function | Frame ROM / ours | Slots only the ROM uses | Slots only ours uses |
-  |---|---|---|---|
-  | atoi | 80 / 88 | 48 | 52 |
-  | func_BFC09598 | 96 / 96 | 76 | 72 |
-  | func_BFC08B3C | 168 / 168 | 72 | 64 |
-  | func_BFC0D11C | 72 / 72 | 36 | 32 |
-  | func_00004498 | 104 / 120 | none | none (frame size only) |
-  | dev_card_erase | 136 / 144 | 40, 48 | 44, 52 |
-
-  In every case one or two values sit 4-8 bytes away and nothing else in the frame differs.
-- **malloc / alloc_kernel_memory**: the ROM heap and kernel heap are the same source compiled twice
-  and leave identical residue, so they count as one case, not two.
-
-Everything else still has structural differences and is open source work, notably card.c's large
-functions, func_BFC07410, func_BFC062CC/063CC and func_BFC01C8C. printf's argument homing (a1/a2
-copied through $3/$8) has no second instance in the BIOS to compare against, so it isn't attributed.
-
-## Names don't affect code generation (2026-11-26)
+## Names don't affect code generation
 
 The naming pass renamed 175 functions and 148 data symbols across the ROM and kernel (C sources,
 hand-written asm via symbol_addrs.txt, and every partial file). The ROM stayed byte-exact after
 each batch and every partial file kept exactly the same match counts, so neither global nor
 function names influence 2.11's output (local names were already shown irrelevant by
-tools/sweep.py's rename test).
+a rename test over the tree).
 
-## Known miscompile (2026-11-27)
+## Known miscompile
 
 MIPS 2.11 drops a constant load when storing through an `unsigned long *` in some branch
 shapes. In libspu spu_ioctl, case 2:
@@ -148,7 +107,7 @@ register is stored); with `long *arg` it correctly emits `li $t3, 1; sw $t3, 0($
 code is the correct form, so the original used a signed pointer here. Keep `long *` and cast
 where unsigned arithmetic is needed. Not yet isolated into a minimal reproducer.
 
-## Solved: libspu poll-loop store (2026-11-28)
+## Solved: libspu poll-loop store
 
 In the libspu functions (_spu_init, spu_write_block, _spu_write, spu_ioctl) the ROM's poll loops
 store the counter on the already-ready path from its register (`sw $v0`, holding 0) and rotate the

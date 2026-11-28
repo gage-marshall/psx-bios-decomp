@@ -1,6 +1,0 @@
-#!/bin/sh
-# SGI IRIX 4.0's MIPS compilers 2.10 as `cc` (natively recompiled, build/irix4-native), unpatched.
-# For shell code built on IRIX (see docs/shell.md). Note IRIX defaults to unsigned char.
-here=$(cd "$(dirname "$0")/../.." && pwd)
-IRIX4_ROOT="$here/ref/irix4-root" IRIX4_TIME=0 IRIX4_NATIVE="$here/build/irix4-native" \
-    exec "$here/build/irix4-native/usr/lib/driver" "$@"

@@ -739,7 +739,7 @@ int obj_count_by_id_alt(id)
     return n;
 }
 
-/* NON_MATCHING: 39/98 (was 40); body in ROM order, locals declared slot, i, o, n (puts n at 72 like the ROM). Remaining: the lazily saved $s16/$s22/$s23/$s30 sit 4 bytes lower than the ROM's (ROM has a word free at 48 and 68; a dead local grows the frame to 96), and the loop tail schedules `lw $9/$10` before `addu $2` / `addiu i` after the `lw n` (ours leaves a nop; one instruction longer) */
+/* NON_MATCHING: 39/98; body in ROM order, locals declared slot, i, o, n (puts n at 72 like the ROM). Remaining: the lazily saved $s16/$s22/$s23/$s30 sit 4 bytes lower than the ROM's (ROM has a word free at 48 and 68; a dead local grows the frame to 96), and the loop tail schedules `lw $9/$10` before `addu $2` / `addiu i` after the `lw n` (ours leaves a nop; one instruction longer) */
 #ifdef SHELL_V1X
 /* NON_MATCHING: v1.1: the shrink-wrapped saves sit one word higher in the ROM (an extra frame
  * word no local layout tried reproduces without growing the frame) and the two move-state

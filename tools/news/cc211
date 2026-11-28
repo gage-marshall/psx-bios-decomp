@@ -1,9 +1,0 @@
-#!/bin/sh
-# Sony NEWS-OS 4.2.1R's MIPS compilers 2.11 (the PlayStation BIOS compiler) as `cc`.
-# Uses newscc (build/newscc, the native recompilation built by ninja) when present, else the
-# original binaries from ref/newsos/cc211 in tools/irix4cc. See tools/news/README.md.
-here=$(cd "$(dirname "$0")/../.." && pwd)
-if [ -x "$here/build/newscc/usr/bin/cc2.11" ]; then
-    NEWSCC_TIME=0 exec "$here/build/newscc/usr/bin/cc2.11" "$@"
-fi
-IRIX4_OS=newsos IRIX4_TIME=0 exec "$here/tools/irix4cc/irix4cc" --root "$here/ref/newsos/cc211" /usr/bin/cc2.11 "$@"

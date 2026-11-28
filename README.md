@@ -1,114 +1,91 @@
-# SCPH-5501 BIOS decompilation
+# PlayStation BIOS decompilation
 
-Matching decompilation of the PlayStation BIOS v3.0 (USA), SCPH-5501, placed at `roms/3.0a_SCPH-5501.bin`,
-SHA1 `0555c6fae8906f3f09baf5988f00e55f88e9f30b`.
+A matching decompilation of the PlayStation (PS1) BIOS: one source tree that builds **all 25
+known BIOS images** byte for byte, from the DTL-H2000 development board's ROM to the PS one's v4.5,
+with the compiler Sony built them with. No ROM is needed to build; each image is checked against
+its SHA1.
 
 ## Build
 
 ```sh
-./configure.py --split    # splat: ROM -> asm/, assets/  (needs .venv)
-ninja                     # -> build/scph5501.bin, verified against the SHA1 (~1.3 s)
+python3 -m venv .venv && .venv/bin/pip install pyyaml rabbitizer
+./configure.py --newscc newscc-bin/newscc-<os>-<arch>   # once: the bundled toolchain (see below)
+ninja                                                  # -> build/scph5501.bin: OK
+./configure.py --bios scph1002_v22 && ninja -f build/scph1002_v22/build.ninja
+tools/buildall.sh                                      # every BIOS, each with ninja's own verdict
 ```
 
-The whole ROM is built with the toolchain Sony built it with: **MIPS compilers 2.11 as shipped
-on Sony NEWS-OS 4.2.1R** (1993), Sony's own MIPS workstations. Its binaries are statically
-recompiled to native executables by **newscc** (`newscc/`, a self-contained project built once by
-`ninja` in about 30 s); `tools/irix4cc` with `IRIX4_OS=newsos` runs the originals as a reference. Unpatched, they
-reproduce the ROM byte for byte. See `docs/toolchain.md`.
+`--bios` picks the image (default `scph5501`; the list is `configure.py`'s `TARGETS`). A build is
+right when ninja prints `build/<bios>.bin: OK`, and only then.
 
-| Step | Tool |
+Requirements: `ninja`, Python 3.9 or newer with `pyyaml` (and `rabbitizer` for the tools), and the
+toolchain.
+
+### The toolchain
+
+The BIOS was built with **MIPS compilers 2.11 as shipped on Sony NEWS-OS 4.2.1R** (1993), on
+Sony's own NEWS workstations. [newscc](https://github.com/gage-marshall/newscc) recompiles those
+binaries to native executables; unpatched, they reproduce every byte. The release archive bundles
+newscc's prebuilt toolchains in `newscc-bin/` (macOS arm64, Linux x86-64 and arm64); configure
+picks the one for the host by itself, or takes `--newscc PREFIX`. Without them it builds the
+toolchain from the NEWS-OS disc's `CC.211` and `MAN` packages placed in `ref/newsos/`.
+
+## The BIOSes
+
+| Target | BIOS | | Target | BIOS |
+|---|---|---|---|---|
+| `dtlh2000` | DTL-H2000 (development board) | | `scph5000` | v2.2 Japan |
+| `scph1000` | v1.0 Japan | | `scph5903` | v2.2 Video CD (HK/TW, 1 MB) |
+| `scph3000` | v1.1 Japan | | `scph5500` | v3.0 Japan |
+| `scph1001_v20` | v2.0 USA | | `scph5501` | v3.0 USA |
+| `scph1002_v20` | v2.0 Europe | | `scph5502` | v3.0 Europe |
+| `scph1001_v21` | v2.1 USA | | `scph7000` | v4.0 Japan |
+| `scph1002_v21` | v2.1 Europe | | `scph7001` | v4.1 USA |
+| `scph3500` | v2.1 Japan | | `scph7002` | v4.1 Europe |
+| `scph1001_v22` | v2.2 USA | | `scph7000w` | v4.1 Net Yaroze |
+| `scph1002_v22` | v2.2 Europe | | `scph100` | v4.3 Japan (PS one) |
+| `dtlh1100` | v2.2 debugging station | | `scph101_v44`, `scph102_v44` | v4.4 USA / Europe (PS one) |
+| | | | `scph101_v45`, `scph102_v45` | v4.5 USA / Europe (PS one) |
+
+Each image has three parts. The **ROM code** runs in place from `0xBFC00000`: reset, the boot
+sequence, the A/B/C function tables, the CD and memory card drivers and the TTY. The **kernel** is
+copied to RAM at `0x500`. The **shell** is the boot logo, the main menu, the memory card manager and
+the CD player, copied to `0x80030000` and stored compressed from v4.0. The font sits after them. The
+ROM code and kernel exist in three builds (DTL-H2000, v1.0–v2.0, v2.1–v4.5); the shell was rebuilt
+for nearly every release. One codebase covers them all: the differences are `#ifdef`s on the
+`BIOS_<TARGET>` and `SHELL_<ID>` macros (`include/version.h`).
+
+## Layout
+
+| Path | What |
 |---|---|
-| C → object | 2.11 `cc` (cpp → ccom → uopt → ugen → as1), `-O2 -G 0 [-signed\|-unsigned]` |
-| asm → object | `tools/asm2mips.py` (splat syntax → MIPS assembler syntax), then 2.11 `as0`/`as1` |
-| link | 2.11 `ld -N -T <text> -D <data>`, one link per segment (ROM, kernel, shell) |
-| image | `tools/ecoff2bin.py` per segment, then concatenate with the font data |
-
-`--toolchain native` still builds with the earlier stand-in (IRIX's MIPS 2.10 with patched
-uopt/as1 and IDO 4.0.1's ugen), which also reproduces the ROM.
-
-Requirements:
-- `ninja`
-- a C compiler (clang or GCC) on macOS/Linux
-- Python 3 with `.venv` (`python3 -m venv .venv && .venv/bin/pip install 'splat64[mips]'`).
-  Add `unicorn` only if you want the reference emulator (`--toolchain irix4cc`).
-- the NEWS-OS 4.2.1R compiler tree from your own disc image: see `tools/news/README.md`
-  (the IRIX 4 sysroot, `tools/irix4cc/mksysroot.py`, is only needed for `--toolchain native`)
-
-## ROM layout
-
-| ROM | Segment | VRAM | Notes |
-|---|---|---|---|
-| `0x00000` | `rom` | `0xBFC00000` | executed in place: reset vector, header at `0x80`, boot code, function table at `0x4300` (copied to RAM `0x200`), rodata from `0xDC60` |
-| `0x10000` | `kernel` | `0x00000500` | copied to RAM by the boot code; data from `0x16760` |
-| `0x18000` | `shell` | `0x80030000` | copied and entered by the boot code; data from `0x42C40` |
-| `0x64000` | `fonts` | n/a | raw data read from ROM |
+| `src/rom`, `src/kernel`, `src/shell`, `src/font` | the source, SCPH-5501's and shared |
+| `src/<bios>/` | code only one BIOS family has |
+| `src/**/nonmatching/` | the words of functions whose C doesn't match yet (see below) |
+| `src/shell/assets/` | the shell's images and sounds, as C initializers |
+| `scph5501.yaml`, `bios/<bios>/`, `bios/shell/<id>/` | each image's layout (splat format), symbols and .bss |
+| `include/` | headers, `version.h` |
+| `tools/` | the build and the matching tools (`tools/README.md`) |
+| `docs/` | how it all fits together (start with `docs/shell.md` and `docs/codegen-patterns.md`) |
 
 ## Rules
 
-- **No post-processing of compiler output.** Every byte of a C-built object must come
-  from the compiler itself. A function that doesn't match yet keeps its C draft in `src/`, marked
-  `/* NON_MATCHING: <why> */`, and the build puts the original's code in its place: the file
-  `src/<dir>/nonmatching/<file>/<func>.s` (SCPH-5501's; `<func>.<build>.s` where another build's
-  words differ), one per function, so anyone can pick one up and try to match it
-  (`tools/splicecc.py`; `./configure.py --update-nonmatching` remakes them from a ROM).
-  Matching C must stay readable; source-level tricks are fine only if a human can still follow it.
-- **Data as code is source; ROM images are not.** SCPH-5501 builds byte-exact from a clean
-  clone with no ROM (verified: no `roms/`, `asm/` or `assets/`; configure runs no splat): its
-  code, data, shell assets (`src/shell/assets/`), ROM header and font (`src/font/`) are source and
-  NON_MATCHING code is committed as above. `roms/` (BIOS images), the splat output (`asm/`,
-  `assets/`) and the generated linker files are ignored; the other targets still take their
-  shells (and DTL-H2000/SCPH-1000 their fill bytes) from a ROM, via `./configure.py --split`.
-  BIOS images in `roms/` are named `<version><region>_<model>.bin` after the BIOS they contain
-  (version and region letter as in psx-spx, e.g. `2.1e_SCPH-1002.bin`, `2.2v_SCPH-5903.bin`).
+- **No post-processing of compiler output.** Every byte of an object built from C comes from the
+  compiler. A function that doesn't match yet keeps its C draft in the source, marked
+  `/* NON_MATCHING: <why> */`, and the build puts the original's words in its place from
+  `src/<dir>/nonmatching/<file>/<func>.s` (`<func>.<build>.s` where a build's words differ).
+  Each is a self-contained task: improve the C until it compiles to those words.
+- **Data as code is source; ROM images are not.** Tables, strings, images and the code nobody
+  compiled with this toolchain are committed as source. That covers the PsyQ-built sound scope
+  graphics of the v4.x shells and the Video CD module of SCPH-5903 (`src/shell/sgfx/`,
+  `src/scph5903/vcd/`), kept as the ROM's words. BIOS images and splat output are never committed.
+- **Readable 1990s C.** Source-level tricks are fine as long as a person can still follow the code.
 
-## Compiler
+## Matching
 
-The BIOS was built with **MIPS compilers 2.11 on Sony NEWS-OS** (`docs/toolchain.md`). The ROM
-code and kernel (`0x0`–`0x18000`) are identical from v1.0 (1994) on, apart from a few functions
-changed for v2.1, and byte-identical from v2.1 (1995) to v4.5 (2000): they were compiled once
-and never rebuilt.
-
-## Workflow
-
-Not-yet-decompiled code is splat asm, one file per original object file. IDO pads each
-object's `.text` to 16 bytes, which gives the boundaries; `scph5501.yaml` is split along them.
-The MIPS compilers have no inline asm, so a C file can't mix C and asm functions: a file moves to C
-once every function in it matches.
-
-1. Pick an asm file (`asm/<segment>/text_<offset>.s`) and write its functions in C.
-2. Check each function as you go:
-   ```sh
-   python3 tools/check.py src/rom/foo.c asm/rom/text_xxxx.s [-d func]   # NEWS-OS 2.11 by default
-   tools/news/cc211 -c -EL -O2 -G 0 -signed -Iinclude -o build/try.o try.c
-   ```
-3. When all of a file's functions match: change its subsegment in `scph5501.yaml` from `asm` to
-   `c`, name the functions in `symbol_addrs.txt`, put the C in `src/<segment>/<name>.c`, run
-   `./configure.py`, then `ninja`. The SHA1 check is final.
-4. Data: a file's strings and tables live in its own `data`/`rodata` subsegments (named after
-   the file). Once the C file emits them itself, change their type to `.data`/`.rodata`.
-   File-statics the C file defines go in `bss.yaml`. See `docs/matching.md`.
-
-Progress: every ROM and kernel object that isn't hand-written assembly has C in `src/`. Files
-that match completely are built from C (the ROM is still byte-exact); the 13 that don't yet are
-listed in `nonmatching.yaml`.
-
-### Non-matching build
-
-    ./configure.py --non-matching && ninja -f build-nonmatching/build.ninja
-
-builds `build-nonmatching/scph5501.bin` with the "drop-in" non-matching files compiled from C:
-their functions keep their sizes and addresses (only register allocation and scheduling
-differ), so the rest of the ROM is unaffected. The SHA1 isn't checked. Files whose functions
-change size stay asm in this build until calls from asm become relocatable.
-
-Known limitation: calls *from* asm files are emitted as raw words (see `tools/asm2mips.py`), so
-the layout has to stay fixed while code is still asm. That's fine for matching, but not shiftable yet.
-
-## Distribution plan
-
-This tree is the working copy. When it's time to publish, it splits into two projects:
-1. **newscc**: Sony NEWS-OS's MIPS compilers 2.11 natively recompiled (`newscc/`, already
-   self-contained), shipped as prebuilt binaries with NEWS-OS's headers, libraries and manual pages.
-   The IRIX 2.10 stand-in (`tools/recomp`, `tools/irix4cc`, `tools/sgi`) stays separate.
-2. **The BIOS decompilation**, built with (1), aiming to cover every ROM that shares this code.
-
+`tools/nmstatus.py` lists the NON_MATCHING functions, ranked by how close their C is, and
+`tools/nmstatus.py -d <func>` shows a function's words and its C's code side by side.
+`docs/codegen-patterns.md` collects what moves 2.11's code generation (it is surprisingly
+sensitive: `?:` temporaries are shared between statements, statements on one line are scheduled
+together, a global counted in place stays in a register...), and `docs/matching.md` describes the
+workflow.

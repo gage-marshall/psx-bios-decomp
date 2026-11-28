@@ -1227,7 +1227,7 @@ void cdp_highlight_transport_button(arg0)
     }
 }
 #else
-/* NON_MATCHING: 10 non-offset diffs (was 18); registers and frame now match. Only the loop test differs: the ROM keeps `slti i,208`
+/* NON_MATCHING: 10 non-offset diffs; registers and frame now match. Only the loop test differs: the ROM keeps `slti i,208`
  * in both loops, uopt still strength-reduces it to `bne i,s2` against a hoisted 0xD0 (size +1). A trailing compiled-out
  * `if (i != 0xD0) ;` after the second loop keeps `i` live and makes the saved registers (s0/s1 only) match; the same check
  * after the first loop, `i == 0`, or storing i do nothing. Tried: for/while/do forms, <=, !=, ++i, continue, `if (i == arg0) ;

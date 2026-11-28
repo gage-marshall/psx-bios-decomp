@@ -860,7 +860,7 @@ int ptr_init()
  * scroll arrow (*result = pad word), -2 when a pad press selected a "hot" handler, 0 for
  * nothing, -1 when a button handler was hit.
  */
-/* NON_MATCHING: 61/269 (was 156): the handler calls pass only the first argument (bx, h, by already sit in $a1..$a3), and a dead `int unused[2]` gives the 0x58 frame. Remaining: register naming (ROM: walker $9, i $10, bx $5, 0x60/0x3FE in $12/$13, table in $31; ours i $5, bx $10, table $13, 0x60 in $31) */
+/* NON_MATCHING: 61/269: the handler calls pass only the first argument (bx, h, by already sit in $a1..$a3), and a dead `int unused[2]` gives the 0x58 frame. Remaining: register naming (ROM: walker $9, i $10, bx $5, 0x60/0x3FE in $12/$13, table in $31; ours i $5, bx $10, table $13, 0x60 in $31) */
 int ptr_hit_test_buttons(x, y, hit, pad, result)
     int x;
     int y;
@@ -993,7 +993,7 @@ int ptr_hit_test_buttons(x, y, hit, pad, result)
 }
 
 /* pad-only version of the hit test: returns -2 when a "hot" handler was triggered by a press */
-/* NON_MATCHING: 56/72 (was 54). `t = b->id` copy in both loops gets the size right (0x120); the ROM's first (dead) search loop ends each exit with `move $3,$0` and reloads the table address for the second loop, which we do not reproduce */
+/* NON_MATCHING: 56/72. `t = b->id` copy in both loops gets the size right (0x120); the ROM's first (dead) search loop ends each exit with `move $3,$0` and reloads the table address for the second loop, which we do not reproduce */
 int ptr_check_hot_buttons(pad)
     int pad;
 {
