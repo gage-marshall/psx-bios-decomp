@@ -19,7 +19,7 @@
     - [0x1D350, c, shell/cdctrl]
     - [0x21A20, c, shell/memcard]
     - [0x25AC0, c, shell/framequeue]
-    - [0x262F0, asm, v43/shell/text_262f0]   # pointer
+    - [0x262F0, c, shell/pointer]   # (the European pointer's stubs 1-10 and 16)
     - [0x27A80, c, shell/libmcrd/mcrd]
     - [0x29C80, c, shell/libmcrd/mcrdstep]
     - [0x29DB0, c, shell/scopecap]
@@ -147,7 +147,7 @@
     - [0x62190, .data, shell/cdctrl]
     - [0x62250, .data, shell/memcard]
     - [0x624D0, .data, shell/framequeue]
-    - [0x624E0, data, v43/shell/text_262f0]   # pointer
+    - [0x624E0, .data, shell/pointer]
     - [0x627B0, .data, shell/libmcrd/mcrd]
     - [0x62A60, .data, shell/libmcrd/mcrdstep]
     - [0x62A80, .data, shell/scope]

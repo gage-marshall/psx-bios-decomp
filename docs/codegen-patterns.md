@@ -933,3 +933,15 @@ one's bgimage.c). An object that combines functions of two files needs their tex
 - An early `return` for `if (r != 0 && r != 3) return r;` where a switch or `if (r == 0 || r ==
   3)` lays the blocks out differently.
 
+
+### Levers from the PS one shells' main .. pointer (2026-11-28)
+- `sll 16; sra 16` on a value stored to two shorts: a chained assignment `a = b = expr;` (the
+  assignment's value is a short); a short local or a cast gets folded away.
+- `x ? h : h` is folded to `h` by uopt; `x ? h * 1 : h` keeps the branch with two identical arms
+  (the PS one's PAL_H/PAL_Y).
+- A constant shared between a struct field store and a global char array store (`sb` of the
+  same `li`): both unsigned char (a plain `char` array under -signed makes 0x96 another constant).
+- Separate `setRGBn` statements per line where the stores of a one-line macro come out reversed.
+- A declared but dead local (`ret`, `idx`) costs a frame slot and moves the saved registers or a
+  struct: drop it when the ROM's layout is 4 bytes tighter (menu_build_buttons in v4.1,
+  cdp_update_time_display in the PS one).

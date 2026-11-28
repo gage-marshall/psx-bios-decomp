@@ -288,12 +288,43 @@ malloc-failure strings, MENU_IMAGES 64 KB higher, v4.1's VRAM split in menu_scre
 Japanese menus, MENU_JA); in the PS one shells grid (scph1002/shell/grid.c), bitmap.c without the
 flood fill (as in the European shells), ring.c's ring primitives, bgimage.c (gen_noise_image,
 gen_ring_image and the flood fill, one object there) and dbuf.c (DBUF_SIZE 0x20F0).
-Still listings: the PsyQ GCC sound scope graphics in every v4.x shell (out of scope), and in the
-PS one shells main .. cdplayer with their .data (the menus are new: the European-style icons,
-assets menu_cd_icon .. menu_nodisc_shadow_psone) and pointer (2.11 code: the European pointer's
-debug stubs, fewer of them). Their cdplayer differs from v4.1's in 15 functions, much of it in
-the European shells' direction (menuinit is the European one with shell_screen_height, plus a
-second background variant), but SHELL_EU's branches don't carry over as they are.
+Since then (2026-11-28, last) the PS one shells' main, menu, menuinit, dispbuf, cdplayer, their
+menus (src/scph100/shell/menudata.c) and pointer are from C too: all of their 2.11 code is C.
+Still listings: only the PsyQ GCC sound scope graphics in every v4.x shell (out of scope).
+
+The PS one shells' main .. pointer (SHELL_PSONE blocks; v4.3J, v4.4 and v4.5 the same code but
+for one v4.5 change): v4.1's code in the European shells' direction.
+- main.c: shell_main picks the PAL or NTSC main menu items (menu_items_main_pal: the PAL icons
+  menu_cd_icon_pal/menu_card_icon_pal) and no-disc rectangles (menu_rects_nodisc_pal) and sets
+  obj_select_scale_off (as SHELL_EU); shell_format_bios_version sets the strict license check
+  except on an "A" ROM; on PAL the license text may be either of SCEE's two
+  (shell_license_ref_text_eu/_eu2; .data from intro_logo_tmd on). The frame loop resets
+  shell_screen_height, fades the jingle out (as SHELL_EU), writes both buffers' PAL display
+  heights (`D_800EA912 = D_800EBD32 = (shell_screen_height - 2) / 2;`: the chained assignment
+  gives the ROM's short sign extension) and draws the background (dbuf_draw_background).
+- menu.c: v4.x's scope check, the European reverb reset; the no-disc screen also gets the red
+  background (menu_init_bg_polygon_alt on both buffers). v4.5 only: the no-disc screen also
+  wants the lid closed.
+- menuinit.c: the European version on dbuf_init_env, sized by shell_screen_height, its images
+  in other colours and places (six more solid images); menu_init_bg_polygon_alt (red quads, red
+  grids: menu_grid_color_dark/light are unsigned char, so 0x96 is one constant with the quads').
+- dispbuf.c: dbuf_flip and the European quads and grids.
+- cdplayer.c: the European reverb buttons and fade-in (CDP_REVERB: cdp_handle_reverb_button,
+  cdp_fade_volume_step; the bss statics as SHELL_EU without the unreferenced words), the European
+  track button sizes and minus sign, track 21's button (sprite 0x79), PAL_H/PAL_Y with a scale of
+  1 (`(h) * 1`: uopt keeps the two identical arms then), mc_handle_confirm_dialog back to the copy
+  button when no file is chosen, menu_setup_screen cutting the no-disc screen from its own 2bpp
+  sheet (menu_nodisc_image_psone, the PAL one menu_nodisc_shadow_psone), packed images at
+  0x801C4A00.
+- pointer.c (PTR_EU = SHELL_EU or SHELL_PSONE): the European debug stubs 1-10 and 16, stub 1
+  empty, 11-15 gone (with ptr_unused_f04/f10 and ptr_debug_flag); the European bounds, the
+  confirm dialog's YES/NO at the screen's bottom, the reverb marker one line higher.
+NON_MATCHING in the PS one shells: obj_init_from_packed_image, menu_setup_screen,
+cdp_highlight_transport_button, cdp_shuffle_tracks, cdp_update_transport_highlight,
+ptr_hit_test_buttons, ptr_check_hot_buttons, ptr_poll_pad, ptr_update_press_anim_and_draw (as in
+the other shells) and ptr_init_cursor_sprites (PS one only: without v4.1's stub 11 call uopt
+shares the constant 1 differently). menu_build_buttons and cdp_update_time_display match here
+(no `ret`/`idx` declared); the former now matches in v4.1 too.
 
 The sound scope (scope.c, names ours): SELECT in the CD player. scope_update is the frame loop
 while it runs; the pad drives the PsyQ graphics (sgfx_* in the symbol files, the functions of
@@ -321,8 +352,7 @@ sources need them for its frames (main, menuinit, ptr_poll_input, cdp_handle_num
 v4.1 frame is smaller than the C gives, look for a dead local first. NON_MATCHING for v4.1 only:
 cdp_highlight_transport_button and cdp_shuffle_tracks (loop/register allocation),
 cdp_update_time_display and cdp_update_transport_highlight (stack layout: frames 8 bytes
-smaller than the C gives, no dead local to drop), menu_build_buttons (saved-register slots 4
-higher), mc_upload_icons (new in v4.1: register allocation); the rest are SCPH-5501's or v4.0J's
+smaller than the C gives, no dead local to drop), mc_upload_icons (new in v4.1: register allocation); the rest are SCPH-5501's or v4.0J's
 own NON_MATCHING functions. Further v4.1 changes: memcard's icon grid and label sprites move on
 PAL (mc_icon_positions_pal, PAL_Y), mc_card_status_table shrinks; notps, logo and intro use one
 set of sprites/meshes for both buffers and the dbuf_*/disp_present helpers (display.c is down

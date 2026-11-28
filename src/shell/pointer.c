@@ -8,6 +8,20 @@
  */
 #include "common.h"
 
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
+#define PTR_EU          /* the European pointer: its debug stubs are real (the PS one shells: 1-10, 16) */
+/* menuinit.c's images: the button markers' and the press sprite's */
+#ifdef SHELL_PSONE
+#define MARKER_IMG_0    0x801BB000
+#define MARKER_IMG_1    0x801C3200
+#define PRESS_IMG       0x801B9B00
+#else
+#define MARKER_IMG_0    0x801AA700
+#define MARKER_IMG_1    0x801B2000
+#define PRESS_IMG       0x801A9B00
+#endif
+#endif
+
 #define ABS(a) ((a) < 0 ? -(a) : (a))
 
 struct Sprite {
@@ -99,9 +113,9 @@ extern int mc_handle_pad_cursor();
 
 extern int mc_state;
 /* this file's .data (ROM 0x4EC90) */
-#ifdef SHELL_EU
+#ifdef PTR_EU
 /* (the European shells: c94-ca0 are the CD player's two button markers, in another order) */
-#ifndef SHELL_EU20
+#if !defined(SHELL_EU20) && !defined(SHELL_PSONE)
 int ptr_unused_ca0 = 0;
 #endif
 int ptr_aux_sprite_shown = 0;
@@ -121,7 +135,7 @@ int ptr_flash_timer = 0;
 int ptr_unused_cb0 = 0x40;
 int ptr_unused_cb4 = 0x40;
 unsigned long ptr_cursor_tim[] = {     /* a TIM image: 4bpp with a CLUT (src/shell/assets/) */
-#ifdef SHELL_V4X
+#if defined(SHELL_V4X) && !defined(SHELL_PSONE)
 #include "assets/ptr_cursor_tim_scph7000.h"
     0                                   /* (v4.0J: the image followed by a zero word) */
 #else
@@ -131,14 +145,16 @@ unsigned long ptr_cursor_tim[] = {     /* a TIM image: 4bpp with a CLUT (src/she
 int ptr_wait_release = 0;
 int ptr_center_panel_mode = 0x1;
 int ptr_unused_f00 = 0;
-#ifdef SHELL_V40
+#if defined(SHELL_V40)
 int ptr_unused_f04[2] = { 0, 0 };
 int ptr_unused_f0c = 0;
-#else
+#elif !defined(SHELL_PSONE)     /* (not in the PS one shells: no card screen stubs 11-15) */
 int ptr_unused_f04[3] = { 0, 0, 0 };
 #endif
+#ifndef SHELL_PSONE
 int ptr_unused_f10 = 0;
 int ptr_debug_flag = 0;
+#endif
 char *ptr_cursor_tims[1] = { (char *)ptr_cursor_tim };
 int ptr_visible = 0x1;
 int ptr_cursor_index = 0;
@@ -154,12 +170,14 @@ int ptr_click_ready = 0x1;
 int ptr_last_dx = 0;                    /* the pad's last motion (ptr_get_motion) */
 int ptr_last_dy = 0;
 #endif
-#ifdef SHELL_EU
+#ifdef PTR_EU
+#ifndef SHELL_PSONE
 int ptr_unused_c90 = 0;                 /* unreferenced */
+#endif
 int ptr_unused_c94 = 0;                 /* the transport button marker's position */
 int ptr_unused_c98 = 0;
 int ptr_unused_c9c = 0;                 /* the reverb button marker's x (y: ptr_unused_ca0) */
-#ifdef SHELL_EU20
+#if defined(SHELL_EU20) || defined(SHELL_PSONE)
 int ptr_unused_ca0 = 0;
 #endif
 #endif
@@ -188,7 +206,7 @@ extern Spr menu_btn_c_sprites[];
 extern struct Button obj_table[];
 struct SpritePair { struct Sprite spr[2]; char pad[0x688 - 0xE0]; };
 extern struct SpritePair D_80110F44[];   /* the object table's sprites (obj_table + 0x3C), indexed separately */
-#ifdef SHELL_EU
+#ifdef PTR_EU
 extern struct Sprite ptr_marker_sprites[2];  /* the CD player's transport and reverb button markers */
 extern struct Sprite *ptr_aux_sprites;       /* (ptr_aux_sprite as two sprites) */
 extern void spr_set_size(), LoadImage(), A_memcpy();
@@ -420,11 +438,17 @@ int ptr_poll_input(px, py, pbuttons)
     return ret;
 }
 
-#ifdef SHELL_EU
+#ifdef PTR_EU
 /*
  * In the European shells these are real: markers and icons of the memory card screen and CD
  * player (SCPH-5501 keeps them as empty functions, ptr_debug_stub_*).
  */
+#ifdef SHELL_PSONE
+void ptr_debug_stub_1(ot)           /* (the PS one shells: empty) */
+    int ot;
+{
+}
+#else
 /* the card screen's two card icons and the aux sprite */
 void ptr_debug_stub_1(ot)
     int ot;
@@ -443,6 +467,7 @@ void ptr_debug_stub_1(ot)
         }
     }
 }
+#endif
 
 /* the CD player's button markers */
 void ptr_debug_stub_2(ot)
@@ -478,7 +503,11 @@ void ptr_debug_stub_4(id)
     b = obj_get_sprite(id);
     if (b != 0) {
         ptr_unused_c9c = ((struct Sprite *)b)->cx + 2;
+#ifdef SHELL_PSONE
+        ptr_unused_ca0 = ((struct Sprite *)b)->cy - 1;
+#else
         ptr_unused_ca0 = ((struct Sprite *)b)->cy;
+#endif
     }
 }
 
@@ -530,12 +559,12 @@ void ptr_debug_stub_7()
 void ptr_debug_stub_8()
 {
     if (menu_current_screen == 3) {
-        spr_init_from_tim(&ptr_marker_sprites[0], 0x801AA700, 1);
+        spr_init_from_tim(&ptr_marker_sprites[0], MARKER_IMG_0, 1);
         spr_set_semi_trans(&ptr_marker_sprites[0], 0);
         spr_set_shade_tex(&ptr_marker_sprites[0], 1);
         spr_set_size(&ptr_marker_sprites[0], 0x30, 0x18);
         ptr_marker_sprites[0].flag = 5;
-        spr_init_from_tim(&ptr_marker_sprites[1], 0x801B2000, 1);
+        spr_init_from_tim(&ptr_marker_sprites[1], MARKER_IMG_1, 1);
         spr_set_semi_trans(&ptr_marker_sprites[1], 0);
         spr_set_shade_tex(&ptr_marker_sprites[1], 1);
         spr_set_size(&ptr_marker_sprites[1], 0x60, 0x14);
@@ -547,9 +576,13 @@ void ptr_debug_stub_8()
 void ptr_debug_stub_9()
 {
     if (menu_current_screen == 1 || menu_current_screen == 3) {
-        spr_init_from_tim(ptr_press_sprite, 0x801A9B00, 1);
+        spr_init_from_tim(ptr_press_sprite, PRESS_IMG, 1);
         if (menu_current_screen == 1) {
+#ifdef SHELL_PSONE
+            spr_set_position(ptr_press_sprite, 0x172, 0x136);  /* (the exit button, bottom centre) */
+#else
             spr_set_position(ptr_press_sprite, 0x142, 0x76);
+#endif
         }
         if (menu_current_screen == 3) {
             spr_set_position(ptr_press_sprite, 0x232, 0x196);
@@ -572,6 +605,7 @@ void ptr_debug_stub_10(ot)
     ptr_debug_stub_1(ot);
 }
 
+#ifndef SHELL_PSONE
 /* the card screen's start: the arrow faces the copy direction, the three toggles off */
 void ptr_debug_stub_11()
 {
@@ -659,6 +693,7 @@ void ptr_debug_stub_15()
     ptr_debug_stub_14(0);
     ptr_unused_f10 = n;
 }
+#endif
 
 #else
 void ptr_debug_stub_1()
@@ -750,13 +785,20 @@ void ptr_draw_cursor(mode, arg)
 }
 
 /* NON_MATCHING: 8/53. Loop is `for (i = 0; i < 1; i++)` (the ROM's end pointer is ptr_visible = ptr_cursor_tims + 4: one iteration; the dead `move $2,$0` is the strength-reduced i = 0). Remaining: the ROM shares neither the constant 1 with the spr_set_shade_tex argument/compare (only the s->flag store uses the hoisted register, so it and the end pointer swap saved registers) */
+#ifdef SHELL_PSONE
+/* NON_MATCHING: the PS one shells (v4.1's code without the stub 11 call): the ROM keeps 1 in $s2
+ * only for the flag store and the loop end (&ptr_visible) in $s3; ours shares the 1 with the
+ * shade argument and the screen compare (v4.1, with the call, matches) */
+#endif
 int ptr_init_cursor_sprites()
 {
     int i;
 
     ptr_debug_stub_9();
     ptr_debug_stub_8();
+#ifndef SHELL_PSONE
     ptr_debug_stub_11();
+#endif
     ptr_debug_stub_7();
     for (i = 0; i < 1; i++) {
         spr_init_from_tim(&ptr_cursor_sprites[i], ptr_cursor_tims[i], 0);
@@ -792,7 +834,9 @@ int ptr_init()
 {
     ptr_reset_state();
     B_InitPAD2(ptr_pad_buf, 2, D_80083E90, 2);
-#if defined(SHELL_V41ON)
+#if defined(SHELL_PSONE)
+    ptr_set_bounds(0, 0, 0x264, 0x1C4);         /* (the European bounds) */
+#elif defined(SHELL_V41ON)
     ptr_set_bounds(0, 8, 0x260, shell_screen_height - 0x30);
 #elif defined(SHELL_US20)
     ptr_set_bounds(1, 0x11, 0x268, 0x1B0);
@@ -833,10 +877,16 @@ int ptr_hit_test_buttons(x, y, hit, pad, result)
     int by;
     int unused[2];
 
+#ifdef SHELL_PSONE
+    if (menu_current_screen == 4) {     /* (the no-disc screen has no buttons) */
+        return 0;
+    }
+#else
     if (ptr_debug_flag != 0) {
         ptr_debug_flag = 0;
         ptr_debug_stub_14(0);
     }
+#endif
     id = obj_get_selected_id();
     for (i = 0;; i++) {
         if (obj_table[i].id != 0 && id == obj_table[i].id) {
@@ -844,7 +894,7 @@ int ptr_hit_test_buttons(x, y, hit, pad, result)
             break;
         }
     }
-#ifdef SHELL_EU
+#ifdef PTR_EU
 #define CARD1_RIGHT     0xBE    /* (the European card lists sit a little further in) */
 #define CARD2_LEFT      0x1A9
 #else
@@ -903,7 +953,15 @@ int ptr_hit_test_buttons(x, y, hit, pad, result)
         }
     }
     if (menu_current_screen == 1) {
-#ifdef SHELL_EU
+#if defined(SHELL_PSONE)
+        if (ptr_center_panel_mode == 0 && y >= 0x47 && y < 0x14C) {
+            if (x >= 0x1B && x < 0xBD) {
+                mc_select_entry(0);
+            } else if (x >= 0x19B && x < 0x23D) {
+                mc_select_entry(1);
+            }
+        }
+#elif defined(SHELL_EU)
         if (ptr_center_panel_mode == 0 && y >= 0x47 && y < 0x14C) {
             if (x >= 0x1B && x < 0xBD) {
                 mc_select_entry(1);
@@ -944,10 +1002,12 @@ int ptr_check_hot_buttons(pad)
     struct Button *b;
     int t;
 
+#ifndef SHELL_PSONE
     if (ptr_debug_flag != 0) {
         ptr_debug_flag = 0;
         ptr_debug_stub_14(0);
     }
+#endif
     id = obj_get_selected_id();
     for (b = obj_table, i = 0; (t = b->id) != 0 && id != t; b++) {
     }
@@ -969,7 +1029,9 @@ int ptr_check_hot_buttons(pad)
 
 void ptr_reset_bounds_full_screen()
 {
-#if defined(SHELL_V41ON)
+#if defined(SHELL_PSONE)
+    ptr_set_bounds(0, 0, 0x264, 0x1C4);         /* (the European bounds) */
+#elif defined(SHELL_V41ON)
     ptr_set_bounds(0, 8, 0x260, shell_screen_height - 0x30);
 #elif defined(SHELL_US20)
     ptr_set_bounds(1, 0x11, 0x268, 0x1B0);
@@ -995,12 +1057,16 @@ void ptr_set_bounds_center_panel()
         spr_set_depth(ptr_aux_sprite, 0x3FE);
         spr_set_position(ptr_aux_sprite, D_80083D52, D_80083D54);
     }
+#if defined(SHELL_PSONE)
+    ptr_set_bounds(0xF2, 0x76, 0x82, 0xD6);
+#elif defined(SHELL_EU)
     ptr_debug_stub_15();
-#if defined(SHELL_EU)
     ptr_set_bounds(0xF2, 0x46, 0x82, 0x106);
 #elif defined(SHELL_V41ON)
+    ptr_debug_stub_15();
     ptr_set_bounds(0xDE, CENTER_PANEL_Y, 0xAC, CENTER_PANEL_H);
 #else
+    ptr_debug_stub_15();
     ptr_set_bounds(0xDE, 0x65, 0xAC, 0x107);
 #endif
     b = obj_get_sprite(obj_get_selected_id());
@@ -1009,7 +1075,20 @@ void ptr_set_bounds_center_panel()
     ptr_center_panel_mode = 1;
 }
 
-#ifdef SHELL_EU
+#if defined(SHELL_PSONE)
+/* (the PS one shells: the dialog's YES/NO at the bottom of the screen, no aux sprites) */
+void ptr_set_bounds_confirm_dialog()
+{
+    ptr_set_bounds(0xF2, 0x11E, 0x52, 0x16);
+    if (mc_state == 6) {
+        ptr_set_position(0x14B, 0x129);
+    } else {
+        ptr_set_position(0xEB, 0x129);
+    }
+    ptr_wait_release = 1;
+    ptr_center_panel_mode = 0;
+}
+#elif defined(SHELL_EU)
 /* (the European dialog shows the file's icon and the target card as the aux sprite pair) */
 void ptr_set_bounds_confirm_dialog()
 {
@@ -1069,8 +1148,10 @@ void ptr_set_bounds_confirm_dialog()
 
 void ptr_set_bounds_card1_list()
 {
+#ifndef SHELL_PSONE
     ptr_debug_stub_14(0);
-#if defined(SHELL_EU)
+#endif
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
     ptr_set_bounds(0x1A, 0x46, 0xB2, 0x106);
     ptr_set_position(0x73, 0xC9);
 #elif defined(SHELL_V41ON)
@@ -1086,8 +1167,10 @@ void ptr_set_bounds_card1_list()
 
 void ptr_set_bounds_card2_list()
 {
+#ifndef SHELL_PSONE
     ptr_debug_stub_14(1);
-#if defined(SHELL_EU)
+#endif
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
     ptr_set_bounds(0x19A, 0x46, 0xB2, 0x106);
     ptr_set_position(0x1F3, 0xC9);
 #elif defined(SHELL_V41ON)
@@ -1123,7 +1206,7 @@ void ptr_start_press_anim()
 #endif
 }
 
-#ifdef SHELL_EU
+#ifdef PTR_EU
 /* the main menu's pointer sprite: under the selected object (menu_draw_pointer_sprite: beside it) */
 void ptr_debug_stub_16(ot, spr)
     int ot;
@@ -1182,7 +1265,9 @@ void ptr_poll_pad(arg)
                         buttons[0] = 0;
                     }
                 } else if (res == -2) {
-#ifdef SHELL_EU
+#if defined(SHELL_PSONE)
+                    buttons[0] = 0;
+#elif defined(SHELL_EU)
                     if (!(buttons[0] & 0x08000800)) {
                         buttons[0] = 0;
                     }
@@ -1210,7 +1295,7 @@ void ptr_poll_pad(arg)
             } else {
                 menu_pad = buttons[0];
                 if (ptr_check_hot_buttons(buttons[0]) == -2) {
-#ifdef SHELL_EU
+#ifdef PTR_EU
                     menu_pad = 0;
 #else
                     ptr_press_anim_timer = 0;
@@ -1282,7 +1367,7 @@ void ptr_update_press_anim_and_draw(arg)
                 s->x28--;
                 s->y2A++;
                 s->x38--;
-#ifdef SHELL_EU
+#ifdef PTR_EU
                 ptr_debug_stub_10(arg);
 #else
                 ptr_debug_stub_10(arg, s->x28, s->y2A, s->x30);
@@ -1294,16 +1379,22 @@ void ptr_update_press_anim_and_draw(arg)
             ptr_flash_timer -= 2;
             v = (ptr_flash_timer * 2 - 8) & 0x7F;
             spr_set_color(ptr_hit_sprite, v, v, v);
+#ifdef SHELL_PSONE
+            if (ptr_flash_timer <= 4) {         /* (the PS one shells: the colour left as it is) */
+                menu_pad = 0xF000F0;
+            }
+#else
             if (ptr_flash_timer <= 0) {
                 menu_pad = 0xF000F0;
                 spr_set_color(ptr_hit_sprite, 0x80, 0x80, 0x80);
             }
+#endif
         } else {
             ptr_debug_stub_10(arg);
             if (ptr_pad_type == 0x10) {
                 ptr_draw_cursor(0, arg);
             } else if (ptr_pad_type != -1) {
-#ifdef SHELL_EU
+#ifdef PTR_EU
                 if (menu_current_screen == 0) {
                     ptr_debug_stub_16(arg, &menu_btn_c_sprites[disp_buffer_index]);
                 } else
@@ -1320,6 +1411,7 @@ void ptr_reset_state()
     ptr_wait_release = 0;
     ptr_center_panel_mode = 1;
     ptr_unused_f00 = 0;
+#ifndef SHELL_PSONE
     ptr_unused_f04[0] = 0;
     ptr_unused_f04[1] = 0;
 #ifdef SHELL_V40
@@ -1329,6 +1421,7 @@ void ptr_reset_state()
 #endif
     ptr_unused_f10 = 0;
     ptr_debug_flag = 0;
+#endif
     ptr_cursor_tims[0] = (char *)ptr_cursor_tim;
     ptr_visible = 1;
     ptr_cursor_index = 0;
