@@ -25,7 +25,20 @@ extern void SYS_ExitCriticalSection();
 extern void SYS_EnterCriticalSection();
 extern void func_8005AB70();
 
-#ifdef SHELL_FQ_NOFLAG
+#ifdef SHELL_V40
+extern void ResetGraph();
+extern void gfx_capture_spu();
+/* v4.0J: the sound scope's SPU capture (a DMA from sound RAM, started with the next frame) */
+char *gfx_capture_buf = 0;
+int gfx_queue_event = 0;
+int gfx_queue_active = 0;
+static volatile unsigned short *gfx_spu_regs = (unsigned short *)0x1F801C00;
+static volatile unsigned short *gfx_spu_delay = (unsigned short *)0x1F801014;
+static volatile unsigned short *gfx_dma_dpcr = (unsigned short *)0x1F8010F0;
+static volatile int *gfx_dma4_madr = (int *)0x1F8010C0;
+static volatile int *gfx_dma4_bcr = (int *)0x1F8010C4;
+static volatile int *gfx_dma4_chcr = (int *)0x1F8010C8;
+#elif defined(SHELL_FQ_NOFLAG)
 extern int gfx_queue_event;             /* (v2.2: uninitialised, and no active flag) */
 #elif defined(SHELL_VCD22)
 extern int gfx_queue_event;
@@ -35,11 +48,22 @@ int gfx_queue_event = 0;
 int gfx_queue_active = 0;
 #endif
 extern int shell_is_pal;
+#ifdef SHELL_V40
+/* this file's .bss (0x800B5C50) */
+static int gfx_queued_mode[2];          /* bit 0: the list is drawn in place; bit 1: ResetGraph(1) first */
+static struct Env1 gfx_queued_draw_env[2];
+static struct Env2 gfx_queued_disp_env[2];
+static short gfx_queue_index;
+static volatile int gfx_queue_pending;
+static int gfx_queue_unused;
+extern unsigned *gfx_queued_list[2];
+#else
 extern struct Env1 gfx_queued_draw_env[2];
 extern struct Env2 gfx_queued_disp_env[2];
 extern volatile short gfx_queue_index;
 extern volatile int gfx_queue_pending;
 extern int gfx_queue_unused;
+#endif
 extern char gfx_packet_buffer[2][0x10000];
 
 void gfx_send_queued_frame() {
@@ -57,6 +81,18 @@ void gfx_send_queued_frame() {
         while (sio_get_status(0xF2000001) < n)
             ;
         sio_disable_port(0xF2000001);
+#elif defined(SHELL_V40)
+        if (shell_is_pal != 0)
+            n = 0x4A;
+        else
+            n = 0x16;
+        sio_clear_status(0xF2000002);
+        if (gfx_capture_buf != 0)
+            gfx_capture_spu();
+        while (sio_get_status(0xF2000002) < n * 0x108)
+            ;
+        if (gfx_queued_mode[gfx_queue_index] & 2)
+            ResetGraph(1);
 #else
         if (shell_is_pal != 0)
             n = 0x4A;
@@ -68,6 +104,11 @@ void gfx_send_queued_frame() {
 #endif
         PutDrawEnv(&gfx_queued_draw_env[gfx_queue_index]);
         PutDispEnv(&gfx_queued_disp_env[gfx_queue_index]);
+#ifdef SHELL_V40
+        if (gfx_queued_mode[gfx_queue_index] & 1)
+            DrawOTag(gfx_queued_list[gfx_queue_index]);
+        else
+#endif
         DrawOTag(gfx_packet_buffer[gfx_queue_index]);
         gfx_queue_pending--;
     }
@@ -87,6 +128,10 @@ void gfx_start_frame_queue() {
     gfx_queue_pending = 0;
     gfx_queue_unused = 0;
     gfx_queue_index = 0;
+#ifdef SHELL_V40
+    gfx_queued_mode[0] = 0;
+    gfx_queued_mode[1] = 0;
+#endif
 #ifdef SHELL_VCD22
     gfx_queue_stopped = 0;
 #elif !defined(SHELL_FQ_NOFLAG)
@@ -118,6 +163,22 @@ void gfx_stop_frame_queue() {
 #endif
 }
 
+#ifdef SHELL_V40
+void gfx_queue_frame(list, env1, env2, mode)
+    unsigned *list;
+    struct Env1 env1;
+    struct Env2 env2;
+    int mode;
+{
+    int i;
+
+    i = gfx_queue_index ^ 1;
+    if (mode & 1)
+        gfx_queued_list[i] = list;
+    else
+        gfx_copy_packet_chain(list, gfx_packet_buffer[i]);
+    gfx_queued_mode[i] = mode;
+#else
 void gfx_queue_frame(list, env1, env2)
     unsigned *list;
     struct Env1 env1;
@@ -127,9 +188,14 @@ void gfx_queue_frame(list, env1, env2)
 
     i = gfx_queue_index ^ 1;
     gfx_copy_packet_chain(list, gfx_packet_buffer[i]);
+#endif
     gfx_queued_draw_env[i] = env1;
     gfx_queued_disp_env[i] = env2;
+#ifdef SHELL_V40
+    gfx_queue_index ^= 1;
+#else
     gfx_queue_index = i;
+#endif
     gfx_queue_pending = 2;
 }
 
@@ -148,6 +214,74 @@ struct Tag {
     unsigned len : 8;
 };
 
+#ifdef SHELL_V40
+/* NON_MATCHING: v4.0J: the word copy written in place, the end tag keeps its length; 65/72
+ * instructions: the ROM keeps 0xFFFFFF in $s0 and one more pointer live in the loop (the copy's
+ * count goes through three registers, ours two) */
+void gfx_copy_packet_chain(src, dst)
+    struct Tag *src;
+    struct Tag *dst;
+{
+    unsigned n;
+    struct Tag *p;
+    int *d, *s;
+    int k;
+
+    n = 0;
+    p = dst;
+    for (;;) {
+        if (n + src->len >= 0x4000)
+            break;
+        p = &dst[n];
+        p->len = src->len;
+        n++;
+        if (src->len != 0) {
+            d = (int *)&dst[n];
+            s = (int *)(src + 1);
+            k = src->len;
+            while (k--)
+                *d++ = *s++;
+            n += src->len;
+        }
+        if (src->addr == 0xFFFFFF)
+            break;
+        p->addr = (unsigned)&dst[n];
+        src = (struct Tag *)src->addr;
+    }
+    p->addr = 0xFFFFFF;
+}
+
+/* copy the sound scope's 0x800 bytes of SPU capture data to gfx_capture_buf */
+void gfx_capture_spu()
+{
+    *gfx_spu_delay = (*gfx_spu_delay & 0xF0FFFFFF) | 0x22000000;
+    *gfx_dma_dpcr = (*gfx_dma_dpcr & 0xFFF0FFFF) | 0x80000;
+    gfx_spu_regs[0xD3] = 0;
+    while (gfx_spu_regs[0xD3] != 0)
+        ;
+    gfx_spu_regs[0xD5] |= 0x30;
+    while ((gfx_spu_regs[0xD5] & 0x30) != 0x30)
+        ;
+    *gfx_dma4_madr = (int)gfx_capture_buf;
+    *gfx_dma4_bcr = 0x200010;
+    *gfx_dma4_chcr = 0x1000200;
+    while (*gfx_dma4_chcr & 0x1000000)
+        ;
+    gfx_spu_regs[0xD3] = 0;
+    gfx_spu_regs[0xD5] &= 0xFFCF;
+    gfx_capture_buf = 0;
+}
+
+void gfx_capture_stub()
+{
+}
+
+void gfx_set_capture_buf(buf)
+    char *buf;
+{
+    gfx_capture_buf = buf;
+}
+#else
 /* NON_MATCHING: 58/76; $4 = &dst[n] now matches (arg 0 written as &dst[n] after n++); the ROM keeps the length temp in $3 and copies it to $6 for the call, we compute it into $6 directly (one instruction short) */
 void gfx_copy_packet_chain(src, dst)
     struct Tag *src;
@@ -186,3 +320,4 @@ void gfx_copy_words(dst, src, n)
         *dst++ = *src++;
     }
 }
+#endif
