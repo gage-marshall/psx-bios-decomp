@@ -318,8 +318,8 @@
   8006c710  menu_cursor_tim                  32x32 at vram (640, 0)
   8006c950  menu_cd_icon                     128x128 at vram (0, 0), run-length coded
   8006db50  menu_card_icon                   128x128 at vram (0, 0), run-length coded
-  8006e850  menu_cd_icon_alt                 128x130 at vram (0, 0), run-length coded
-  8006fd2c  menu_card_icon_alt               128x128 at vram (0, 0), run-length coded
+  8006e850  menu_cd_icon_pal                 128x130 at vram (0, 0), run-length coded
+  8006fd2c  menu_card_icon_pal               128x128 at vram (0, 0), run-length coded
   80070b48  menu_card_slot1_tim              144x48 at vram (0, 0), run-length coded
   80071078  menu_card_slot2_tim              144x48 at vram (0, 0), run-length coded
   80071570  menu_card_copy_tim               144x48 at vram (0, 0), run-length coded
@@ -352,8 +352,8 @@
   8006c730  menu_cursor_tim                  32x32 at vram (640, 0)
   8006c970  menu_cd_icon                     128x128 at vram (0, 0), run-length coded
   8006db70  menu_card_icon                   128x128 at vram (0, 0), run-length coded
-  8006e870  menu_cd_icon_alt                 128x130 at vram (0, 0), run-length coded
-  8006fd4c  menu_card_icon_alt               128x128 at vram (0, 0), run-length coded
+  8006e870  menu_cd_icon_pal                 128x130 at vram (0, 0), run-length coded
+  8006fd4c  menu_card_icon_pal               128x128 at vram (0, 0), run-length coded
   80070b68  menu_card_slot1_tim              144x48 at vram (0, 0), run-length coded
   80071098  menu_card_slot2_tim              144x48 at vram (0, 0), run-length coded
   80071590  menu_card_copy_tim               144x48 at vram (0, 0), run-length coded
@@ -386,8 +386,8 @@
   8006c740  menu_cursor_tim                  32x32 at vram (640, 0)
   8006c980  menu_cd_icon                     128x128 at vram (0, 0), run-length coded
   8006db80  menu_card_icon                   128x128 at vram (0, 0), run-length coded
-  8006e880  menu_cd_icon_alt                 128x130 at vram (0, 0), run-length coded
-  8006fd5c  menu_card_icon_alt               128x128 at vram (0, 0), run-length coded
+  8006e880  menu_cd_icon_pal                 128x130 at vram (0, 0), run-length coded
+  8006fd5c  menu_card_icon_pal               128x128 at vram (0, 0), run-length coded
   80070b78  menu_card_slot1_tim              144x48 at vram (0, 0), run-length coded
   800710a8  menu_card_slot2_tim              144x48 at vram (0, 0), run-length coded
   800715a0  menu_card_copy_tim               144x48 at vram (0, 0), run-length coded

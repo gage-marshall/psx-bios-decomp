@@ -48,8 +48,8 @@ tim_scph1002_80063474 menu_console_tim  # top view of a PlayStation console (144
 tim_scph1002_80063c48 menu_insert_disc_tim  # (the same bytes as menu_insert_disc_tim) same picture as menu_insert_disc_tim; 2.1e/2.2e copy
 tim_scph100_8006c950 menu_cd_icon  # PS one main menu CD icon (128x128); 4.3j, 4.4/4.5 a/e
 tim_scph100_8006db50 menu_card_icon  # PS one main menu memory card icon (128x128); 4.3j, 4.4/4.5
-tim_scph100_8006e850 menu_cd_icon_alt  # second CD icon, drawn larger (128x130); selected/animation frame? (uncertain); PS one 4.3-4.5
-tim_scph100_8006fd2c menu_card_icon_alt  # second memory card icon, taller and narrower; selected/animation frame? (uncertain); PS one 4.3-4.5
+tim_scph100_8006e850 menu_cd_icon_pal  # the CD icon for PAL: stretched 6:5 (288/240 lines); shell_main picks the PAL menu table; PS one 4.3-4.5
+tim_scph100_8006fd2c menu_card_icon_pal  # the memory card icon for PAL: stretched 6:5; shell_main picks the PAL menu table; PS one 4.3-4.5
 tim_scph100_80070b48 menu_card_slot1_tim  # "MEMORY CARD SLOT 1" button with green 1; PS one 4.3-4.5
 tim_scph100_80071078 menu_card_slot2_tim  # "MEMORY CARD SLOT 2" button with yellow 2; PS one 4.3-4.5
 tim_scph100_80071570 menu_card_copy_tim  # "COPY" button; PS one 4.3-4.5
