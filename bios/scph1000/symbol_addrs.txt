@@ -1656,3 +1656,17 @@ snd_vab_prog_tbl = 0x800FBAEC;
 snd_vab_tone_tbl = 0x800FBAF0;
 snd_vab_body_size = 0x800FBAF8;
 snd_malloc_tbl = 0x800FBB00;
+// v1.0 shell: disc check (src/shell/disccheck.c, SHELL_JP10) and what it uses
+disc_check_license = 0x8003E530; // type:func
+disc_poll_status = 0x8003E7C0; // type:func
+disc_read_sector = 0x8003E8E4; // type:func
+cd_cmd_seekl = 0x800560A4; // type:func
+CdRead = 0x80056444; // type:func
+cdp_event_ack = 0x8007CC98;
+cdp_event_complete = 0x8007CC9C;
+cdp_event_report = 0x8007CCA0;
+cdp_event_data_end = 0x8007CCA4;
+cdp_event_error = 0x8007CCA8;
+disc_region_id = 0x8007CCE0;
+disc_license_ref = 0x80077744;
+disc_license_text = 0x8011AF78;

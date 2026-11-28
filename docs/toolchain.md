@@ -52,6 +52,19 @@ ROM + kernel images below 0x18000; shells unpacked for v4.x):
 - One 2.10-style sequence in the 5501 shell (0x800419B8) tests the overflow case on the destination
   register instead of the dividend; neither 2.10 nor 2.11 reproduces that in a quick test. Open.
 
+## MIPS cc 2.0 in the v1.x shells' libsnd (2026-11-28)
+
+The voice object of the v1.0/v1.1 shells (libsnd, linked from an older prebuilt library) is MIPS
+compilers 2.0 code (NEWS-OS 4.2.1R package CC.200, `tools/news/cc200`, emulated): its functions
+that home a parameter have the minimal frame (0x18 for $ra only, the parameter at frame+0) where
+2.11 reserves 8 more bytes, and 2.0 compiles 20 of the 24 functions of
+src/scph1000/shell/libsnd/voice.c to the ROM's code (2.11: 11). Everything else checked in those
+shells (libgpu 1.15/1.16, libetc, libspu, the shell's own code) is 2.11 code, and the later
+shells' libsnd is not 2.0 code either (2.0 is no closer on SCPH-5501's NON_MATCHING voice
+functions). The build has only 2.11, so the 2.0-only functions are NON_MATCHING; building that
+one object with a recompiled CC.200 (as newscc does for CC.211) would match them. Note 2.0's cpp
+has no `#elif`.
+
 ## Residue classes in the NON_MATCHING functions
 
 `tools/residue.py` sorts each NON_MATCHING function's differing instructions into compare-operand
