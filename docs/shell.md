@@ -182,3 +182,14 @@ separate open puzzle: the same code is in SCPH-9001's shell, so it is a source c
 
 One 2.10-style divide in the SCPH-5501 shell (0x800419B8) tests overflow on the destination
 register instead of the dividend; neither compiler reproduces that in a quick test. Open.
+
+## SCPH-5903 (v2.2, Video CD; HK/TW, NTSC-J)
+
+ROM 0x0-0x80000 is SCPH-5000's v2.2J image byte for byte, except a 5-byte hand patch (the ROM
+size field in reset, run_shell's source address and length) that makes the console load a second
+shell from ROM 0x80000: the US v2.2 shell plus Video CD hooks (bios/shell/vcd22). The Japanese
+shell, font and version text ("System ROM Version 2.2 12/04/95 J") remain at 0x18000, unused; the
+build takes them from SCPH-5000's (`from_bios: scph5000`, tools/frombios.py). The new shell copies
+the Video CD control module from ROM 0xD0000 to 0x80010000 and calls it (checks, play): compiled
+with MIPS cc 2.11 against newer Sony libraries (libetc intr.c 1.73, libgpu sys.c 1.120, 1996),
+still a binary piece.
