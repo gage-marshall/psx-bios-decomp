@@ -17,7 +17,7 @@ extern int shell_is_pal;
 extern void SetBackColor(), SetFarColor(), SetGeomOffset(), SetGeomScreen();
 extern void gfx_set_hires_flag(), gfx_make_solid_image(), gfx_make_bevel_image();
 extern void PutDrawEnv(), PutDispEnv(), SetDefDispEnv(), SetDefDrawEnv();
-extern void SetPolyG4(), grid_init();
+extern void SetPolyG4(), grid_init(), SetDispMask();
 extern void menu_init_bg_polygon();
 
 #define BUF_SIZE 0x20F0         /* one display buffer */
@@ -38,6 +38,22 @@ void menu_init_display_buffers(buf)
     SetDefDispEnv(buf + BUF_SIZE, 0, 0, 0x280, 0x1E0);
     SetDefDrawEnv(buf + 0x5C, 0, 2, 0x280, 0x1DE);
     SetDefDrawEnv(buf + BUF_SIZE + 0x5C, 0, 2, 0x280, 0x1DE);
+#ifdef SHELL_V20
+    if (shell_is_pal != 0) {            /* (v2.0: the PAL screen two lines higher, height 240) */
+        *(short *)(buf + 0x68) = 0;
+        *(short *)(buf + BUF_SIZE + 0x68) = 0;
+        *(short *)(buf + 0x64) = 2;
+        *(short *)(buf + BUF_SIZE + 0x64) = 2;
+        *(short *)(buf + 0x66) = 0x1C;
+        *(short *)(buf + BUF_SIZE + 0x66) = 0x1C;
+        *(short *)(buf + 0x6A) = 0xEF;
+        *(short *)(buf + BUF_SIZE + 0x6A) = 0xEF;
+        *(char *)(buf + BUF_SIZE + 0x6E) = 1;
+        *(char *)(buf + 0x6E) = 1;
+    }
+    *(char *)(buf + BUF_SIZE + 0x17) = 1;
+    *(char *)(buf + 0x17) = 1;
+#else
     if (shell_is_pal != 0) {
         *(short *)(buf + BUF_SIZE + 0x68) = 0;
         *(short *)(buf + 0x68) = 0;
@@ -52,10 +68,14 @@ void menu_init_display_buffers(buf)
     *(short *)(buf + BUF_SIZE + 0x6A) = 0xEF;
     *(short *)(buf + 0x6A) = 0xEF;
     *(char *)(buf + 0x17) = 1;
+#endif
     PutDrawEnv(buf);
     PutDrawEnv(buf + BUF_SIZE);
     PutDispEnv(buf + 0x5C);
     PutDispEnv(buf + BUF_SIZE + 0x5C);
+#ifdef SHELL_V20
+    SetDispMask(1);
+#endif
     col[0] = 0x30; col[1] = 0x30; col[2] = 0x30;
     gfx_make_solid_image(0x801A8800, 8, 8, col);
     col[0] = 0xAE;
@@ -201,7 +221,7 @@ void menu_init_display_buffers(buf)
     SetDefDispEnv(buf + 0x1420, 0, 0, 0x280, 0x1E0);
     SetDefDrawEnv(buf + 0x5C, 0, 2, 0x280, 0x1DE);
     SetDefDrawEnv(buf + 0x147C, 0, 2, 0x280, 0x1DE);
-#ifdef SHELL_US20
+#ifdef SHELL_V20
     if (shell_is_pal != 0) {            /* (v2.0: the PAL screen two lines higher, height 240) */
         *(short *)(buf + 0x68) = 0;
         *(short *)(buf + 0x1488) = 0;
@@ -236,7 +256,7 @@ void menu_init_display_buffers(buf)
     PutDrawEnv(buf + 0x1420);
     PutDispEnv(buf + 0x5C);
     PutDispEnv(buf + 0x147C);
-#ifdef SHELL_US20
+#ifdef SHELL_V20
     SetDispMask(1);
 #endif
     gen_noise_image(0x801A8800, 0x6C, 0x23, 0xEC);

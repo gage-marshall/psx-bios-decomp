@@ -101,7 +101,9 @@ extern int mc_state;
 /* this file's .data (ROM 0x4EC90) */
 #ifdef SHELL_EU
 /* (the European shells: c94-ca0 are the CD player's two button markers, in another order) */
+#ifndef SHELL_EU20
 int ptr_unused_ca0 = 0;
+#endif
 int ptr_aux_sprite_shown = 0;
 unsigned short ptr_marker_clut[16] = { 0x77BD, 0x5F67, 0x0842 };   /* the highlighted reverb button's palette */
 #else
@@ -141,6 +143,9 @@ int ptr_unused_c90 = 0;                 /* unreferenced */
 int ptr_unused_c94 = 0;                 /* the transport button marker's position */
 int ptr_unused_c98 = 0;
 int ptr_unused_c9c = 0;                 /* the reverb button marker's x (y: ptr_unused_ca0) */
+#ifdef SHELL_EU20
+int ptr_unused_ca0 = 0;
+#endif
 #endif
 extern int menu_pad;
 extern int disp_buffer_index;
@@ -151,6 +156,11 @@ extern int D_80083D0C;
 extern short D_80083D52;
 extern short D_80083D54;
 static struct Sprite *ptr_press_sprite_ptr;
+#ifdef SHELL_EU20
+/* (v2.0: the press sprite's corners, kept; scalars: an array would be 8-aligned in .bss) */
+static int ptr_press_x0, ptr_press_y0, ptr_press_x1, ptr_press_y1;
+static int ptr_press_x2, ptr_press_y2, ptr_press_x3, ptr_press_y3;
+#endif
 extern struct Sprite *ptr_hit_sprite;
 extern int ptr_pad_type;
 extern char ptr_press_sprite[];
@@ -268,7 +278,7 @@ int ptr_read_pad(port, dx, dy, buttons)
         if (~p->b3 & 8) {
             *buttons |= 0x200020;
         }
-#ifdef SHELL_US20
+#ifdef SHELL_V20
         if (menu_current_screen == 1) {
             if (~p->b3 & 4) {
                 *buttons |= 0x08000800;
@@ -311,6 +321,11 @@ int ptr_read_pad(port, dx, dy, buttons)
     return ret;
 }
 
+#ifdef SHELL_EU20
+/* NON_MATCHING: European v2.0 only: the ROM has one more word, a `b` over an empty block after
+ * the second ptr_read_pad (the result copied at the join in both delay slots, as if uopt merged
+ * the tails of an if/else); no source form tried reproduces it */
+#endif
 int ptr_poll_input(px, py, pbuttons)
     int *px;
     int *py;
@@ -713,6 +728,8 @@ int ptr_init()
     func_8005AB80(ptr_pad_buf, 2, D_80083E90, 2);
 #ifdef SHELL_US20
     ptr_set_bounds(1, 0x11, 0x268, 0x1B0);
+#elif defined(SHELL_EU20)
+    ptr_set_bounds(1, 1, 0x268, 0x1C8);
 #elif defined(SHELL_EU)
     ptr_set_bounds(0, 0, 0x264, 0x1C4);
 #else
@@ -721,7 +738,9 @@ int ptr_init()
     ptr_set_position(0x50, 0x64);
     func_8005AB90();
     func_8005A9C0(0);
-    return 0;
+#ifndef SHELL_EU20
+    return 0;                           /* (the European v2.0 shell's returns nothing) */
+#endif
 }
 
 /*
@@ -876,6 +895,8 @@ void ptr_reset_bounds_full_screen()
 {
 #ifdef SHELL_US20
     ptr_set_bounds(1, 0x11, 0x268, 0x1B0);
+#elif defined(SHELL_EU20)
+    ptr_set_bounds(1, 1, 0x268, 0x1C8);
 #elif defined(SHELL_EU)
     ptr_set_bounds(0, 0, 0x264, 0x1C4);
 #else
@@ -992,6 +1013,16 @@ void ptr_start_press_anim()
     obj_get_selected_id();
     ptr_press_sprite_ptr = (struct Sprite *)ptr_press_sprite;
     ptr_press_anim_timer = 0x50;
+#ifdef SHELL_EU20
+    ptr_press_x0 = ((struct Sprite *)ptr_press_sprite)->x20;
+    ptr_press_x1 = ((struct Sprite *)ptr_press_sprite)->x28;
+    ptr_press_x2 = ((struct Sprite *)ptr_press_sprite)->x30;
+    ptr_press_x3 = ((struct Sprite *)ptr_press_sprite)->x38;
+    ptr_press_y0 = ((struct Sprite *)ptr_press_sprite)->y22;
+    ptr_press_y1 = ((struct Sprite *)ptr_press_sprite)->y2A;
+    ptr_press_y2 = ((struct Sprite *)ptr_press_sprite)->y32;
+    ptr_press_y3 = ((struct Sprite *)ptr_press_sprite)->y3A;
+#endif
 }
 
 #ifdef SHELL_EU

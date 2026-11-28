@@ -905,7 +905,7 @@ void cdp_handle_transport_button(arg0)
 
     cdp_handle_pad_buttons(arg0);
     if (arg0 & 0xF000F0) {
-#ifdef SHELL_US20
+#ifdef SHELL_V20
         if (cdp_lid_open == 0 && cdp_disc_unidentified == 0) {
 #else
         if (cdp_lid_open == 0 && cdp_disc_unidentified == 0 && cdp_ui_ready != 0) {
@@ -1463,6 +1463,8 @@ void cdp_handle_mode_button(arg0)
     cdp_handle_pad_buttons(arg0);
 #ifdef SHELL_US20
     if (arg0 & 0xF000F0) {
+#elif defined(SHELL_EU20)
+    if ((arg0 & 0xF000F0) && cdp_lid_open == 0 && cdp_disc_unidentified == 0) {
 #else
     if ((arg0 & 0xF000F0) && cdp_lid_open == 0 && cdp_disc_unidentified == 0 && cdp_ui_ready != 0) {
 #endif
@@ -1785,7 +1787,7 @@ void cdp_handle_pad_buttons(arg0)
 {
     if (cdp_lid_open == 0) {
         if (cdp_disc_unidentified == 0) {
-#ifndef SHELL_US20
+#ifndef SHELL_V20
             if (cdp_ui_ready != 0) {
 #endif
                 if (arg0 & 0x08000800) {
@@ -1796,6 +1798,18 @@ void cdp_handle_pad_buttons(arg0)
                     }
                 } else if (arg0 & 0x01000100) {
                     cdp_stop();
+#ifdef SHELL_EU20
+                /* (a direction counts only when pressed alone) */
+                } else if ((arg0 & 0x80008) && !(arg0 & 0x40004) && !(arg0 & 0x20002) && !(arg0 & 0x10001)) {
+                    cdp_next_track();
+                } else if ((arg0 & 0x40004) && !(arg0 & 0x80008) && !(arg0 & 0x20002) && !(arg0 & 0x10001)) {
+                    cdp_prev_track();
+                } else if ((arg0 & 0x20002) && !(arg0 & 0x80008) && !(arg0 & 0x40004) && !(arg0 & 0x10001)) {
+                    cdp_start_fast_forward();
+                } else if ((arg0 & 0x10001) && !(arg0 & 0x80008) && !(arg0 & 0x20002) && !(arg0 & 0x40004)) {
+                    cdp_start_rewind();
+                }
+#else
                 } else if (arg0 & 0x80008) {
                     cdp_next_track();
                 } else if (arg0 & 0x40004) {
@@ -1805,7 +1819,8 @@ void cdp_handle_pad_buttons(arg0)
                 } else if (arg0 & 0x10001) {
                     cdp_start_rewind();
                 }
-#ifndef SHELL_US20
+#endif
+#ifndef SHELL_V20
             }
 #endif
         }

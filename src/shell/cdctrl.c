@@ -680,7 +680,7 @@ int cdp_check_controller_firmware()
 {
     int i;
 
-#ifndef SHELL_US20
+#ifndef SHELL_V20
     *(int *)0xA000DFFC = 0;
 #endif
     cdp_test_param[0] = 0x20;
@@ -703,7 +703,7 @@ int cdp_check_controller_firmware()
         break;
     } while (1);
     func_8005A950(cdp_controller_version_fmt, cdp_test_result[0], cdp_test_result[2], cdp_test_result[3], cdp_test_result[4]);
-#ifdef SHELL_US20
+#ifdef SHELL_V20
     return 0;                           /* (v2.0: any controller version will do) */
 #else
     if (cdp_test_result[0] < 0x95) {
@@ -1896,7 +1896,7 @@ int cdp_wait_state(want, limit)
 {
     int i;
 
-#ifndef SHELL_US20
+#ifndef SHELL_V20
     cdp_error_flag = 0;
 #endif
     for (i = 0; i < limit; i++) {

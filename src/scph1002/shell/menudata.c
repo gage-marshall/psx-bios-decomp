@@ -36,7 +36,9 @@ typedef struct {
 } MenuScreen;
 
 /* declared in ROM order: the data follows the order of first declaration */
+#ifndef SHELL_EU20     /* (v2.0: the console image comes last) */
 extern unsigned long menu_console_tim[];
+#endif
 extern unsigned long menu_tiny_pattern_tim_v21[];  /* (also v3.0's: menu_tiny_pattern_tim_v30 differs only past its 0x5C bytes) */
 extern MenuItem menu_items_main[];
 extern MenuItem menu_items_card[];
@@ -76,13 +78,18 @@ extern unsigned long menu_gold_bars_tim[];
 extern unsigned long menu_ps_logo_tim[];
 extern unsigned long menu_cd_half_tim[];
 extern unsigned long menu_insert_disc_tim[];
+#ifdef SHELL_EU20
+extern unsigned long menu_console_tim[];
+#endif
 
 extern int cdp_exit_to_main_menu(), cdp_handle_mode_button(), cdp_handle_number_key(), cdp_handle_reverb_button(), cdp_handle_transport_button();
 extern int mc_handle_confirm_dialog(), mc_handle_pad_file_list(), mc_handle_pad_no_card(), menu_enter_card_manager(), menu_enter_cd_player();
 
+#ifndef SHELL_EU20
 unsigned long menu_console_tim[] = {
 #include "../../shell/assets/menu_console_tim.h"
 };
+#endif
 unsigned long menu_tiny_pattern_tim_v21[] = {
 #include "../../shell/assets/menu_tiny_pattern_tim_v21.h"
 };
@@ -410,3 +417,8 @@ unsigned long menu_cd_half_tim[] = {
 unsigned long menu_insert_disc_tim[] = {
 #include "../../shell/assets/menu_insert_disc_tim.h"
 };
+#ifdef SHELL_EU20
+unsigned long menu_console_tim[] = {
+#include "../../shell/assets/menu_console_tim.h"
+};
+#endif

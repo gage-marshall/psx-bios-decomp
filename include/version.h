@@ -34,11 +34,22 @@
 #if defined(BIOS_SCPH5502)
 #define SHELL_EU30      /* European v3.0 */
 #endif
-#if defined(SHELL_EU21) || defined(SHELL_EU30)
+#if defined(BIOS_SCPH1002_V20)
+#define SHELL_EU20      /* European v2.0 */
+#endif
+#if defined(SHELL_EU21) || defined(SHELL_EU30) || defined(SHELL_EU20)
 #define SHELL_EU        /* the European shells: the language-free icon menu */
 #endif
 #if defined(BIOS_SCPH1001_V20)
 #define SHELL_US20      /* US v2.0 */
+#endif
+/*
+ * The v2.0 shells (US and European): the older libraries (libcd without cd_ack_irq_flags to
+ * cd_cmd_readtoc, libgpu rcsid 1.2), the frame queue on root counter 1, the PAL screen set inside
+ * the PAL branch only, mc_continue_copy passing mc_copy_file_step no block count.
+ */
+#if defined(SHELL_US20) || defined(SHELL_EU20)
+#define SHELL_V20
 #endif
 #if defined(BIOS_SCPH5903)
 #define SHELL_VCD22     /* SCPH-5903, v2.2 Video CD model (the shell is at ROM 0x80000) */
@@ -66,7 +77,7 @@
  *   SHELL_FQ_NOFLAG     the frame queue's event in bss, no active flag
  *   SHELL_MC_COPY_WAIT  mc_continue_copy waits a frame on every other step (strict license check)
  */
-#if defined(SHELL_US21) || defined(SHELL_JP) || defined(SHELL_US20) || defined(SHELL_EU21)
+#if defined(SHELL_US21) || defined(SHELL_JP) || defined(SHELL_V20) || defined(SHELL_EU21)
 #define SHELL_CDHOOKS_ONCE
 #define SHELL_FQ_NOFLAG
 #endif

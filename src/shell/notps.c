@@ -64,7 +64,7 @@ void notps_fade_in()
     SetDefDispEnv(disp_buffer1, 0, 2, 0x280, 0x1DE);
     SetDefDrawEnv(D_800EA904, 0, 2, 0x280, 0x1DE);
     SetDefDrawEnv(D_800EBD24, 0, 2, 0x280, 0x1DE);
-#ifdef SHELL_US20
+#ifdef SHELL_V20
     if (shell_is_pal) {                 /* (v2.0: only PAL sets the screen) */
         D_800EA90C = 2;
         D_800EA90E = 0x1C;

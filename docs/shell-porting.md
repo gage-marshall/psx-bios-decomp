@@ -82,6 +82,13 @@ tools/fdiff.py roms/3.0a_SCPH-5501.bin <addr> roms/<this>.bin <addr> <len>   # w
   shell links it (the US v2.0 shell links tim.c after object.c).
 - Check the .data too: a file that includes asset headers, initialised tables or rcsid strings
   may differ (link with a high bss address and compare each data symbol with the symbol file).
+  A file's data follows the order of first declaration, `extern` lines included (the European
+  v2.0 menudata.c moves menu_console_tim's extern and definition to the end); a static array of
+  8 bytes or more is 8-aligned in .bss (the European v2.0 pointer.c's eight corner ints are
+  scalars for that reason).
+- A shell between two ported ones (eu20 = eu21's European code + us20's v2.0 differences): map
+  it with `tools/xmap.py <bios> --from <each> --segments shell --detail/--symbols` and take each
+  file's pieces and symbols from the shell it matches; a group macro (SHELL_V20) for what they share.
 - Last words that differ: line layout (as1 won't fill a delay slot across source lines: see
   docs/codegen-patterns.md), a variable's address, register allocation. A function that can't be
   matched in a reasonable time: NON_MATCHING for that shell only, with a note.

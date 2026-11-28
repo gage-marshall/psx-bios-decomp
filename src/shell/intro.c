@@ -108,7 +108,7 @@ void intro_run_scene(flag)
     SetDefDrawEnv(D_800EBD24, 0, 2, 0x280, 0x1DE);
     D_800EBCDF = 0;
     D_800EA8BF = 0;
-#ifdef SHELL_US20
+#ifdef SHELL_V20
     if (shell_is_pal) {                 /* (v2.0: only PAL sets the screen) */
         D_800EA90C = 2;
         D_800EA90E = 0x1C;

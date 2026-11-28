@@ -1428,8 +1428,8 @@ void mc_continue_copy(void)
                 if (mc_copy_wait != 0) { VSync(0); mc_copy_wait = 0; } else mc_copy_wait++;
             }
 #endif
-#ifdef SHELL_US20
-            r = mc_copy_file_step(0, NULL);
+#ifdef SHELL_V20
+            r = mc_copy_file_step(0, NULL);  /* (v2.0: no block count passed) */
 #else
             r = mc_copy_file_step(0, NULL, 0);
 #endif

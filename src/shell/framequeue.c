@@ -46,7 +46,7 @@ void gfx_send_queued_frame() {
     int n;
 
     if (gfx_queue_pending != 0) {
-#ifdef SHELL_US20
+#ifdef SHELL_V20
         /* (v2.0: counted on root counter 1, the line counter) */
         sio_clear_status(0xF2000001);
         sio_enable_port(0xF2000001);
@@ -79,7 +79,7 @@ void gfx_start_frame_queue() {
     func_8005AA20(gfx_queue_event);
     sio_init_port(0xF2000003, 1, 0x1000);
     sio_enable_port(0xF2000003);
-#ifndef SHELL_US20
+#ifndef SHELL_V20
     sio_init_port(0xF2000002, 0xFFFF, 0x2000);
     sio_enable_port(0xF2000002);
 #endif
@@ -95,7 +95,7 @@ void gfx_start_frame_queue() {
 }
 
 void gfx_stop_frame_queue() {
-#ifdef SHELL_US20
+#ifdef SHELL_V20
     func_8005AB70(gfx_queue_event);
 #elif defined(SHELL_FQ_NOFLAG)
     func_8005AB70(gfx_queue_event);

@@ -88,6 +88,7 @@ SHELLS = {
     "scph5502": "eu30",
     "scph5903": "vcd22",
     "scph1001_v20": "us20",
+    "scph1002_v20": "eu20",
     "scph3500": "jp21", "scph5000": "jp21",
     "dtlh1100": "dtlh1100",
     "scph5500": "jp30",

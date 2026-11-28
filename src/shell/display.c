@@ -118,7 +118,7 @@ void disp_set_video_mode(arg)
             SetDefDispEnv(&disp_buffer1, 0, 0, disp_width, disp_height);
             SetDefDrawEnv(D_800EA904, 0, 2, disp_width, disp_height - 2);
             SetDefDrawEnv(D_800EBD24, 0, 2, disp_width, disp_height - 2);
-#ifdef SHELL_US20
+#ifdef SHELL_V20
             if (shell_is_pal != 0) {        /* (v2.0: only PAL sets the screen) */
                 D_800EA90C = 2;
                 D_800EA90E = 28;
@@ -147,7 +147,7 @@ void disp_set_video_mode(arg)
             SetDefDispEnv(&disp_buffer1, 0, 241, disp_width, disp_height);
             SetDefDrawEnv(D_800EA904, 0, 241, disp_width, disp_height - 1);
             SetDefDrawEnv(D_800EBD24, 0, 1, disp_width, disp_height - 1);
-#ifdef SHELL_US20
+#ifdef SHELL_V20
             if (shell_is_pal != 0) {        /* (v2.0: only PAL sets the screen) */
                 D_800EA90C = 2;
                 D_800EA90E = 28;
