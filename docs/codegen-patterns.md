@@ -787,6 +787,38 @@ it to a fresh agent with minimal context; record what it finds here.
   register through the waits, the ROM's `move $3,$n` before the loop test) and the unbraced
   `while (n--) *GP0 = *p++;`.
 
+### A static struct field used directly instead of a local copy (promoted, stored in each arm)
+- **Symptom:** a value loaded once (`lb $s1, buf[i]`) and kept in a saved register through a
+  loop body and a call, used in several index computations, and stored to a field of a file-
+  static struct at *each* exit of an if/else (once in a `b` delay slot, once before a `jal`);
+  the draft has a local (`t = progbuf[i]`) plus `snd_vm_cur.tone = t;` in both arms, and the
+  saved registers of the local and the loop counter come out swapped.
+- **Cause:** uopt promotes fields of a file-static struct like static scalars (see "File-static
+  globals are promoted"): the source assigned the field and used it directly
+  (`snd_vm_cur.tone = progbuf[i]; ... TONE(...) indexed by snd_vm_cur.tone ...`), no local.
+  The promoted field gets its own priority, so the loop counter keeps `$s0`; one local fewer
+  also moves the frame (SpuVmSeKeyOn then needed a dead `int unused[2]` first).
+- **Limit:** our uopt promotes such a field only while nothing reads it after a call in the same
+  function; `x.f = e; if (x.f == 0) return; call(); ... = x.f;` gets a store and a reload instead
+  (SpuVmKeyOn's vag, still unsolved).
+- **Found:** libsnd SpuVmSeKeyOn (2026-11-28; 26 -> 0 with the next two entries).
+
+### Store order with a hoisted load: the first stored field is the one whose load comes first
+- as1 fills a load's delay with the *following* independent stores, so ROM `lb t5, ch; sh vab;
+  sh base; sh t5` means source order ch, vab, base (not vab, base, ch). Permute the stores
+  (720 orders for six; SpuVmSeKeyOn's voice fields f0A, f12, f0C, f0E, f10, f08).
+- `x = f(); if ((short)x >= n)` on two lines lets as1 move the store of `x` above the
+  sign-extension; the ROM's store after the `sra` is the assignment inside the condition
+  (`if ((short)(x = f()) < n)`) or both on one line.
+
+### Named element pointer assigned before a competing variable
+- Two values swapped between `$a2`/`$a3` where one is a CSE'd element address
+  (`&snd_voices[voice]`, used for two stores) and the other a variable (`vox = voice * 8`):
+  a named `VOICE *v = &snd_voices[voice];` assigned *before* `vox` takes the lower register
+  as in the ROM (assigned after `vox` it changes nothing). Found: libsnd SpuVmKeyOnNow.
+- Store order alone (vab, prog, base instead of vab, base, prog) matched SpuVmVSetUp once
+  snd_vm_cur was static; an older NON_MATCHING note had ruled that order out under extern.
+
 ### Statement order feeds as1's load hoisting
 - Storing x, y, w, h in that order let as1 hoist an `lh` into a load delay slot; x, w, y, h
   left a `nop`. Found: text_31800 vram_alloc_rects.
