@@ -19,7 +19,7 @@
     - [0x21490, c, shell/memcard]
     - [0x252D0, c, shell/framequeue]
     - [0x25A00, c, shell/pointer]
-    - [0x26DA0, asm, v40/shell/text_26da0]   # the sound scope's graphics (PsyQ GCC)
+    - [0x26DA0, asm, shell/sgfx/v40]   # the sound scope's graphics (PsyQ GCC)
     - [0x2F870, c, shell/scopecap]
     - [0x2F8A0, c, shell/libmcrd/mcrd]
     - [0x31AA0, c, shell/libmcrd/mcrdstep]
@@ -127,7 +127,7 @@
     - [0x50490, asm, shell/libapi/ChangeClearRCnt]
     - [0x504A0, .rodata, shell/cdplayer]
     - [0x50500, .rodata, shell/cdctrl]
-    - [0x50600, rodata, v40/shell/text_26da0]
+    - [0x50600, rodata, shell/sgfx/v40]
     - [0x50680, .rodata, shell/libmcrd/mcrd]
     - [0x506A0, .rodata, shell/scope]
     - [0x506D0, .rodata, shell/jingle]
@@ -144,7 +144,7 @@
     - [0x60510, .data, shell/memcard]
     - [0x60780, .data, shell/framequeue]
     - [0x607B0, .data, shell/pointer]
-    - [0x60A70, data, v40/shell/text_26da0]
+    - [0x60A70, data, shell/sgfx/v40]
     - [0x612D0, .data, shell/libmcrd/mcrd]
     - [0x61590, .data, shell/libmcrd/mcrdstep]
     - [0x615B0, .data, shell/scope]

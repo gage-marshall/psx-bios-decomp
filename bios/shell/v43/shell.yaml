@@ -25,7 +25,7 @@
     - [0x29DB0, c, shell/scopecap]
     - [0x29DE0, c, shell/scope]   # the sound scope
     - [0x2BCD0, c, shell/dbuf]   # (here: right after the scope)
-    - [0x2C120, asm, v43/shell/text_2c120]   # the sound scope's graphics (PsyQ GCC)
+    - [0x2C120, asm, shell/sgfx/v43]   # the sound scope's graphics (PsyQ GCC)
     - [0x34F70, c, shell/disccheck]
     - [0x354F0, c, shell/notps]
     - [0x35BA0, c, shell/jingle]
@@ -133,7 +133,7 @@
     - [0x510B0, .rodata, shell/cdctrl]
     - [0x511B0, .rodata, shell/libmcrd/mcrd]
     - [0x511D0, .rodata, shell/scope]
-    - [0x51200, rodata, v43/shell/text_2c120]   # the scope graphics' jump tables
+    - [0x51200, rodata, shell/sgfx/v43]   # the scope graphics' jump tables
     - [0x51280, .rodata, shell/jingle]
     - [0x512A0, .rodata, shell/font]
     - [0x512B0, .rodata, shell/shape]
@@ -151,7 +151,7 @@
     - [0x627B0, .data, shell/libmcrd/mcrd]
     - [0x62A60, .data, shell/libmcrd/mcrdstep]
     - [0x62A80, .data, shell/scope]
-    - [0x62E80, data, v43/shell/text_2c120]   # the scope graphics
+    - [0x62E80, data, shell/sgfx/v43]   # the scope graphics
     - [0x63720, .data, shell/disccheck]
     - [0x63770, .data, shell/notps]
     - [0x657D0, .data, shell/jingle]

@@ -33,6 +33,8 @@ def piece_range(bios, name, kind):
     flat = []
     for seg in cfg["segments"]:
         if isinstance(seg, dict):
+            if "start" in seg:
+                flat.append((seg["start"], seg.get("type"), seg.get("name")))
             for s in seg.get("subsegments", []):
                 flat.append((s[0], s[1], s[2]) if isinstance(s, list) else (s["start"], s["type"], s["name"]))
             flat.append((seg.get("end_marker", None), None, None))

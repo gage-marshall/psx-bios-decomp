@@ -1,0 +1,22 @@
+/*
+ * scph5903/vcd/libc/bzero: SCPH-5903's Video CD control module: the PsyQ SDK's libc/bzero (1996 libc, GCC + ASPSX)
+ * Data as code: the ROM's words (scph5903), not decompiled (docs/shell.md "PsyQ-built code stays
+ * a listing"); every label is a global symbol. Made by tools/listing2src.py.
+ */
+	.set	noreorder
+	.set	noat
+	.text
+	.globl	vcd_bzero
+vcd_bzero:
+	.word	0x10800008	/* beqz        $a0, . + 4 + (0x8 << 2) */
+	.word	0x00001021	/* addu        $v0, $zero, $zero */
+	.word	0x18A00006	/* blez        $a1, . + 4 + (0x6 << 2) */
+	.word	0x00000000	/* nop */
+	.word	0x00801021	/* addu        $v0, $a0, $zero */
+	.word	0xA0800000	/* sb          $zero, 0x0($a0) */
+	.word	0x24A5FFFF	/* addiu       $a1, $a1, -0x1 */
+	.word	0x1CA0FFFD	/* bgtz        $a1, . + 4 + (-0x3 << 2) */
+	.word	0x24840001	/* addiu       $a0, $a0, 0x1 */
+	.word	0x03E00008	/* jr          $ra */
+	.word	0x00000000	/* nop */
+	.word	0x00000000	/* nop */

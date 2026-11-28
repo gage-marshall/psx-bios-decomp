@@ -1,0 +1,1399 @@
+/*
+ * shell/sgfx/v41.data: the CD player sound scope's graphics (rsin/rcos, sprite pool, waveform drawing), built with the PsyQ SDK (GCC + ASPSX)
+ * Data as code: the ROM's words (scph7001), not decompiled (docs/shell.md "PsyQ-built code stays
+ * a listing"); every label is a global symbol. Made by tools/listing2src.py.
+ */
+	.set	noreorder
+	.set	noat
+	.data
+#if defined(BIOS_SCPH7000W)
+	.globl	D_80074E60
+D_80074E60:
+	.word	0x110C0600
+	.word	0x211D1915
+	.word	0x2D2B2824
+	.word	0x37353330
+	.word	0x403E3C3A
+	.word	0x47454442
+	.word	0x4D4C4A49
+	.word	0x5352504F
+	.word	0x58575654
+	.word	0x5D5C5B59
+	.word	0x61605F5E
+	.word	0x65646362
+	.word	0x69686766
+	.word	0x6C6B6B6A
+	.word	0x706F6E6D
+	.word	0x73727170
+	.word	0x75757473
+	.word	0x78787776
+	.word	0x7B7A7A79
+	.word	0x7D7D7C7B
+	.word	0x807F7E7E
+	.word	0x82818180
+	.word	0x84848382
+	.word	0x86868585
+	.word	0x88888787
+	.word	0x8A8A8989
+	.word	0x8C8B8B8B
+	.word	0x8E8D8D8C
+	.word	0x8F8F8F8E
+	.word	0x91919090
+	.word	0x93929292
+	.word	0x94949493
+	.word	0x96959595
+	.word	0x97979796
+	.word	0x99989898
+	.word	0x9A9A9A99
+	.word	0x9C9B9B9B
+	.word	0x9D9D9C9C
+	.word	0x9E9E9E9D
+	.word	0x9F9F9F9F
+	.word	0xA1A0A0A0
+	.word	0xA2A2A1A1
+	.word	0xA3A3A3A2
+	.word	0xA4A4A4A3
+	.word	0xA5A5A5A5
+	.word	0xA7A6A6A6
+	.word	0xA8A7A7A7
+	.word	0xA9A8A8A8
+	.word	0xAAA9A9A9
+	.word	0xABAAAAAA
+	.word	0xACACABAB
+	.word	0xADACACAC
+	.word	0xAEADADAD
+	.word	0xAFAEAEAE
+	.word	0xB0AFAFAF
+	.word	0xB1B0B0B0
+	.word	0xB1B1B1B1
+	.word	0xB2B2B2B2
+	.word	0xB3B3B3B3
+	.word	0xB4B4B4B3
+	.word	0xB5B5B4B4
+	.word	0xB6B5B5B5
+	.word	0xB7B6B6B6
+	.word	0xB7B7B7B7
+	.word	0xB8B8B8B8
+	.word	0xB9B9B9B8
+	.word	0xBAB9B9B9
+	.word	0xBABABABA
+	.word	0xBBBBBBBB
+	.word	0xBCBCBCBB
+	.word	0xBDBCBCBC
+	.word	0xBDBDBDBD
+	.word	0xBEBEBEBE
+	.word	0xBFBFBEBE
+	.word	0xBFBFBFBF
+	.word	0xC0C0C0C0
+	.word	0xC1C1C0C0
+	.word	0xC1C1C1C1
+	.word	0xC2C2C2C2
+	.word	0xC3C3C2C2
+	.word	0xC3C3C3C3
+	.word	0xC4C4C4C4
+	.word	0xC5C4C4C4
+	.word	0xC5C5C5C5
+	.word	0xC6C6C6C5
+	.word	0xC6C6C6C6
+	.word	0xC7C7C7C7
+	.word	0xC8C7C7C7
+	.word	0xC8C8C8C8
+	.word	0xC9C9C9C8
+	.word	0xC9C9C9C9
+	.word	0xCACACACA
+	.word	0xCACACACA
+	.word	0xCBCBCBCB
+	.word	0xCCCBCBCB
+	.word	0xCCCCCCCC
+	.word	0xCDCDCCCC
+	.word	0xCDCDCDCD
+	.word	0xCECECDCD
+	.word	0xCECECECE
+	.word	0xCFCFCECE
+	.word	0xCFCFCFCF
+	.word	0xD0D0D0CF
+	.word	0xD0D0D0D0
+	.word	0xD1D1D0D0
+	.word	0xD1D1D1D1
+	.word	0xD2D2D1D1
+	.word	0xD2D2D2D2
+	.word	0xD3D3D2D2
+	.word	0xD3D3D3D3
+	.word	0xD4D3D3D3
+	.word	0xD4D4D4D4
+	.word	0xD5D4D4D4
+	.word	0xD5D5D5D5
+	.word	0xD5D5D5D5
+	.word	0xD6D6D6D6
+	.word	0xD6D6D6D6
+	.word	0xD7D7D7D6
+	.word	0xD7D7D7D7
+	.word	0xD8D8D7D7
+	.word	0xD8D8D8D8
+	.word	0xD9D8D8D8
+	.word	0xD9D9D9D9
+	.word	0xD9D9D9D9
+	.word	0xDADADAD9
+	.word	0xDADADADA
+	.word	0xDBDADADA
+	.word	0xDBDBDBDB
+	.word	0xDBDBDBDB
+	.word	0xDCDCDCDB
+	.word	0xDCDCDCDC
+	.word	0xDDDCDCDC
+	.word	0xDDDDDDDD
+	.word	0xDDDDDDDD
+	.word	0xDEDEDEDD
+	.word	0xDEDEDEDE
+	.word	0xDFDEDEDE
+	.word	0xDFDFDFDF
+	.word	0xDFDFDFDF
+	.word	0xE0E0DFDF
+	.word	0xE0E0E0E0
+	.word	0xE0E0E0E0
+	.word	0xE1E1E1E0
+	.word	0xE1E1E1E1
+	.word	0xE1E1E1E1
+	.word	0xE2E2E2E2
+	.word	0xE2E2E2E2
+	.word	0xE3E2E2E2
+	.word	0xE3E3E3E3
+	.word	0xE3E3E3E3
+	.word	0xE4E3E3E3
+	.word	0xE4E4E4E4
+	.word	0xE4E4E4E4
+	.word	0xE5E4E4E4
+	.word	0xE5E5E5E5
+	.word	0xE5E5E5E5
+	.word	0xE6E5E5E5
+	.word	0xE6E6E6E6
+	.word	0xE6E6E6E6
+	.word	0xE7E6E6E6
+	.word	0xE7E7E7E7
+	.word	0xE7E7E7E7
+	.word	0xE8E7E7E7
+	.word	0xE8E8E8E8
+	.word	0xE8E8E8E8
+	.word	0xE8E8E8E8
+	.word	0xE9E9E9E9
+	.word	0xE9E9E9E9
+	.word	0xE9E9E9E9
+	.word	0xEAEAEAE9
+	.word	0xEAEAEAEA
+	.word	0xEAEAEAEA
+	.word	0xEBEBEAEA
+	.word	0xEBEBEBEB
+	.word	0xEBEBEBEB
+	.word	0xECEBEBEB
+	.word	0xECECECEC
+	.word	0xECECECEC
+	.word	0xECECECEC
+	.word	0xEDEDEDEC
+	.word	0xEDEDEDED
+	.word	0xEDEDEDED
+	.word	0xEEEDEDED
+	.word	0xEEEEEEEE
+	.word	0xEEEEEEEE
+	.word	0xEEEEEEEE
+	.word	0xEFEFEFEE
+	.word	0xEFEFEFEF
+	.word	0xEFEFEFEF
+	.word	0xEFEFEFEF
+	.word	0xF0F0F0F0
+	.word	0xF0F0F0F0
+	.word	0xF0F0F0F0
+	.word	0xF1F0F0F0
+	.word	0xF1F1F1F1
+	.word	0xF1F1F1F1
+	.word	0xF1F1F1F1
+	.word	0xF2F2F1F1
+	.word	0xF2F2F2F2
+	.word	0xF2F2F2F2
+	.word	0xF2F2F2F2
+	.word	0xF3F3F3F2
+	.word	0xF3F3F3F3
+	.word	0xF3F3F3F3
+	.word	0xF3F3F3F3
+	.word	0xF4F4F4F3
+	.word	0xF4F4F4F4
+	.word	0xF4F4F4F4
+	.word	0xF4F4F4F4
+	.word	0xF5F5F5F4
+	.word	0xF5F5F5F5
+	.word	0xF5F5F5F5
+	.word	0xF5F5F5F5
+	.word	0xF6F6F6F5
+	.word	0xF6F6F6F6
+	.word	0xF6F6F6F6
+	.word	0xF6F6F6F6
+	.word	0xF7F7F7F6
+	.word	0xF7F7F7F7
+	.word	0xF7F7F7F7
+	.word	0xF7F7F7F7
+	.word	0xF8F8F7F7
+	.word	0xF8F8F8F8
+	.word	0xF8F8F8F8
+	.word	0xF8F8F8F8
+	.word	0xF9F8F8F8
+	.word	0xF9F9F9F9
+	.word	0xF9F9F9F9
+	.word	0xF9F9F9F9
+	.word	0xF9F9F9F9
+	.word	0xFAFAFAF9
+	.word	0xFAFAFAFA
+	.word	0xFAFAFAFA
+	.word	0xFAFAFAFA
+	.word	0xFBFAFAFA
+	.word	0xFBFBFBFB
+	.word	0xFBFBFBFB
+	.word	0xFBFBFBFB
+	.word	0xFBFBFBFB
+	.word	0xFCFCFCFB
+	.word	0xFCFCFCFC
+	.word	0xFCFCFCFC
+	.word	0xFCFCFCFC
+	.word	0xFCFCFCFC
+	.word	0xFDFDFDFD
+	.word	0xFDFDFDFD
+	.word	0xFDFDFDFD
+	.word	0xFDFDFDFD
+	.word	0xFEFEFDFD
+	.word	0xFEFEFEFE
+	.word	0xFEFEFEFE
+	.word	0xFEFEFEFE
+	.word	0xFEFEFEFE
+	.word	0xFFFFFEFE
+	.word	0xFFFFFFFF
+	.word	0xFFFFFFFF
+	.globl	D_80075260
+D_80075260:
+	.word	0x000A0000
+	.word	0x001F0014
+	.word	0x0038002B
+	.word	0x00540045
+	.word	0x00750064
+	.word	0x009B0087
+	.word	0x00C700B0
+	.word	0x00FA00DF
+	.word	0x01340116
+	.word	0x01780155
+	.word	0x01C6019D
+	.word	0x022001F1
+	.word	0x02890252
+	.word	0x030102C3
+	.word	0x038C0344
+	.word	0x042D03DA
+	.word	0x04E70486
+	.word	0x05BD054E
+	.word	0x06B50634
+	.word	0x07D3073F
+	.word	0x091E0872
+	.word	0x0A9C09D6
+	.word	0x0C550B70
+	.word	0x0E520D4A
+	.word	0x109F0F6E
+	.word	0x134711E7
+	.word	0x165814C2
+	.word	0x19E4180E
+	.word	0x1DFC1BDD
+	.word	0x22B72043
+	.word	0x282D2559
+	.word	0x2E7D2B38
+	.word	0x00003200
+	.word	0x00000000
+	.word	0x00000000
+	.word	0x00000000
+	.globl	D_800752F0
+D_800752F0:
+	.word	0x00000000
+	.globl	D_800752F4
+D_800752F4:
+	.word	0x00000000
+	.globl	D_800752F8
+D_800752F8:
+	.word	0x00000000
+	.globl	D_800752FC
+D_800752FC:
+	.word	0x00000100
+	.word	0x000000FF
+	.globl	D_80075304
+D_80075304:
+	.word	0x00000001
+	.word	0x00000000
+	.globl	D_8007530C
+D_8007530C:
+	.word	0x00000000
+	.globl	D_80075310
+D_80075310:
+	.word	0x00000000
+	.globl	D_80075314
+D_80075314:
+	.word	0x00000001
+	.globl	D_80075318
+D_80075318:
+	.word	0x00000000
+	.word	0x00000000
+	.globl	D_80075320
+D_80075320:
+	.word	0x00000001
+	.globl	D_80075324
+D_80075324:
+	.word	0x00000000
+	.word	0x00000001
+	.word	0x00000004
+	.word	0x00000009
+	.word	0x00000002
+	.word	0x00000005
+	.word	0x00000003
+	.word	0x00000006
+	.word	0x00000007
+	.word	0x00000008
+	.word	0x0000000F
+	.word	0x0000000B
+	.word	0x0000000A
+	.word	0x00000010
+	.word	0x00000017
+	.word	0x0000000D
+	.word	0x0000000C
+	.word	0x00000011
+	.word	0x00000012
+	.word	0x00000013
+	.word	0x00000014
+	.word	0x0000000E
+	.word	0x00000015
+	.word	0x00000016
+	.globl	D_80075384
+D_80075384:
+	.word	0x8004860C
+	.word	0x8004875C
+	.word	0x80048914
+	.word	0x80048A38
+	.word	0x80048E74
+	.word	0x80048F98
+	.word	0x800490CC
+	.word	0x80049220
+	.word	0x80044DAC
+	.word	0x80049430
+	.word	0x8004627C
+	.word	0x800466CC
+	.word	0x80047250
+	.word	0x80046990
+	.word	0x80045FC4
+	.word	0x80046DE0
+	.word	0x800497DC
+	.word	0x80049B0C
+	.word	0x80043FAC
+	.word	0x800474FC
+	.word	0x80047CE0
+	.word	0x80049F94
+	.word	0x8004467C
+	.word	0x800482B0
+	.globl	D_800753E4
+D_800753E4:
+	.word	0x00000001
+	.word	0x00000002
+	.word	0x00000003
+	.word	0x00000004
+	.word	0x00000005
+	.word	0x0000000A
+	.word	0x0000000F
+	.word	0x00000019
+	.word	0x00000032
+	.globl	D_80075408
+D_80075408:
+	.word	0x00000001
+	.word	0x00000002
+	.word	0x00000004
+	.word	0x00000006
+	.word	0x0000000C
+	.word	0x0000000F
+	.word	0x00000014
+	.word	0x0000001E
+	.word	0x0000003C
+	.globl	D_8007542C
+D_8007542C:
+	.word	0x00000009
+	.globl	D_80075430
+D_80075430:
+	.word	0x80075408
+	.globl	D_80075434
+D_80075434:
+	.word	0x00000000
+	.globl	D_80075438
+D_80075438:
+	.word	0x000000FF
+	.globl	D_8007543C
+D_8007543C:
+	.word	0x00000000
+	.globl	D_80075440
+D_80075440:
+	.word	0x00000000
+	.globl	D_80075444
+D_80075444:
+	.word	0x000000FF
+	.globl	D_80075448
+D_80075448:
+	.word	0x000000FF
+	.globl	D_8007544C
+D_8007544C:
+	.word	0x00000000
+	.globl	D_80075450
+D_80075450:
+	.word	0x000000FF
+	.globl	D_80075454
+D_80075454:
+	.word	0x00000080
+	.globl	D_80075458
+D_80075458:
+	.word	0x00000000
+	.globl	D_8007545C
+D_8007545C:
+	.word	0x000000FF
+	.globl	D_80075460
+D_80075460:
+	.word	0x000000C0
+	.globl	D_80075464
+D_80075464:
+	.word	0x00000000
+	.globl	D_80075468
+D_80075468:
+	.word	0x000000A0
+	.globl	D_8007546C
+D_8007546C:
+	.word	0x00000000
+	.globl	D_80075470
+D_80075470:
+	.word	0x00000000
+	.globl	D_80075474
+D_80075474:
+	.word	0x00000080
+	.globl	D_80075478
+D_80075478:
+	.word	0x00000000
+	.globl	D_8007547C
+D_8007547C:
+	.word	0x00000000
+	.globl	D_80075480
+D_80075480:
+	.word	0x000000FF
+	.globl	D_80075484
+D_80075484:
+	.word	0x000000E0
+	.globl	D_80075488
+D_80075488:
+	.word	0x00000000
+	.globl	D_8007548C
+D_8007548C:
+	.word	0x00000000
+	.globl	D_80075490
+D_80075490:
+	.word	0x00000064
+	.globl	D_80075494
+D_80075494:
+	.word	0x00000000
+	.globl	D_80075498
+D_80075498:
+	.word	0x000001E0
+	.globl	D_8007549C
+D_8007549C:
+	.word	0x000000F0
+	.globl	D_800754A0
+D_800754A0:
+	.word	0x00000000
+	.globl	D_800754A4
+D_800754A4:
+	.word	0x00000000
+	.word	0xFFFFFF00
+	.word	0xFFFFFE00
+	.globl	D_800754B0
+D_800754B0:
+	.word	0x00000046
+	.globl	D_800754B4
+D_800754B4:
+	.word	0x0000002D
+	.word	0x00000014
+	.globl	D_800754BC
+D_800754BC:
+	.word	0x00000000
+	.globl	D_800754C0
+D_800754C0:
+	.word	0x0000000A
+	.word	0x00000005
+	.word	0x00000002
+	.globl	D_800754CC
+D_800754CC:
+	.word	0x00000000
+	.globl	D_800754D0
+D_800754D0:
+	.word	0x00000000
+	.globl	D_800754D4
+D_800754D4:
+	.word	0x00000001
+	.globl	D_800754D8
+D_800754D8:
+	.word	0x00000000
+	.globl	D_800754DC
+D_800754DC:
+	.word	0x00000000
+	.globl	D_800754E0
+D_800754E0:
+	.word	0x00000000
+	.globl	D_800754E4
+D_800754E4:
+	.word	0x00000000
+	.globl	D_800754E8
+D_800754E8:
+	.word	0x00000000
+	.globl	D_800754EC
+D_800754EC:
+	.word	0x00000000
+	.globl	D_800754F0
+D_800754F0:
+	.word	0x00000002
+	.word	0x00000004
+	.word	0x00000006
+	.word	0x00000009
+	.word	0x0000000C
+	.word	0x00000010
+	.word	0x00000016
+	.word	0x00000018
+	.word	0x0000001A
+	.word	0x0000001C
+	.word	0x0000001E
+	.word	0x00000020
+	.word	0x00000022
+	.word	0x00000024
+	.word	0x00000026
+	.word	0x00000028
+	.word	0x0000002A
+	.word	0x0000002C
+	.word	0x00000030
+	.word	0x00000032
+	.word	0x00000034
+	.word	0x00000036
+	.word	0x00000038
+	.word	0x0000003A
+	.word	0x0000003C
+	.word	0x0000003E
+	.word	0x00000040
+	.word	0x00000042
+	.word	0x00000044
+	.word	0x00000046
+	.word	0x00000048
+	.word	0x0000004A
+	.word	0x0000004C
+	.word	0x0000004E
+	.word	0x00000050
+	.word	0x00000052
+	.word	0x00000054
+	.word	0x00000056
+	.word	0x00000058
+	.word	0x0000005A
+	.word	0x00000066
+	.word	0x00000072
+	.word	0x0000007E
+	.word	0x0000008A
+	.word	0x0000008C
+	.word	0x00000098
+	.word	0x000000A4
+	.word	0x000000B0
+	.word	0x000000BC
+	.word	0x000000C8
+	.word	0x000000DE
+	.word	0x000000EA
+	.word	0x000000F6
+	.word	0x0000010C
+	.word	0x00000118
+	.word	0x00000124
+	.word	0x00000130
+	.word	0x0000013C
+	.word	0x00000148
+	.word	0x00000154
+	.word	0x00000160
+	.word	0x0000016C
+	.word	0x000000B4
+	.word	0x00000064
+	.globl	D_800755F0
+D_800755F0:
+	.word	0x00000001
+	.word	0x00000003
+	.word	0x00000007
+	.word	0x0000000F
+	.word	0x0000001F
+	.word	0x0000003F
+	.globl	D_80075608
+D_80075608:
+	.word	0x00000020
+	.word	0x00000010
+	.word	0x00000008
+	.word	0x00000004
+	.word	0x00000002
+	.word	0x00000001
+	.globl	D_80075620
+D_80075620:
+	.word	0x00000001
+	.word	0x00000003
+	.word	0x00000007
+	.word	0x0000000F
+	.word	0x0000001F
+	.word	0x0000003F
+	.globl	D_80075638
+D_80075638:
+	.word	0x00000020
+	.word	0x00000010
+	.word	0x00000008
+	.word	0x00000004
+	.word	0x00000002
+	.word	0x00000001
+	.word	0x00000078
+	.word	0x00000064
+	.word	0x00000050
+	.word	0x0000003C
+	.word	0x00000028
+	.globl	D_80075664
+D_80075664:
+	.word	0x00000014
+	.word	0x00000190
+	.word	0x0000012C
+	.word	0x000000C8
+	.word	0x00000064
+	.word	0x00000032
+	.globl	D_8007567C
+D_8007567C:
+	.word	0x00000020
+	.word	0x00000010
+	.word	0x00000008
+	.word	0x00000004
+	.word	0x00000002
+	.word	0x00000001
+	.word	0x00000000
+	.word	0x00000000
+	.word	0x00000000
+	.word	0x00000000
+	.word	0x00000000
+	.word	0x00000000
+	.globl	D_800756AC
+D_800756AC:
+	.word	0x00000001
+	.word	0x00000003
+	.word	0x00000007
+	.word	0x0000000F
+	.word	0x0000001F
+	.word	0x0000003F
+	.globl	D_800756C4
+D_800756C4:
+	.word	0x00000020
+	.word	0x00000010
+	.word	0x00000008
+	.word	0x00000004
+	.word	0x00000002
+	.word	0x00000001
+	.globl	D_800756DC
+D_800756DC:
+	.word	0x00000000
+	.word	0x00000000
+	.word	0x00000000
+	.word	0x00000000
+	.word	0x00000000
+	.word	0x00000000
+	.globl	D_800756F4
+D_800756F4:
+	.word	0x00000000
+	.word	0x00000000
+	.word	0x00000000
+#else
+	.globl	D_80074E60
+D_80074E60:
+	.word	0x110C0600
+	.word	0x211D1915
+	.word	0x2D2B2824
+	.word	0x37353330
+	.word	0x403E3C3A
+	.word	0x47454442
+	.word	0x4D4C4A49
+	.word	0x5352504F
+	.word	0x58575654
+	.word	0x5D5C5B59
+	.word	0x61605F5E
+	.word	0x65646362
+	.word	0x69686766
+	.word	0x6C6B6B6A
+	.word	0x706F6E6D
+	.word	0x73727170
+	.word	0x75757473
+	.word	0x78787776
+	.word	0x7B7A7A79
+	.word	0x7D7D7C7B
+	.word	0x807F7E7E
+	.word	0x82818180
+	.word	0x84848382
+	.word	0x86868585
+	.word	0x88888787
+	.word	0x8A8A8989
+	.word	0x8C8B8B8B
+	.word	0x8E8D8D8C
+	.word	0x8F8F8F8E
+	.word	0x91919090
+	.word	0x93929292
+	.word	0x94949493
+	.word	0x96959595
+	.word	0x97979796
+	.word	0x99989898
+	.word	0x9A9A9A99
+	.word	0x9C9B9B9B
+	.word	0x9D9D9C9C
+	.word	0x9E9E9E9D
+	.word	0x9F9F9F9F
+	.word	0xA1A0A0A0
+	.word	0xA2A2A1A1
+	.word	0xA3A3A3A2
+	.word	0xA4A4A4A3
+	.word	0xA5A5A5A5
+	.word	0xA7A6A6A6
+	.word	0xA8A7A7A7
+	.word	0xA9A8A8A8
+	.word	0xAAA9A9A9
+	.word	0xABAAAAAA
+	.word	0xACACABAB
+	.word	0xADACACAC
+	.word	0xAEADADAD
+	.word	0xAFAEAEAE
+	.word	0xB0AFAFAF
+	.word	0xB1B0B0B0
+	.word	0xB1B1B1B1
+	.word	0xB2B2B2B2
+	.word	0xB3B3B3B3
+	.word	0xB4B4B4B3
+	.word	0xB5B5B4B4
+	.word	0xB6B5B5B5
+	.word	0xB7B6B6B6
+	.word	0xB7B7B7B7
+	.word	0xB8B8B8B8
+	.word	0xB9B9B9B8
+	.word	0xBAB9B9B9
+	.word	0xBABABABA
+	.word	0xBBBBBBBB
+	.word	0xBCBCBCBB
+	.word	0xBDBCBCBC
+	.word	0xBDBDBDBD
+	.word	0xBEBEBEBE
+	.word	0xBFBFBEBE
+	.word	0xBFBFBFBF
+	.word	0xC0C0C0C0
+	.word	0xC1C1C0C0
+	.word	0xC1C1C1C1
+	.word	0xC2C2C2C2
+	.word	0xC3C3C2C2
+	.word	0xC3C3C3C3
+	.word	0xC4C4C4C4
+	.word	0xC5C4C4C4
+	.word	0xC5C5C5C5
+	.word	0xC6C6C6C5
+	.word	0xC6C6C6C6
+	.word	0xC7C7C7C7
+	.word	0xC8C7C7C7
+	.word	0xC8C8C8C8
+	.word	0xC9C9C9C8
+	.word	0xC9C9C9C9
+	.word	0xCACACACA
+	.word	0xCACACACA
+	.word	0xCBCBCBCB
+	.word	0xCCCBCBCB
+	.word	0xCCCCCCCC
+	.word	0xCDCDCCCC
+	.word	0xCDCDCDCD
+	.word	0xCECECDCD
+	.word	0xCECECECE
+	.word	0xCFCFCECE
+	.word	0xCFCFCFCF
+	.word	0xD0D0D0CF
+	.word	0xD0D0D0D0
+	.word	0xD1D1D0D0
+	.word	0xD1D1D1D1
+	.word	0xD2D2D1D1
+	.word	0xD2D2D2D2
+	.word	0xD3D3D2D2
+	.word	0xD3D3D3D3
+	.word	0xD4D3D3D3
+	.word	0xD4D4D4D4
+	.word	0xD5D4D4D4
+	.word	0xD5D5D5D5
+	.word	0xD5D5D5D5
+	.word	0xD6D6D6D6
+	.word	0xD6D6D6D6
+	.word	0xD7D7D7D6
+	.word	0xD7D7D7D7
+	.word	0xD8D8D7D7
+	.word	0xD8D8D8D8
+	.word	0xD9D8D8D8
+	.word	0xD9D9D9D9
+	.word	0xD9D9D9D9
+	.word	0xDADADAD9
+	.word	0xDADADADA
+	.word	0xDBDADADA
+	.word	0xDBDBDBDB
+	.word	0xDBDBDBDB
+	.word	0xDCDCDCDB
+	.word	0xDCDCDCDC
+	.word	0xDDDCDCDC
+	.word	0xDDDDDDDD
+	.word	0xDDDDDDDD
+	.word	0xDEDEDEDD
+	.word	0xDEDEDEDE
+	.word	0xDFDEDEDE
+	.word	0xDFDFDFDF
+	.word	0xDFDFDFDF
+	.word	0xE0E0DFDF
+	.word	0xE0E0E0E0
+	.word	0xE0E0E0E0
+	.word	0xE1E1E1E0
+	.word	0xE1E1E1E1
+	.word	0xE1E1E1E1
+	.word	0xE2E2E2E2
+	.word	0xE2E2E2E2
+	.word	0xE3E2E2E2
+	.word	0xE3E3E3E3
+	.word	0xE3E3E3E3
+	.word	0xE4E3E3E3
+	.word	0xE4E4E4E4
+	.word	0xE4E4E4E4
+	.word	0xE5E4E4E4
+	.word	0xE5E5E5E5
+	.word	0xE5E5E5E5
+	.word	0xE6E5E5E5
+	.word	0xE6E6E6E6
+	.word	0xE6E6E6E6
+	.word	0xE7E6E6E6
+	.word	0xE7E7E7E7
+	.word	0xE7E7E7E7
+	.word	0xE8E7E7E7
+	.word	0xE8E8E8E8
+	.word	0xE8E8E8E8
+	.word	0xE8E8E8E8
+	.word	0xE9E9E9E9
+	.word	0xE9E9E9E9
+	.word	0xE9E9E9E9
+	.word	0xEAEAEAE9
+	.word	0xEAEAEAEA
+	.word	0xEAEAEAEA
+	.word	0xEBEBEAEA
+	.word	0xEBEBEBEB
+	.word	0xEBEBEBEB
+	.word	0xECEBEBEB
+	.word	0xECECECEC
+	.word	0xECECECEC
+	.word	0xECECECEC
+	.word	0xEDEDEDEC
+	.word	0xEDEDEDED
+	.word	0xEDEDEDED
+	.word	0xEEEDEDED
+	.word	0xEEEEEEEE
+	.word	0xEEEEEEEE
+	.word	0xEEEEEEEE
+	.word	0xEFEFEFEE
+	.word	0xEFEFEFEF
+	.word	0xEFEFEFEF
+	.word	0xEFEFEFEF
+	.word	0xF0F0F0F0
+	.word	0xF0F0F0F0
+	.word	0xF0F0F0F0
+	.word	0xF1F0F0F0
+	.word	0xF1F1F1F1
+	.word	0xF1F1F1F1
+	.word	0xF1F1F1F1
+	.word	0xF2F2F1F1
+	.word	0xF2F2F2F2
+	.word	0xF2F2F2F2
+	.word	0xF2F2F2F2
+	.word	0xF3F3F3F2
+	.word	0xF3F3F3F3
+	.word	0xF3F3F3F3
+	.word	0xF3F3F3F3
+	.word	0xF4F4F4F3
+	.word	0xF4F4F4F4
+	.word	0xF4F4F4F4
+	.word	0xF4F4F4F4
+	.word	0xF5F5F5F4
+	.word	0xF5F5F5F5
+	.word	0xF5F5F5F5
+	.word	0xF5F5F5F5
+	.word	0xF6F6F6F5
+	.word	0xF6F6F6F6
+	.word	0xF6F6F6F6
+	.word	0xF6F6F6F6
+	.word	0xF7F7F7F6
+	.word	0xF7F7F7F7
+	.word	0xF7F7F7F7
+	.word	0xF7F7F7F7
+	.word	0xF8F8F7F7
+	.word	0xF8F8F8F8
+	.word	0xF8F8F8F8
+	.word	0xF8F8F8F8
+	.word	0xF9F8F8F8
+	.word	0xF9F9F9F9
+	.word	0xF9F9F9F9
+	.word	0xF9F9F9F9
+	.word	0xF9F9F9F9
+	.word	0xFAFAFAF9
+	.word	0xFAFAFAFA
+	.word	0xFAFAFAFA
+	.word	0xFAFAFAFA
+	.word	0xFBFAFAFA
+	.word	0xFBFBFBFB
+	.word	0xFBFBFBFB
+	.word	0xFBFBFBFB
+	.word	0xFBFBFBFB
+	.word	0xFCFCFCFB
+	.word	0xFCFCFCFC
+	.word	0xFCFCFCFC
+	.word	0xFCFCFCFC
+	.word	0xFCFCFCFC
+	.word	0xFDFDFDFD
+	.word	0xFDFDFDFD
+	.word	0xFDFDFDFD
+	.word	0xFDFDFDFD
+	.word	0xFEFEFDFD
+	.word	0xFEFEFEFE
+	.word	0xFEFEFEFE
+	.word	0xFEFEFEFE
+	.word	0xFEFEFEFE
+	.word	0xFFFFFEFE
+	.word	0xFFFFFFFF
+	.word	0xFFFFFFFF
+	.globl	D_80075260
+D_80075260:
+	.word	0x000A0000
+	.word	0x001F0014
+	.word	0x0038002B
+	.word	0x00540045
+	.word	0x00750064
+	.word	0x009B0087
+	.word	0x00C700B0
+	.word	0x00FA00DF
+	.word	0x01340116
+	.word	0x01780155
+	.word	0x01C6019D
+	.word	0x022001F1
+	.word	0x02890252
+	.word	0x030102C3
+	.word	0x038C0344
+	.word	0x042D03DA
+	.word	0x04E70486
+	.word	0x05BD054E
+	.word	0x06B50634
+	.word	0x07D3073F
+	.word	0x091E0872
+	.word	0x0A9C09D6
+	.word	0x0C550B70
+	.word	0x0E520D4A
+	.word	0x109F0F6E
+	.word	0x134711E7
+	.word	0x165814C2
+	.word	0x19E4180E
+	.word	0x1DFC1BDD
+	.word	0x22B72043
+	.word	0x282D2559
+	.word	0x2E7D2B38
+	.word	0x00003200
+	.word	0x00000000
+	.word	0x00000000
+	.word	0x00000000
+	.globl	D_800752F0
+D_800752F0:
+	.word	0x00000000
+	.globl	D_800752F4
+D_800752F4:
+	.word	0x00000000
+	.globl	D_800752F8
+D_800752F8:
+	.word	0x00000000
+	.globl	D_800752FC
+D_800752FC:
+	.word	0x00000100
+	.word	0x000000FF
+	.globl	D_80075304
+D_80075304:
+	.word	0x00000001
+	.word	0x00000000
+	.globl	D_8007530C
+D_8007530C:
+	.word	0x00000000
+	.globl	D_80075310
+D_80075310:
+	.word	0x00000000
+	.globl	D_80075314
+D_80075314:
+	.word	0x00000001
+	.globl	D_80075318
+D_80075318:
+	.word	0x00000000
+	.word	0x00000000
+	.globl	D_80075320
+D_80075320:
+	.word	0x00000001
+	.globl	D_80075324
+D_80075324:
+	.word	0x00000000
+	.word	0x00000001
+	.word	0x00000004
+	.word	0x00000009
+	.word	0x00000002
+	.word	0x00000005
+	.word	0x00000003
+	.word	0x00000006
+	.word	0x00000007
+	.word	0x00000008
+	.word	0x0000000F
+	.word	0x0000000B
+	.word	0x0000000A
+	.word	0x00000010
+	.word	0x00000017
+	.word	0x0000000D
+	.word	0x0000000C
+	.word	0x00000011
+	.word	0x00000012
+	.word	0x00000013
+	.word	0x00000014
+	.word	0x0000000E
+	.word	0x00000015
+	.word	0x00000016
+	.globl	D_80075384
+D_80075384:
+	.word	0x8004860C
+	.word	0x8004875C
+	.word	0x80048914
+	.word	0x80048A38
+	.word	0x80048E74
+	.word	0x80048F98
+	.word	0x800490CC
+	.word	0x80049220
+	.word	0x80044DAC
+	.word	0x80049430
+	.word	0x8004627C
+	.word	0x800466CC
+	.word	0x80047250
+	.word	0x80046990
+	.word	0x80045FC4
+	.word	0x80046DE0
+	.word	0x800497DC
+	.word	0x80049B0C
+	.word	0x80043C90
+	.word	0x800474FC
+	.word	0x80047CE0
+	.word	0x80049F94
+	.word	0x8004467C
+	.word	0x800482B0
+	.globl	D_800753E4
+D_800753E4:
+	.word	0x00000001
+	.word	0x00000002
+	.word	0x00000003
+	.word	0x00000004
+	.word	0x00000005
+	.word	0x0000000A
+	.word	0x0000000F
+	.word	0x00000019
+	.word	0x00000032
+	.globl	D_80075408
+D_80075408:
+	.word	0x00000001
+	.word	0x00000002
+	.word	0x00000004
+	.word	0x00000006
+	.word	0x0000000C
+	.word	0x0000000F
+	.word	0x00000014
+	.word	0x0000001E
+	.word	0x0000003C
+	.globl	D_8007542C
+D_8007542C:
+	.word	0x00000009
+	.globl	D_80075430
+D_80075430:
+	.word	0x80075408
+	.globl	D_80075434
+D_80075434:
+	.word	0x00000000
+	.globl	D_80075438
+D_80075438:
+	.word	0x000000FF
+	.globl	D_8007543C
+D_8007543C:
+	.word	0x00000000
+	.globl	D_80075440
+D_80075440:
+	.word	0x00000000
+	.globl	D_80075444
+D_80075444:
+	.word	0x000000FF
+	.globl	D_80075448
+D_80075448:
+	.word	0x000000FF
+	.globl	D_8007544C
+D_8007544C:
+	.word	0x00000000
+	.globl	D_80075450
+D_80075450:
+	.word	0x000000FF
+	.globl	D_80075454
+D_80075454:
+	.word	0x00000080
+	.globl	D_80075458
+D_80075458:
+	.word	0x00000000
+	.globl	D_8007545C
+D_8007545C:
+	.word	0x000000FF
+	.globl	D_80075460
+D_80075460:
+	.word	0x000000C0
+	.globl	D_80075464
+D_80075464:
+	.word	0x00000000
+	.globl	D_80075468
+D_80075468:
+	.word	0x000000A0
+	.globl	D_8007546C
+D_8007546C:
+	.word	0x00000000
+	.globl	D_80075470
+D_80075470:
+	.word	0x00000000
+	.globl	D_80075474
+D_80075474:
+	.word	0x00000080
+	.globl	D_80075478
+D_80075478:
+	.word	0x00000000
+	.globl	D_8007547C
+D_8007547C:
+	.word	0x00000000
+	.globl	D_80075480
+D_80075480:
+	.word	0x000000FF
+	.globl	D_80075484
+D_80075484:
+	.word	0x000000E0
+	.globl	D_80075488
+D_80075488:
+	.word	0x00000000
+	.globl	D_8007548C
+D_8007548C:
+	.word	0x00000000
+	.globl	D_80075490
+D_80075490:
+	.word	0x00000064
+	.globl	D_80075494
+D_80075494:
+	.word	0x00000000
+	.globl	D_80075498
+D_80075498:
+	.word	0x000001E0
+	.globl	D_8007549C
+D_8007549C:
+	.word	0x000000F0
+	.globl	D_800754A0
+D_800754A0:
+	.word	0x00000000
+	.globl	D_800754A4
+D_800754A4:
+	.word	0x00000000
+	.word	0xFFFFFF00
+	.word	0xFFFFFE00
+	.globl	D_800754B0
+D_800754B0:
+	.word	0x00000046
+	.globl	D_800754B4
+D_800754B4:
+	.word	0x0000002D
+	.word	0x00000014
+	.globl	D_800754BC
+D_800754BC:
+	.word	0x00000000
+	.globl	D_800754C0
+D_800754C0:
+	.word	0x0000000A
+	.word	0x00000005
+	.word	0x00000002
+	.globl	D_800754CC
+D_800754CC:
+	.word	0x00000000
+	.globl	D_800754D0
+D_800754D0:
+	.word	0x00000000
+	.globl	D_800754D4
+D_800754D4:
+	.word	0x00000001
+	.globl	D_800754D8
+D_800754D8:
+	.word	0x00000000
+	.globl	D_800754DC
+D_800754DC:
+	.word	0x00000000
+	.globl	D_800754E0
+D_800754E0:
+	.word	0x00000000
+	.globl	D_800754E4
+D_800754E4:
+	.word	0x00000000
+	.globl	D_800754E8
+D_800754E8:
+	.word	0x00000000
+	.globl	D_800754EC
+D_800754EC:
+	.word	0x00000000
+	.globl	D_800754F0
+D_800754F0:
+	.word	0x00000002
+	.word	0x00000004
+	.word	0x00000006
+	.word	0x00000009
+	.word	0x0000000C
+	.word	0x00000010
+	.word	0x00000016
+	.word	0x00000018
+	.word	0x0000001A
+	.word	0x0000001C
+	.word	0x0000001E
+	.word	0x00000020
+	.word	0x00000022
+	.word	0x00000024
+	.word	0x00000026
+	.word	0x00000028
+	.word	0x0000002A
+	.word	0x0000002C
+	.word	0x00000030
+	.word	0x00000032
+	.word	0x00000034
+	.word	0x00000036
+	.word	0x00000038
+	.word	0x0000003A
+	.word	0x0000003C
+	.word	0x0000003E
+	.word	0x00000040
+	.word	0x00000042
+	.word	0x00000044
+	.word	0x00000046
+	.word	0x00000048
+	.word	0x0000004A
+	.word	0x0000004C
+	.word	0x0000004E
+	.word	0x00000050
+	.word	0x00000052
+	.word	0x00000054
+	.word	0x00000056
+	.word	0x00000058
+	.word	0x0000005A
+	.word	0x00000066
+	.word	0x00000072
+	.word	0x0000007E
+	.word	0x0000008A
+	.word	0x0000008C
+	.word	0x00000098
+	.word	0x000000A4
+	.word	0x000000B0
+	.word	0x000000BC
+	.word	0x000000C8
+	.word	0x000000DE
+	.word	0x000000EA
+	.word	0x000000F6
+	.word	0x0000010C
+	.word	0x00000118
+	.word	0x00000124
+	.word	0x00000130
+	.word	0x0000013C
+	.word	0x00000148
+	.word	0x00000154
+	.word	0x00000160
+	.word	0x0000016C
+	.word	0x000000B4
+	.word	0x00000064
+	.globl	D_800755F0
+D_800755F0:
+	.word	0x00000001
+	.word	0x00000003
+	.word	0x00000007
+	.word	0x0000000F
+	.word	0x0000001F
+	.word	0x0000003F
+	.globl	D_80075608
+D_80075608:
+	.word	0x00000020
+	.word	0x00000010
+	.word	0x00000008
+	.word	0x00000004
+	.word	0x00000002
+	.word	0x00000001
+	.globl	D_80075620
+D_80075620:
+	.word	0x00000001
+	.word	0x00000003
+	.word	0x00000007
+	.word	0x0000000F
+	.word	0x0000001F
+	.word	0x0000003F
+	.globl	D_80075638
+D_80075638:
+	.word	0x00000020
+	.word	0x00000010
+	.word	0x00000008
+	.word	0x00000004
+	.word	0x00000002
+	.word	0x00000001
+	.word	0x00000078
+	.word	0x00000064
+	.word	0x00000050
+	.word	0x0000003C
+	.word	0x00000028
+	.globl	D_80075664
+D_80075664:
+	.word	0x00000014
+	.word	0x00000190
+	.word	0x0000012C
+	.word	0x000000C8
+	.word	0x00000064
+	.word	0x00000032
+	.globl	D_8007567C
+D_8007567C:
+	.word	0x00000020
+	.word	0x00000010
+	.word	0x00000008
+	.word	0x00000004
+	.word	0x00000002
+	.word	0x00000001
+	.word	0x00000000
+	.word	0x00000000
+	.word	0x00000000
+	.word	0x00000000
+	.word	0x00000000
+	.word	0x00000000
+	.globl	D_800756AC
+D_800756AC:
+	.word	0x00000001
+	.word	0x00000003
+	.word	0x00000007
+	.word	0x0000000F
+	.word	0x0000001F
+	.word	0x0000003F
+	.globl	D_800756C4
+D_800756C4:
+	.word	0x00000020
+	.word	0x00000010
+	.word	0x00000008
+	.word	0x00000004
+	.word	0x00000002
+	.word	0x00000001
+	.globl	D_800756DC
+D_800756DC:
+	.word	0x00000000
+	.word	0x00000000
+	.word	0x00000000
+	.word	0x00000000
+	.word	0x00000000
+	.word	0x00000000
+	.globl	D_800756F4
+D_800756F4:
+	.word	0x00000000
+	.word	0x00000000
+	.word	0x00000000
+#endif
