@@ -228,7 +228,7 @@ def needs_splat(cfg):
             if len(seg) >= 3:
                 return True
             continue
-        if seg.get("type") == "bin":
+        if seg.get("type") == "bin" and "fill" not in seg:
             return True
         for sub in seg.get("subsegments", []):
             start, kind, name = (sub[0], sub[1], sub[2]) if isinstance(sub, list) else (sub["start"], sub["type"], sub["name"])
@@ -376,6 +376,8 @@ def main():
       "  description = CONVERT $in\n\n")
     w("rule frombios\n  command = python3 tools/frombios.py $bios $lo $hi $out\n"
       "  description = FROM $bios ${lo}-${hi}\n  restat = 1\n  pool = console\n\n")
+    w("rule fill\n  command = python3 -c 'import sys; open(sys.argv[1], \"wb\").write(bytes([$byte]) * $size)' $out\n"
+      "  description = FILL $out\n\n")
     w("build always: phony\n\n")
     w("rule objsyms\n  command = python3 tools/objsyms.py $in $base $out\n  description = SYMS $in\n\n")
     w(f"rule mas\n  command = {CC_CMD} -c -EL -G 0 -o $out $in\n  description = AS $in\n\n")
@@ -438,6 +440,12 @@ def main():
             other = seg["from_bios"]
             part = f"{B}/from_{other}_{start:x}.bin"
             w(f"build {part}: frombios | always\n  bios = {other}\n  lo = {start:#x}\n  hi = {end:#x}\n")
+            rom_parts.append(part)
+            continue
+        if seg["type"] == "bin" and "fill" in seg:
+            # a run of one byte value (erased flash, 0xFF): generated, not taken from the ROM
+            part = f"{B}/fill_{start:x}.bin"
+            w(f"build {part}: fill | configure.py\n  byte = {seg['fill']:#x}\n  size = {end - start:#x}\n")
             rom_parts.append(part)
             continue
         if seg["type"] == "bin":
