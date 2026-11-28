@@ -13,16 +13,16 @@ struct IntrVec {
     void *(*f14)();
 };
 
-extern void func_8005A900();
-extern void func_8005A950();
-extern void *func_8005A9C0();
+extern void _96_remove();
+extern void printf();
+extern void *ChangeClearPAD();
 extern void SYS_ExitCriticalSection();
 extern void SYS_EnterCriticalSection();
-extern void func_8005ABE0();
-extern int func_8005AC10();
+extern void B_ReturnFromException();
+extern int setjmp();
 extern void *InterruptCallback();
-extern void func_8005AC20();
-extern void func_8005AC30();
+extern void HookEntryInt();
+extern void ChangeClearRCnt();
 extern void intr_gpu_reset_check();
 extern void *vsync_cb_init();
 extern void vsync_irq_handler();
@@ -46,8 +46,8 @@ void *vsync_cb_init()
     if (InterruptCallback(0, vsync_irq_handler) != (void *)vsync_irq_handler) {
         *vsync_rcnt1_target_reg = -1;
         *vsync_rcnt1_mode_reg = 0x148;
-        func_8005A9C0(0, vsync_irq_handler);
-        func_8005AC30(3, 0);
+        ChangeClearPAD(0, vsync_irq_handler);
+        ChangeClearRCnt(3, 0);
         vsync_callback = 0;
     }
     return vsync_set_callback;

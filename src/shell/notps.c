@@ -20,12 +20,12 @@ extern void spr_init_from_tim();    /* sprite from TIM */
 #define NOTPS_TIM_MODE 1
 #endif
 extern void spr_set_position();    /* sprite position */
-extern void func_8005A980();    /* free */
+extern void free();    /* free */
 
 extern void notps_draw_text();
 extern void spr_set_color();    /* sprite colour */
 extern void spr_set_size();    /* sprite size/offset */
-extern int func_8005A960();     /* strlen */
+extern int strlen();     /* strlen */
 extern int shell_strict_license_check;
 extern char disc_license_text[];       /* message */
 extern char disc_region_id[];
@@ -199,15 +199,15 @@ void notps_build_text_sprites(int show)
         spr_set_size(a, 0xC8, 0x26 / (hires ? 1 : 2));
         spr_set_position(b, 0x16C, 0x193 / (hires ? 1 : 2));
         spr_set_size(b, 0x14, 8 / (hires ? 1 : 2));
-        for (; i < func_8005A960(disc_license_text); i++)
+        for (; i < strlen(disc_license_text); i++)
             str[i] = disc_license_text[i];
         str[i] = '\0';
         if (show) {
             n = 0x16;
-            if (func_8005A960(&str[64]) == 3) {
+            if (strlen(&str[64]) == 3) {
                 n = -4;
                 notps_draw_text(shell_sprite_pool[k][7], &str[64], 0x214, 0x168, 0x10);
-            } else if (func_8005A960(&str[64]) == 6) {
+            } else if (strlen(&str[64]) == 6) {
                 n = -0xE;
                 notps_draw_text(shell_sprite_pool[k][7], &str[64], 0x212, 0x168, 0x10);
             } else
@@ -241,13 +241,13 @@ void notps_draw_text(sprite, str, x, y, size)
     spr_init_from_tim(sprite, 0x801E0000, NOTPS_TIM_MODE);
     spr_set_position(sprite, x, y);
     spr_set_size(sprite, size * 16, 0x10);
-    func_8005A980(0x801E0000);
+    free(0x801E0000);
 #else
     if (*str != '\0') {
         kanji_render_string(str, 0x801E0000, 0x280, 0, 0x280, 0x1E0, 0xDAD6, 0, 1);
         spr_init_from_tim(sprite, 0x801E0000, NOTPS_TIM_MODE);
         spr_set_position(sprite, x, y);
-        func_8005A980(0x801E0000);
+        free(0x801E0000);
     }
 #endif
 }

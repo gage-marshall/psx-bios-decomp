@@ -21,7 +21,7 @@ MemCardGetDirentry:
 	.word	0x11C00006	# beqz        $t6, . + 4 + (0x6 << 2)
 	.word	0xAFA700AC	# sw          $a3, 0xAC($sp)
 	.word	0x3C048008	# lui         $a0, 0x8008
-	jal	func_8005A950
+	jal	printf
 	.word	0x248494DC	# addiu       $a0, $a0, -0x6B24
 	.word	0x10000061	# b           . + 4 + (0x61 << 2)
 	.word	0x2402FFFF	# addiu       $v0, $zero, -0x1
@@ -34,7 +34,7 @@ MemCardGetDirentry:
 	jal	_mcrd_path
 	.word	0x27A50070	# addiu       $a1, $sp, 0x70
 	.word	0x27A40070	# addiu       $a0, $sp, 0x70
-	jal	func_8005AA90
+	jal	strcat
 	.word	0x02002821	# addu        $a1, $s0, $zero
 	.word	0x3C18800C	# lui         $t8, 0x800C
 	.word	0x8F188AC4	# lw          $t8, -0x753C($t8)
@@ -56,7 +56,7 @@ MemCardGetDirentry:
 	.word	0x16600024	# bnez        $s3, . + 4 + (0x24 << 2)
 	.word	0x00000000	# nop
 	.word	0x27A40070	# addiu       $a0, $sp, 0x70
-	jal	func_8005AA70
+	jal	firstfile2
 	.word	0x27A50048	# addiu       $a1, $sp, 0x48
 	.word	0x1440001B	# bnez        $v0, . + 4 + (0x1B << 2)
 	.word	0x00408021	# addu        $s0, $v0, $zero
@@ -90,7 +90,7 @@ MemCardGetDirentry:
 	.word	0x0277082A	# slt         $at, $s3, $s7
 	.word	0x10000016	# b           . + 4 + (0x16 << 2)
 	.word	0x8FA200AC	# lw          $v0, 0xAC($sp)
-	jal	func_8005AA80
+	jal	nextfile
 	.word	0x27A40048	# addiu       $a0, $sp, 0x48
 	.word	0x10400011	# beqz        $v0, . + 4 + (0x11 << 2)
 	.word	0x0277082A	# slt         $at, $s3, $s7
@@ -104,7 +104,7 @@ MemCardGetDirentry:
 	.word	0x02AC2021	# addu        $a0, $s5, $t4
 	.word	0x26940001	# addiu       $s4, $s4, 0x1
 	.word	0x27A50048	# addiu       $a1, $sp, 0x48
-	jal	func_8005A990
+	jal	A_memcpy
 	.word	0x24060028	# addiu       $a2, $zero, 0x28
 	.word	0x26730001	# addiu       $s3, $s3, 0x1
 	.word	0x0276082A	# slt         $at, $s3, $s6

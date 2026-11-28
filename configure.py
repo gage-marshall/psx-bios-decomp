@@ -106,6 +106,10 @@ SHELLS = {
 # A shell that is another one with a few words changed looks up NON_MATCHING files of that one
 # after its own (the DTL-H1100's is the Japanese v2.2 shell with the license checks patched out).
 SHELL_BASES = {"dtlh1100": "jp21"}
+# Segments that are programs of their own (linked against their own libraries, e.g. the shell's
+# libapi stubs printf, malloc, ...): a name they define is theirs, and the ROM/kernel's is the BIOS's
+# (tools/mkexterns.py resolves names within the program first).
+PROGRAMS = {"shell": "shell", "vcd": "vcd"}
 SHELL_RANGE = (0x80030000, 0x80200000)  # shell code, data and bss (the base's symbols there are its own shell's)
 for _id, (_base, *_) in DERIVED.items():
     if _id in SHELLS:
@@ -190,15 +194,32 @@ def write_derived_yaml(bios):
 
         def for_splat(text):            # splat's copy: each name and address once (the last, as the link takes it),
             lines, seen = text.splitlines(), set()   # comments cut to the attributes splat reads
-            out = []
+            out, at = [], {}
             for line in reversed(lines):
                 m = _re.match(r"\s*(\w+)\s*=\s*(0x[0-9A-Fa-f]+)\s*;(.*)$", line)
-                if not m or m.group(1) in seen or int(m.group(2), 16) in seen:
+                if not m:
+                    continue
+                name, addr = m.group(1), int(m.group(2), 16)
+                if addr in seen or (name, addr) in seen:
                     continue                    # (nor two names at one address)
-                seen.update((m.group(1), int(m.group(2), 16)))
-                attrs = " ".join(_re.findall(r"\b(?:type|absolute|size|ignore):\S+", m.group(3)))
-                out.append(f"{m.group(1)} = {m.group(2)};" + (f" // {attrs}" if attrs else ""))
-            return "\n".join(reversed(out)) + "\n"
+                if name in at:
+                    in_shell = lambda a: SHELL_RANGE[0] <= a < SHELL_RANGE[1]
+                    if in_shell(addr) == in_shell(at[name]):
+                        continue                # (the last definition within one program wins)
+                    # the same name in the shell and in the BIOS (printf): both kept
+                seen.update((addr, (name, addr)))
+                at.setdefault(name, addr)
+                attrs = _re.findall(r"\b(?:type|absolute|size|ignore):\S+", m.group(3))
+                out.append([name, m.group(2), attrs])
+            count = {}
+            for name, _, _ in out:
+                count[name] = count.get(name, 0) + 1
+            text = []
+            for name, addr, attrs in reversed(out):
+                if count[name] > 1:
+                    attrs = attrs + ["allow_duplicated:True"]
+                text.append(f"{name} = {addr};" + (f" // {' '.join(attrs)}" if attrs else ""))
+            return "\n".join(text) + "\n"
         put("splat_symbols.txt", for_splat(merged))
         blink = os.path.join(os.path.dirname(bsyms), "link_symbols.txt")
         put("link_symbols.txt", (outside_shell(blink) if os.path.exists(os.path.join(ROOT, blink)) else "")
@@ -665,7 +686,7 @@ def main():
               f"  size = {seg['packed'] - start:#x}\n\n")
         rom_parts.append(bin_)
         layout["segments"].append({"name": seg["name"], "vram": vram, "rom": start, "syms": syms,
-                                   "c_syms": c_syms})
+                                   "c_syms": c_syms, "program": PROGRAMS.get(seg["name"], "bios")})
 
     w(f"build ALLSYMS: phony {' '.join(all_syms)}\n")
     w(f"build {B}/{base}.bin: cat {' '.join(rom_parts)}\n")

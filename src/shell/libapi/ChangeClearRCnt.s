@@ -1,5 +1,5 @@
 /*
- * shell/libapi/ChangeClearRCnt: BIOS call stub (func_8005AC30).
+ * shell/libapi/ChangeClearRCnt: BIOS call stub (ChangeClearRCnt).
  * All BIOS functions are reached through three dispatchers at fixed RAM addresses (0xA0,
  * 0xB0, 0xC0, copied there at boot): a caller jumps there with the function number in t1
  * and its arguments in a0-a3 as usual, and the dispatcher calls entry t1 of that table, which
@@ -12,13 +12,13 @@
 	.set	noat
 	.text
 
-/* func_8005AC30: call BIOS C(0Ah) ChangeClearRCnt() */
-	.ent	func_8005AC30
-	.globl	func_8005AC30
-func_8005AC30:
+/* ChangeClearRCnt: call BIOS C(0Ah) ChangeClearRCnt() */
+	.ent	ChangeClearRCnt
+	.globl	ChangeClearRCnt
+ChangeClearRCnt:
 	li	t2, 0xC0		/* the C0 dispatcher */
 	j	t2
 	li	t1, 0xA		/* (delay slot) function C(0Ah): ChangeClearRCnt */
 	nop			/* pad the stub to 16 bytes */
-	.end	func_8005AC30
+	.end	ChangeClearRCnt
 

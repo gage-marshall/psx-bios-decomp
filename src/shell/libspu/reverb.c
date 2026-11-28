@@ -30,7 +30,7 @@ struct SoundState {
 
 extern int spu_ioctl();
 extern int spu_mem_range_used();
-extern void func_8005A990();    /* memcpy */
+extern void A_memcpy();    /* memcpy */
 
 int spu_reverb_preset_sizes[10] = {     /* work area size of each reverb mode (negative offsets) */
     0xFFF0, 0xFB28, 0xFC18, 0xF6F8, 0xF204, 0xEA44, 0xE128, 0xCFF8, 0xCFF8, 0xFC8C,
@@ -104,7 +104,7 @@ int SpuSetReverbModeParam(attr)
         spu_reverb_depth_l = 0;
         spu_reverb_depth_r = 0;
         spu_ioctl(spu_dev, 0x61, &spu_reverb_preset_sizes[spu_reverb_type], attr);
-        func_8005A990(&regs, &spu_reverb_presets[spu_reverb_type], 0x44, attr);
+        A_memcpy(&regs, &spu_reverb_presets[spu_reverb_type], 0x44, attr);
         switch (spu_reverb_type) {
         case 0:
             cmd6a = 0;
@@ -127,7 +127,7 @@ int SpuSetReverbModeParam(attr)
         case 8:
             dep_set = 1;
             if (mode_set == 0) {
-                func_8005A990(&regs, &spu_reverb_presets[spu_reverb_type], 0x44, attr);
+                A_memcpy(&regs, &spu_reverb_presets[spu_reverb_type], 0x44, attr);
                 regs.mask = 0x0C011C00;
             }
             spu_reverb_depth_l = attr->depth_l;
@@ -150,7 +150,7 @@ int SpuSetReverbModeParam(attr)
             vol_set = 1;
             if (mode_set == 0) {
                 if (dep_set == 0) {
-                    func_8005A990(&regs, &spu_reverb_presets[spu_reverb_type], 0x44, attr);
+                    A_memcpy(&regs, &spu_reverb_presets[spu_reverb_type], 0x44, attr);
                     regs.mask = 0x80;
                 } else {
                     regs.mask |= 0x80;

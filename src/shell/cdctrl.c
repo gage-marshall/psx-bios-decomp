@@ -260,20 +260,20 @@ extern int cd_cmd_test();
 extern int cd_get_track_range();
 extern int cd_get_play_report();
 extern int VSync();
-extern int func_8005A930();
-extern int func_8005A950();
-extern char *func_8005A970();
-extern int func_8005A980();
-extern int func_8005A990();
-extern int func_8005A9A0();
-extern int func_8005A9B0();
-extern int func_8005A9C0();
-extern int func_8005A9D0();
-extern int func_8005A9E0();
-extern int func_8005AA00();
-extern int func_8005AA10();
-extern int func_8005AA20();
-extern int func_8005AA30();
+extern int A_2F();
+extern int printf();
+extern char *malloc();
+extern int free();
+extern int A_memcpy();
+extern int B_InitCARD2();
+extern int B_StartCARD2();
+extern int ChangeClearPAD();
+extern int _bu_init();
+extern int _card_auto();
+extern int C_SysEnqIntRP();
+extern int B_OpenEvent();
+extern int B_EnableEvent();
+extern int C_SysDeqIntRP();
 extern int SYS_ExitCriticalSection();
 extern void cdp_reset_display_state();
 extern void cdp_set_report_mode();
@@ -297,7 +297,7 @@ extern void cdp_init_state();
 extern int cdp_check_controller_firmware();
 extern void cdp_remove_event_handlers();
 extern void cdp_set_no_disc_state();
-extern int func_8005AA40();
+extern int B_TestEvent();
 extern int cd_get_error();
 extern void cdp_poll_events();
 extern void cdc_read_toc();
@@ -324,7 +324,7 @@ extern char cdp_seekp_msf[];
 extern char cdp_getlocp_buf[];
 #endif
 extern int cdp_bcd_to_int();
-extern int func_8005A9F0();
+extern int abs();
 extern void cdp_handle_pad_buttons();
 extern void cdp_toggle_pause();
 extern void cdp_next_track();
@@ -535,7 +535,7 @@ void cdp_build_time_display(buf, mode)
         break;
     }
     if (secs < 0) {
-        mins -= (func_8005A9F0(secs) + 0x3C) / 60;
+        mins -= (abs(secs) + 0x3C) / 60;
         secs = secs % 60 + 0x3C;
     }
     if (secs >= 0x3C) {
@@ -641,57 +641,57 @@ void cdp_install_event_handlers(hooks)
     hooks->a = 0;
     hooks->f1 = cd_irq_return;
     hooks->f2 = cd_irq_handler;
-    func_8005AA00(0, hooks);
+    C_SysEnqIntRP(0, hooks);
     hooks++;
     hooks->a = 0;
     hooks->f1 = cd_irq_return2;
     hooks->f2 = cd_dma_irq_handler;
-    func_8005AA00(0, hooks);
-    cdp_event_ack = func_8005AA10(0xF0000003, 0x10, 0x2000, 0);
-    cdp_event_complete = func_8005AA10(0xF0000003, 0x20, 0x2000, 0);
-    cdp_event_report = func_8005AA10(0xF0000003, 0x40, 0x2000, 0);
-    cdp_event_data_end = func_8005AA10(0xF0000003, 0x80, 0x2000, 0);
-    cdp_event_error = func_8005AA10(0xF0000003, 0x8000, 0x2000, 0);
-    cdp_event_0200 = func_8005AA10(0xF0000003, 0x200, 0x2000, 0);
-    func_8005AA20(cdp_event_ack);
-    func_8005AA20(cdp_event_complete);
-    func_8005AA20(cdp_event_report);
-    func_8005AA20(cdp_event_data_end);
-    func_8005AA20(cdp_event_error);
-    func_8005AA20(cdp_event_0200);
+    C_SysEnqIntRP(0, hooks);
+    cdp_event_ack = B_OpenEvent(0xF0000003, 0x10, 0x2000, 0);
+    cdp_event_complete = B_OpenEvent(0xF0000003, 0x20, 0x2000, 0);
+    cdp_event_report = B_OpenEvent(0xF0000003, 0x40, 0x2000, 0);
+    cdp_event_data_end = B_OpenEvent(0xF0000003, 0x80, 0x2000, 0);
+    cdp_event_error = B_OpenEvent(0xF0000003, 0x8000, 0x2000, 0);
+    cdp_event_0200 = B_OpenEvent(0xF0000003, 0x200, 0x2000, 0);
+    B_EnableEvent(cdp_event_ack);
+    B_EnableEvent(cdp_event_complete);
+    B_EnableEvent(cdp_event_report);
+    B_EnableEvent(cdp_event_data_end);
+    B_EnableEvent(cdp_event_error);
+    B_EnableEvent(cdp_event_0200);
     CD_init();
 }
 #else
 void cdp_install_event_handlers()
 {
-    cdp_event_hooks = (Hook *)func_8005A970(0x20);
+    cdp_event_hooks = (Hook *)malloc(0x20);
     if (cdp_event_hooks != NULL) {
         cdp_event_hooks->a = 0;
         cdp_event_hooks->f1 = cd_irq_return;
         cdp_event_hooks->f2 = cd_irq_handler;
-        func_8005AA00(0, cdp_event_hooks);
+        C_SysEnqIntRP(0, cdp_event_hooks);
         cdp_event_hooks++;
         cdp_event_hooks->a = 0;
         cdp_event_hooks->f1 = cd_irq_return2;
         cdp_event_hooks->f2 = cd_dma_irq_handler;
-        func_8005AA00(0, cdp_event_hooks);
+        C_SysEnqIntRP(0, cdp_event_hooks);
 #ifdef SHELL_VCD22
         cdp_event_hooks--;              /* (back on the first, as cdp_run_vcd_helper wants it) */
 #elif !defined(SHELL_CDHOOKS_ONCE)
         cdp_event_hooks++;
 #endif
-        cdp_event_ack = func_8005AA10(0xF0000003, 0x10, 0x2000, 0);
-        cdp_event_complete = func_8005AA10(0xF0000003, 0x20, 0x2000, 0);
-        cdp_event_report = func_8005AA10(0xF0000003, 0x40, 0x2000, 0);
-        cdp_event_data_end = func_8005AA10(0xF0000003, 0x80, 0x2000, 0);
-        cdp_event_error = func_8005AA10(0xF0000003, 0x8000, 0x2000, 0);
-        cdp_event_0200 = func_8005AA10(0xF0000003, 0x200, 0x2000, 0);
-        func_8005AA20(cdp_event_ack);
-        func_8005AA20(cdp_event_complete);
-        func_8005AA20(cdp_event_report);
-        func_8005AA20(cdp_event_data_end);
-        func_8005AA20(cdp_event_error);
-        func_8005AA20(cdp_event_0200);
+        cdp_event_ack = B_OpenEvent(0xF0000003, 0x10, 0x2000, 0);
+        cdp_event_complete = B_OpenEvent(0xF0000003, 0x20, 0x2000, 0);
+        cdp_event_report = B_OpenEvent(0xF0000003, 0x40, 0x2000, 0);
+        cdp_event_data_end = B_OpenEvent(0xF0000003, 0x80, 0x2000, 0);
+        cdp_event_error = B_OpenEvent(0xF0000003, 0x8000, 0x2000, 0);
+        cdp_event_0200 = B_OpenEvent(0xF0000003, 0x200, 0x2000, 0);
+        B_EnableEvent(cdp_event_ack);
+        B_EnableEvent(cdp_event_complete);
+        B_EnableEvent(cdp_event_report);
+        B_EnableEvent(cdp_event_data_end);
+        B_EnableEvent(cdp_event_error);
+        B_EnableEvent(cdp_event_0200);
         CD_init();
     }
 }
@@ -768,7 +768,7 @@ int cdp_check_controller_firmware()
         }
         break;
     } while (1);
-    func_8005A950(cdp_controller_version_fmt, cdp_test_result[0], cdp_test_result[2], cdp_test_result[3], cdp_test_result[4]);
+    printf(cdp_controller_version_fmt, cdp_test_result[0], cdp_test_result[2], cdp_test_result[3], cdp_test_result[4]);
 #if defined(SHELL_V20) || defined(SHELL_V1X)
     return 0;                           /* (v2.0 and older: any controller version will do) */
 #else
@@ -792,22 +792,22 @@ int cdp_check_controller_firmware()
 void cdp_remove_event_handlers(hooks)
     Hook *hooks;
 {
-    func_8005AA30(0, hooks + 1);
-    func_8005AA30(0, hooks);
+    C_SysDeqIntRP(0, hooks + 1);
+    C_SysDeqIntRP(0, hooks);
 }
 #else
 void cdp_remove_event_handlers()
 {
 #if defined(SHELL_CDHOOKS_ONCE) || defined(SHELL_VCD22)
     /* (the hooks pointer was advanced once in cdp_install_event_handlers: it ends on the second) */
-    func_8005AA30(0, cdp_event_hooks);
+    C_SysDeqIntRP(0, cdp_event_hooks);
     cdp_event_hooks++;
-    func_8005AA30(0, cdp_event_hooks);
+    C_SysDeqIntRP(0, cdp_event_hooks);
 #else
     cdp_event_hooks--;
-    func_8005AA30(0, cdp_event_hooks);
+    C_SysDeqIntRP(0, cdp_event_hooks);
     cdp_event_hooks--;
-    func_8005AA30(0, cdp_event_hooks);
+    C_SysDeqIntRP(0, cdp_event_hooks);
 #endif
 }
 #endif
@@ -911,7 +911,7 @@ void cdp_start_command(arg0)
  * CD-ROM / event poller, run once per frame: handles the five libcd events (command complete,
  * data ready, end of track, error, ...), updates the position and track state, pops the
  * command queue cdp_cmd_queue and refreshes the display.
- * NON_MATCHING: 5/1219 words. The frame now matches (st/fl are declared in the `func_8005AA40(cdp_event_error)`
+ * NON_MATCHING: 5/1219 words. The frame now matches (st/fl are declared in the `B_TestEvent(cdp_event_error)`
  * block, which puts them below the function-scope slots as in the ROM). What is left: the ROM has
  * `li v0,0x3A` in the delay slot of the cdp_reset_ui_for_no_disc() call that ends the `st & 0x10` branch (a
  * dead write before the call; `return 0x3A` with an int return type puts it after the call, in the
@@ -930,7 +930,7 @@ void cdp_poll_events()
     int i;
     int n;
 
-    if (func_8005AA40(cdp_event_complete) == 1) {
+    if (B_TestEvent(cdp_event_complete) == 1) {
         cdp_cmd_busy = 0;
         switch (cdp_cmd_state) {
         case 11:
@@ -999,7 +999,7 @@ void cdp_poll_events()
             cdp_queue_len -= 1;
         }
     }
-    if (func_8005AA40(cdp_event_report) == 1) {
+    if (B_TestEvent(cdp_event_report) == 1) {
         SYS_ExitCriticalSection();
         if (cdp_play_state != 0x34) {
             if (cdp_play_settle_count != 0) {
@@ -1041,7 +1041,7 @@ void cdp_poll_events()
             cdp_prev_abs_sec = cdp_abs_sec;
         }
     }
-    if (func_8005AA40(cdp_event_data_end) == 1) {
+    if (B_TestEvent(cdp_event_data_end) == 1) {
         if (cdp_get_repeat_mode() == 1) {
             if (cdp_requested_state == 0x34) {
                 cdp_queue_play_current(1);
@@ -1176,7 +1176,7 @@ void cdp_poll_events()
         }
         cdp_track_event_flag = 1;
     }
-    if (func_8005AA40(cdp_event_error) == 1) {
+    if (B_TestEvent(cdp_event_error) == 1) {
         unsigned char st;
         unsigned char fl;
 
@@ -1261,7 +1261,7 @@ void cdp_poll_events()
             }
         }
     }
-    if (func_8005AA40(cdp_event_0200) == 1) {
+    if (B_TestEvent(cdp_event_0200) == 1) {
         cdp_cmd_busy = 0;
     }
     if (cdp_cmd_busy == 0 && cdp_queue_len != 0) {
@@ -1389,7 +1389,7 @@ void cdp_toggle_pause()
         cdp_requested_state = 0x34;
         cdp_next_cmd = 0xA;
         if (cdp_wait_state(0x34, 0x78) == 0) {
-            func_8005A950(cdp_pause_cancelled_msg);
+            printf(cdp_pause_cancelled_msg);
             cdp_stop();
         } else {
             if (cdp_error_flag != 0) {
@@ -1762,7 +1762,7 @@ void cdc_read_toc()
     while (--i > 0 && CdGetToc(cdp_toc) == 0) {
     }
     if (i == 0) {
-        func_8005A950(cdp_gettoc_cancelled_msg);
+        printf(cdp_gettoc_cancelled_msg);
     }
 }
 
@@ -1882,7 +1882,7 @@ void cdc_set_mode(arg0)
     while (--i > 0 && cd_cmd_setmode(arg0) == 0) {
     }
     if (i == 0) {
-        func_8005A950(cdp_setmode_cancelled_msg);
+        printf(cdp_setmode_cancelled_msg);
     }
 }
 
@@ -2022,12 +2022,12 @@ int cdp_run_vcd_helper(step)
     int r;
 
     p = (int *)0x80010000;
-    func_8005A990(0x80010000, 0xBFCD0000, 0x20000);
-    func_8005AA30(0, cdp_event_hooks);
-    func_8005AA30(0, cdp_event_hooks + 1);
+    A_memcpy(0x80010000, 0xBFCD0000, 0x20000);
+    C_SysDeqIntRP(0, cdp_event_hooks);
+    C_SysDeqIntRP(0, cdp_event_hooks + 1);
     r = ((int (*)())0x80010000)(step);
-    func_8005AA00(0, cdp_event_hooks);
-    func_8005AA00(0, cdp_event_hooks + 1);
+    C_SysEnqIntRP(0, cdp_event_hooks);
+    C_SysEnqIntRP(0, cdp_event_hooks + 1);
     CD_init();
     while (p != (int *)0x80030000)
         *p++ = 0;

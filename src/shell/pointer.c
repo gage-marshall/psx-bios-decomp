@@ -74,9 +74,9 @@ extern void spr_add_to_ot_by_depth();
 extern void obj_select();
 extern int obj_get_selected_id();
 extern struct Button *obj_get_sprite();
-extern void func_8005A9C0();
-extern void func_8005AB80();
-extern void func_8005AB90();
+extern void ChangeClearPAD();
+extern void B_InitPAD2();
+extern void B_StartPAD2();
 extern void ptr_start_press_anim();
 extern void ptr_reset_state();
 extern void ptr_set_bounds();
@@ -191,7 +191,7 @@ extern struct SpritePair D_80110F44[];   /* the object table's sprites (obj_tabl
 #ifdef SHELL_EU
 extern struct Sprite ptr_marker_sprites[2];  /* the CD player's transport and reverb button markers */
 extern struct Sprite *ptr_aux_sprites;       /* (ptr_aux_sprite as two sprites) */
-extern void spr_set_size(), LoadImage(), func_8005A990();
+extern void spr_set_size(), LoadImage(), A_memcpy();
 extern int GetClut();
 extern int mc_selected_entry;
 #endif
@@ -791,7 +791,7 @@ void ptr_set_bounds(x, y, w, h)
 int ptr_init()
 {
     ptr_reset_state();
-    func_8005AB80(ptr_pad_buf, 2, D_80083E90, 2);
+    B_InitPAD2(ptr_pad_buf, 2, D_80083E90, 2);
 #if defined(SHELL_V41ON)
     ptr_set_bounds(0, 8, 0x260, shell_screen_height - 0x30);
 #elif defined(SHELL_US20)
@@ -804,8 +804,8 @@ int ptr_init()
     ptr_set_bounds(0, 8, 0x260, 0x1B0);
 #endif
     ptr_set_position(0x50, 0x64);
-    func_8005AB90();
-    func_8005A9C0(0);
+    B_StartPAD2();
+    ChangeClearPAD(0);
 #ifndef SHELL_EU20
     return 0;                           /* (the European v2.0 shell's returns nothing) */
 #endif
@@ -1025,8 +1025,8 @@ void ptr_set_bounds_confirm_dialog()
     }
     file = obj_get_sprite(mc_selected_entry);
     if (card != 0 && file != 0) {
-        func_8005A990(ptr_aux_sprite + 0x70, card, 0x70);
-        func_8005A990(ptr_aux_sprite, file, 0x70);
+        A_memcpy(ptr_aux_sprite + 0x70, card, 0x70);
+        A_memcpy(ptr_aux_sprite, file, 0x70);
         spr_set_depth(ptr_aux_sprite, 5);
         spr_set_position(ptr_aux_sprite, D_80083D52, D_80083D54);
         spr_set_color(ptr_aux_sprite, 0x80, 0x80, 0x80);

@@ -1539,7 +1539,7 @@ gpu_dma6_chcr_reg = 0x800792FC; // pointer to DMA6 CHCR
 gpu_dpcr_reg = 0x80079300; // pointer to DMA control register
 gpu_in_drain = 0x80079304; // re-entrancy flag while the queue is drained
 gpu_timeout_fmt = 0x80079308; // "GPU timeoutQUE=(%2d,%2d),CODE=..." format
-gpu_printf = 0x80079338; // library printf hook (func_8005A950)
+gpu_printf = 0x80079338; // library printf hook (printf)
 gpu_fmt_tpage_a = 0x8007939C; // "tpage - (%d,%d,%d,%d)" (DumpTPage, mode 2)
 gpu_fmt_tpage_b = 0x800793B4; // "tpage - (%d,%d,%d,%d)" (DumpTPage, other modes)
 gpu_fmt_clut = 0x800793CC; // "clut - (%d,%d)"

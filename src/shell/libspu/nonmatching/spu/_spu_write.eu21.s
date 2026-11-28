@@ -39,7 +39,7 @@ _spu_write:
 	.word	0x3C058007	# lui         $a1, 0x8007
 	.word	0xAC3288D0	# sw          $s2, -0x7730($at)
 	.word	0x24A57214	# addiu       $a1, $a1, 0x7214
-	jal	func_8005A950
+	jal	printf
 	.word	0x24847200	# addiu       $a0, $a0, 0x7200
 	.word	0x3C118007	# lui         $s1, 0x8007
 	.word	0x8E317180	# lw          $s1, 0x7180($s1)
@@ -89,7 +89,7 @@ _spu_write:
 	.word	0x3C058007	# lui         $a1, 0x8007
 	.word	0xAC3288D0	# sw          $s2, -0x7730($at)
 	.word	0x24A5723C	# addiu       $a1, $a1, 0x723C
-	jal	func_8005A950
+	jal	printf
 	.word	0x24847228	# addiu       $a0, $a0, 0x7228
 	.word	0x3C118007	# lui         $s1, 0x8007
 	.word	0x8E317180	# lw          $s1, 0x7180($s1)
@@ -130,7 +130,7 @@ _spu_write:
 	.word	0x3C058007	# lui         $a1, 0x8007
 	.word	0xAC3288D0	# sw          $s2, -0x7730($at)
 	.word	0x24A57264	# addiu       $a1, $a1, 0x7264
-	jal	func_8005A950
+	jal	printf
 	.word	0x24847250	# addiu       $a0, $a0, 0x7250
 	.word	0x10000008	# b           . + 4 + (0x8 << 2)
 	.word	0x8FBF002C	# lw          $ra, 0x2C($sp)

@@ -1,5 +1,5 @@
 /*
- * shell/libapi/strlen: BIOS call stub (func_8005A960).
+ * shell/libapi/strlen: BIOS call stub (strlen).
  * All BIOS functions are reached through three dispatchers at fixed RAM addresses (0xA0,
  * 0xB0, 0xC0, copied there at boot): a caller jumps there with the function number in t1
  * and its arguments in a0-a3 as usual, and the dispatcher calls entry t1 of that table, which
@@ -12,13 +12,13 @@
 	.set	noat
 	.text
 
-/* func_8005A960: call BIOS A(1Bh) strlen() */
-	.ent	func_8005A960
-	.globl	func_8005A960
-func_8005A960:
+/* strlen: call BIOS A(1Bh) strlen() */
+	.ent	strlen
+	.globl	strlen
+strlen:
 	li	t2, 0xA0		/* the A0 dispatcher */
 	j	t2
 	li	t1, 0x1B		/* (delay slot) function A(1Bh): strlen */
 	nop			/* pad the stub to 16 bytes */
-	.end	func_8005A960
+	.end	strlen
 

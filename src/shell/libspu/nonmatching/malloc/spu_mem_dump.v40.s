@@ -28,7 +28,7 @@ spu_mem_dump:
 	.word	0x8E060000	# lw          $a2, 0x0($s0)
 	.word	0x8E070004	# lw          $a3, 0x4($s0)
 	.word	0x02402021	# addu        $a0, $s2, $zero
-	jal	func_8005A950
+	jal	printf
 	.word	0x02202821	# addu        $a1, $s1, $zero
 	.word	0x3C0F8011	# lui         $t7, 0x8011
 	.word	0x8DEF3EF4	# lw          $t7, 0x3EF4($t7)

@@ -288,21 +288,21 @@ extern int cd_cmd_test();
 extern int cd_get_track_range();
 extern int cd_get_play_report();
 extern int VSync();
-extern int func_8005A930();
-extern int func_8005A950();
-extern char *func_8005A970();
-extern int func_8005A980();
-extern int func_8005A990();
-extern int func_8005A9A0();
-extern int func_8005A9B0();
-extern int func_8005A9C0();
+extern int A_2F();
+extern int printf();
+extern char *malloc();
+extern int free();
+extern int A_memcpy();
+extern int B_InitCARD2();
+extern int B_StartCARD2();
+extern int ChangeClearPAD();
 extern void PadInit();
-extern int func_8005A9D0();
-extern int func_8005A9E0();
-extern int func_8005AA00();
-extern int func_8005AA10();
-extern int func_8005AA20();
-extern int func_8005AA30();
+extern int _bu_init();
+extern int _card_auto();
+extern int C_SysEnqIntRP();
+extern int B_OpenEvent();
+extern int B_EnableEvent();
+extern int C_SysDeqIntRP();
 extern int SYS_ExitCriticalSection();
 extern void cdp_reset_display_state();
 extern void cdp_set_report_mode();
@@ -326,7 +326,7 @@ extern void cdp_init_state();
 extern int cdp_check_controller_firmware();
 extern void cdp_remove_event_handlers();
 extern void cdp_set_no_disc_state();
-extern int func_8005AA40();
+extern int B_TestEvent();
 extern int cd_get_error();
 extern void cdp_poll_events();
 extern void cdc_read_toc();
@@ -351,7 +351,7 @@ extern void cdc_test_command();
 extern char cdp_seekp_msf[];
 extern char cdp_getlocp_buf[];
 extern int cdp_bcd_to_int();
-extern int func_8005A9F0();
+extern int abs();
 extern void cdp_handle_pad_buttons();
 extern void cdp_toggle_pause();
 extern void cdp_next_track();
@@ -483,13 +483,13 @@ int obj_init_from_packed_image(dst, spr, mode)
     }
     n = *(int *)(spr + 0x34) & 0xFFF3;
     src = spr + 0x40;
-    hdr = func_8005A970(0x44);
+    hdr = malloc(0x44);
     if (hdr == NULL) {
-        func_8005A950(obj_malloc_fail_hdr_fmt, 0x44);
+        printf(obj_malloc_fail_hdr_fmt, 0x44);
     }
-    out = func_8005A970(n);
+    out = malloc(n);
     if (out == NULL) {
-        func_8005A950(obj_malloc_fail_pixels_fmt, n);
+        printf(obj_malloc_fail_pixels_fmt, n);
     }
     if (mode != 0) {
         for (i = 0; i < n / 2; i++) {
@@ -526,8 +526,8 @@ int obj_init_from_packed_image(dst, spr, mode)
     util_copy_bytes(spr, hdr, 0x44);
     util_copy_bytes(out, hdr + 0x40, n);
     spr_init_from_tim(dst, hdr, 1);
-    func_8005A980(out);
-    func_8005A980(hdr);
+    free(out);
+    free(hdr);
     return 0;
 }
 #endif
@@ -759,7 +759,7 @@ int menu_build_buttons(def, buf, save)
             if (b->src == -1) {
                 spr_init_from_tim(sp, b->data, b->mode);
             } else {
-                func_8005A990(sp, buf + b->src * 0x70, 0x70);
+                A_memcpy(sp, buf + b->src * 0x70, 0x70);
             }
 #ifdef SHELL_V41ON
             spr_set_position(sp, b->x, PAL_Y(b->y));
@@ -815,15 +815,15 @@ void menu_enter_card_manager(arg0)
         menu_screens[1].arg = 3;
         menu_pending_screen = 1;
         if (menu_card_lib_ready == 0) {
-            func_8005A9A0(1);
-            func_8005A9B0();
+            B_InitCARD2(1);
+            B_StartCARD2();
 #ifdef SHELL_V1X
             PadInit(0);
 #else
-            func_8005A9C0(0);
+            ChangeClearPAD(0);
 #endif
-            func_8005A9D0();
-            func_8005A9E0(1);
+            _bu_init();
+            _card_auto(1);
             menu_card_lib_ready = 1;
         }
     }
@@ -1831,7 +1831,7 @@ void cdp_shuffle_tracks(arg0)
     spr_set_depth(obj_get_sprite(0x16), 0x3FE);
     n = cdp_last_track - cdp_first_track + 1;
     for (i = 0; i < n; i++) {
-        rnd[i] = func_8005A930(n);
+        rnd[i] = A_2F(n);
         n = cdp_last_track - cdp_first_track + 1;
     }
     for (j = cdp_first_track; j <= cdp_last_track; j++) {
@@ -1892,7 +1892,7 @@ void cdp_shuffle_tracks(arg0)
     hi = cdp_last_track;
     n = hi - lo + 1;
     for (i = 0; i < n; i++) {
-        rnd[i] = func_8005A930(n);
+        rnd[i] = A_2F(n);
         n = cdp_last_track - cdp_first_track + 1;
     }
     for (j = lo; j <= hi; j++) {

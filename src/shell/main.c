@@ -15,21 +15,21 @@ typedef struct {
     SPRITE spr[2][0x80];
 } SPRLIST;
 
-extern void func_8005A900(), func_8005A910(), jingle_scale_timing_for_pal(), SetGraphDebug();
+extern void _96_remove(), InitHeap(), jingle_scale_timing_for_pal(), SetGraphDebug();
 extern void audio_init_mixer(), audio_open_sound_bank(), jingle_catch_up_script1(), logo_run_until_done();
 extern void VSync(), ResetGraph(), cdp_install_event_handlers(), cdp_init_state();
 extern int cdp_check_controller_firmware(), cdp_check_disc_status();
 extern void cd_cmd_readtoc(), audio_send_startup_notes(), cdp_remove_event_handlers(), gfx_stop_frame_queue();
 extern void ptr_init(), sio_init_port(), sio_enable_port(), fx_init_gte();
-extern void func_8005A920(), gfx_reset_vram_pages(), func_8005A930(), sio_disable_port();
+extern void B_PAD_init2(), gfx_reset_vram_pages(), A_2F(), sio_disable_port();
 extern int sio_get_status();
 extern void menu_init_display_buffers(), audio_mute_all(), SetDispMask(), gfx_start_frame_queue();
 extern int menu_poll_frame(), cdp_read_toc(), ptr_get_press_anim_timer();
 extern void gfx_flip_display_buffer(), gfx_submit_buffer(), menu_setup_screen(), audio_set_master_volume();
 extern void ptr_poll_pad(), cdp_poll_events(), mc_update_screen(), mc_continue_copy();
 extern void obj_update_and_draw_all(), spr_add_to_ot_by_depth(), ptr_update_press_anim_and_draw();
-extern int disc_check_license(), func_8005A940(), jingle_step_script2(), func_8005A960();
-extern void notps_build_text_sprites(), intro_run_scene(), notps_fade_in(), func_8005A950();
+extern int disc_check_license(), strcmp(), jingle_step_script2(), strlen();
+extern void notps_build_text_sprites(), intro_run_scene(), notps_fade_in(), printf();
 extern void util_clear_bytes();
 #ifdef SHELL_EU
 extern void SsSetMVol(), jingle_step_script1();
@@ -38,7 +38,7 @@ extern void SsSetMVol(), jingle_step_script1();
 extern void cdp_check_video_cd();
 #endif
 #ifdef SHELL_V20
-extern void func_8005ABA0(), SetDefDrawEnv(), PutDispEnv(), PadStop(), obj_stub();
+extern void SystemError(), SetDefDrawEnv(), PutDispEnv(), PadStop(), obj_stub();
 #endif
 #ifdef SHELL_US20
 extern short D_800EA904[], D_800EA90C, D_800EA90E, D_800EA910, D_800EA912;
@@ -49,7 +49,7 @@ extern char D_800EA916, D_800EBD36;
 extern void PadInit(), PadStop();
 #endif
 #ifdef SHELL_V4X
-extern void func_8005AC00(), func_8005AB80();
+extern void StopPAD2(), B_InitPAD2();
 extern void scope_init(), scope_enable(), scope_update();
 extern int scope_active, scope_frame_count;
 extern int cdp_hook_buf[];      /* (no heap: the CD player's two hooks are in .bss) */
@@ -119,9 +119,9 @@ extern void SetDefDrawEnv(), PutDispEnv(), PadInit(), PadStop();
 
 int shell_main()
 {
-    func_8005A900();
+    _96_remove();
     shell_exit_flag = 0;
-    func_8005A910(0x80166000, 0x20000);
+    InitHeap(0x80166000, 0x20000);
     shell_format_bios_version();
     SetGraphDebug(1);
     audio_init_mixer();
@@ -140,7 +140,7 @@ int shell_main()
     shell_exit_flag = 0;
     cdp_left_player = 0;
     if (cdp_check_controller_firmware() < 0) {
-        func_8005ABA0(0x42, 0x39A);     /* SystemError */
+        SystemError(0x42, 0x39A);     /* SystemError */
     }
     shell_set_post_code(2);
     if (cdp_check_disc_status(1) >= 0 && cdp_licensed_disc != 0) {
@@ -186,12 +186,12 @@ int shell_main()
 #endif
 void shell_main()
 {
-    func_8005A900();
+    _96_remove();
     shell_exit_flag = 0;
 #ifdef SHELL_EU
-    func_8005A910(0x80100000, 0x60000);
+    InitHeap(0x80100000, 0x60000);
 #else
-    func_8005A910(0x80140000, 0x20000);
+    InitHeap(0x80140000, 0x20000);
 #endif
     shell_is_pal = shell_format_bios_version();
     disc_license_lba = 4;
@@ -220,7 +220,7 @@ void shell_main()
     shell_exit_flag = 0;
     cdp_left_player = 0;
     if (cdp_check_controller_firmware() < 0) {
-        func_8005ABA0(0x42, 0x39A);     /* SystemError */
+        SystemError(0x42, 0x39A);     /* SystemError */
     }
     shell_set_post_code(2);
     if (cdp_check_disc_status(1) >= 0 && cdp_licensed_disc != 0) {
@@ -296,17 +296,17 @@ void shell_main()
     int pal;
 
 #endif
-    func_8005A900();
+    _96_remove();
     shell_exit_flag = 0;
     shell_license_check_arg = 0;
 #if defined(SHELL_V4X)
                                         /* (no heap) */
 #elif defined(SHELL_JP)
-    func_8005A910(0x80100000, 0x20000);
+    InitHeap(0x80100000, 0x20000);
 #elif defined(SHELL_EU)
-    func_8005A910(0x80100000, 0x60000);
+    InitHeap(0x80100000, 0x60000);
 #else
-    func_8005A910(0x80140000, 0x20000);
+    InitHeap(0x80140000, 0x20000);
 #endif
 #ifdef SHELL_V41ON
     pal = shell_format_bios_version();
@@ -429,11 +429,11 @@ void shell_main()
     ((int *)0x74C8)[0] = 0;
     ((int *)0x74C8)[1] = 0;
 #elif defined(SHELL_V4X)
-    func_8005AC00();                    /* StopPAD2 */
-    func_8005A920(0x20000001, 0);       /* PAD_init2 */
-    func_8005AB80(0, 0, 0, 0);          /* InitPAD2 */
+    StopPAD2();                    /* StopPAD2 */
+    B_PAD_init2(0x20000001, 0);       /* PAD_init2 */
+    B_InitPAD2(0, 0, 0, 0);          /* InitPAD2 */
 #elif !defined(SHELL_US21) && !defined(SHELL_EU21)
-    func_8005A920(0x20000001, 0);       /* PAD_init2 (added after v2.2) */
+    B_PAD_init2(0x20000001, 0);       /* PAD_init2 (added after v2.2) */
 #endif
 }
 #endif
@@ -448,7 +448,7 @@ void shell_run_frame_loop()
 
     i = sio_get_status(0xF2000002);
     while (i-- != 0) {
-        func_8005A930();
+        A_2F();
     }
     sio_init_port(0xF2000002, 0, 0x2000);
     sio_disable_port(0xF2000002);
@@ -550,12 +550,12 @@ void shell_run_frame_loop()
 #ifdef SHELL_EU
     i = sio_get_status(0xF2000002);
     while (i-- != 0) {
-        func_8005A930();
+        A_2F();
     }
 #else
     n = sio_get_status(0xF2000002);
     while (n-- != 0) {
-        func_8005A930();
+        A_2F();
     }
 #endif
     sio_init_port(0xF2000002, 0, 0x2000);
@@ -681,7 +681,7 @@ int shell_check_disc_and_show_logo(arg0)
     if (disc_check_license() < 0) {
         return -1;
     }
-    if (func_8005A940(disc_license_text, shell_license_ref_text) == 0) {
+    if (strcmp(disc_license_text, shell_license_ref_text) == 0) {
         notps_build_text_sprites(1);
     } else {
         return -1;
@@ -700,7 +700,7 @@ int shell_check_disc_and_show_logo(arg0)
 #ifdef SHELL_DTLH1100
         notps_build_text_sprites(1);
 #else
-        if (func_8005A940(disc_license_text, shell_license_ref_text) == 0) {
+        if (strcmp(disc_license_text, shell_license_ref_text) == 0) {
             notps_build_text_sprites(1);
         } else {
             return -1;
@@ -752,11 +752,11 @@ void shell_format_bios_version()
     }
     b[i] = 0;
     if (a[0] == 0 && a[1] == 0 && a[2] == 0) {
-        func_8005A950(shell_default_version_text);
-        func_8005A950(shell_default_copyright_text);
+        printf(shell_default_version_text);
+        printf(shell_default_copyright_text);
     } else {
-        func_8005A950(shell_version_line_fmt, a);
-        func_8005A950(shell_copyright_line_fmt, b);
+        printf(shell_version_line_fmt, a);
+        printf(shell_copyright_line_fmt, b);
     }
 }
 #else
@@ -789,13 +789,13 @@ int shell_format_bios_version()
     }
     b[i] = 0;
     if (a[0] == 0) {
-        func_8005A950(shell_default_version_text);
-        func_8005A950(shell_default_copyright_text);
+        printf(shell_default_version_text);
+        printf(shell_default_copyright_text);
     } else {
-        func_8005A950(shell_version_line_fmt, a);
-        func_8005A950(shell_copyright_line_fmt, b);
+        printf(shell_version_line_fmt, a);
+        printf(shell_copyright_line_fmt, b);
     }
-    if (a[func_8005A960(a) - 1] == 0x45) {
+    if (a[strlen(a) - 1] == 0x45) {
         return 1;
     }
     return 0;

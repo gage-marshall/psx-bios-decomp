@@ -1,5 +1,5 @@
 /*
- * shell/libapi/B_write: BIOS call stub (func_8005AB20).
+ * shell/libapi/B_write: BIOS call stub (B_write).
  * All BIOS functions are reached through three dispatchers at fixed RAM addresses (0xA0,
  * 0xB0, 0xC0, copied there at boot): a caller jumps there with the function number in t1
  * and its arguments in a0-a3 as usual, and the dispatcher calls entry t1 of that table, which
@@ -12,13 +12,13 @@
 	.set	noat
 	.text
 
-/* func_8005AB20: call BIOS B(35h) write() */
-	.ent	func_8005AB20
-	.globl	func_8005AB20
-func_8005AB20:
+/* B_write: call BIOS B(35h) write() */
+	.ent	B_write
+	.globl	B_write
+B_write:
 	li	t2, 0xB0		/* the B0 dispatcher */
 	j	t2
 	li	t1, 0x35		/* (delay slot) function B(35h): write */
 	nop			/* pad the stub to 16 bytes */
-	.end	func_8005AB20
+	.end	B_write
 

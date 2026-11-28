@@ -28,7 +28,7 @@ char vram_map_newline_fmt[] = "\n";
 
 extern void bmp_init(), bmp_clear(), bmp_invert(), bmp_fill_rect();
 extern int bmp_find_free_rect(), bmp_get_pixel();
-extern void func_8005A950();
+extern void printf();
 extern void vram_reset_maps();
 
 void vram_init(a, b)
@@ -164,8 +164,8 @@ void vram_dump_pixel_map()
 
     for (y = 0; y < vram_pixel_map.h; y++) {
         for (x = 0; x < vram_pixel_map.w; x++) {
-            func_8005A950(vram_map_char_fmt, bmp_get_pixel(&vram_pixel_map, x, y) ? 0x40 : 0x5F);
+            printf(vram_map_char_fmt, bmp_get_pixel(&vram_pixel_map, x, y) ? 0x40 : 0x5F);
         }
-        func_8005A950(vram_map_newline_fmt);
+        printf(vram_map_newline_fmt);
     }
 }

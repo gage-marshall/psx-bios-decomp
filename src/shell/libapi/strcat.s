@@ -1,5 +1,5 @@
 /*
- * shell/libapi/strcat: BIOS call stub (func_8005AA90).
+ * shell/libapi/strcat: BIOS call stub (strcat).
  * All BIOS functions are reached through three dispatchers at fixed RAM addresses (0xA0,
  * 0xB0, 0xC0, copied there at boot): a caller jumps there with the function number in t1
  * and its arguments in a0-a3 as usual, and the dispatcher calls entry t1 of that table, which
@@ -12,13 +12,13 @@
 	.set	noat
 	.text
 
-/* func_8005AA90: call BIOS A(15h) strcat() */
-	.ent	func_8005AA90
-	.globl	func_8005AA90
-func_8005AA90:
+/* strcat: call BIOS A(15h) strcat() */
+	.ent	strcat
+	.globl	strcat
+strcat:
 	li	t2, 0xA0		/* the A0 dispatcher */
 	j	t2
 	li	t1, 0x15		/* (delay slot) function A(15h): strcat */
 	nop			/* pad the stub to 16 bytes */
-	.end	func_8005AA90
+	.end	strcat
 

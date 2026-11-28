@@ -46,9 +46,9 @@ static int spu_unused_800dee70;
 extern int spu_reverb_type, spu_reverb_depth_l, spu_reverb_depth_r;
 extern short spu_reverb_vol_l, spu_reverb_vol_r;
 
-extern void func_8005A950();    /* printf */
-extern int func_8005AA10();     /* OpenEvent */
-extern void func_8005AA20();    /* EnableEvent */
+extern void printf();    /* printf */
+extern int B_OpenEvent();     /* OpenEvent */
+extern void B_EnableEvent();    /* EnableEvent */
 extern void SYS_ExitCriticalSection();
 extern void SYS_EnterCriticalSection();
 extern int _spu_init();
@@ -106,8 +106,8 @@ void SpuInit()
     if (spu_init_done == 0) {
         spu_init_done = 1;
         SYS_EnterCriticalSection();
-        spu_transfer_event = func_8005AA10(0xF0000009, 0x20, 0x2000, 0);
-        func_8005AA20(spu_transfer_event);
+        spu_transfer_event = B_OpenEvent(0xF0000009, 0x20, 0x2000, 0);
+        B_EnableEvent(spu_transfer_event);
         SYS_ExitCriticalSection();
     }
 }
@@ -140,7 +140,7 @@ int _spu_init()
     spu_poll_count = 0;
     while ((spu_regs[0xD7] & 0x7FF) != 0) {
         if (++spu_poll_count >= SPU_POLL_LIMIT) {
-            func_8005A950(spu_timeout_fmt_reset, spu_wait_reset);
+            printf(spu_timeout_fmt_reset, spu_wait_reset);
             break;
         }
     }
@@ -210,7 +210,7 @@ int spu_write_block(src, len)
     spu_poll_count = 0;
     while (status != (spu_regs[0xD7] & 0x7FF)) {
         if (++spu_poll_count >= SPU_POLL_LIMIT) {
-            func_8005A950(spu_timeout_fmt_dmaf_start, spu_wait_dmaf_start);
+            printf(spu_timeout_fmt_dmaf_start, spu_wait_dmaf_start);
             break;
         }
     }
@@ -235,7 +235,7 @@ void _spu_write(src, len)
     spu_poll_count = 0;
     while (status != (spu_regs[0xD7] & 0x7FF)) {
         if (++spu_poll_count >= SPU_POLL_LIMIT) {
-            func_8005A950(spu_timeout_fmt_tsa, spu_wait_tsa);
+            printf(spu_timeout_fmt_tsa, spu_wait_tsa);
             break;
         }
     }
@@ -257,7 +257,7 @@ void _spu_write(src, len)
         spu_poll_count = 0;
         while (spu_regs[0xD7] & 0x400) {
             if (++spu_poll_count >= SPU_POLL_LIMIT) {
-                func_8005A950(spu_timeout_fmt_wrdy, spu_wait_wrdy);
+                printf(spu_timeout_fmt_wrdy, spu_wait_wrdy);
                 break;
             }
         }
@@ -271,7 +271,7 @@ void _spu_write(src, len)
     spu_poll_count = 0;
     while (status != (spu_regs[0xD7] & 0x7FF)) {
         if (++spu_poll_count >= SPU_POLL_LIMIT) {
-            func_8005A950(spu_timeout_fmt_dmaf, spu_wait_dmaf);
+            printf(spu_timeout_fmt_dmaf, spu_wait_dmaf);
             return;
         }
     }
@@ -339,7 +339,7 @@ int spu_ioctl(unused, cmd, arg)
         spu_poll_count = 0;
         while (status != (spu_regs[0xD7] & 0x7FF)) {
             if (++spu_poll_count >= SPU_POLL_LIMIT) {
-                func_8005A950(spu_timeout_fmt_ioctl1, spu_wait_ioctl_tsa1);
+                printf(spu_timeout_fmt_ioctl1, spu_wait_ioctl_tsa1);
                 break;
             }
         }
@@ -360,7 +360,7 @@ int spu_ioctl(unused, cmd, arg)
         spu_poll_count = 0;
         while (status != (spu_regs[0xD7] & 0x7FF)) {
             if (++spu_poll_count >= SPU_POLL_LIMIT) {
-                func_8005A950(spu_timeout_fmt_ioctl2, spu_wait_ioctl_tsa2);
+                printf(spu_timeout_fmt_ioctl2, spu_wait_ioctl_tsa2);
                 break;
             }
         }
@@ -464,7 +464,7 @@ int spu_ioctl(unused, cmd, arg)
         spu_get_common_attr(arg);
         break;
     default:
-        func_8005A950(spu_bad_ioctl_fmt);
+        printf(spu_bad_ioctl_fmt);
         break;
     }
     return 0;

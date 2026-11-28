@@ -19,7 +19,7 @@ extern int font_sjis_to_glyph_index();         /* Shift-JIS code -> glyph index 
 extern int font_ascii_to_sjis();         /* ASCII char -> Shift-JIS code */
 extern void util_copy_bytes();        /* copy */
 extern void util_clear_bytes();        /* clear */
-extern void func_8005A950();        /* printf */
+extern void printf();        /* printf */
 
 /* this file's .data (ROM 0x60240) */
 FONTADJ font_width_adjust[62] = {            /* adjust for glyph indices 0x93..0xD0 */
@@ -100,7 +100,7 @@ int kanji_render_string(str, out, a2, a3, x, y, c1, c0, bold)
                     dst = (unsigned char *)glyph + n * 32;
                     font = (unsigned char *)0xBFC69D68;
                 } else {
-                    func_8005A950(kanji_bad_sjis_fmt, code);
+                    printf(kanji_bad_sjis_fmt, code);
                     return -1;
                 }
                 idx = font_sjis_to_glyph_index(code);

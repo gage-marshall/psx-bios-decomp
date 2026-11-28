@@ -72,7 +72,7 @@ disc_check_license:
 	jal	shell_set_post_code
 	.word	0x24040007	# addiu       $a0, $zero, 0x7
 	.word	0x24040042	# addiu       $a0, $zero, 0x42
-	jal	func_8005ABA0
+	jal	SystemError
 	.word	0x2405038D	# addiu       $a1, $zero, 0x38D
 	.word	0x26520001	# addiu       $s2, $s2, 0x1
 	.word	0x24013278	# addiu       $at, $zero, 0x3278
@@ -104,7 +104,7 @@ disc_check_license:
 	.word	0x13000006	# beqz        $t8, . + 4 + (0x6 << 2)
 	.word	0x00000000	# nop
 	.word	0x3C048006	# lui         $a0, 0x8006
-	jal	func_8005A950
+	jal	printf
 	.word	0x24846F50	# addiu       $a0, $a0, 0x6F50
 	.word	0x1000000C	# b           . + 4 + (0xC << 2)
 	.word	0x93A90048	# lbu         $t1, 0x48($sp)
@@ -116,7 +116,7 @@ disc_check_license:
 	.word	0x11000005	# beqz        $t0, . + 4 + (0x5 << 2)
 	.word	0x93A90048	# lbu         $t1, 0x48($sp)
 	.word	0x3C048006	# lui         $a0, 0x8006
-	jal	func_8005A950
+	jal	printf
 	.word	0x24846F70	# addiu       $a0, $a0, 0x6F70
 	.word	0x93A90048	# lbu         $t1, 0x48($sp)
 	.word	0x00000000	# nop
@@ -124,7 +124,7 @@ disc_check_license:
 	.word	0x11400005	# beqz        $t2, . + 4 + (0x5 << 2)
 	.word	0x02001021	# addu        $v0, $s0, $zero
 	.word	0x3C048006	# lui         $a0, 0x8006
-	jal	func_8005A950
+	jal	printf
 	.word	0x24846F80	# addiu       $a0, $a0, 0x6F80
 	.word	0x02001021	# addu        $v0, $s0, $zero
 	.word	0x8FB00024	# lw          $s0, 0x24($sp)

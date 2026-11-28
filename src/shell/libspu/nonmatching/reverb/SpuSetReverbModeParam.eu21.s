@@ -120,7 +120,7 @@ SpuSetReverbModeParam:
 	.word	0x256B7318	# addiu       $t3, $t3, 0x7318
 	.word	0x014B2821	# addu        $a1, $t2, $t3
 	.word	0x27A4006C	# addiu       $a0, $sp, 0x6C
-	jal	func_8005A990
+	jal	A_memcpy
 	.word	0x24060044	# addiu       $a2, $zero, 0x44
 	.word	0x8FA700B0	# lw          $a3, 0xB0($sp)
 	.word	0x10000010	# b           . + 4 + (0x10 << 2)
@@ -181,7 +181,7 @@ SpuSetReverbModeParam:
 	.word	0x01F82821	# addu        $a1, $t7, $t8
 	.word	0x27A4006C	# addiu       $a0, $sp, 0x6C
 	.word	0x24060044	# addiu       $a2, $zero, 0x44
-	jal	func_8005A990
+	jal	A_memcpy
 	.word	0xAFA700B0	# sw          $a3, 0xB0($sp)
 	.word	0x3C190C01	# lui         $t9, 0xC01
 	.word	0x37391C00	# ori         $t9, $t9, 0x1C00
@@ -255,7 +255,7 @@ SpuSetReverbModeParam:
 	.word	0x01F82821	# addu        $a1, $t7, $t8
 	.word	0x27A4006C	# addiu       $a0, $sp, 0x6C
 	.word	0x24060044	# addiu       $a2, $zero, 0x44
-	jal	func_8005A990
+	jal	A_memcpy
 	.word	0xAFA700B0	# sw          $a3, 0xB0($sp)
 	.word	0x8FA700B0	# lw          $a3, 0xB0($sp)
 	.word	0x24190080	# addiu       $t9, $zero, 0x80

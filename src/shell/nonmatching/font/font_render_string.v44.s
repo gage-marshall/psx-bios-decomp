@@ -102,7 +102,7 @@ font_render_string:
 	.word	0x10000006	# b           . + 4 + (0x6 << 2)
 	.word	0x36109D68	# ori         $s0, $s0, 0x9D68
 	.word	0x3C048009	# lui         $a0, 0x8009
-	jal	func_8005A950
+	jal	printf
 	.word	0x2484E3D0	# addiu       $a0, $a0, -0x1C30
 	.word	0x10000165	# b           . + 4 + (0x165 << 2)
 	.word	0x2402FFFF	# addiu       $v0, $zero, -0x1

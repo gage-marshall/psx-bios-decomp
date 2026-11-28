@@ -13,30 +13,30 @@
 #include "common.h"
 
 extern int VSyncCallback();
-extern int func_8005A950();             /* printf */
-extern int func_8005A990();             /* memcpy */
-extern int func_8005A9A0();             /* InitCARD2 */
-extern int func_8005A9B0();             /* StartCARD2 */
-extern int func_8005A9C0();             /* ChangeClearPAD */
-extern int func_8005A9D0();             /* _bu_init */
-extern int func_8005A9E0();             /* _card_auto */
-extern int func_8005AA10();             /* OpenEvent */
-extern int func_8005AA20();             /* EnableEvent */
-extern int func_8005AA40();             /* TestEvent */
+extern int printf();             /* printf */
+extern int A_memcpy();             /* memcpy */
+extern int B_InitCARD2();             /* InitCARD2 */
+extern int B_StartCARD2();             /* StartCARD2 */
+extern int ChangeClearPAD();             /* ChangeClearPAD */
+extern int _bu_init();             /* _bu_init */
+extern int _card_auto();             /* _card_auto */
+extern int B_OpenEvent();             /* OpenEvent */
+extern int B_EnableEvent();             /* EnableEvent */
+extern int B_TestEvent();             /* TestEvent */
 extern int SYS_ExitCriticalSection();
 extern int A_strcpy();
-extern int func_8005AA70();             /* firstfile2 */
-extern int func_8005AA80();             /* nextfile */
-extern int func_8005AA90();             /* strcat */
+extern int firstfile2();             /* firstfile2 */
+extern int nextfile();             /* nextfile */
+extern int strcat();             /* strcat */
 extern int SYS_EnterCriticalSection();
 extern int B_erase();
-extern int func_8005AAF0();             /* open */
-extern int func_8005AB00();             /* read */
-extern int func_8005AB10();             /* close */
-extern int func_8005AB20();             /* write */
-extern int func_8005AB40();             /* _new_card */
-extern int func_8005AB50();             /* _card_info */
-extern int func_8005AB70();             /* CloseEvent */
+extern int B_open();             /* open */
+extern int B_read();             /* read */
+extern int B_close();             /* close */
+extern int B_write();             /* write */
+extern int B__new_card();             /* _new_card */
+extern int _card_info();             /* _card_info */
+extern int B_CloseEvent();             /* CloseEvent */
 extern int A_card_write_test();
 extern int A__card_load();
 extern int B_lseek();
@@ -164,7 +164,7 @@ long MemCardExist(chan)
     long chan;
 {
     if (mcrd_now.cmd != 0) {
-        func_8005A950("Access Denied. : event multipul open\n");
+        printf("Access Denied. : event multipul open\n");
         return 0;
     }
     mcrd_now.cmd = 1;
@@ -186,7 +186,7 @@ long _mcrd_exist_step(step)
         _mcrd_clear_events();
         *step = 10;
     case 10:
-        func_8005AB50(mcrd_ctl.chan);
+        _card_info(mcrd_ctl.chan);
         (*step)++;
         break;
     case 11:
@@ -226,7 +226,7 @@ long MemCardAccept(chan)
     long chan;
 {
     if (mcrd_now.cmd != 0) {
-        func_8005A950("Access Denied. : event multipul open\n");
+        printf("Access Denied. : event multipul open\n");
         return 0;
     }
     mcrd_now.cmd = 2;
@@ -309,14 +309,14 @@ long MemCardOpen(chan, file, flag)
 
     retry = 0;
     if (mcrd_fd >= 0) {
-        func_8005A950("Access Denied. : file already open.\n");
+        printf("Access Denied. : file already open.\n");
         return -1;
     }
     _mcrd_path(chan, mcrd_file);
-    func_8005AA90(mcrd_file, file);
+    strcat(mcrd_file, file);
     mcrd_ctl.chan = chan;
     for (;;) {
-        if ((mcrd_fd = func_8005AAF0(mcrd_file, flag | 0x8000)) >= 0)
+        if ((mcrd_fd = B_open(mcrd_file, flag | 0x8000)) >= 0)
             break;
         _mcrd_hold_callback();
         MemCardAccept(chan);
@@ -336,7 +336,7 @@ long MemCardOpen(chan, file, flag)
 void MemCardClose()
 {
     if (mcrd_fd >= 0) {
-        func_8005AB10(mcrd_fd);
+        B_close(mcrd_fd);
         mcrd_fd = -1;
     }
 }
@@ -347,15 +347,15 @@ long MemCardReadData(adrs, ofs, bytes)
     long bytes;
 {
     if (mcrd_fd < 0) {
-        func_8005A950("Access Denied. : file not open.\n");
+        printf("Access Denied. : file not open.\n");
         return 0;
     }
     if (mcrd_now.cmd != 0) {
-        func_8005A950("Access Denied. : event multipul open\n");
+        printf("Access Denied. : event multipul open\n");
         return 0;
     }
     if (bytes % 128 != 0) {
-        func_8005A950("Access Denied. : invalid data size ( not 128bytes unit\n");
+        printf("Access Denied. : invalid data size ( not 128bytes unit\n");
         return 0;
     }
     mcrd_now.cmd = 5;
@@ -385,7 +385,7 @@ long _mcrd_read_step(step)
         break;
     case 20:
         _mcrd_clear_events();
-        while (func_8005AB00(mcrd_fd, mcrd_io.adrs, mcrd_io.bytes) != 0)
+        while (B_read(mcrd_fd, mcrd_io.adrs, mcrd_io.bytes) != 0)
             ;
         *step = 30;
         break;
@@ -409,15 +409,15 @@ long MemCardWriteData(adrs, ofs, bytes)
     long bytes;
 {
     if (mcrd_fd < 0) {
-        func_8005A950("Access Denied. : file not open.\n");
+        printf("Access Denied. : file not open.\n");
         return 0;
     }
     if (mcrd_now.cmd != 0) {
-        func_8005A950("Access Denied. : event multipul open\n");
+        printf("Access Denied. : event multipul open\n");
         return 0;
     }
     if (bytes % 128 != 0) {
-        func_8005A950("Access Denied. : invalid data size\n");
+        printf("Access Denied. : invalid data size\n");
         return 0;
     }
     mcrd_now.cmd = 6;
@@ -447,7 +447,7 @@ long _mcrd_write_step(step)
         break;
     case 20:
         _mcrd_clear_events();
-        while (func_8005AB20(mcrd_fd, mcrd_io.adrs, mcrd_io.bytes) != 0)
+        while (B_write(mcrd_fd, mcrd_io.adrs, mcrd_io.bytes) != 0)
             ;
         *step = 30;
         break;
@@ -473,15 +473,15 @@ long MemCardReadFile(chan, file, adrs, ofs, bytes)
     long bytes;
 {
     if (mcrd_now.cmd != 0) {
-        func_8005A950("Access Denied. : system busy\n");
+        printf("Access Denied. : system busy\n");
         return 0;
     }
     if (bytes % 128 != 0) {
-        func_8005A950("Access Denied. : invalid data size\n");
+        printf("Access Denied. : invalid data size\n");
         return 0;
     }
     _mcrd_path(chan, mcrd_file);
-    func_8005AA90(mcrd_file, file);
+    strcat(mcrd_file, file);
     mcrd_now.cmd = 3;
     mcrd_now.result = 0;
     mcrd_ctl.done = 0;
@@ -509,7 +509,7 @@ long _mcrd_readfile_step(step)
     case 10:
         if (mcrd_now.result != 0)
             return 1;
-        if ((mcrd_fd = func_8005AAF0(mcrd_file, 0x8001)) < 0) {
+        if ((mcrd_fd = B_open(mcrd_file, 0x8001)) < 0) {
             mcrd_now.result = 5;
             return 1;
         }
@@ -520,7 +520,7 @@ long _mcrd_readfile_step(step)
         break;
     case 20:
         _mcrd_clear_events();
-        while (func_8005AB00(mcrd_fd, mcrd_io.adrs, mcrd_io.bytes) != 0)
+        while (B_read(mcrd_fd, mcrd_io.adrs, mcrd_io.bytes) != 0)
             ;
         *step = 30;
         break;
@@ -533,7 +533,7 @@ long _mcrd_readfile_step(step)
             break;
         }
         mcrd_now.result = _mcrd_result(r);
-        func_8005AB10(mcrd_fd);
+        B_close(mcrd_fd);
         mcrd_fd = -1;
         return 1;
     }
@@ -548,15 +548,15 @@ long MemCardWriteFile(chan, file, adrs, ofs, bytes)
     long bytes;
 {
     if (mcrd_now.cmd != 0) {
-        func_8005A950("Access Denied. : system busy\n");
+        printf("Access Denied. : system busy\n");
         return 0;
     }
     if (bytes % 128 != 0) {
-        func_8005A950("Access Denied. : invalid data size\n");
+        printf("Access Denied. : invalid data size\n");
         return 0;
     }
     _mcrd_path(chan, mcrd_file);
-    func_8005AA90(mcrd_file, file);
+    strcat(mcrd_file, file);
     mcrd_now.cmd = 4;
     mcrd_now.result = 0;
     mcrd_ctl.done = 0;
@@ -584,7 +584,7 @@ long _mcrd_writefile_step(step)
     case 10:
         if (mcrd_now.result != 0)
             return 1;
-        if ((mcrd_fd = func_8005AAF0(mcrd_file, 0x8001)) < 0) {
+        if ((mcrd_fd = B_open(mcrd_file, 0x8001)) < 0) {
             mcrd_now.result = 5;
             return 1;
         }
@@ -595,7 +595,7 @@ long _mcrd_writefile_step(step)
         break;
     case 20:
         _mcrd_clear_events();
-        while (func_8005AB20(mcrd_fd, mcrd_io.adrs, mcrd_io.bytes) != 0)
+        while (B_write(mcrd_fd, mcrd_io.adrs, mcrd_io.bytes) != 0)
             ;
         *step = 30;
         break;
@@ -608,7 +608,7 @@ long _mcrd_writefile_step(step)
             break;
         }
         mcrd_now.result = _mcrd_result(r);
-        func_8005AB10(mcrd_fd);
+        B_close(mcrd_fd);
         mcrd_fd = -1;
         return 1;
     }
@@ -632,11 +632,11 @@ long MemCardGetDirentry(chan, name, dir, files, ofs, max)
     int n, i;
 
     if (mcrd_now.cmd != 0) {
-        func_8005A950("Access Denied. : system busy\n");
+        printf("Access Denied. : system busy\n");
         return -1;
     }
     _mcrd_path(chan, path);
-    func_8005AA90(path, name);
+    strcat(path, name);
     end = ofs + max;
     mcrd_known |= 1 << mcrd_ctl.chan;
     retry = 0;
@@ -644,7 +644,7 @@ long MemCardGetDirentry(chan, name, dir, files, ofs, max)
     n = 0;
     for (i = 0; i < end; i++) {
         if (i == 0) {
-            while (func_8005AA70(path, ent) == 0) {
+            while (firstfile2(path, ent) == 0) {
                 _mcrd_hold_callback();
                 MemCardAccept(chan);
                 MemCardSync(0, 0, &rslt);
@@ -654,12 +654,12 @@ long MemCardGetDirentry(chan, name, dir, files, ofs, max)
                 if (++retry >= 0x10)
                     return rslt;
             }
-        } else if (func_8005AA80(ent) == 0) {
+        } else if (nextfile(ent) == 0) {
             break;
         }
     found:
         if (i >= ofs && dir != 0) {
-            func_8005A990(dir + n++ * 0x28, ent, 0x28);
+            A_memcpy(dir + n++ * 0x28, ent, 0x28);
         }
     }
     if (files != 0)
@@ -725,18 +725,18 @@ long MemCardCreateFile(chan, file, blocks)
 
     retry = 0;
     if (mcrd_now.cmd != 0) {
-        func_8005A950("Access Denied. : system busy\n");
+        printf("Access Denied. : system busy\n");
         return -1;
     }
     _mcrd_path(chan, path);
-    func_8005AA90(path, file);
+    strcat(path, file);
     mcrd_known |= 1 << mcrd_ctl.chan;
-    if ((fd = func_8005AAF0(path, 1)) >= 0) {
-        func_8005AB10(fd);
+    if ((fd = B_open(path, 1)) >= 0) {
+        B_close(fd);
         return 6;
     }
     for (;;) {
-        if ((fd = func_8005AAF0(path, (blocks << 16) | 0x200)) >= 0)
+        if ((fd = B_open(path, (blocks << 16) | 0x200)) >= 0)
             break;
         _mcrd_hold_callback();
         MemCardAccept(chan);
@@ -752,7 +752,7 @@ long MemCardCreateFile(chan, file, blocks)
             rslt = 5;
         return rslt;
     }
-    func_8005AB10(fd);
+    B_close(fd);
     return 0;
 }
 
@@ -766,11 +766,11 @@ long MemCardDeleteFile(chan, file)
 
     retry = 0;
     if (mcrd_now.cmd != 0) {
-        func_8005A950("Access Denied. : system busy\n");
+        printf("Access Denied. : system busy\n");
         return -1;
     }
     _mcrd_path(chan, path);
-    func_8005AA90(path, file);
+    strcat(path, file);
     mcrd_known |= 1 << mcrd_ctl.chan;
     for (;;) {
         if ((rslt = B_erase(path)) != 0)
@@ -797,7 +797,7 @@ long MemCardFormat(chan)
     char path[0x40];
 
     if (mcrd_now.cmd != 0) {
-        func_8005A950("Access Denied. : system busy\n");
+        printf("Access Denied. : system busy\n");
         return -1;
     }
     mcrd_known |= 1 << mcrd_ctl.chan;
@@ -815,14 +815,14 @@ long MemCardUnformat(chan)
     char buf[0x80];
 
     if (mcrd_now.cmd != 0) {
-        func_8005A950("Access Denied. : system busy\n");
+        printf("Access Denied. : system busy\n");
         return -1;
     }
     for (i = 0; i < 0x80; i++)
         buf[i] = 0xFF;
     for (i = 0; i != 0xF; i++) {
         _mcrd_clear_events();
-        func_8005AB40();
+        B__new_card();
         B__card_write(chan, i, buf);
         if (_mcrd_wait_hw() != 0)
             return 0;
@@ -898,11 +898,11 @@ long _mcrd_hw_newcard() { mcrd_hw_newcard = 1; return 0; }
 long _mcrd_init_card()
 {
     if (menu_card_lib_ready == 0) {
-        func_8005A9A0();
-        func_8005A9B0();
-        func_8005A9C0(0);
-        func_8005A9D0();
-        func_8005A9E0(1);
+        B_InitCARD2();
+        B_StartCARD2();
+        ChangeClearPAD(0);
+        _bu_init();
+        _card_auto(1);
         menu_card_lib_ready = 1;
     }
     return 0;
@@ -913,22 +913,22 @@ void _mcrd_open_events()
     long crit;
 
     crit = SYS_EnterCriticalSection();
-    mcrd_ev_sw_ioe = func_8005AA10(0xF4000001, 4, 0x1000, _mcrd_sw_ioe);
-    mcrd_ev_sw_error = func_8005AA10(0xF4000001, 0x8000, 0x1000, _mcrd_sw_error);
-    mcrd_ev_sw_timeout = func_8005AA10(0xF4000001, 0x100, 0x1000, _mcrd_sw_timeout);
-    mcrd_ev_sw_newcard = func_8005AA10(0xF4000001, 0x2000, 0x1000, _mcrd_sw_newcard);
-    mcrd_ev_hw_ioe = func_8005AA10(0xF0000011, 4, 0x1000, _mcrd_hw_ioe);
-    mcrd_ev_hw_error = func_8005AA10(0xF0000011, 0x8000, 0x1000, _mcrd_hw_error);
-    mcrd_ev_hw_timeout = func_8005AA10(0xF0000011, 0x100, 0x1000, _mcrd_hw_timeout);
-    mcrd_ev_hw_newcard = func_8005AA10(0xF0000011, 0x2000, 0x1000, _mcrd_hw_newcard);
-    func_8005AA20(mcrd_ev_sw_ioe);
-    func_8005AA20(mcrd_ev_sw_error);
-    func_8005AA20(mcrd_ev_sw_timeout);
-    func_8005AA20(mcrd_ev_sw_newcard);
-    func_8005AA20(mcrd_ev_hw_ioe);
-    func_8005AA20(mcrd_ev_hw_error);
-    func_8005AA20(mcrd_ev_hw_timeout);
-    func_8005AA20(mcrd_ev_hw_newcard);
+    mcrd_ev_sw_ioe = B_OpenEvent(0xF4000001, 4, 0x1000, _mcrd_sw_ioe);
+    mcrd_ev_sw_error = B_OpenEvent(0xF4000001, 0x8000, 0x1000, _mcrd_sw_error);
+    mcrd_ev_sw_timeout = B_OpenEvent(0xF4000001, 0x100, 0x1000, _mcrd_sw_timeout);
+    mcrd_ev_sw_newcard = B_OpenEvent(0xF4000001, 0x2000, 0x1000, _mcrd_sw_newcard);
+    mcrd_ev_hw_ioe = B_OpenEvent(0xF0000011, 4, 0x1000, _mcrd_hw_ioe);
+    mcrd_ev_hw_error = B_OpenEvent(0xF0000011, 0x8000, 0x1000, _mcrd_hw_error);
+    mcrd_ev_hw_timeout = B_OpenEvent(0xF0000011, 0x100, 0x1000, _mcrd_hw_timeout);
+    mcrd_ev_hw_newcard = B_OpenEvent(0xF0000011, 0x2000, 0x1000, _mcrd_hw_newcard);
+    B_EnableEvent(mcrd_ev_sw_ioe);
+    B_EnableEvent(mcrd_ev_sw_error);
+    B_EnableEvent(mcrd_ev_sw_timeout);
+    B_EnableEvent(mcrd_ev_sw_newcard);
+    B_EnableEvent(mcrd_ev_hw_ioe);
+    B_EnableEvent(mcrd_ev_hw_error);
+    B_EnableEvent(mcrd_ev_hw_timeout);
+    B_EnableEvent(mcrd_ev_hw_newcard);
     _mcrd_clear_events();
     if (crit == 1)
         SYS_ExitCriticalSection();
@@ -943,28 +943,28 @@ void _mcrd_close_events()
     long crit;
 
     crit = SYS_EnterCriticalSection();
-    func_8005AB70(mcrd_ev_sw_ioe);
-    func_8005AB70(mcrd_ev_sw_error);
-    func_8005AB70(mcrd_ev_sw_timeout);
-    func_8005AB70(mcrd_ev_sw_newcard);
-    func_8005AB70(mcrd_ev_hw_ioe);
-    func_8005AB70(mcrd_ev_hw_error);
-    func_8005AB70(mcrd_ev_hw_timeout);
-    func_8005AB70(mcrd_ev_hw_newcard);
+    B_CloseEvent(mcrd_ev_sw_ioe);
+    B_CloseEvent(mcrd_ev_sw_error);
+    B_CloseEvent(mcrd_ev_sw_timeout);
+    B_CloseEvent(mcrd_ev_sw_newcard);
+    B_CloseEvent(mcrd_ev_hw_ioe);
+    B_CloseEvent(mcrd_ev_hw_error);
+    B_CloseEvent(mcrd_ev_hw_timeout);
+    B_CloseEvent(mcrd_ev_hw_newcard);
     if (crit == 1)
         SYS_ExitCriticalSection();
 }
 
 void _mcrd_clear_events()
 {
-    func_8005AA40(mcrd_ev_sw_ioe);
-    func_8005AA40(mcrd_ev_sw_error);
-    func_8005AA40(mcrd_ev_sw_timeout);
-    func_8005AA40(mcrd_ev_sw_newcard);
-    func_8005AA40(mcrd_ev_hw_ioe);
-    func_8005AA40(mcrd_ev_hw_error);
-    func_8005AA40(mcrd_ev_hw_timeout);
-    func_8005AA40(mcrd_ev_hw_newcard);
+    B_TestEvent(mcrd_ev_sw_ioe);
+    B_TestEvent(mcrd_ev_sw_error);
+    B_TestEvent(mcrd_ev_sw_timeout);
+    B_TestEvent(mcrd_ev_sw_newcard);
+    B_TestEvent(mcrd_ev_hw_ioe);
+    B_TestEvent(mcrd_ev_hw_error);
+    B_TestEvent(mcrd_ev_hw_timeout);
+    B_TestEvent(mcrd_ev_hw_newcard);
     mcrd_sw_ioe = mcrd_sw_error = mcrd_sw_timeout = mcrd_sw_newcard = 0;
     mcrd_hw_ioe = mcrd_hw_error = mcrd_hw_timeout = mcrd_hw_newcard = 0;
 }
@@ -976,10 +976,10 @@ long _mcrd_wait_sw()
     do {
         r = mcrd_sw_ioe + mcrd_sw_error * 2 + mcrd_sw_timeout * 4 + mcrd_sw_newcard * 8;
     } while (r == 0);
-    func_8005AA40(mcrd_ev_hw_ioe);
-    func_8005AA40(mcrd_ev_hw_error);
-    func_8005AA40(mcrd_ev_hw_timeout);
-    func_8005AA40(mcrd_ev_hw_newcard);
+    B_TestEvent(mcrd_ev_hw_ioe);
+    B_TestEvent(mcrd_ev_hw_error);
+    B_TestEvent(mcrd_ev_hw_timeout);
+    B_TestEvent(mcrd_ev_hw_newcard);
     mcrd_sw_ioe = mcrd_sw_error = mcrd_sw_timeout = mcrd_sw_newcard = 0;
     r >>= 1;
     return r;
@@ -992,10 +992,10 @@ long _mcrd_wait_hw()
     do {
         r = mcrd_hw_ioe + mcrd_hw_error * 2 + mcrd_hw_timeout * 4 + mcrd_hw_newcard * 8;
     } while (r == 0);
-    func_8005AA40(mcrd_ev_sw_ioe);
-    func_8005AA40(mcrd_ev_sw_error);
-    func_8005AA40(mcrd_ev_sw_timeout);
-    func_8005AA40(mcrd_ev_sw_newcard);
+    B_TestEvent(mcrd_ev_sw_ioe);
+    B_TestEvent(mcrd_ev_sw_error);
+    B_TestEvent(mcrd_ev_sw_timeout);
+    B_TestEvent(mcrd_ev_sw_newcard);
     mcrd_hw_ioe = mcrd_hw_error = mcrd_hw_timeout = mcrd_hw_newcard = 0;
     r >>= 1;
     return r;

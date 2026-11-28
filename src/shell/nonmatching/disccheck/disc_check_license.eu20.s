@@ -76,7 +76,7 @@ disc_check_license:
 	.word	0x11E00006	# beqz        $t7, . + 4 + (0x6 << 2)
 	.word	0x00000000	# nop
 	.word	0x3C048007	# lui         $a0, 0x8007
-	jal	func_8005A950
+	jal	printf
 	.word	0x248456B0	# addiu       $a0, $a0, 0x56B0
 	.word	0x1000000C	# b           . + 4 + (0xC << 2)
 	.word	0x93A80030	# lbu         $t0, 0x30($sp)
@@ -88,7 +88,7 @@ disc_check_license:
 	.word	0x13200005	# beqz        $t9, . + 4 + (0x5 << 2)
 	.word	0x93A80030	# lbu         $t0, 0x30($sp)
 	.word	0x3C048007	# lui         $a0, 0x8007
-	jal	func_8005A950
+	jal	printf
 	.word	0x248456D0	# addiu       $a0, $a0, 0x56D0
 	.word	0x93A80030	# lbu         $t0, 0x30($sp)
 	.word	0x00000000	# nop
@@ -96,7 +96,7 @@ disc_check_license:
 	.word	0x11200005	# beqz        $t1, . + 4 + (0x5 << 2)
 	.word	0x8FA20044	# lw          $v0, 0x44($sp)
 	.word	0x3C048007	# lui         $a0, 0x8007
-	jal	func_8005A950
+	jal	printf
 	.word	0x248456E0	# addiu       $a0, $a0, 0x56E0
 	.word	0x8FA20044	# lw          $v0, 0x44($sp)
 	.word	0x10000016	# b           . + 4 + (0x16 << 2)

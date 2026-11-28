@@ -234,31 +234,31 @@ extern int vram_mark_clut_rect();
 extern int vram_free_pixel_rect();
 extern int vram_free_clut_rect();
 extern int ClearOTagR();
-extern int func_8005A940();
-extern int func_8005A960();
-extern int func_8005A9F0();
-extern int func_8005AA10();
-extern int func_8005AA20();
-extern int func_8005AA40();
+extern int strcmp();
+extern int strlen();
+extern int abs();
+extern int B_OpenEvent();
+extern int B_EnableEvent();
+extern int B_TestEvent();
 extern int SYS_ExitCriticalSection();
 extern int A_strcpy();
-extern int func_8005AA70();
-extern int func_8005AA80();
-extern int func_8005AA90();
-extern int func_8005AAA0();
-extern int func_8005AAB0();
-extern int func_8005AAC0();
+extern int firstfile2();
+extern int nextfile();
+extern int strcat();
+extern int strncat();
+extern int strncmp();
+extern int undelete();
 extern int SYS_EnterCriticalSection();
 extern int B_erase();
-extern int func_8005AAF0();
-extern int func_8005AB00();
-extern int func_8005AB10();
-extern int func_8005AB20();
-extern int func_8005AB30();
-extern int func_8005AB40();
-extern int func_8005AB50();
-extern int func_8005AB60();
-extern int func_8005AB70();
+extern int B_open();
+extern int B_read();
+extern int B_close();
+extern int B_write();
+extern int rename();
+extern int B__new_card();
+extern int _card_info();
+extern int B_UnDeliverEvent();
+extern int B_CloseEvent();
 
 extern void mc_handle_pad_no_card();
 extern void mc_read_directory();
@@ -281,7 +281,7 @@ extern int mc_wait_card_event();
 extern void mc_clear_card_events();
 extern void mc_close_card_events();
 #ifdef SHELL_V4X
-extern int func_8005A950();
+extern int printf();
 #endif
 #ifdef SHELL_EU
 extern void ptr_debug_stub_12(), ptr_debug_stub_13(), ptr_debug_stub_14();
@@ -447,14 +447,14 @@ void mc_read_directory(slot)
         A_strcpy(pattern, mc_card0_dir_pattern);
     else
         A_strcpy(pattern, mc_card1_dir_pattern);
-    if (func_8005AA70(pattern, d) == (int)d) {
+    if (firstfile2(pattern, d) == (int)d) {
         do {
             A_strcpy(mc_dir_entries[slot][n + 1].name, d);
 #ifndef SHELL_V1X   /* (v1.x: the block counts are not kept) */
             mc_dir_entries[slot][n + 1].blocks = *(int *)(d + 0x18) / 0x2000;
 #endif
             n++;
-        } while (func_8005AA80(d) == (int)d);
+        } while (nextfile(d) == (int)d);
     }
     mc_card_file_count[slot] = n;
 }
@@ -502,7 +502,7 @@ int mc_load_file_headers_step(slot)
             period = 0x3C;
         }
         last = cs->f04 - 1;
-        func_8005AA90(path, mc_dir_entries[slot][cs->f10].name);
+        strcat(path, mc_dir_entries[slot][cs->f10].name);
         if (mc_read_file_header(path, HDR(slot, last)) != 0) {
             for (i = cs->f10; i < *count; i++)
                 A_strcpy(mc_dir_entries[slot][i].name, mc_dir_entries[slot][i + 1].name);
@@ -571,24 +571,24 @@ void mc_build_card_labels(slot)
     if (cs->f04 - 1 > 0) {
         p = mc_header_buf + slot * 0x1E00 + 4;
         do {
-            len = func_8005A960(p);
+            len = strlen(p);
             if (len < 0x20) {
-                func_8005AAA0(line1, p, len);
-                func_8005AA90(line1, mc_label_nl_a);
-                func_8005AA90(line2, mc_label_nl_b);
+                strncat(line1, p, len);
+                strcat(line1, mc_label_nl_a);
+                strcat(line2, mc_label_nl_b);
             } else {
-                func_8005AAA0(line1, p, 0x20);
-                func_8005AAA0(line2, mc_header_buf + slot * 0x1E00 + (i << 9) + 0x24, len >= 0x41 ? 0x20 : len - 0x20);
+                strncat(line1, p, 0x20);
+                strncat(line2, mc_header_buf + slot * 0x1E00 + (i << 9) + 0x24, len >= 0x41 ? 0x20 : len - 0x20);
                 if (len < 0x40)
-                    func_8005AA90(line2, mc_label_nl_c);
+                    strcat(line2, mc_label_nl_c);
             }
             i++;
             p += 0x200;
         } while (i < cs->f04 - 1);
     }
     while (i < 0xF) {
-        func_8005AA90(line1, mc_label_nl_d);
-        func_8005AA90(line2, mc_label_nl_e);
+        strcat(line1, mc_label_nl_d);
+        strcat(line2, mc_label_nl_e);
         i++;
     }
     {
@@ -742,8 +742,8 @@ void mc_handle_pad_file_list(pad)
         obj_navigate_keys();
     } else if ((pad & 0x80008) && (pad & 0x20002) && (pad & 0x40004)) {
         if (pad & 0x10001) {
-            if (func_8005AAB0(mc_target_path, mc_card0_name_prefix, 5) == 0 || func_8005AAB0(mc_target_path, mc_card1_name_prefix, 5) == 0) {
-                if (func_8005AAC0(mc_target_path) == 0)
+            if (strncmp(mc_target_path, mc_card0_name_prefix, 5) == 0 || strncmp(mc_target_path, mc_card1_name_prefix, 5) == 0) {
+                if (undelete(mc_target_path) == 0)
                     return;
                 mc_close_card_events();
                 menu_setup_screen(1);
@@ -786,14 +786,14 @@ void mc_init_screen(mode)
         }
         cdp_noop();
         SYS_EnterCriticalSection();
-        mc_event_ioe = func_8005AA10(0xF4000001, 4, 0x2000, 0);
-        mc_event_error = func_8005AA10(0xF4000001, 0x8000, 0x2000, 0);
-        mc_event_timeout = func_8005AA10(0xF4000001, 0x100, 0x2000, 0);
-        mc_event_0200 = func_8005AA10(0xF4000001, 0x200, 0x2000, 0);
-        func_8005AA20(mc_event_ioe);
-        func_8005AA20(mc_event_error);
-        func_8005AA20(mc_event_timeout);
-        func_8005AA20(mc_event_0200);
+        mc_event_ioe = B_OpenEvent(0xF4000001, 4, 0x2000, 0);
+        mc_event_error = B_OpenEvent(0xF4000001, 0x8000, 0x2000, 0);
+        mc_event_timeout = B_OpenEvent(0xF4000001, 0x100, 0x2000, 0);
+        mc_event_0200 = B_OpenEvent(0xF4000001, 0x200, 0x2000, 0);
+        B_EnableEvent(mc_event_ioe);
+        B_EnableEvent(mc_event_error);
+        B_EnableEvent(mc_event_timeout);
+        B_EnableEvent(mc_event_0200);
         SYS_ExitCriticalSection();
     }
     if (mode != 0)
@@ -806,7 +806,7 @@ void mc_init_screen(mode)
         vram_mark_clut_rect(&mc_clut_rects[mode]);
 #ifdef SHELL_V40
     } else {
-        func_8005A950(mc_icon_area_err);
+        printf(mc_icon_area_err);
 #endif
     }
     if (mc_clut_rects != &mc_clut_rects[mode]) {
@@ -927,14 +927,14 @@ int mc_read_file_header(path, buf)
 {
     int fd;
 
-    fd = func_8005AAF0(path, 3);
+    fd = B_open(path, 3);
     if (fd == -1)
         return -1;
-    if (func_8005AB00(fd, buf, 0x200) != 0x200) {
-        func_8005AB10(fd);
+    if (B_read(fd, buf, 0x200) != 0x200) {
+        B_close(fd);
         return -1;
     }
-    func_8005AB10(fd);
+    B_close(fd);
     return 0;
 }
 
@@ -1037,7 +1037,7 @@ void mc_remove_file_from_list(card)
     int i, j;
 
     for (i = 1; i != 0x10; i++) {
-        if (func_8005A940(mc_copy_name, mc_dir_entries[card][i].name) == 0) {
+        if (strcmp(mc_copy_name, mc_dir_entries[card][i].name) == 0) {
             for (j = i; j < 0xF; j++)
                 util_copy_bytes(&mc_dir_entries[card][j + 1], &mc_dir_entries[card][j], 0x5C);
 #ifdef SHELL_JP10
@@ -1057,7 +1057,7 @@ int mc_check_name_free(name, card)
     int i;
 
     for (i = 1; i != 0x10; i++) {
-        if (func_8005A940(name, mc_dir_entries[card][i].name) == 0)
+        if (strcmp(name, mc_dir_entries[card][i].name) == 0)
             return -1;
     }
     return 0;
@@ -1254,20 +1254,20 @@ int mc_copy_file_step(slot, name, nblk)
         A_strcpy(dst, path);
         A_strcpy(mc_copy_src_path, mc_copy_dst_prefix);
         A_strcpy(tmp, mc_copy_dst_prefix);
-        func_8005AA90(dst, name);
-        func_8005AA90(mc_copy_src_path, name);
-        func_8005AA90(tmp, mc_tmp_name_create);
+        strcat(dst, name);
+        strcat(mc_copy_src_path, name);
+        strcat(tmp, mc_tmp_name_create);
         A_strcpy(mc_copy_name, name);
-        fd = func_8005AAF0(dst, 1);
+        fd = B_open(dst, 1);
         if (fd == -1) {
             mc_src_fd = 0;
             return -1;
         }
         mc_src_fd = fd;
-        while (func_8005AB00(mc_src_fd, mc_copy_header_buf, 0x80) == -1) {
+        while (B_read(mc_src_fd, mc_copy_header_buf, 0x80) == -1) {
             retry++;
             if (retry >= 10) {
-                func_8005AB10(mc_src_fd);
+                B_close(mc_src_fd);
                 mc_src_fd = 0;
                 return -1;
             }
@@ -1277,29 +1277,29 @@ int mc_copy_file_step(slot, name, nblk)
         D_8007A213 = nblk;
 #endif
         B_erase(tmp);
-        fd = func_8005AAF0(tmp, (D_8007A213 << 16) | 0x200);
+        fd = B_open(tmp, (D_8007A213 << 16) | 0x200);
         if (fd == -1) {
             mc_dst_fd = fd;
-            func_8005AB10(mc_src_fd);
+            B_close(mc_src_fd);
             mc_src_fd = 0;
             return -1;
         }
         mc_dst_fd = fd;
-        func_8005AB10(fd);
-        fd = func_8005AAF0(tmp, 2);
+        B_close(fd);
+        fd = B_open(tmp, 2);
         if (fd == -1) {
             mc_dst_fd = fd;
-            func_8005AB10(mc_src_fd);
+            B_close(mc_src_fd);
             mc_src_fd = 0;
             B_erase(tmp);
             return -1;
         }
         mc_dst_fd = fd;
-        while (func_8005AB20(mc_dst_fd, mc_copy_header_buf, 0x80, mc_dst_fd) == -1) {
+        while (B_write(mc_dst_fd, mc_copy_header_buf, 0x80, mc_dst_fd) == -1) {
             retry++;
             if (retry >= 10) {
-                func_8005AB10(mc_src_fd);
-                func_8005AB10(mc_dst_fd);
+                B_close(mc_src_fd);
+                B_close(mc_dst_fd);
                 mc_src_fd = 0;
                 mc_dst_fd = 0;
                 B_erase(tmp);
@@ -1312,15 +1312,15 @@ int mc_copy_file_step(slot, name, nblk)
     }
     if (mc_src_fd != 0) {
         if (mc_copy_phase == 0) {
-            while (func_8005AB00(mc_src_fd, mc_copy_block_buf, 0x80) != 0x80) {
+            while (B_read(mc_src_fd, mc_copy_block_buf, 0x80) != 0x80) {
                 retry++;
                 if (retry >= 10) {
-                    func_8005AB10(mc_dst_fd);
-                    func_8005AB10(mc_src_fd);
+                    B_close(mc_dst_fd);
+                    B_close(mc_src_fd);
                     mc_src_fd = 0;
                     mc_dst_fd = 0;
                     A_strcpy(tmp, mc_copy_dst_prefix);
-                    func_8005AA90(tmp, mc_tmp_name_read_err);
+                    strcat(tmp, mc_tmp_name_read_err);
                     B_erase(tmp);
                     return -1;
                 }
@@ -1328,15 +1328,15 @@ int mc_copy_file_step(slot, name, nblk)
             mc_copy_phase = 1;
             return 0;
         }
-        while (func_8005AB20(mc_dst_fd, mc_copy_block_buf, 0x80, mc_dst_fd) != 0x80) {
+        while (B_write(mc_dst_fd, mc_copy_block_buf, 0x80, mc_dst_fd) != 0x80) {
             retry++;
             if (retry >= 10) {
-                func_8005AB10(mc_dst_fd);
-                func_8005AB10(mc_src_fd);
+                B_close(mc_dst_fd);
+                B_close(mc_src_fd);
                 mc_src_fd = 0;
                 mc_dst_fd = 0;
                 A_strcpy(tmp, mc_copy_dst_prefix);
-                func_8005AA90(tmp, mc_tmp_name_write_err);
+                strcat(tmp, mc_tmp_name_write_err);
                 B_erase(tmp);
                 return -1;
             }
@@ -1344,13 +1344,13 @@ int mc_copy_file_step(slot, name, nblk)
         mc_copy_phase = 0;
         mc_copy_offset += 0x80;
         if (mc_copy_offset >= (D_8007A213 << 13)) {
-            func_8005AB10(mc_dst_fd);
-            func_8005AB10(mc_src_fd);
+            B_close(mc_dst_fd);
+            B_close(mc_src_fd);
             mc_src_fd = 0;
             mc_dst_fd = 0;
             A_strcpy(tmp, mc_copy_dst_prefix);
-            func_8005AA90(tmp, mc_tmp_name_done);
-            func_8005AB30(tmp, mc_copy_src_path);
+            strcat(tmp, mc_tmp_name_done);
+            rename(tmp, mc_copy_src_path);
             return D_8007A213;
         }
         if (mc_copy_offset % 8192 == 0)
@@ -1415,12 +1415,12 @@ void mc_delete_selected_file(void)
         card = 0;
         idx = mc_selected_entry - 0x1E;
         A_strcpy(path, mc_delete_card0_prefix);
-        func_8005AA90(path, mc_dir_entries[0][idx + 1].name);
+        strcat(path, mc_dir_entries[0][idx + 1].name);
     } else {
         card = 1;
         idx = mc_selected_entry - 0x3C;
         A_strcpy(path, mc_delete_card1_prefix);
-        func_8005AA90(path, mc_dir_entries[1][idx + 1].name);
+        strcat(path, mc_dir_entries[1][idx + 1].name);
     }
     if (B_erase(path) != -1) {
         A_strcpy(mc_target_path, path);
@@ -1496,8 +1496,8 @@ void mc_start_copy_file(void)
         p = &mc_icon_positions[dst][off + k];
         obj_move_state[a].dx = p->x + MC_ICON_OFS;
         obj_move_state[a].dy = p->y + MC_ICON_OFS;
-        v = (func_8005A9F0(obj_move_state[a].dx - obj_move_state[a].sx) +
-             func_8005A9F0(obj_move_state[a].dy - obj_move_state[a].sy)) / 128 + 1;
+        v = (abs(obj_move_state[a].dx - obj_move_state[a].sx) +
+             abs(obj_move_state[a].dy - obj_move_state[a].sy)) / 128 + 1;
         if (obj_move_state[a].dx > obj_move_state[a].sx)
             obj_move_state[a].vx = v;
         else
@@ -1582,8 +1582,8 @@ void mc_start_copy_all(void)
                 p = &mc_icon_positions[dst][off + k];
                 obj_move_state[a].dx = p->x + MC_ICON_OFS;
                 obj_move_state[a].dy = p->y + MC_ICON_OFS;
-                v = (func_8005A9F0(obj_move_state[a].dx - obj_move_state[a].sx) +
-                     func_8005A9F0(obj_move_state[a].dy - obj_move_state[a].sy)) / 128 + 1;
+                v = (abs(obj_move_state[a].dx - obj_move_state[a].sx) +
+                     abs(obj_move_state[a].dy - obj_move_state[a].sy)) / 128 + 1;
                 if (obj_move_state[a].dx > obj_move_state[a].sx)
                     obj_move_state[a].vx = v;
                 else
@@ -1683,8 +1683,8 @@ int mc_poll_card_event(slot)
 int mc_get_card_status(ev)
     int ev;
 {
-    func_8005AB40();
-    if (func_8005AB50(ev) == 0)
+    B__new_card();
+    if (_card_info(ev) == 0)
         return -1;
     return mc_card_status_table[mc_wait_card_event()];
 }
@@ -1693,19 +1693,19 @@ int mc_get_card_status(ev)
 int mc_wait_card_event(void)
 {
     while (1) {
-        if (func_8005AA40(mc_event_ioe) == 1) {
+        if (B_TestEvent(mc_event_ioe) == 1) {
             mc_clear_card_events();
             return 0;
         }
-        if (func_8005AA40(mc_event_error) == 1) {
+        if (B_TestEvent(mc_event_error) == 1) {
             mc_clear_card_events();
             return 1;
         }
-        if (func_8005AA40(mc_event_timeout) == 1) {
+        if (B_TestEvent(mc_event_timeout) == 1) {
             mc_clear_card_events();
             return 2;
         }
-        if (func_8005AA40(mc_event_0200) == 1) {
+        if (B_TestEvent(mc_event_0200) == 1) {
             mc_clear_card_events();
             return 3;
         }
@@ -1714,10 +1714,10 @@ int mc_wait_card_event(void)
 
 void mc_clear_card_events(void)
 {
-    func_8005AB60(0xF4000001, 4);
-    func_8005AB60(0xF4000001, 0x8000);
-    func_8005AB60(0xF4000001, 0x100);
-    func_8005AB60(0xF4000001, 0x200);
+    B_UnDeliverEvent(0xF4000001, 4);
+    B_UnDeliverEvent(0xF4000001, 0x8000);
+    B_UnDeliverEvent(0xF4000001, 0x100);
+    B_UnDeliverEvent(0xF4000001, 0x200);
 }
 
 void mc_stub_b(void)
@@ -1727,10 +1727,10 @@ void mc_stub_b(void)
 void mc_close_card_events(void)
 {
     SYS_EnterCriticalSection();
-    func_8005AB70(mc_event_ioe);
-    func_8005AB70(mc_event_error);
-    func_8005AB70(mc_event_timeout);
-    func_8005AB70(mc_event_0200);
+    B_CloseEvent(mc_event_ioe);
+    B_CloseEvent(mc_event_error);
+    B_CloseEvent(mc_event_timeout);
+    B_CloseEvent(mc_event_0200);
     SYS_ExitCriticalSection();
 }
 

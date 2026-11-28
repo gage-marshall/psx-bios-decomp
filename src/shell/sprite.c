@@ -80,7 +80,7 @@ extern void SetPolyFT4();
 extern void SetSprt();
 extern void spr_init_from_image();
 extern void spr_set_color();
-extern void func_8005A950();    /* printf */
+extern void printf();    /* printf */
 
 void spr_init_from_tim(spr, tim, mode)
     struct Sprite *spr;
@@ -106,7 +106,7 @@ void spr_init_from_tim(spr, tim, mode)
         spr_init_from_image(spr, &img, &info, mode);
 #elif defined(SHELL_V1X)
     if (tim_upload_to_vram(tim, &img, &info) != 0) {
-        func_8005A950("Texture Load Error.\n");    /* printf */
+        printf("Texture Load Error.\n");    /* printf */
         return;
     }
     if (mode == 2) {

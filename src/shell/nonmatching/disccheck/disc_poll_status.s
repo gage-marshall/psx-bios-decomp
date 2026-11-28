@@ -29,13 +29,13 @@ disc_poll_status:
 	.word	0x24100001	# addiu       $s0, $zero, 0x1
 	.word	0x3C048008	# lui         $a0, 0x8008
 	.word	0x8C849EC0	# lw          $a0, -0x6140($a0)
-	jal	func_8005AA40
+	jal	B_TestEvent
 	.word	0x00000000	# nop
 	.word	0x10500009	# beq         $v0, $s0, . + 4 + (0x9 << 2)
 	.word	0x8FBF001C	# lw          $ra, 0x1C($sp)
 	.word	0x3C048008	# lui         $a0, 0x8008
 	.word	0x8C849ECC	# lw          $a0, -0x6134($a0)
-	jal	func_8005AA40
+	jal	B_TestEvent
 	.word	0x00000000	# nop
 	.word	0x1450FFF5	# bne         $v0, $s0, . + 4 + (-0xB << 2)
 	.word	0x00000000	# nop

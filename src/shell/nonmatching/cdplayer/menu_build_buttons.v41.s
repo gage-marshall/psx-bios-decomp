@@ -45,7 +45,7 @@ menu_build_buttons:
 	.word	0x000F7900	# sll         $t7, $t7, 4
 	.word	0x02CF2821	# addu        $a1, $s6, $t7
 	.word	0x02202021	# addu        $a0, $s1, $zero
-	jal	func_8005A990
+	jal	A_memcpy
 	.word	0x24060070	# addiu       $a2, $zero, 0x70
 	.word	0x3C188009	# lui         $t8, 0x8009
 	.word	0x8F18AD40	# lw          $t8, -0x52C0($t8)

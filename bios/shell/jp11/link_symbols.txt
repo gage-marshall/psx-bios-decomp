@@ -1,7 +1,7 @@
 // Link-only symbols (tools/mkexterns.py; not for splat).
 // libspu's reverb.c calls memcpy; v1.x shells have no A(2Ah) memcpy stub, the link took main.c's
 // own copy routine (util_copy_bytes_b) for it.
-func_8005A990 = 0x80030994;
+A_memcpy = 0x80030994;
 // D_<address> names (SCPH-5501's addresses) the shell C code uses in the bss/commons
 D_800EA904 = 0x8010B2B4; // (disp_buffers + 0x5C)
 D_800EBD24 = 0x8010F6CC; // (disp_buffer1 + 0x5C)

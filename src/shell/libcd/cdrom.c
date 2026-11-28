@@ -7,7 +7,7 @@
  * "ready" flag. The command senders (func_800574xx..func_800583xx) start a CD command and
  * the interrupt handlers cd_int3_handler / cd_int2_handler / cd_int5_handler / cd_int1_handler /
  * cd_int4_handler (dispatched from cd_irq_handler, the CD IRQ) finish it and post the event
- * through func_8005ABD0 (DeliverEvent).
+ * through B_DeliverEvent (DeliverEvent).
  */
 #include "common.h"
 
@@ -22,10 +22,10 @@ struct DmaChan {            /* DMA channel registers (memory-mapped) */
     volatile int chcr;
 };
 
-extern void func_8005A950();
+extern void printf();
 extern void SYS_ExitCriticalSection();
-extern void func_8005ABD0();
-extern void func_8005ABE0();
+extern void B_DeliverEvent();
+extern void B_ReturnFromException();
 extern void cd_enable_irqs_init();
 extern void cd_ack_irq_flags_init();
 extern void cd_start_seek();
@@ -930,7 +930,7 @@ int cd_dma_irq_handler()
     v = (v & 0xFFFFFF) | 0x88000000;
     *cd_dicr_reg = v;
     if (--cd_dma_pending == 0) {
-        func_8005ABD0(0xF0000003, 0x10);
+        B_DeliverEvent(0xF0000003, 0x10);
     }
     cd_sector_dma_busy = 0;
     return 1;
@@ -938,12 +938,12 @@ int cd_dma_irq_handler()
 
 void cd_irq_return()
 {
-    func_8005ABE0();
+    B_ReturnFromException();
 }
 
 void cd_irq_return2()
 {
-    func_8005ABE0();
+    B_ReturnFromException();
 }
 
 void cd_enable_irqs_init()
@@ -1032,7 +1032,7 @@ void cd_int3_handler()
             cd_test_result(r);
             break;
         case 0xFFFF:
-            func_8005ABD0(0xF0000003, 0x200);
+            B_DeliverEvent(0xF0000003, 0x200);
             break;
         case 7:
         case 9:
@@ -1070,16 +1070,16 @@ void cd_int2_handler()
             cd_cmd_resume = 0xFFFF;
         }
         cd_cmd = 0xFFFF;
-        func_8005ABD0(0xF0000003, 0x20);
+        B_DeliverEvent(0xF0000003, 0x20);
         return;
     case 0xFFF:
         cd_cmd = 0xFFFF;
-        func_8005ABD0(0xF0000003, 0x20);
+        B_DeliverEvent(0xF0000003, 0x20);
         return;
     case 0xDDD:
         cd_toc_busy = 0;
         cd_cmd = 0xFFFF;
-        func_8005ABD0(0xF0000003, 0x8000);
+        B_DeliverEvent(0xF0000003, 0x8000);
         return;
     case 0xCCC:
         cd_init_result = 1;
@@ -1090,14 +1090,14 @@ void cd_int2_handler()
         for (i = 1; i < 8; i++)
             cd_getid_out[i] = *cd_reg1_b;
         cd_cmd = 0xFFFF;
-        func_8005ABD0(0xF0000003, 0x20);
+        B_DeliverEvent(0xF0000003, 0x20);
         return;
     case 0xFFFF:
-        func_8005ABD0(0xF0000003, 0x200);
+        B_DeliverEvent(0xF0000003, 0x200);
         return;
     default:
         cd_cmd = 0xFFFF;
-        func_8005ABD0(0xF0000003, 0x20);
+        B_DeliverEvent(0xF0000003, 0x20);
         return;
     }
 }
@@ -1121,7 +1121,7 @@ void cd_int5_handler()
         }
         cd_cmd_resume = 0xFFFF;
         cd_cmd = 0xFFFF;
-        func_8005ABD0(0xF0000003, 0x8000);
+        B_DeliverEvent(0xF0000003, 0x8000);
         return;
     }
     if (cd_cmd == 0xCCC) {
@@ -1132,7 +1132,7 @@ void cd_int5_handler()
     cd_toc_busy = 0;
     cd_cmd = cd_cmd_resume;
     cd_cmd_resume = 0xFFFF;
-    func_8005ABD0(0xF0000003, 0x8000);
+    B_DeliverEvent(0xF0000003, 0x8000);
 }
 
 /* CD "data ready" (INT1) handler */
@@ -1154,7 +1154,7 @@ void cd_int1_handler()
         cd_report_ready(r);
         return;
     }
-    func_8005ABD0(0xF0000003, 0x200);
+    B_DeliverEvent(0xF0000003, 0x200);
 }
 
 /* CD "data end" (INT4) handler */
@@ -1162,7 +1162,7 @@ void cd_int4_handler()
 {
     if (cd_cmd == 0xF6 || cd_cmd == 0xFB || cd_cmd_resume == 0xF6 || cd_cmd_resume == 0xFB) {
         if (cd_dma_pending >= 0) {
-            func_8005ABD0(0xF0000003, 0x80);
+            B_DeliverEvent(0xF0000003, 0x80);
         }
         if (cd_cmd == 0xF6 || cd_cmd == 0xFB) {
             cd_cmd = 0xFFFF;
@@ -1171,7 +1171,7 @@ void cd_int4_handler()
         }
     }
     if (cd_cmd == 0xE6 || cd_cmd == 0xEB || cd_cmd_resume == 0xE6 || cd_cmd_resume == 0xEB) {
-        func_8005ABD0(0xF0000003, 0x80);
+        B_DeliverEvent(0xF0000003, 0x80);
         if (cd_cmd == 0xE6 || cd_cmd == 0xEB) {
             cd_cmd = 0xFFFF;
         } else {
@@ -1179,15 +1179,15 @@ void cd_int4_handler()
         }
     }
     if (cd_cmd == 3 || cd_cmd == 4 || cd_cmd == 5) {
-        func_8005ABD0(0xF0000003, 0x80);
+        B_DeliverEvent(0xF0000003, 0x80);
         cd_cmd = 0xFFFF;
         return;
     }
     if (cd_cmd == 0xFFFF) {
-        func_8005ABD0(0xF0000003, 0x200);
+        B_DeliverEvent(0xF0000003, 0x200);
         return;
     }
-    func_8005ABD0(0xF0000003, 0x200);
+    B_DeliverEvent(0xF0000003, 0x200);
 }
 
 void cd_start_seek(which)
@@ -1218,7 +1218,7 @@ void cd_getlocl_result()
     } else {
         cd_cmd = 0xFFFF;
     }
-    func_8005ABD0(0xF0000003, 0x20);
+    B_DeliverEvent(0xF0000003, 0x20);
 }
 
 void cd_getlocp_result()
@@ -1242,7 +1242,7 @@ void cd_getlocp_result()
     } else {
         cd_cmd = 0xFFFF;
     }
-    func_8005ABD0(0xF0000003, 0x20);
+    B_DeliverEvent(0xF0000003, 0x20);
 }
 
 void cd_getstat_result(r)
@@ -1250,7 +1250,7 @@ void cd_getstat_result(r)
 {
     *cd_getstat_out = r;
     cd_cmd = 0xFFFF;
-    func_8005ABD0(0xF0000003, 0x20);
+    B_DeliverEvent(0xF0000003, 0x20);
 }
 
 void cd_getparam_result()
@@ -1264,7 +1264,7 @@ void cd_getparam_result()
         i++;
     } while (i != 3);
     cd_cmd = 0xFFFF;
-    func_8005ABD0(0xF0000003, 0x20);
+    B_DeliverEvent(0xF0000003, 0x20);
 }
 
 void cd_start_read()
@@ -1317,7 +1317,7 @@ void cd_read_sector_ready()
 
 void cd_read2_ready()
 {
-    func_8005ABD0(0xF0000003, 0x40);
+    B_DeliverEvent(0xF0000003, 0x40);
 }
 
 /* r, then the next seven bytes from the CD-ROM register, into the result buffer (a plain loop:
@@ -1331,7 +1331,7 @@ void cd_report_ready(r)
     for (i = 1; i < 8; i++) {
         cd_report_buf[i] = *cd_reg1_b;
     }
-    func_8005ABD0(0xF0000003, 0x40);
+    B_DeliverEvent(0xF0000003, 0x40);
 }
 
 void cd_test_result(r)
@@ -1350,27 +1350,27 @@ void cd_test_result(r)
         i++;
     }
     cd_cmd = 0xFFFF;
-    func_8005ABD0(0xF0000003, 0x20);
+    B_DeliverEvent(0xF0000003, 0x20);
 }
 
 void cd_mute_done()
 {
     cd_cmd = cd_cmd_resume;
     cd_cmd_resume = 0xFFFF;
-    func_8005ABD0(0xF0000003, 0x20);
+    B_DeliverEvent(0xF0000003, 0x20);
 }
 
 void cd_setmode_done()
 {
     cd_cmd = cd_cmd_resume;
-    func_8005ABD0(0xF0000003, 0x20);
+    B_DeliverEvent(0xF0000003, 0x20);
 }
 
 void cd_resume_done()
 {
     cd_cmd = cd_cmd_resume;
     cd_cmd_resume = 0xFFFF;
-    func_8005ABD0(0xF0000003, 0x20);
+    B_DeliverEvent(0xF0000003, 0x20);
 }
 
 void cd_toc_start_gettd()
@@ -1438,7 +1438,7 @@ void cd_toc_gettd_result()
     }
     if ((unsigned)(cd_toc_last_track + 1) < cd_toc_cur_track) {
         cd_cmd = 0xFFFF;
-        func_8005ABD0(0xF0000003, 0x20);
+        B_DeliverEvent(0xF0000003, 0x20);
         return;
     }
     st = *cd_reg0_b;
@@ -1470,7 +1470,7 @@ void cd_cmd18_result()
     cd_cmd18_out[5] = *cd_reg1_b;
     cd_cmd18_out[6] = *cd_reg1_b;
     cd_cmd = 0xFFFF;
-    func_8005ABD0(0xF0000003, 0x20);
+    B_DeliverEvent(0xF0000003, 0x20);
 }
 #endif
 

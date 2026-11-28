@@ -19,11 +19,11 @@ extern int sio_get_status();
 extern void sio_enable_port();
 extern void sio_disable_port();
 extern void sio_clear_status();
-extern int func_8005AA10();
-extern void func_8005AA20();
+extern int B_OpenEvent();
+extern void B_EnableEvent();
 extern void SYS_ExitCriticalSection();
 extern void SYS_EnterCriticalSection();
-extern void func_8005AB70();
+extern void B_CloseEvent();
 
 #ifdef SHELL_V4X
 extern void ResetGraph();
@@ -157,8 +157,8 @@ void gfx_reset_frame_queue() {
 
 void gfx_start_frame_queue() {
     SYS_EnterCriticalSection();
-    gfx_queue_event = func_8005AA10(0xF2000003, 2, 0x1000, gfx_send_queued_frame);
-    func_8005AA20(gfx_queue_event);
+    gfx_queue_event = B_OpenEvent(0xF2000003, 2, 0x1000, gfx_send_queued_frame);
+    B_EnableEvent(gfx_queue_event);
     sio_init_port(0xF2000003, 1, 0x1000);
     sio_enable_port(0xF2000003);
 #if !defined(SHELL_V20) && !defined(SHELL_V1X)
@@ -186,21 +186,21 @@ void gfx_start_frame_queue() {
 
 void gfx_stop_frame_queue() {
 #if defined(SHELL_V20) || defined(SHELL_V1X)
-    func_8005AB70(gfx_queue_event);
+    B_CloseEvent(gfx_queue_event);
 #elif defined(SHELL_FQ_NOFLAG)
-    func_8005AB70(gfx_queue_event);
+    B_CloseEvent(gfx_queue_event);
     sio_init_port(0xF2000002, 0, 0x2000);
     sio_disable_port(0xF2000002);
 #elif defined(SHELL_VCD22)
     if (gfx_queue_stopped == 0) {
         gfx_queue_stopped = 1;
-        func_8005AB70(gfx_queue_event);
+        B_CloseEvent(gfx_queue_event);
         sio_init_port(0xF2000002, 0, 0x2000);
         sio_disable_port(0xF2000002);
     }
 #else
     if (gfx_queue_active != 0) {
-        func_8005AB70(gfx_queue_event);
+        B_CloseEvent(gfx_queue_event);
         sio_init_port(0xF2000002, 0, 0x2000);
         sio_disable_port(0xF2000002);
         gfx_queue_active = 0;

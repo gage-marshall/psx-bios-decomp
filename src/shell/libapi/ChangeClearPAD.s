@@ -1,5 +1,5 @@
 /*
- * shell/libapi/ChangeClearPAD: BIOS call stub (func_8005A9C0).
+ * shell/libapi/ChangeClearPAD: BIOS call stub (ChangeClearPAD).
  * All BIOS functions are reached through three dispatchers at fixed RAM addresses (0xA0,
  * 0xB0, 0xC0, copied there at boot): a caller jumps there with the function number in t1
  * and its arguments in a0-a3 as usual, and the dispatcher calls entry t1 of that table, which
@@ -12,13 +12,13 @@
 	.set	noat
 	.text
 
-/* func_8005A9C0: call BIOS B(5Bh) ChangeClearPAD() */
-	.ent	func_8005A9C0
-	.globl	func_8005A9C0
-func_8005A9C0:
+/* ChangeClearPAD: call BIOS B(5Bh) ChangeClearPAD() */
+	.ent	ChangeClearPAD
+	.globl	ChangeClearPAD
+ChangeClearPAD:
 	li	t2, 0xB0		/* the B0 dispatcher */
 	j	t2
 	li	t1, 0x5B		/* (delay slot) function B(5Bh): ChangeClearPAD */
 	nop			/* pad the stub to 16 bytes */
-	.end	func_8005A9C0
+	.end	ChangeClearPAD
 

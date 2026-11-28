@@ -6,9 +6,9 @@
  */
 #include "common.h"
 
-extern int func_8005A920();     /* PAD_init2 */
-extern void func_8005ABF0();    /* PAD_dr */
-extern void func_8005AC00();    /* StopPAD2 */
+extern int B_PAD_init2();     /* PAD_init2 */
+extern void B_PAD_dr();    /* PAD_dr */
+extern void StopPAD2();    /* StopPAD2 */
 extern int ResetCallback();
 
 /* this file's .data: its RCS id, then the string below */
@@ -32,10 +32,10 @@ int PadInit(mode)
     pad_state = -1;
     switch (mode) {
     case 0:
-        ret = func_8005A920(0x20000001, &pad_state);
+        ret = B_PAD_init2(0x20000001, &pad_state);
         break;
     case 1:
-        ret = func_8005A920(0x10000001, &pad_state);
+        ret = B_PAD_init2(0x10000001, &pad_state);
         break;
     }
     ResetCallback();
@@ -46,12 +46,12 @@ int PadRead(arg)
     int arg;
 {
     if (pad_init_arg != 0)
-        func_8005ABF0();
+        B_PAD_dr();
     return ~pad_state;
 }
 
 void PadStop()
 {
     if (pad_init_arg == 0)
-        func_8005AC00();
+        StopPAD2();
 }

@@ -432,7 +432,7 @@ mc_select_entry:
 	.word	0x25EFCE58	# addiu       $t7, $t7, -0x31A8
 	.word	0x03387021	# addu        $t6, $t9, $t8
 	.word	0x01CF2821	# addu        $a1, $t6, $t7
-	jal	func_8005A990
+	jal	A_memcpy
 	.word	0x24060070	# addiu       $a2, $zero, 0x70
 	.word	0x3C138008	# lui         $s3, 0x8008
 	.word	0x8E73CC2C	# lw          $s3, -0x33D4($s3)
@@ -464,7 +464,7 @@ mc_select_entry:
 	.word	0x2718CEC8	# addiu       $t8, $t8, -0x3138
 	.word	0x01CDC821	# addu        $t9, $t6, $t5
 	.word	0x03382821	# addu        $a1, $t9, $t8
-	jal	func_8005A990
+	jal	A_memcpy
 	.word	0x24060070	# addiu       $a2, $zero, 0x70
 	.word	0x3C138008	# lui         $s3, 0x8008
 	.word	0x8E73CC2C	# lw          $s3, -0x33D4($s3)

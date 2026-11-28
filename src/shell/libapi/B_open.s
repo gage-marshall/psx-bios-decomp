@@ -1,5 +1,5 @@
 /*
- * shell/libapi/B_open: BIOS call stub (func_8005AAF0).
+ * shell/libapi/B_open: BIOS call stub (B_open).
  * All BIOS functions are reached through three dispatchers at fixed RAM addresses (0xA0,
  * 0xB0, 0xC0, copied there at boot): a caller jumps there with the function number in t1
  * and its arguments in a0-a3 as usual, and the dispatcher calls entry t1 of that table, which
@@ -12,13 +12,13 @@
 	.set	noat
 	.text
 
-/* func_8005AAF0: call BIOS B(32h) open() */
-	.ent	func_8005AAF0
-	.globl	func_8005AAF0
-func_8005AAF0:
+/* B_open: call BIOS B(32h) open() */
+	.ent	B_open
+	.globl	B_open
+B_open:
 	li	t2, 0xB0		/* the B0 dispatcher */
 	j	t2
 	li	t1, 0x32		/* (delay slot) function B(32h): open */
 	nop			/* pad the stub to 16 bytes */
-	.end	func_8005AAF0
+	.end	B_open
 

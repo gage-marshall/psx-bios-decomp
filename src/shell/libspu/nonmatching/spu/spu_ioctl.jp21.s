@@ -101,7 +101,7 @@ spu_ioctl:
 	.word	0x3C058008	# lui         $a1, 0x8008
 	.word	0xAC221A10	# sw          $v0, 0x1A10($at)
 	.word	0x24A5C6BC	# addiu       $a1, $a1, -0x3944
-	jal	func_8005A950
+	jal	printf
 	.word	0x2484C6A8	# addiu       $a0, $a0, -0x3958
 	.word	0x1000018B	# b           . + 4 + (0x18B << 2)
 	.word	0x8FBF0014	# lw          $ra, 0x14($sp)
@@ -166,7 +166,7 @@ spu_ioctl:
 	.word	0x3C058008	# lui         $a1, 0x8008
 	.word	0xAC221A10	# sw          $v0, 0x1A10($at)
 	.word	0x24A5C6E4	# addiu       $a1, $a1, -0x391C
-	jal	func_8005A950
+	jal	printf
 	.word	0x2484C6D0	# addiu       $a0, $a0, -0x3930
 	.word	0x1000014A	# b           . + 4 + (0x14A << 2)
 	.word	0x8FBF0014	# lw          $ra, 0x14($sp)
@@ -385,7 +385,7 @@ spu_ioctl:
 	.word	0x10A1FEA5	# beq         $a1, $at, . + 4 + (-0x15B << 2)
 	.word	0x00000000	# nop
 	.word	0x3C048008	# lui         $a0, 0x8008
-	jal	func_8005A950
+	jal	printf
 	.word	0x2484C6F8	# addiu       $a0, $a0, -0x3908
 	.word	0x1000006F	# b           . + 4 + (0x6F << 2)
 	.word	0x8FBF0014	# lw          $ra, 0x14($sp)

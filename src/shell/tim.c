@@ -30,7 +30,7 @@ extern int vram_alloc_rects();
 extern void LoadImage();
 extern short GetTPage();
 extern void tim_parse_header();
-extern void func_8005A950();    /* printf */
+extern void printf();    /* printf */
 
 /* this file's .data (ROM 0x60350) */
 static int vram_tim_pixel_x = 640, vram_tim_pixel_y = 0, vram_tim_clut_x = 0, vram_tim_clut_y = 480;
@@ -91,7 +91,7 @@ int tim_upload_to_vram(tim, info, out)
         }
     } else {
 #ifdef SHELL_V41ON
-        func_8005A950("VRAM is Full!!!\n");
+        printf("VRAM is Full!!!\n");
 #endif
         return -1;
     }

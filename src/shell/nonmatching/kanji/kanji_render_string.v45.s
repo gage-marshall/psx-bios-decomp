@@ -119,7 +119,7 @@ kanji_render_string:
 	.word	0x10000006	# b           . + 4 + (0x6 << 2)
 	.word	0x004EA021	# addu        $s4, $v0, $t6
 	.word	0x3C048009	# lui         $a0, 0x8009
-	jal	func_8005A950
+	jal	printf
 	.word	0x2484E63C	# addiu       $a0, $a0, -0x19C4
 	.word	0x100002A8	# b           . + 4 + (0x2A8 << 2)
 	.word	0x2402FFFF	# addiu       $v0, $zero, -0x1

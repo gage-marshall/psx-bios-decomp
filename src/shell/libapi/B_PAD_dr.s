@@ -1,5 +1,5 @@
 /*
- * shell/libapi/B_PAD_dr: BIOS call stub (func_8005ABF0).
+ * shell/libapi/B_PAD_dr: BIOS call stub (B_PAD_dr).
  * All BIOS functions are reached through three dispatchers at fixed RAM addresses (0xA0,
  * 0xB0, 0xC0, copied there at boot): a caller jumps there with the function number in t1
  * and its arguments in a0-a3 as usual, and the dispatcher calls entry t1 of that table, which
@@ -12,13 +12,13 @@
 	.set	noat
 	.text
 
-/* func_8005ABF0: call BIOS B(16h) PAD_dr() */
-	.ent	func_8005ABF0
-	.globl	func_8005ABF0
-func_8005ABF0:
+/* B_PAD_dr: call BIOS B(16h) PAD_dr() */
+	.ent	B_PAD_dr
+	.globl	B_PAD_dr
+B_PAD_dr:
 	li	t2, 0xB0		/* the B0 dispatcher */
 	j	t2
 	li	t1, 0x16		/* (delay slot) function B(16h): PAD_dr */
 	nop			/* pad the stub to 16 bytes */
-	.end	func_8005ABF0
+	.end	B_PAD_dr
 

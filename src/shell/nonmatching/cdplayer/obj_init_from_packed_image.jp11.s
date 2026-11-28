@@ -17,7 +17,7 @@ obj_init_from_packed_image:
 	.word	0xAFAB0044	# sw          $t3, 0x44($sp)
 	.word	0x31CFFFF3	# andi        $t7, $t6, 0xFFF3
 	.word	0xAFAF0034	# sw          $t7, 0x34($sp)
-	jal	func_8005A970
+	jal	malloc
 	.word	0x24040044	# addiu       $a0, $zero, 0x44
 	.word	0x8FAB0044	# lw          $t3, 0x44($sp)
 	.word	0x14400008	# bnez        $v0, . + 4 + (0x8 << 2)
@@ -25,12 +25,12 @@ obj_init_from_packed_image:
 	.word	0x3C048006	# lui         $a0, 0x8006
 	.word	0x24845EFC	# addiu       $a0, $a0, 0x5EFC
 	.word	0x24050044	# addiu       $a1, $zero, 0x44
-	jal	func_8005A950
+	jal	printf
 	.word	0xAFAB0044	# sw          $t3, 0x44($sp)
 	.word	0x8FAB0044	# lw          $t3, 0x44($sp)
 	.word	0x00000000	# nop
 	.word	0x8FA40034	# lw          $a0, 0x34($sp)
-	jal	func_8005A970
+	jal	malloc
 	.word	0xAFAB0044	# sw          $t3, 0x44($sp)
 	.word	0x8FAB0044	# lw          $t3, 0x44($sp)
 	.word	0x1440000A	# bnez        $v0, . + 4 + (0xA << 2)
@@ -39,7 +39,7 @@ obj_init_from_packed_image:
 	.word	0x8FA50034	# lw          $a1, 0x34($sp)
 	.word	0xAFAA0028	# sw          $t2, 0x28($sp)
 	.word	0x24845F14	# addiu       $a0, $a0, 0x5F14
-	jal	func_8005A950
+	jal	printf
 	.word	0xAFAB0044	# sw          $t3, 0x44($sp)
 	.word	0x8FAA0028	# lw          $t2, 0x28($sp)
 	.word	0x8FAB0044	# lw          $t3, 0x44($sp)
@@ -162,10 +162,10 @@ obj_init_from_packed_image:
 	jal	spr_init_from_tim
 	.word	0x00000000	# nop
 	.word	0x8FAA0028	# lw          $t2, 0x28($sp)
-	jal	func_8005A980
+	jal	free
 	.word	0x01402021	# addu        $a0, $t2, $zero
 	.word	0x8FA40030	# lw          $a0, 0x30($sp)
-	jal	func_8005A980
+	jal	free
 	.word	0x00000000	# nop
 	.word	0x8FBF0024	# lw          $ra, 0x24($sp)
 	.word	0x27BD0040	# addiu       $sp, $sp, 0x40

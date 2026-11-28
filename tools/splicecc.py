@@ -68,12 +68,18 @@ SYMBOLS = "symbol_addrs.txt"  # the target's symbol file (--symbols)
 LISTINGS = None  # globs of the target's splat listings (--listings); default: asm/ minus other targets'
 
 
-def addresses():
-    out = {}
+def addresses(lo=None, hi=None):
+    """name -> address. A name can have two (the shell's libapi stub printf and the ROM's printf:
+    tools/mkexterns.py keeps the programs apart); then the one in [lo, hi), the file being built."""
+    every = {}
     for line in open(os.path.join(ROOT, SYMBOLS)):
         m = re.match(r"\s*([A-Za-z_]\w*)\s*=\s*(0x[0-9A-Fa-f]+)\s*;", line)
         if m:
-            out[m.group(1)] = int(m.group(2), 16)
+            every.setdefault(m.group(1), []).append(int(m.group(2), 16))
+    out = {}
+    for name, a in every.items():
+        inside = [x for x in a if lo is not None and lo <= x < hi]
+        out[name] = inside[-1] if inside else a[-1]
     return out
 
 
@@ -253,7 +259,7 @@ def jump_tables(rom, rodata, lo, hi):
 
 def splice(s, rom, base_vram, base_rom, end_vram, funcs, hand=(), rodata=None, src=None, keys=(), update=False,
            pads=None):
-    syms = addresses()
+    syms = addresses(base_vram, end_vram)
     fmap = function_addresses()
     names = re.findall(r"(?m)^\t\.ent\t(\w+) \d+$", s) + [h for h, _ in hand]
     order = sorted(names, key=lambda n: addr(n, syms))

@@ -8,10 +8,10 @@
 
 extern void SYS_EnterCriticalSection();
 extern void SYS_ExitCriticalSection();
-extern void func_8005A950();    /* printf */
-extern void func_8005ABE0();    /* ReturnFromException */
-extern int func_8005AC10();     /* setjmp */
-extern void func_8005AC20();    /* HookEntryInt */
+extern void printf();    /* printf */
+extern void B_ReturnFromException();    /* ReturnFromException */
+extern int setjmp();     /* setjmp */
+extern void HookEntryInt();    /* HookEntryInt */
 
 void DMACallback();
 int InterruptCallback();
@@ -157,7 +157,7 @@ void intr_start()
         intr_dma_callbacks[i] = 0;
     for (i = 0; i < 11; i++)
         intr_irq_callbacks[i] = 0;
-    if (func_8005AC10(intr_jmpbuf) != 0) {
+    if (setjmp(intr_jmpbuf) != 0) {
         if (*intr_stat_reg & *intr_mask_reg & 8) {
             while (*intr_dicr_reg & 0x7F000000) {
                 for (i = 0; i < 7; i++) {
@@ -176,7 +176,7 @@ void intr_start()
                 *intr_stat_reg;
             }
             if ((*intr_dicr_reg & 0xFF000000) == 0x80000000)
-                func_8005A950("icr error = %08x\n", *intr_dicr_reg);
+                printf("icr error = %08x\n", *intr_dicr_reg);
         }
         for (i = 0; i < 11; i++) {
             bit = 1 << i;
@@ -188,10 +188,10 @@ void intr_start()
                 }
             }
         }
-        func_8005ABE0();
+        B_ReturnFromException();
     }
     intr_jmpbuf[1] = (int)&intr_stack[1004];
-    func_8005AC20(intr_jmpbuf);
+    HookEntryInt(intr_jmpbuf);
     intr_set_critical(0);
 }
 

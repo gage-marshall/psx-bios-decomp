@@ -15,7 +15,7 @@ MemCardExist:
 	.word	0x11C00006	# beqz        $t6, . + 4 + (0x6 << 2)
 	.word	0x00801821	# addu        $v1, $a0, $zero
 	.word	0x3C048008	# lui         $a0, 0x8008
-	jal	func_8005A950
+	jal	printf
 	.word	0x2484A7D0	# addiu       $a0, $a0, -0x5830
 	.word	0x1000000C	# b           . + 4 + (0xC << 2)
 	.word	0x00001021	# addu        $v0, $zero, $zero

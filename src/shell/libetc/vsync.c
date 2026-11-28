@@ -4,7 +4,7 @@
  */
 #include "common.h"
 
-extern void func_8005A950();         /* printf */
+extern void printf();         /* printf */
 extern volatile int vsync_count;      /* VSync counter, incremented by the vblank interrupt */
 
 void v_wait();
@@ -54,7 +54,7 @@ void v_wait(target)
     if (vsync_count < target) {
         while (1) {
             if (timeout-- == 0) {
-                func_8005A950(vsync_timeout_fmt, target, vsync_count);
+                printf(vsync_timeout_fmt, target, vsync_count);
                 return;
             }
             if (vsync_count >= target) {

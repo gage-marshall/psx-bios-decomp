@@ -6,7 +6,7 @@
 #include "common.h"
 
 extern int spu_transfer_event, spu_transfer_idle, spu_reverb_reserve;
-extern int func_8005AA40();
+extern int B_TestEvent();
 
 int SpuIsTransferCompleted(wait)
     int wait;
@@ -15,11 +15,11 @@ int SpuIsTransferCompleted(wait)
 
     if (spu_transfer_idle == 1)
         return 1;
-    r = func_8005AA40(spu_transfer_event);
+    r = B_TestEvent(spu_transfer_event);
     if (wait == 1) {
         if (r == 0) {
             do {
-                r = func_8005AA40(spu_transfer_event);
+                r = B_TestEvent(spu_transfer_event);
             } while (r == 0);
         }
         spu_transfer_idle = 1;
@@ -171,7 +171,7 @@ extern int spu_reverb_reserve;
 extern int spu_reverb_type;
 extern int spu_reverb_preset_sizes[];
 extern int spu_mem_carve();
-extern void func_8005A950();
+extern void printf();
 
 /* NON_MATCHING: 125/169 (was 134); the rounding is three statements (`size = size + up; size = (long)size >> s; size = size << s;`), in place as in the ROM; the search loop now has the ROM's block layout (no `a` local there: fresh b->addr tests; `if (!(END)) { free test } else { idx = i; break; }` puts the END exit stub last). Remaining: register numbers (ROM: n $t2, reserve $t4, tbl $t5, 0x80000000 in $a0; ours runs out of temps and puts tbl in $31, plus a `move` copying a); 0x29c vs 0x2a4. Declaration order of the locals makes no difference (1500 permutations) */
 int SpuMalloc(size)
@@ -519,7 +519,7 @@ void spu_mem_dump()
     if (spu_malloc_max >= 0) {
         b = spu_malloc_tbl;
         do {
-            func_8005A950(spu_malloc_dump_fmt, i, b->addr, b->size);
+            printf(spu_malloc_dump_fmt, i, b->addr, b->size);
             b = spu_malloc_tbl + i;
             if (b->addr & BLK_END)
                 return;

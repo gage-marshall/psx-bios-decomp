@@ -1,5 +1,5 @@
 /*
- * shell/libapi/B_PAD_init2: BIOS call stub (func_8005A920).
+ * shell/libapi/B_PAD_init2: BIOS call stub (B_PAD_init2).
  * All BIOS functions are reached through three dispatchers at fixed RAM addresses (0xA0,
  * 0xB0, 0xC0, copied there at boot): a caller jumps there with the function number in t1
  * and its arguments in a0-a3 as usual, and the dispatcher calls entry t1 of that table, which
@@ -12,13 +12,13 @@
 	.set	noat
 	.text
 
-/* func_8005A920: call BIOS B(15h) PAD_init2() */
-	.ent	func_8005A920
-	.globl	func_8005A920
-func_8005A920:
+/* B_PAD_init2: call BIOS B(15h) PAD_init2() */
+	.ent	B_PAD_init2
+	.globl	B_PAD_init2
+B_PAD_init2:
 	li	t2, 0xB0		/* the B0 dispatcher */
 	j	t2
 	li	t1, 0x15		/* (delay slot) function B(15h): PAD_init2 */
 	nop			/* pad the stub to 16 bytes */
-	.end	func_8005A920
+	.end	B_PAD_init2
 

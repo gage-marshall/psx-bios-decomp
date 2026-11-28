@@ -9,9 +9,9 @@ extern void shell_set_post_code();
 extern int cd_cmd_seekl();     /* CdControl-style: send command, nonzero when accepted */
 extern int CdRead();     /* CdRead-style: read sector */
 extern int cd_cmd_getid();
-extern void func_8005A950();    /* puts */
-extern int func_8005AA40();     /* event test */
-extern void func_8005ABA0();
+extern void printf();    /* puts */
+extern int B_TestEvent();     /* event test */
+extern void SystemError();
 
 extern char *disc_sector_buffer;
 extern int disc_license_lba;
@@ -58,7 +58,7 @@ int disc_check_license()
     do {
         if (*src++ != *ref++) {
             shell_set_post_code(7);
-            func_8005ABA0(0x42, 0x38D);
+            SystemError(0x42, 0x38D);
         }
         i++;
     } while (i != 0x3278);
@@ -67,11 +67,11 @@ int disc_check_license()
     r = disc_poll_status(&info[0], &sp44);
     if (r < 0) {
         if ((info[0] & 0x80) && (sp44 & 0x80))
-            func_8005A950(disc_not_ps_disk_msg);
+            printf(disc_not_ps_disk_msg);
         else if ((info[0] & 0x80) && (sp44 & 0x10))
-            func_8005A950(disc_audio_disk_msg);
+            printf(disc_audio_disk_msg);
         if (info[0] & 0x10)
-            func_8005A950(disc_shell_opened_msg);
+            printf(disc_shell_opened_msg);
         return r;
     }
     disc_region_id = info[4];
@@ -118,7 +118,7 @@ int disc_check_license(arg0)
             c = *ref++;
             if (*src++ != c) {
                 shell_set_post_code(7);
-                func_8005ABA0(0x42, 0x38D);
+                SystemError(0x42, 0x38D);
             }
             i++;
         } while (i != 0x3278);
@@ -129,11 +129,11 @@ int disc_check_license(arg0)
     r = disc_poll_status(&info[0], &sp44);
     if (r < 0) {
         if ((info[0] & 0x80) && (sp44 & 0x80))
-            func_8005A950(disc_not_ps_disk_msg);
+            printf(disc_not_ps_disk_msg);
         else if ((info[0] & 0x80) && (sp44 & 0x10))
-            func_8005A950(disc_audio_disk_msg);
+            printf(disc_audio_disk_msg);
         if (info[0] & 0x10)
-            func_8005A950(disc_shell_opened_msg);
+            printf(disc_shell_opened_msg);
         return r;
     }
     D_80079F1D = info[5];
@@ -159,9 +159,9 @@ int disc_poll_status(a, b)
         ;
     r = 1;
     while (1) {
-        if (func_8005AA40(cdp_event_complete) == r)
+        if (B_TestEvent(cdp_event_complete) == r)
             break;
-        if (func_8005AA40(cdp_event_error) == r)
+        if (B_TestEvent(cdp_event_error) == r)
             return -1;
     }
 }
@@ -187,8 +187,8 @@ int disc_read_sector(mode, lba, buf)
     while (cd_cmd_seekl(msf) == 0)
         ;
     ret = 1;
-    while (func_8005AA40(cdp_event_complete) != ret) {
-        if (func_8005AA40(cdp_event_error) == ret)
+    while (B_TestEvent(cdp_event_complete) != ret) {
+        if (B_TestEvent(cdp_event_error) == ret)
             return -1;
     }
     tries = 99999;
@@ -197,11 +197,11 @@ int disc_read_sector(mode, lba, buf)
         ret = CdRead(mode, buf, 0x80);
     n = 0;
     while (tries > 0) {
-        if (func_8005AA40(cdp_event_complete) == 1 && ++n > 0)
+        if (B_TestEvent(cdp_event_complete) == 1 && ++n > 0)
             return mode;
-        if (func_8005AA40(cdp_event_error) == 1)
+        if (B_TestEvent(cdp_event_error) == 1)
             return -1;
-        if (func_8005AA40(cdp_event_data_end) == 1)
+        if (B_TestEvent(cdp_event_data_end) == 1)
             return -1;
     }
     return ret;

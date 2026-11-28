@@ -5,7 +5,7 @@
  */
 #include "common.h"
 
-extern int func_8005A950();             /* printf */
+extern int printf();             /* printf */
 
 /* this object's .bss (0x800B8B30 in v4.0J) */
 static long mcrd_step_state[4][4];
@@ -23,7 +23,7 @@ void _mcrd_push_step(func)
     int i;
 
     if (mcrd_step >= 3) {
-        func_8005A950("libmcrd: event overflow\n");
+        printf("libmcrd: event overflow\n");
         return;
     }
     mcrd_step++;

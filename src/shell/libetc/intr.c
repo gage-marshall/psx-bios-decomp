@@ -13,16 +13,16 @@ struct IntrVec {
     void *(*f14)();
 };
 
-extern void func_8005A900();
-extern void func_8005A950();
-extern void *func_8005A9C0();
+extern void _96_remove();
+extern void printf();
+extern void *ChangeClearPAD();
 extern void SYS_ExitCriticalSection();
 extern void SYS_EnterCriticalSection();
-extern void func_8005ABE0();
-extern int func_8005AC10();
+extern void B_ReturnFromException();
+extern int setjmp();
 extern void *InterruptCallback();
-extern void func_8005AC20();
-extern void func_8005AC30();
+extern void HookEntryInt();
+extern void ChangeClearRCnt();
 extern void intr_gpu_reset_check();
 extern void *vsync_cb_init();
 extern void vsync_irq_handler();
@@ -101,12 +101,12 @@ void intr_reset_callback()
         for (i = 0; i < 11; i++) {
             intr_callbacks[i] = 0;
         }
-        if (func_8005AC10(intr_jmpbuf) != 0) {
+        if (setjmp(intr_jmpbuf) != 0) {
             intr_in_handler = 1;
             n = 0x100;
             while (intr_enabled_mask & *intr_stat_reg & *intr_mask_reg) {
                 if (n-- == 0) {
-                    func_8005A950("Too many interrupts\n");
+                    printf("Too many interrupts\n");
                     break;
                 }
                 for (i = 0, bit = 1; i != 11; i++, bit *= 2) {
@@ -121,10 +121,10 @@ void intr_reset_callback()
                 }
             }
             intr_in_handler = 0;
-            func_8005ABE0();
+            B_ReturnFromException();
         }
         D_800DFF54 = (int)D_800DFED0;
-        func_8005AC20(intr_jmpbuf);
+        HookEntryInt(intr_jmpbuf);
         intr_initialized = 1;
         intr_module_ptr->f14 = vsync_cb_init();
         intr_module_ptr->f4 = dma_cb_init();
@@ -175,8 +175,8 @@ void intr_gpu_reset_check()
     *(volatile int *)0x1F801810 = (*(volatile int *)0x1F801814 & 0x3FFF) | 0xE1001000;
     *(volatile int *)0x1F801810 = (*(volatile int *)0x1F801814 & 0x3FFF) | 0xE1001000;
     if (!(*(volatile int *)0x1F801814 & 0x1000)) {
-        func_8005A950("ResetCallback: _96_remove ..\n");
-        func_8005A900(intr_module_ptr);
+        printf("ResetCallback: _96_remove ..\n");
+        _96_remove(intr_module_ptr);
     }
 }
 

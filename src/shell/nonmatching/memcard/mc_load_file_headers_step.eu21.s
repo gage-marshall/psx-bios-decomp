@@ -109,7 +109,7 @@ mc_load_file_headers_step:
 	.word	0x01091021	# addu        $v0, $t0, $t1
 	.word	0x004B2821	# addu        $a1, $v0, $t3
 	.word	0xAFA20068	# sw          $v0, 0x68($sp)
-	jal	func_8005AA90
+	jal	strcat
 	.word	0x27A40090	# addiu       $a0, $sp, 0x90
 	.word	0x8FAC00D0	# lw          $t4, 0xD0($sp)
 	.word	0x8FAE0088	# lw          $t6, 0x88($sp)

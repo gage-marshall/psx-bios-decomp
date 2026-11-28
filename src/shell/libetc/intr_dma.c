@@ -13,16 +13,16 @@ struct IntrVec {
     void *(*f14)();
 };
 
-extern void func_8005A900();
-extern void func_8005A950();
-extern void *func_8005A9C0();
+extern void _96_remove();
+extern void printf();
+extern void *ChangeClearPAD();
 extern void SYS_ExitCriticalSection();
 extern void SYS_EnterCriticalSection();
-extern void func_8005ABE0();
-extern int func_8005AC10();
+extern void B_ReturnFromException();
+extern int setjmp();
 extern void *InterruptCallback();
-extern void func_8005AC20();
-extern void func_8005AC30();
+extern void HookEntryInt();
+extern void ChangeClearRCnt();
 extern void intr_gpu_reset_check();
 extern void *vsync_cb_init();
 extern void vsync_irq_handler();
@@ -55,7 +55,7 @@ void *dma_cb_init()
 
 void dma_bus_error_cb()
 {
-    func_8005A950("DMA Bus Error: code=%08x\n", *dma_dicr_reg);
+    printf("DMA Bus Error: code=%08x\n", *dma_dicr_reg);
 }
 
 /* DMA interrupt: dispatch pending channel flags to their callbacks */
@@ -81,7 +81,7 @@ void dma_irq_handler()
         } while (*dma_dicr_reg & 0x7F000000);
     }
     if ((*dma_dicr_reg & 0xFF000000) == 0x80000000 || (*dma_dicr_reg & 0x8000)) {
-        func_8005A950("DMA bus error: code=%08x\n", *dma_dicr_reg);
+        printf("DMA bus error: code=%08x\n", *dma_dicr_reg);
     }
 }
 

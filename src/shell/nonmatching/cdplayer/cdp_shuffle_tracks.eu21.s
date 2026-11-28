@@ -83,7 +83,7 @@ cdp_shuffle_tracks:
 	.word	0x10800011	# beqz        $a0, . + 4 + (0x11 << 2)
 	.word	0x01205021	# addu        $t2, $t1, $zero
 	.word	0x27A30378	# addiu       $v1, $sp, 0x378
-	jal	func_8005A930
+	jal	A_2F
 	.word	0xAFA30030	# sw          $v1, 0x30($sp)
 	.word	0x3C088007	# lui         $t0, 0x8007
 	.word	0x3C098007	# lui         $t1, 0x8007

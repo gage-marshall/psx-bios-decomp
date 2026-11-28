@@ -372,7 +372,7 @@ the SHELL_V20/SHELL_US20 conditions read `|| defined(SHELL_V1X)`.
 Layout: the Japanese v2.1 link order (no pointer.c, tim.c after object.c, pad.c before sio.c), no
 genimage.c, a 16-byte card/memset difference in the libapi stubs (v1.1: an A(2Bh) memset stub;
 v1.0: B(3Fh) puts and seven uncached-jump wrappers for the card calls at 0x80059160, which the
-5501 names func_8005AB50/func_8005A9E0/func_8005AB40 denote there). libgte's transform.s is three
+5501 names _card_info/_card_auto/B__new_card denote there). libgte's transform.s is three
 objects (transform, rottrans, rotnclip): v1.1 links rotnclip before rottrans; v1.0 has an older
 libgte (transform, regs, rottrans, regmat, rotnclip in that order, older code) and an older
 fixmath. After the shell's .data (v1.1: to 0x64410, v1.0: to 0x64C00) the image holds stale bytes

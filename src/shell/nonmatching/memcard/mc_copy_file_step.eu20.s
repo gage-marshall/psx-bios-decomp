@@ -50,22 +50,22 @@ mc_copy_file_step:
 	jal	A_strcpy
 	.word	0x27A40038	# addiu       $a0, $sp, 0x38
 	.word	0x8FA500BC	# lw          $a1, 0xBC($sp)
-	jal	func_8005AA90
+	jal	strcat
 	.word	0x27A40078	# addiu       $a0, $sp, 0x78
 	.word	0x3C048007	# lui         $a0, 0x8007
 	.word	0x8FA500BC	# lw          $a1, 0xBC($sp)
-	jal	func_8005AA90
+	jal	strcat
 	.word	0x24847B00	# addiu       $a0, $a0, 0x7B00
 	.word	0x3C058006	# lui         $a1, 0x8006
 	.word	0x24A541D8	# addiu       $a1, $a1, 0x41D8
-	jal	func_8005AA90
+	jal	strcat
 	.word	0x27A40038	# addiu       $a0, $sp, 0x38
 	.word	0x3C048007	# lui         $a0, 0x8007
 	.word	0x8FA500BC	# lw          $a1, 0xBC($sp)
 	jal	A_strcpy
 	.word	0x248477B0	# addiu       $a0, $a0, 0x77B0
 	.word	0x27A40078	# addiu       $a0, $sp, 0x78
-	jal	func_8005AAF0
+	jal	B_open
 	.word	0x24050001	# addiu       $a1, $zero, 0x1
 	.word	0x2401FFFF	# addiu       $at, $zero, -0x1
 	.word	0x14410006	# bne         $v0, $at, . + 4 + (0x6 << 2)
@@ -82,7 +82,7 @@ mc_copy_file_step:
 	.word	0x3C058007	# lui         $a1, 0x8007
 	.word	0x24A577F8	# addiu       $a1, $a1, 0x77F8
 	.word	0x24060080	# addiu       $a2, $zero, 0x80
-	jal	func_8005AB00
+	jal	B_read
 	.word	0x00602021	# addu        $a0, $v1, $zero
 	.word	0x2401FFFF	# addiu       $at, $zero, -0x1
 	.word	0x1441000E	# bne         $v0, $at, . + 4 + (0xE << 2)
@@ -93,7 +93,7 @@ mc_copy_file_step:
 	.word	0x00000000	# nop
 	.word	0x3C038006	# lui         $v1, 0x8006
 	.word	0x8C6341B0	# lw          $v1, 0x41B0($v1)
-	jal	func_8005AB10
+	jal	B_close
 	.word	0x00602021	# addu        $a0, $v1, $zero
 	.word	0x00001821	# addu        $v1, $zero, $zero
 	.word	0x3C018006	# lui         $at, 0x8006
@@ -107,7 +107,7 @@ mc_copy_file_step:
 	.word	0x80A577FB	# lb          $a1, 0x77FB($a1)
 	.word	0x27A40038	# addiu       $a0, $sp, 0x38
 	.word	0x00052C00	# sll         $a1, $a1, 16
-	jal	func_8005AAF0
+	jal	B_open
 	.word	0x34A50200	# ori         $a1, $a1, 0x200
 	.word	0x2401FFFF	# addiu       $at, $zero, -0x1
 	.word	0x1441000C	# bne         $v0, $at, . + 4 + (0xC << 2)
@@ -116,7 +116,7 @@ mc_copy_file_step:
 	.word	0x8C6341B0	# lw          $v1, 0x41B0($v1)
 	.word	0x3C018006	# lui         $at, 0x8006
 	.word	0xAC2741B4	# sw          $a3, 0x41B4($at)
-	jal	func_8005AB10
+	jal	B_close
 	.word	0x00602021	# addu        $a0, $v1, $zero
 	.word	0x00001821	# addu        $v1, $zero, $zero
 	.word	0x3C018006	# lui         $at, 0x8006
@@ -125,10 +125,10 @@ mc_copy_file_step:
 	.word	0x2402FFFF	# addiu       $v0, $zero, -0x1
 	.word	0x3C018006	# lui         $at, 0x8006
 	.word	0xAC2741B4	# sw          $a3, 0x41B4($at)
-	jal	func_8005AB10
+	jal	B_close
 	.word	0x00E02021	# addu        $a0, $a3, $zero
 	.word	0x27A40038	# addiu       $a0, $sp, 0x38
-	jal	func_8005AAF0
+	jal	B_open
 	.word	0x24050002	# addiu       $a1, $zero, 0x2
 	.word	0x2401FFFF	# addiu       $at, $zero, -0x1
 	.word	0x1441000E	# bne         $v0, $at, . + 4 + (0xE << 2)
@@ -137,7 +137,7 @@ mc_copy_file_step:
 	.word	0x8C6341B0	# lw          $v1, 0x41B0($v1)
 	.word	0x3C018006	# lui         $at, 0x8006
 	.word	0xAC2741B4	# sw          $a3, 0x41B4($at)
-	jal	func_8005AB10
+	jal	B_close
 	.word	0x00602021	# addu        $a0, $v1, $zero
 	.word	0x00001821	# addu        $v1, $zero, $zero
 	.word	0x3C018006	# lui         $at, 0x8006
@@ -153,7 +153,7 @@ mc_copy_file_step:
 	.word	0x3C058007	# lui         $a1, 0x8007
 	.word	0x24A577F8	# addiu       $a1, $a1, 0x77F8
 	.word	0x24060080	# addiu       $a2, $zero, 0x80
-	jal	func_8005AB20
+	jal	B_write
 	.word	0x00E02021	# addu        $a0, $a3, $zero
 	.word	0x2401FFFF	# addiu       $at, $zero, -0x1
 	.word	0x14410017	# bne         $v0, $at, . + 4 + (0x17 << 2)
@@ -164,11 +164,11 @@ mc_copy_file_step:
 	.word	0x00000000	# nop
 	.word	0x3C038006	# lui         $v1, 0x8006
 	.word	0x8C6341B0	# lw          $v1, 0x41B0($v1)
-	jal	func_8005AB10
+	jal	B_close
 	.word	0x00602021	# addu        $a0, $v1, $zero
 	.word	0x3C078006	# lui         $a3, 0x8006
 	.word	0x8CE741B4	# lw          $a3, 0x41B4($a3)
-	jal	func_8005AB10
+	jal	B_close
 	.word	0x00E02021	# addu        $a0, $a3, $zero
 	.word	0x00001821	# addu        $v1, $zero, $zero
 	.word	0x3C018006	# lui         $at, 0x8006
@@ -201,7 +201,7 @@ mc_copy_file_step:
 	.word	0x3C058007	# lui         $a1, 0x8007
 	.word	0x24A57A80	# addiu       $a1, $a1, 0x7A80
 	.word	0x24060080	# addiu       $a2, $zero, 0x80
-	jal	func_8005AB00
+	jal	B_read
 	.word	0x00602021	# addu        $a0, $v1, $zero
 	.word	0x24010080	# addiu       $at, $zero, 0x80
 	.word	0x10410020	# beq         $v0, $at, . + 4 + (0x20 << 2)
@@ -212,11 +212,11 @@ mc_copy_file_step:
 	.word	0x00000000	# nop
 	.word	0x3C078006	# lui         $a3, 0x8006
 	.word	0x8CE741B4	# lw          $a3, 0x41B4($a3)
-	jal	func_8005AB10
+	jal	B_close
 	.word	0x00E02021	# addu        $a0, $a3, $zero
 	.word	0x3C038006	# lui         $v1, 0x8006
 	.word	0x8C6341B0	# lw          $v1, 0x41B0($v1)
-	jal	func_8005AB10
+	jal	B_close
 	.word	0x00602021	# addu        $a0, $v1, $zero
 	.word	0x00001821	# addu        $v1, $zero, $zero
 	.word	0x3C018006	# lui         $at, 0x8006
@@ -230,7 +230,7 @@ mc_copy_file_step:
 	.word	0x27A40038	# addiu       $a0, $sp, 0x38
 	.word	0x3C058006	# lui         $a1, 0x8006
 	.word	0x24A541E4	# addiu       $a1, $a1, 0x41E4
-	jal	func_8005AA90
+	jal	strcat
 	.word	0x27A40038	# addiu       $a0, $sp, 0x38
 	jal	B_erase
 	.word	0x27A40038	# addiu       $a0, $sp, 0x38
@@ -245,7 +245,7 @@ mc_copy_file_step:
 	.word	0x3C058007	# lui         $a1, 0x8007
 	.word	0x24A57A80	# addiu       $a1, $a1, 0x7A80
 	.word	0x24060080	# addiu       $a2, $zero, 0x80
-	jal	func_8005AB20
+	jal	B_write
 	.word	0x00E02021	# addu        $a0, $a3, $zero
 	.word	0x24010080	# addiu       $at, $zero, 0x80
 	.word	0x1041001F	# beq         $v0, $at, . + 4 + (0x1F << 2)
@@ -256,11 +256,11 @@ mc_copy_file_step:
 	.word	0x00000000	# nop
 	.word	0x3C078006	# lui         $a3, 0x8006
 	.word	0x8CE741B4	# lw          $a3, 0x41B4($a3)
-	jal	func_8005AB10
+	jal	B_close
 	.word	0x00E02021	# addu        $a0, $a3, $zero
 	.word	0x3C038006	# lui         $v1, 0x8006
 	.word	0x8C6341B0	# lw          $v1, 0x41B0($v1)
-	jal	func_8005AB10
+	jal	B_close
 	.word	0x00602021	# addu        $a0, $v1, $zero
 	.word	0x00001821	# addu        $v1, $zero, $zero
 	.word	0x3C018006	# lui         $at, 0x8006
@@ -274,7 +274,7 @@ mc_copy_file_step:
 	.word	0x27A40038	# addiu       $a0, $sp, 0x38
 	.word	0x3C058006	# lui         $a1, 0x8006
 	.word	0x24A541F0	# addiu       $a1, $a1, 0x41F0
-	jal	func_8005AA90
+	jal	strcat
 	.word	0x27A40038	# addiu       $a0, $sp, 0x38
 	jal	B_erase
 	.word	0x27A40038	# addiu       $a0, $sp, 0x38
@@ -295,11 +295,11 @@ mc_copy_file_step:
 	.word	0x8CE741B4	# lw          $a3, 0x41B4($a3)
 	.word	0x3C018007	# lui         $at, 0x8007
 	.word	0xAC227A7C	# sw          $v0, 0x7A7C($at)
-	jal	func_8005AB10
+	jal	B_close
 	.word	0x00E02021	# addu        $a0, $a3, $zero
 	.word	0x3C038006	# lui         $v1, 0x8006
 	.word	0x8C6341B0	# lw          $v1, 0x41B0($v1)
-	jal	func_8005AB10
+	jal	B_close
 	.word	0x00602021	# addu        $a0, $v1, $zero
 	.word	0x00001821	# addu        $v1, $zero, $zero
 	.word	0x3C018006	# lui         $at, 0x8006
@@ -313,11 +313,11 @@ mc_copy_file_step:
 	.word	0x27A40038	# addiu       $a0, $sp, 0x38
 	.word	0x3C058006	# lui         $a1, 0x8006
 	.word	0x24A541FC	# addiu       $a1, $a1, 0x41FC
-	jal	func_8005AA90
+	jal	strcat
 	.word	0x27A40038	# addiu       $a0, $sp, 0x38
 	.word	0x3C058007	# lui         $a1, 0x8007
 	.word	0x24A57B00	# addiu       $a1, $a1, 0x7B00
-	jal	func_8005AB30
+	jal	rename
 	.word	0x27A40038	# addiu       $a0, $sp, 0x38
 	.word	0x3C028007	# lui         $v0, 0x8007
 	.word	0x804277FB	# lb          $v0, 0x77FB($v0)

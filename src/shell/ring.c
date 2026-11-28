@@ -7,7 +7,7 @@
 
 extern void SetDefDispEnv(), PutDrawEnv(), bg_draw_random_gradient_quads(), StoreImage();
 extern void bmp_size_words(), bmp_init(), bmp_set_fill_stack(), bg_make_blob_mask();
-extern int func_8005A930(), bmp_get_pixel();
+extern int A_2F(), bmp_get_pixel();
 extern void bmp_set_pixel();
 extern void SetBlockFill(), DrawPrim(), AddPrim(), SetPolyG3();
 extern int gfx_get_hires_flag();
@@ -70,8 +70,8 @@ void gen_noise_image(tim, w, h, n)
     size = w * h;
     bg_make_blob_mask(sp94, sp84, size * 45 / 100, size * 10 / 100);
     while ((rx = n--) != 0) {
-        rx = ABS(func_8005A930() % (w - 2));
-        ry = ABS(func_8005A930() % (h - 2));
+        rx = ABS(A_2F() % (w - 2));
+        ry = ABS(A_2F() % (h - 2));
         bmp_set_pixel(sp94, rx + 1, ry + 1, 0);
     }
     for (y = 0; y < h; y++) {

@@ -30,7 +30,7 @@ int _otc(), _clr(), _dws(), _drs(), _cwb();
 int _param(), _addque2(), _addque(), _exeque(), _reset(), _sync();
 void _ctl(), _cwc();
 unsigned long _getctl();
-extern void func_8005A950();    /* printf */
+extern void printf();    /* printf */
 
 /* this file's .data (ROM 0x61220) */
 #ifdef SHELL_V20
@@ -62,17 +62,17 @@ static volatile unsigned long *gpu_dma6_chcr_reg = (volatile unsigned long *)0x1
 static volatile unsigned long *gpu_dpcr_reg = (volatile unsigned long *)0x1F8010F0;    /* DPCR */
 int gpu_in_drain = 0;
 char gpu_timeout_fmt[] = "GPU timeout:QUE=(%2d,%2d),CODE=(%d,%d,%08X)\n";
-void (*gpu_printf)() = func_8005A950;    /* library printf hook */
+void (*gpu_printf)() = printf;    /* library printf hook */
 extern char gpu_drawenv_save[], gpu_dispenv_save[];
 
-extern void func_8005ABB0(), ResetCallback(), DMACallback();
+extern void GPU_cw(), ResetCallback(), DMACallback();
 extern void gpu_clear_ctl_shadow(), gpu_copy_bytes(), CheckPrim(), gpu_draw_otag_checked();
 extern int gpu_disp_start_x();
 
 void gpu_cw_masked(arg0)
     int arg0;
 {
-    func_8005ABB0(arg0 & 0xFFFFFF);
+    GPU_cw(arg0 & 0xFFFFFF);
 }
 
 int ResetGraph(mode)
@@ -530,7 +530,7 @@ static PKT12 gpu_clear_pkt;
 static int gpu_unused_800dea08[4];               /* unreferenced */
 static unsigned long gpu_param_cache[33];
 static int gpu_timeout_limit;
-extern void func_8005ABC0(), _cwc(), gpu_timeout_arm();
+extern void A_28(), _cwc(), gpu_timeout_arm();
 extern int gpu_timeout_check(), _param(), _addque(), _exeque(), _reset();
 
 typedef struct {
@@ -714,7 +714,7 @@ int _drs(rect, p)
 #ifndef SHELL_V20     /* (not in the v2.0 shell's libgpu) */
 void gpu_clear_ctl_shadow()
 {
-    func_8005ABC0(gpu_param_cache, 0x84);
+    A_28(gpu_param_cache, 0x84);
 }
 #endif
 
@@ -921,7 +921,7 @@ int gpu_timeout_check()
 
     if (gpu_timeout_limit < vsync_count) {
         s = *gpu_gp1_reg;
-        func_8005A950(gpu_timeout_fmt, gpu_que_wr, gpu_que_rd,
+        printf(gpu_timeout_fmt, gpu_que_wr, gpu_que_rd,
                       (s & 0x04000000) ? 1 : 0,
                       (*gpu_dma2_chcr_reg & 0x01000000) ? 1 : 0, *gpu_dma2_madr_reg);
         _reset(1);

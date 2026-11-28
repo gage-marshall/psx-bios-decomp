@@ -12,7 +12,7 @@ cdp_poll_events:
 	.word	0x3C048009	# lui         $a0, 0x8009
 	.word	0xAFBF001C	# sw          $ra, 0x1C($sp)
 	.word	0x8C84BE34	# lw          $a0, -0x41CC($a0)
-	jal	func_8005AA40
+	jal	B_TestEvent
 	.word	0x00000000	# nop
 	.word	0x24010001	# addiu       $at, $zero, 0x1
 	.word	0x14410091	# bne         $v0, $at, . + 4 + (0x91 << 2)
@@ -177,7 +177,7 @@ L8003655C:
 	.word	0xAC25845C	# sw          $a1, -0x7BA4($at)
 	.word	0x3C048009	# lui         $a0, 0x8009
 	.word	0x8C84BF74	# lw          $a0, -0x408C($a0)
-	jal	func_8005AA40
+	jal	B_TestEvent
 	.word	0x00000000	# nop
 	.word	0x24010001	# addiu       $at, $zero, 0x1
 	.word	0x144100A1	# bne         $v0, $at, . + 4 + (0xA1 << 2)
@@ -344,7 +344,7 @@ L8003655C:
 	.word	0xAC3884A4	# sw          $t8, -0x7B5C($at)
 	.word	0x3C048009	# lui         $a0, 0x8009
 	.word	0x8C84BE38	# lw          $a0, -0x41C8($a0)
-	jal	func_8005AA40
+	jal	B_TestEvent
 	.word	0x00000000	# nop
 	.word	0x24010001	# addiu       $at, $zero, 0x1
 	.word	0x14410215	# bne         $v0, $at, . + 4 + (0x215 << 2)
@@ -883,7 +883,7 @@ L8003655C:
 	.word	0xAC29846C	# sw          $t1, -0x7B94($at)
 	.word	0x3C048009	# lui         $a0, 0x8009
 	.word	0x8C84BE3C	# lw          $a0, -0x41C4($a0)
-	jal	func_8005AA40
+	jal	B_TestEvent
 	.word	0x00000000	# nop
 	.word	0x24010001	# addiu       $at, $zero, 0x1
 	.word	0x144100E7	# bne         $v0, $at, . + 4 + (0xE7 << 2)
@@ -1120,7 +1120,7 @@ L8003655C:
 	.word	0x00000000	# nop
 	.word	0x3C048009	# lui         $a0, 0x8009
 	.word	0x8C84BF78	# lw          $a0, -0x4088($a0)
-	jal	func_8005AA40
+	jal	B_TestEvent
 	.word	0x00000000	# nop
 	.word	0x24010001	# addiu       $at, $zero, 0x1
 	.word	0x14410002	# bne         $v0, $at, . + 4 + (0x2 << 2)

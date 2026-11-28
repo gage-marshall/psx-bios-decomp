@@ -94,7 +94,7 @@ disc_read_sector:
 	.word	0x24120001	# addiu       $s2, $zero, 0x1
 	.word	0x3C048007	# lui         $a0, 0x8007
 	.word	0x8C847A14	# lw          $a0, 0x7A14($a0)
-	jal	func_8005AA40
+	jal	B_TestEvent
 	.word	0x00000000	# nop
 	.word	0x14520004	# bne         $v0, $s2, . + 4 + (0x4 << 2)
 	.word	0x00000000	# nop
@@ -103,7 +103,7 @@ disc_read_sector:
 	.word	0xAFB3002C	# sw          $s3, 0x2C($sp)
 	.word	0x3C048007	# lui         $a0, 0x8007
 	.word	0x8C847A20	# lw          $a0, 0x7A20($a0)
-	jal	func_8005AA40
+	jal	B_TestEvent
 	.word	0x00000000	# nop
 	.word	0x1452FFF2	# bne         $v0, $s2, . + 4 + (-0xE << 2)
 	.word	0x00000000	# nop
@@ -130,7 +130,7 @@ disc_read_sector:
 	.word	0x00008021	# addu        $s0, $zero, $zero
 	.word	0x3C048007	# lui         $a0, 0x8007
 	.word	0x8C847A14	# lw          $a0, 0x7A14($a0)
-	jal	func_8005AA40
+	jal	B_TestEvent
 	.word	0x00000000	# nop
 	.word	0x14520006	# bne         $v0, $s2, . + 4 + (0x6 << 2)
 	.word	0x00000000	# nop
@@ -141,7 +141,7 @@ disc_read_sector:
 	.word	0x02809821	# addu        $s3, $s4, $zero
 	.word	0x3C048007	# lui         $a0, 0x8007
 	.word	0x8C847A20	# lw          $a0, 0x7A20($a0)
-	jal	func_8005AA40
+	jal	B_TestEvent
 	.word	0x00000000	# nop
 	.word	0x14520005	# bne         $v0, $s2, . + 4 + (0x5 << 2)
 	.word	0x00000000	# nop
@@ -151,7 +151,7 @@ disc_read_sector:
 	.word	0x2402FFFF	# addiu       $v0, $zero, -0x1
 	.word	0x3C048007	# lui         $a0, 0x8007
 	.word	0x8C847A1C	# lw          $a0, 0x7A1C($a0)
-	jal	func_8005AA40
+	jal	B_TestEvent
 	.word	0x00000000	# nop
 	.word	0x14520005	# bne         $v0, $s2, . + 4 + (0x5 << 2)
 	.word	0x00000000	# nop

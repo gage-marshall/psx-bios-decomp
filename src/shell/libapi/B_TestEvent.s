@@ -1,5 +1,5 @@
 /*
- * shell/libapi/B_TestEvent: BIOS call stub (func_8005AA40).
+ * shell/libapi/B_TestEvent: BIOS call stub (B_TestEvent).
  * All BIOS functions are reached through three dispatchers at fixed RAM addresses (0xA0,
  * 0xB0, 0xC0, copied there at boot): a caller jumps there with the function number in t1
  * and its arguments in a0-a3 as usual, and the dispatcher calls entry t1 of that table, which
@@ -12,13 +12,13 @@
 	.set	noat
 	.text
 
-/* func_8005AA40: call BIOS B(0Bh) TestEvent() */
-	.ent	func_8005AA40
-	.globl	func_8005AA40
-func_8005AA40:
+/* B_TestEvent: call BIOS B(0Bh) TestEvent() */
+	.ent	B_TestEvent
+	.globl	B_TestEvent
+B_TestEvent:
 	li	t2, 0xB0		/* the B0 dispatcher */
 	j	t2
 	li	t1, 0xB		/* (delay slot) function B(0Bh): TestEvent */
 	nop			/* pad the stub to 16 bytes */
-	.end	func_8005AA40
+	.end	B_TestEvent
 

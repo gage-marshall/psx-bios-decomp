@@ -57,25 +57,49 @@ def main():
     segname, out_path, layout_path = sys.argv[1:4]
     own = defined_globals(sys.argv[4:])
     layout = json.load(open(layout_path))
-    known, defined_by = {}, {}
+    program = {seg["name"]: seg.get("program", "bios") for seg in layout["segments"]}
+    mine = program.get(segname, "bios")
+    defs = {}                   # name -> [(segment, address)]: a name may exist in two programs
     for seg in layout["segments"]:
         for f in seg["syms"]:
             for name, addr in read_syms(f, seg).items():
-                known[name] = addr
-                defined_by[name] = seg["name"]
+                defs.setdefault(name, []).append((seg["name"], addr))
         for name, addr in seg["c_syms"].items():
-            known[name] = addr
-            defined_by[name] = seg["name"]
+            defs.setdefault(name, []).append((seg["name"], addr))
+    fallback = {}
     for f in layout["extra_symbol_files"]:
         if not os.path.exists(f):           # splat's undefined_*_auto.txt: absent in a ROM-free build
             continue
         for name, addr in read_assignments(f).items():
-            known.setdefault(name, addr)
+            fallback.setdefault(name, []).append(addr)
+    starts = sorted((seg["vram"] & 0xFFFFFFFF, seg["name"]) for seg in layout["segments"])
+
+    def segment_at(a):                      # the segment an address falls in (nearest start below)
+        a &= 0xFFFFFFFF
+        below = [n for v, n in starts if v <= a]
+        return below[-1] if below else None
+
     lines = []
-    for name in sorted(known):
-        if defined_by.get(name) == segname or name in own:
+    for name in sorted(set(defs) | set(fallback)):
+        d = defs.get(name, [])
+        if name in own or any(s == segname for s, _ in d):
             continue
-        lines.append(f"\t.globl {name}\n\t{name} = 0x{known[name] & 0xFFFFFFFF:08X}")
+        ours = [a for a in fallback.get(name, []) if program.get(segment_at(a), "bios") == mine]
+        if ours and not any(program.get(s, "bios") == mine for s, _ in d):
+            d = [(segment_at(ours[0]), ours[0])]    # this program's own name for it (link_symbols)
+        if d:
+            # a name defined in several programs (the shell's printf stub, the ROM's printf):
+            # this segment's program first
+            near = ([a for s, a in d if program.get(s, "bios") == mine]
+                    or [a for s, a in d if program.get(s, "bios") == "bios"]   # else the system's
+                    or [a for s, a in d])
+            if len({a & 0xFFFFFFFF for a in near}) > 1:
+                sys.exit(f"mkexterns: {segname}: {name} has several definitions in other segments: "
+                         + ", ".join(f"{s} {a & 0xFFFFFFFF:#x}" for s, a in d))
+            addr = near[0]
+        else:
+            addr = fallback[name][0]
+        lines.append(f"\t.globl {name}\n\t{name} = 0x{addr & 0xFFFFFFFF:08X}")
     open(out_path, "w").write("\n".join(lines) + "\n")
 
 

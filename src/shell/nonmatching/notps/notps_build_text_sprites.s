@@ -125,7 +125,7 @@ notps_build_text_sprites:
 	.word	0x00003012	# mflo        $a2
 	jal	spr_set_size
 	.word	0x00000000	# nop
-	jal	func_8005A960
+	jal	strlen
 	.word	0x02602021	# addu        $a0, $s3, $zero
 	.word	0x1840000F	# blez        $v0, . + 4 + (0xF << 2)
 	.word	0x03B25821	# addu        $t3, $sp, $s2
@@ -137,7 +137,7 @@ notps_build_text_sprites:
 	.word	0x26100001	# addiu       $s0, $s0, 0x1
 	.word	0x26310001	# addiu       $s1, $s1, 0x1
 	.word	0x02602021	# addu        $a0, $s3, $zero
-	jal	func_8005A960
+	jal	strlen
 	.word	0xA20AFF6B	# sb          $t2, -0x95($s0)
 	.word	0x0242082A	# slt         $at, $s2, $v0
 	.word	0x1420FFF7	# bnez        $at, . + 4 + (-0x9 << 2)
@@ -192,7 +192,7 @@ notps_build_text_sprites:
 	.word	0xAFA90060	# sw          $t1, 0x60($sp)
 	.word	0x24110016	# addiu       $s1, $zero, 0x16
 	.word	0xAFAC005C	# sw          $t4, 0x5C($sp)
-	jal	func_8005A960
+	jal	strlen
 	.word	0x27A400C4	# addiu       $a0, $sp, 0xC4
 	.word	0x24010003	# addiu       $at, $zero, 0x3
 	.word	0x1441000B	# bne         $v0, $at, . + 4 + (0xB << 2)
@@ -207,7 +207,7 @@ notps_build_text_sprites:
 	.word	0x24070168	# addiu       $a3, $zero, 0x168
 	.word	0x10000019	# b           . + 4 + (0x19 << 2)
 	.word	0x24090010	# addiu       $t1, $zero, 0x10
-	jal	func_8005A960
+	jal	strlen
 	.word	0x27A400C4	# addiu       $a0, $sp, 0xC4
 	.word	0x24010006	# addiu       $at, $zero, 0x6
 	.word	0x1441000B	# bne         $v0, $at, . + 4 + (0xB << 2)

@@ -46,7 +46,7 @@ u16 font_ascii_punct_sjis[33] = {       /* SJIS of ASCII punctuation: 0x20-0x2F,
 };
 char font_bad_hankaku_fmt[] = "bad hankaku code 0x%x\n";
 
-extern void func_8005A950();    /* printf */
+extern void printf();    /* printf */
 
 extern int font_sjis_to_glyph_index();
 extern int font_ascii_to_sjis();
@@ -140,7 +140,7 @@ int font_render_string(str, out, x, y, cx, cy, c1, c0, bold)
                     dst = (u8 *)raw + n * 32;
                     rom = (u8 *)0xBFC69D68;
                 } else {
-                    func_8005A950(font_bad_sjis_fmt, code);
+                    printf(font_bad_sjis_fmt, code);
                     return -1;
                 }
                 util_copy_bytes(rom + font_sjis_to_glyph_index(code) * 0x1E, dst, 0x1E);
@@ -220,7 +220,7 @@ int font_get_glyph_addr(int code)
     else if (c >= 0x889F && c < 0x9873)
         base = 0xBFC69D68;
     else {
-        func_8005A950(font_bad_sjis_fmt_b, c);
+        printf(font_bad_sjis_fmt_b, c);
         return -1;
     }
     return base + font_sjis_to_glyph_index(c) * 0x1E;
@@ -316,7 +316,7 @@ int font_ascii_to_sjis(u8 c)
     else if (c >= 0x7B && c < 0x7F)
         off = 0x3F;
     else {
-        func_8005A950(font_bad_hankaku_fmt, c);
+        printf(font_bad_hankaku_fmt, c);
         return 0;
     }
     if (off != 0)

@@ -46,7 +46,7 @@ extern void VSync();
 extern void PadStop();
 extern void menu_poll_card_status();
 #ifdef SHELL_V1X
-extern void func_8005A950();
+extern void printf();
 #endif
 #ifdef SHELL_EU
 extern void audio_set_reverb_mode();
@@ -116,7 +116,7 @@ void menu_poll_card_status()
                 if (menu_current_screen == 0) {
                     if (cdp_licensed_disc != 0) {
 #if defined(SHELL_V1X)
-                        func_8005A950("Game!! Game !!\n");     /* printf */
+                        printf("Game!! Game !!\n");     /* printf */
                         VSync(0);
                         ResetGraph(3);
                         if (shell_check_disc_and_show_logo(0) > 0) {

@@ -27,7 +27,7 @@ _mcrd_exist_step:
 	.word	0xAC6E0000	# sw          $t6, 0x0($v1)
 	.word	0x3C04800C	# lui         $a0, 0x800C
 	.word	0x8C84AB14	# lw          $a0, -0x54EC($a0)
-	jal	func_8005AB50
+	jal	_card_info
 	.word	0xAFA30018	# sw          $v1, 0x18($sp)
 	.word	0x8FA30018	# lw          $v1, 0x18($sp)
 	.word	0x00000000	# nop

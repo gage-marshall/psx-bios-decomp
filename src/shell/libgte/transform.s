@@ -1116,7 +1116,7 @@ SetTransMatrix:
  * void PushMatrix(void)
  * Push the GTE's current RT and TR (control regs 0-7, a full 32-byte MATRIX image) onto a
  * software stack at gte_matrix_stack; the stack depth in bytes is gte_matrix_sp (0x20 per entry, limit
- * 0x280 = 20 entries). If full, calls the printf hook (func_8005A950) with the error string at
+ * 0x280 = 20 entries). If full, calls the printf hook (printf) with the error string at
  * gte_push_error_msg ("Error: Can't push matrix,stack(max 20) is full!" per symbol notes) and returns
  * without pushing. ra is kept in a static (gte_saved_ra) across that call, so not reentrant.
  * The unusual .word pairs below are the lui/addiu of address loads that the assembler split.
@@ -1130,7 +1130,7 @@ PushMatrix:
 	bnez	$at, L8004DBF4
 	sw	ra, gte_saved_ra	/* save ra in a static (in bnez delay slot) */
 	.word	LUI_A0_GTE_ERROR_MSG		/* lui a0, %hi(gte_push_error_msg); split pair */
-	jal	func_8005A950	/* printf hook: error message */
+	jal	printf	/* printf hook: error message */
 	.word	ADDIU_A0_PUSH_ERROR_MSG		/* addiu a0, a0, %lo(gte_push_error_msg); split pair */
 	lw	ra, gte_saved_ra
 	nop
@@ -1177,7 +1177,7 @@ PopMatrix:
 	bgtz	t6, L8004DC90	/* depth > 0: something to pop */
 	sw	ra, gte_saved_ra	/* save ra in a static (in bnez delay slot) */
 	.word	LUI_A0_GTE_ERROR_MSG		/* lui a0, %hi(gte_pop_error_msg); split pair */
-	jal	func_8005A950	/* printf hook: error message */
+	jal	printf	/* printf hook: error message */
 	.word	ADDIU_A0_POP_ERROR_MSG		/* addiu a0, a0, %lo(gte_pop_error_msg); split pair */
 	lw	ra, gte_saved_ra
 	nop

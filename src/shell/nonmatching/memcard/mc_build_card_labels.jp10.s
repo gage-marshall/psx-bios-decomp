@@ -60,22 +60,22 @@ mc_build_card_labels:
 	.word	0x25EF25EC	# addiu       $t7, $t7, 0x25EC
 	.word	0x000E7240	# sll         $t6, $t6, 9
 	.word	0x01CF9021	# addu        $s2, $t6, $t7
-	jal	func_8005A960
+	jal	strlen
 	.word	0x02402021	# addu        $a0, $s2, $zero
 	.word	0x28410020	# slti        $at, $v0, 0x20
 	.word	0x1020000F	# beqz        $at, . + 4 + (0xF << 2)
 	.word	0x00401821	# addu        $v1, $v0, $zero
 	.word	0x27A40294	# addiu       $a0, $sp, 0x294
 	.word	0x02402821	# addu        $a1, $s2, $zero
-	jal	func_8005AAA0
+	jal	strncat
 	.word	0x00603021	# addu        $a2, $v1, $zero
 	.word	0x3C058006	# lui         $a1, 0x8006
 	.word	0x24A5741C	# addiu       $a1, $a1, 0x741C
-	jal	func_8005AA90
+	jal	strcat
 	.word	0x27A40294	# addiu       $a0, $sp, 0x294
 	.word	0x3C058006	# lui         $a1, 0x8006
 	.word	0x24A57420	# addiu       $a1, $a1, 0x7420
-	jal	func_8005AA90
+	jal	strcat
 	.word	0x27A40090	# addiu       $a0, $sp, 0x90
 	.word	0x1000001C	# b           . + 4 + (0x1C << 2)
 	.word	0x8E980004	# lw          $t8, 0x4($s4)
@@ -90,20 +90,20 @@ mc_build_card_labels:
 	.word	0x27A40294	# addiu       $a0, $sp, 0x294
 	.word	0x02402821	# addu        $a1, $s2, $zero
 	.word	0x24060020	# addiu       $a2, $zero, 0x20
-	jal	func_8005AAA0
+	jal	strncat
 	.word	0xAFA30084	# sw          $v1, 0x84($sp)
 	.word	0x8FA30084	# lw          $v1, 0x84($sp)
 	.word	0x27A40090	# addiu       $a0, $sp, 0x90
 	.word	0x2470FFE0	# addiu       $s0, $v1, -0x20
 	.word	0x02003021	# addu        $a2, $s0, $zero
-	jal	func_8005AAA0
+	jal	strncat
 	.word	0x02202821	# addu        $a1, $s1, $zero
 	.word	0x24010020	# addiu       $at, $zero, 0x20
 	.word	0x12010005	# beq         $s0, $at, . + 4 + (0x5 << 2)
 	.word	0x00000000	# nop
 	.word	0x3C058006	# lui         $a1, 0x8006
 	.word	0x24A57424	# addiu       $a1, $a1, 0x7424
-	jal	func_8005AA90
+	jal	strcat
 	.word	0x27A40090	# addiu       $a0, $sp, 0x90
 	.word	0x8E980004	# lw          $t8, 0x4($s4)
 	.word	0x26730001	# addiu       $s3, $s3, 0x1
@@ -119,10 +119,10 @@ mc_build_card_labels:
 	.word	0x2631742C	# addiu       $s1, $s1, 0x742C
 	.word	0x26107428	# addiu       $s0, $s0, 0x7428
 	.word	0x27A40294	# addiu       $a0, $sp, 0x294
-	jal	func_8005AA90
+	jal	strcat
 	.word	0x02002821	# addu        $a1, $s0, $zero
 	.word	0x27A40090	# addiu       $a0, $sp, 0x90
-	jal	func_8005AA90
+	jal	strcat
 	.word	0x02202821	# addu        $a1, $s1, $zero
 	.word	0x26730001	# addiu       $s3, $s3, 0x1
 	.word	0x2A61000F	# slti        $at, $s3, 0xF

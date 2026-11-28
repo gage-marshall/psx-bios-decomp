@@ -1,5 +1,5 @@
 /*
- * shell/libapi/B_ReturnFromException: BIOS call stub (func_8005ABE0).
+ * shell/libapi/B_ReturnFromException: BIOS call stub (B_ReturnFromException).
  * All BIOS functions are reached through three dispatchers at fixed RAM addresses (0xA0,
  * 0xB0, 0xC0, copied there at boot): a caller jumps there with the function number in t1
  * and its arguments in a0-a3 as usual, and the dispatcher calls entry t1 of that table, which
@@ -12,13 +12,13 @@
 	.set	noat
 	.text
 
-/* func_8005ABE0: call BIOS B(17h) ReturnFromException() */
-	.ent	func_8005ABE0
-	.globl	func_8005ABE0
-func_8005ABE0:
+/* B_ReturnFromException: call BIOS B(17h) ReturnFromException() */
+	.ent	B_ReturnFromException
+	.globl	B_ReturnFromException
+B_ReturnFromException:
 	li	t2, 0xB0		/* the B0 dispatcher */
 	j	t2
 	li	t1, 0x17		/* (delay slot) function B(17h): ReturnFromException */
 	nop			/* pad the stub to 16 bytes */
-	.end	func_8005ABE0
+	.end	B_ReturnFromException
 

@@ -1,5 +1,5 @@
 /*
- * shell/libapi/free: BIOS call stub (func_8005A980).
+ * shell/libapi/free: BIOS call stub (free).
  * All BIOS functions are reached through three dispatchers at fixed RAM addresses (0xA0,
  * 0xB0, 0xC0, copied there at boot): a caller jumps there with the function number in t1
  * and its arguments in a0-a3 as usual, and the dispatcher calls entry t1 of that table, which
@@ -12,13 +12,13 @@
 	.set	noat
 	.text
 
-/* func_8005A980: call BIOS A(34h) free() */
-	.ent	func_8005A980
-	.globl	func_8005A980
-func_8005A980:
+/* free: call BIOS A(34h) free() */
+	.ent	free
+	.globl	free
+free:
 	li	t2, 0xA0		/* the A0 dispatcher */
 	j	t2
 	li	t1, 0x34		/* (delay slot) function A(34h): free */
 	nop			/* pad the stub to 16 bytes */
-	.end	func_8005A980
+	.end	free
 

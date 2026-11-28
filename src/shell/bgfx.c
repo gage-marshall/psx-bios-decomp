@@ -52,7 +52,7 @@ extern void bmp_flood_fill();
 extern void bmp_median_filter();
 extern void DrawPrim();
 extern void SetPolyG4();
-extern int func_8005A930();     /* rand */
+extern int A_2F();     /* rand */
 extern void bg_random_color();
 
 /* NON_MATCHING: frame now matches (360); remaining: ox/2 in $v0 instead of $v1 and the order the colour
@@ -94,11 +94,11 @@ void bg_make_blob_mask(a, b, n1, n2)
     bmp_clear(a);
     bmp_clear(b);
     for (i = 0; i < n1; i++)
-        bmp_set_pixel(a, abs(func_8005A930() % (w - 2)) + 1,
-                      abs(func_8005A930() % (h - 2)) + 1, 1);
+        bmp_set_pixel(a, abs(A_2F() % (w - 2)) + 1,
+                      abs(A_2F() % (h - 2)) + 1, 1);
     for (i = 0; i < n2; i++)
-        bmp_set_pixel(a, abs(func_8005A930() % (w * 6 / 8)) + w / 8,
-                      abs(func_8005A930() % (h * 6 / 8)) + h / 8, 1);
+        bmp_set_pixel(a, abs(A_2F() % (w * 6 / 8)) + w / 8,
+                      abs(A_2F() % (h * 6 / 8)) + h / 8, 1);
     bmp_copy(a, b);
     bmp_invert(b);
     bmp_flood_fill(a, 0, 0, 1);
@@ -111,7 +111,7 @@ void bg_random_color(c)
 {
     unsigned char *src;
 
-    src = bg_palette[func_8005A930() % 6];
+    src = bg_palette[A_2F() % 6];
     c->r = src[0];
     c->g = src[1];
     c->b = src[2];

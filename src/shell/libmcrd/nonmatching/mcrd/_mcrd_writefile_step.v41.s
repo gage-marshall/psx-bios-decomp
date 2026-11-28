@@ -34,7 +34,7 @@ _mcrd_writefile_step:
 	.word	0x24020001	# addiu       $v0, $zero, 0x1
 	.word	0x3C04800B	# lui         $a0, 0x800B
 	.word	0x24844DE8	# addiu       $a0, $a0, 0x4DE8
-	jal	func_8005AAF0
+	jal	B_open
 	.word	0x34058001	# ori         $a1, $zero, 0x8001
 	.word	0x3C01800B	# lui         $at, 0x800B
 	.word	0x04410006	# bgez        $v0, . + 4 + (0x6 << 2)
@@ -78,7 +78,7 @@ _mcrd_writefile_step:
 	.word	0x8CC64DE0	# lw          $a2, 0x4DE0($a2)
 	.word	0x8CA54DE4	# lw          $a1, 0x4DE4($a1)
 	.word	0x8C844DD8	# lw          $a0, 0x4DD8($a0)
-	jal	func_8005AB20
+	jal	B_write
 	.word	0x00000000	# nop
 	.word	0x1040000C	# beqz        $v0, . + 4 + (0xC << 2)
 	.word	0x8FAD0020	# lw          $t5, 0x20($sp)
@@ -88,7 +88,7 @@ _mcrd_writefile_step:
 	.word	0x8CC64DE0	# lw          $a2, 0x4DE0($a2)
 	.word	0x8CA54DE4	# lw          $a1, 0x4DE4($a1)
 	.word	0x8C844DD8	# lw          $a0, 0x4DD8($a0)
-	jal	func_8005AB20
+	jal	B_write
 	.word	0x00000000	# nop
 	.word	0x1440FFF7	# bnez        $v0, . + 4 + (-0x9 << 2)
 	.word	0x00000000	# nop
@@ -123,7 +123,7 @@ _mcrd_writefile_step:
 	.word	0xAC224DCC	# sw          $v0, 0x4DCC($at)
 	.word	0x3C04800B	# lui         $a0, 0x800B
 	.word	0x8C844DD8	# lw          $a0, 0x4DD8($a0)
-	jal	func_8005AB10
+	jal	B_close
 	.word	0x00000000	# nop
 	.word	0x2418FFFF	# addiu       $t8, $zero, -0x1
 	.word	0x3C01800B	# lui         $at, 0x800B

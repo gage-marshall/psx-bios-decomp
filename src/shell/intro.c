@@ -86,7 +86,7 @@ extern void SetDefDispEnv(), SetDefDrawEnv();
 extern int intro_unpack_model(), intro_camera_step();
 extern void intro_init_buffer_bg();
 #ifdef SHELL_JP10
-extern void SetGraphDebug(), shell_set_post_code(), func_8005A950();
+extern void SetGraphDebug(), shell_set_post_code(), printf();
 #endif
 
 #ifdef SHELL_JP10
@@ -253,7 +253,7 @@ void intro_run_scene(flag)
     intro_cam_moving = 1;
     intro_frame = 0x3C;
 #ifdef SHELL_JP10
-    func_8005A950("ps_logo_1();\n");          /* printf */
+    printf("ps_logo_1();\n");          /* printf */
     audio_tone_set_c_on();
     shell_set_post_code(0xB);
 #else
@@ -287,7 +287,7 @@ void intro_run_scene(flag)
             break;
     }
 #ifdef SHELL_JP10
-    func_8005A950("ps_logo_1_off();\n");
+    printf("ps_logo_1_off();\n");
 #endif
     audio_tone_set_c_off();
 }
