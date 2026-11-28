@@ -1316,3 +1316,5 @@ menu_button_obj_header = 0x80074540;
 menu_button_first = 0x8011E9F8;
 menu_button_count = 0x8011E9FC;
 D_800DFFB4 = 0x801141F4;
+gfx_present_queued_frame = 0x8003D908; // type:func
+gfx_reset_frame_queue = 0x8003D9F4; // type:func

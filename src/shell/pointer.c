@@ -119,7 +119,7 @@ int ptr_flash_timer = 0;
 int ptr_unused_cb0 = 0x40;
 int ptr_unused_cb4 = 0x40;
 unsigned long ptr_cursor_tim[] = {     /* a TIM image: 4bpp with a CLUT (src/shell/assets/) */
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
 #include "assets/ptr_cursor_tim_scph7000.h"
     0                                   /* (v4.0J: the image followed by a zero word) */
 #else
@@ -129,7 +129,7 @@ unsigned long ptr_cursor_tim[] = {     /* a TIM image: 4bpp with a CLUT (src/she
 int ptr_wait_release = 0;
 int ptr_center_panel_mode = 0x1;
 int ptr_unused_f00 = 0;
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
 int ptr_unused_f04[2] = { 0, 0 };
 int ptr_unused_f0c = 0;
 #else
@@ -148,7 +148,7 @@ int ptr_cursor_x = 0xa;
 int ptr_cursor_y = 0xa;
 int ptr_unused_f3c = 0;
 int ptr_click_ready = 0x1;
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
 int ptr_last_dx = 0;                    /* the pad's last motion (ptr_get_motion) */
 int ptr_last_dy = 0;
 #endif
@@ -301,7 +301,7 @@ int ptr_read_pad(port, dx, dy, buttons)
         if ((*buttons & 0xFFFF) == 0x820) {
             *buttons = 0xF000F;
         }
-#elif defined(SHELL_V40)
+#elif defined(SHELL_V4X)
         /* (the right button: SELECT, in the card manager and the CD player) */
         if (menu_current_screen == 1 || menu_current_screen == 3) {
             if (~p->b3 & 4) {
@@ -345,7 +345,7 @@ int ptr_read_pad(port, dx, dy, buttons)
     return ret;
 }
 
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
 void ptr_get_motion(dx, dy)
     int *dx;
     int *dy;
@@ -374,7 +374,7 @@ int ptr_poll_input(px, py, pbuttons)
     int ret;
     int unused;
 
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
     *pbuttons = 0;
     ret = ptr_read_pad(0, &dx, &dy, &buttons);
     ptr_last_dx = dx;
@@ -1119,7 +1119,7 @@ void ptr_poll_pad(arg)
                     ptr_click_ready = 1;
                 }
                 if (res == 0) {
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
                     if (buttons[0] != 0x01000100) {
 #else
                     if (!(buttons[0] & 0x08000800)) {
@@ -1270,7 +1270,7 @@ void ptr_reset_state()
     ptr_unused_f00 = 0;
     ptr_unused_f04[0] = 0;
     ptr_unused_f04[1] = 0;
-#ifdef SHELL_V40
+#ifdef SHELL_V4X
     ptr_unused_f0c = 0;
 #else
     ptr_unused_f04[2] = 0;
