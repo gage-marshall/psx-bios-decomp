@@ -409,10 +409,29 @@ order is matrices, model, strings, then rotation/translation; main.c (shell_main
 the disc check, an empty shell_set_post_code, then menu.c's two functions in the same listing
 piece) prints debugging text and has no version banner, menu_poll_frame has a 0xFB hold timer.
 
-Still listings: main/menu, menuinit/dispbuf (inside v1.0's "menu" piece, with the CD player
-code), cdplayer, cdctrl, framequeue/disccheck, libcd, libgte, fixmath (v1.0), and in both the
-older libraries: libgpu sys.c 1.16 / ext.c / prim.c 1.15 / font.c 1.15 (FntPrint) and libsnd's
-voice code (an older voice.c: src/shell/libsnd/voice.c matches 10 of its 24 functions as is).
+The old libraries (2026-11-28, own sources: different library revisions, not shell variants):
+src/scph1000/shell/libgpu/sys.c 1.16 (no function table; a 16-entry command queue whose image
+transfers take their RECT from a ring of 16 buffers; a counter timeout; the OT and environment
+dumps; a fixed horizontal display range in PutDispEnv), ext.c 1.15 and prim.c 1.15 (CheckPrim
+there), font.c 1.15 (v1.1 only: FntLoad/FntOpen/FntPrint/FntFlush/SetDumpFnt, the built-in font
+as fntdata.h) and src/scph1000/shell/libsnd/voice.c. Each file's .data, .rodata and .bss come from
+the C. **The v1.x libsnd voice object was compiled with MIPS cc 2.0 (NEWS-OS CC.200), not 2.11**:
+frames of functions with a homed parameter are 8 bytes smaller (no reserved slot), and with
+tools/news/cc200 the later library's voice.c plus two changes (SsUtSetReverbDepth sets the reverb
+depth through SpuSetReverbModeParam; snd_vm_set_voice_regs keeps the register offset in
+snd_vm_cur.regofs) compiles 20 of its 24 functions to the ROM's code; 2.11 matches 11. The build
+has no cc 2.0, so the other 13 are NON_MATCHING with that note (a per-file cc 2.0 would turn 9 of
+them into matches; cc 2.0's cpp has no #elif). libgpu and the shells' own code are 2.11 code.
+v1.0's disc check (disc_check_license with debugging printfs and POST codes 4-8,
+disc_poll_status/disc_read_sector that examine the CD error status) is C under SHELL_JP10 in
+src/shell/disccheck.c (v1.0's "framequeue" piece: v1.0 has no frame queue object there).
+
+NON_MATCHING added: libgpu sys.c _dws, _drs, SetDrawEnv (as the later library's), PutDispEnv
+(frame, a dead clamp); voice.c (13, see above); disc_read_sector (v1.0: frame/locals).
+
+Still listings: v1.0's main/menu (main.c's functions, then menu.c's, menuinit/dispbuf and the
+start of the CD player code in one piece), cdplayer, cdctrl, libcd, libgte (transform, regs,
+rottrans, regmat, rotnclip: older code) and fixmath.
 
 Behaviour differences found so far (v1.x): no PAL handling anywhere; display buffers with a
 4096-entry OT and a block-fill background; a stopped CD player re-reads the disc after the lid

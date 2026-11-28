@@ -47,6 +47,11 @@ shell/libetc/vsync: -signed
 shell/libetc/sio: -signed
 shell/libetc/pad: -signed
 scph1000/shell/libetc/pad: -signed
+scph1000/shell/libgpu/sys: -signed
+scph1000/shell/libgpu/ext: -signed
+scph1000/shell/libgpu/prim: -signed
+scph1000/shell/libgpu/font: -signed
+scph1000/shell/libsnd/voice: -signed
 shell/libetc/intr: -signed
 scph1000/shell/libetc/intr: -signed
 shell/libetc/intr_vb: -signed

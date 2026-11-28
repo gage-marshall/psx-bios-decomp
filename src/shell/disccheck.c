@@ -23,14 +23,183 @@ extern unsigned char D_80079F1D, D_80079F1E, D_80079F1F;
 extern char disc_license_text[], cdp_track_order[];
 extern char disc_not_ps_disk_msg[], disc_audio_disk_msg[], disc_shell_opened_msg[];
 
+#ifndef SHELL_JP10
 char disc_not_ps_disk_msg[] = "!!!WARNING!!! : Not PS Disk \n";
 char disc_audio_disk_msg[] = "Audio Disk !!\n";
 char disc_shell_opened_msg[] = "Shell Opened !!\n";
+#endif
 
 extern int disc_poll_status();
 extern int disc_read_sector();
 
-#ifdef SHELL_V1X
+#ifdef SHELL_JP10
+extern int cd_get_error();
+extern int cdp_event_ack;
+
+/*
+ * (v1.0: debugging printfs and POST codes 4-8, a SystemError when a read fails, no clearing of
+ * the status bytes; the CD error status is examined: a shell opened retries, a seek error
+ * stops in SystemError)
+ */
+int disc_check_license()
+{
+    int i;
+    int unused[3];
+    int r;
+    int unused2[1];
+    char *src, *ref;
+    unsigned char info[8];
+    unsigned char sp44;
+
+    shell_set_post_code(4);
+    disc_sector_buffer = (char *)0xA0010000;
+    if ((r = disc_read_sector(1, 4, disc_sector_buffer)) < 0) {
+        func_8005A950("_cd_read Error !! : ret = %d\n", r);
+        func_8005ABA0(0x42, 0x38D);
+    }
+    shell_set_post_code(5);
+    for (i = 0; i < 0x40; i++)
+        disc_license_text[i] = disc_sector_buffer[i];
+    disc_license_text[0x40] = '\0';
+    func_8005A950("wiz_text : %s\n", disc_license_text);
+    if ((r = disc_read_sector(7, 5, disc_sector_buffer)) < 0) {
+        func_8005A950("_cd_read Error !! : ret = %d\n", r);
+        func_8005ABA0(0x42, 0x38D);
+    }
+    shell_set_post_code(6);
+    src = disc_sector_buffer;
+    ref = disc_license_ref;
+    i = 0;
+    do {
+        if (*src++ != *ref++)
+            func_8005ABA0(0x42, 0x38D);
+        i++;
+    } while (i != 0x3278);
+    func_8005A950("Polygon Data is O.K.\n");
+    r = disc_poll_status(&info[0], &sp44);
+    if (r < 0) {
+        if ((info[0] & 0x80) && (sp44 & 0x80))
+            func_8005A950("!!!WARNING!!! : Not PS Disk \n");
+        else if ((info[0] & 0x80) && (sp44 & 0x10))
+            func_8005A950("Audio Disk !!\n");
+        if (info[0] & 0x10)
+            func_8005A950("Shell Opened !!\n");
+        shell_set_post_code(7);
+        return r;
+    }
+    disc_region_id = info[4];
+    D_80079F1D = info[5];
+    D_80079F1E = info[6];
+    D_80079F1F = info[7];
+    D_80079F20 = 0;
+    func_8005A950("Wiz Charcter is O.K.\n");
+    shell_set_post_code(8);
+    return 1;
+}
+
+int disc_poll_status(a, b)
+    unsigned char *a, *b;
+{
+    int r;
+
+    r = 1;
+retry:
+    while (cd_cmd_getid(a, b) == 0)
+        ;
+    while (1) {
+        if (func_8005AA40(cdp_event_complete) == r)
+            break;
+        if (func_8005AA40(cdp_event_error) == r) {
+            unsigned char st[8];
+
+            while (cd_get_error(st, &a) == 0)
+                ;
+            if ((st[0] & 1) && (*a & 0x80))
+                goto retry;
+            if ((st[0] & 4) && (*a & 8)) {
+                func_8005ABA0(0x42, 0x38D);
+                continue;
+            }
+            break;
+        }
+    }
+}
+
+/* NON_MATCHING: v1.0: the ROM's frame is 0x68 with t/res/st at 0x40/0x44/0x48 (ours 0x78: 16 bytes
+   more between the saved registers and the locals), and its tries/n/ret/one are in $s2/$s1/$s0/$s3
+   (ours one register off); the code is otherwise the ROM's */
+int disc_read_sector(mode, lba, buf)
+    int mode, lba;
+    char *buf;
+{
+    char msf[8];
+    int unused[5];
+    unsigned char st[4];
+    unsigned char res[4];
+    volatile int t;
+    int tries, n, ret, retries;
+
+    retries = 0;
+    lba += 150;
+retry:
+    if (retries++ >= 10)
+        return -1;
+    t = lba / 4500;
+    msf[0] = (t % 10) + (t / 10) * 16;
+    lba -= t * 4500;
+    t = lba / 75;
+    msf[1] = (t % 10) + (t / 10) * 16;
+    t = lba - t * 75;
+    msf[2] = (t % 10) + (t / 10) * 16;
+    while (cd_cmd_seekl(msf) == 0)
+        ;
+    while (1) {
+        if (func_8005AA40(cdp_event_complete) == 1)
+            break;
+        if (func_8005AA40(cdp_event_error) == 1) {
+            while (cd_get_error(st, res) == 0)
+                ;
+            if ((st[0] & 1) && (res[0] & 0x80))
+                goto retry;
+            if ((st[0] & 4) && (res[0] & 8)) {
+                func_8005ABA0(0x42, 0x38D);
+                continue;
+            }
+            break;
+        }
+    }
+    tries = 99999;
+    n = 0;
+    ret = CdRead(mode, buf, 0x80);
+    while (ret == 0 && --tries > 0)
+        ret = CdRead(mode, buf, 0x80);
+    while (tries > 0) {
+        if (func_8005AA40(cdp_event_complete) == 1 && ++n >= 2) {
+            ret = mode;
+            break;
+        }
+        if (func_8005AA40(cdp_event_ack) == 1 && ++n >= 2) {
+            ret = mode;
+            break;
+        }
+        if (func_8005AA40(cdp_event_error) == 1) {
+            while ((ret = cd_get_error(st, res)) == 0)
+                ;
+            if ((st[0] & 1) && (res[0] & 0x80))
+                goto retry;
+            if ((st[0] & 4) && (res[0] & 8)) {
+                func_8005ABA0(0x42, 0x38D);
+            } else {
+                ret = -1;
+                break;
+            }
+        }
+        if (func_8005AA40(cdp_event_data_end) == 1)
+            return -1;
+    }
+    return ret;
+}
+#elif defined(SHELL_V1X)
 /*
  * (v1.x: the licence text is read from LBA 4 and copied whole, the licence image is always
  * compared, the region byte is stored as read)
@@ -149,6 +318,7 @@ int disc_check_license(arg0)
 }
 #endif
 
+#ifndef SHELL_JP10
 /* NON_MATCHING: second loop is exact (test at top: if/break, falls off the end). The ROM lays the empty poll loop as `jal; beqz body; b exit; body: jal; beqz body` where we emit `bnez exit; nop` (size 0x8c vs 0x94); tried do/while, if+do/while, for(;;)+break, goto, assignments */
 int disc_poll_status(a, b)
     unsigned char *a, *b;
@@ -167,6 +337,9 @@ int disc_poll_status(a, b)
 }
 
 /* NON_MATCHING: 150/166; BCD conversion is identical, ROM shrink-wraps the $s1/$s3 saves and holds constant 1 in $s2 */
+/* NON_MATCHING: v1.0: the ROM's frame is 0x68 with t/res/st at 0x40/0x44/0x48 (ours 0x78: 16 bytes
+   more between the saved registers and the locals), and its tries/n/ret/one are in $s2/$s1/$s0/$s3
+   (ours one register off); the code is otherwise the ROM's */
 int disc_read_sector(mode, lba, buf)
     int mode, lba;
     char *buf;
@@ -206,3 +379,4 @@ int disc_read_sector(mode, lba, buf)
     }
     return ret;
 }
+#endif
