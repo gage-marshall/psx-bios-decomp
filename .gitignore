@@ -35,3 +35,5 @@ __pycache__/
 /ref/
 tools/decomp-permuter/
 linker/*/
+# the release ZIP's bundled prebuilt newscc toolchains (configure.py --newscc)
+/newscc-bin/
