@@ -10,7 +10,8 @@
   bss_size: 0
   packed: 0x66000
   subsegments:
-    - [0x18000, asm, v40/shell/text_18000]   # main, menu
+    - [0x18000, c, shell/main]
+    - [0x18970, c, shell/menu]
     - [0x18DC0, c, shell/menuinit]
     - [0x19470, asm, v40/shell/text_19470]   # dispbuf .. pointer, new code (libmcrd: MIPS 3.x-built)
     - [0x33A90, c, shell/disccheck]
@@ -119,7 +120,8 @@
     - [0x50720, .rodata, shell/libgte/regmat]
     - [0x50750, .rodata, shell/libgpu/sys]
     - [0x50760, .rodata, shell/libcd/cdrom]
-    - [0x50780, data, v40/shell/text_18000]   # main (the intro TMD first), menu
+    - [0x50780, .data, shell/main]   # (the intro TMD first)
+    - [0x53AB0, .data, shell/menu]
     - [0x53AC0, .data, shell/menuinit]
     - [0x53AD0, data, v40/shell/text_19470]   # the menus, cdctrl, memcard, pointer
     - [0x619B0, .data, shell/disccheck]

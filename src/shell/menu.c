@@ -40,6 +40,10 @@ extern void menu_poll_card_status();
 #ifdef SHELL_EU
 extern void audio_set_reverb_mode();
 #endif
+#ifdef SHELL_V40
+extern int scope_active;
+extern int cdp_hook_buf[];
+#endif
 
 int menu_poll_frame()
 {
@@ -48,6 +52,11 @@ int menu_poll_frame()
     menu_pad = PadRead(0);
 #endif
     menu_poll_card_status();
+#ifdef SHELL_V40
+    if (menu_current_screen == 3 && scope_active != 0) {
+        return 0;                       /* (the sound scope reads the pad itself) */
+    }
+#endif
     if (menu_pad == menu_prev_pad) {
         if (menu_current_screen != 1) {
             if (!(menu_pad & 0x50005000))
@@ -106,7 +115,11 @@ void menu_poll_card_status()
                             cdp_disc_unidentified = 0;
                             VSync(0);
                             ResetGraph(3);
+#ifdef SHELL_V40
+                            cdp_remove_event_handlers(cdp_hook_buf);
+#else
                             cdp_remove_event_handlers();
+#endif
 #ifndef SHELL_US20
                             gfx_stop_frame_queue();
 #endif

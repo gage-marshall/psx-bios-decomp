@@ -1247,3 +1247,36 @@ logo_build_sprites = 0x8004D6EC; // type:func
 shell_sprite_pool = 0x80151900;
 notps_build_text_sprites = 0x8004C264; // type:func
 notps_draw_text = 0x8004C6E8; // type:func
+// main, menu
+shell_main = 0x80030000; // type:func
+shell_run_frame_loop = 0x8003027C; // type:func
+menu_poll_frame = 0x80030970; // type:func
+menu_poll_card_status = 0x80030A38; // type:func
+menu_prev_pad = 0x8006B9F8;
+main_unused_ae54 = 0x8006B9FC;
+menu_unused_af00 = 0x8006BAB0;
+menu_nodisc_ui_done = 0x8006BAB4;
+menu_unused_af08 = 0x8006BAB8;
+cdp_firmware_ok = 0x8008BDB0;
+cdp_unused_e44 = 0x8008BDC4;
+mc_card_icon_count = 0x8008BDC8;
+D_80079E54 = 0x8008BDCC;
+shell_exit_flag = 0x8008BDE0;
+menu_btn_b_sprites = 0x80115020;
+menu_btn_a_count = 0x8011C024;
+cdp_hook_buf = 0x80124008;
+// the display buffers, the CD player, the memory card manager, the frame queue, the pointer (new code)
+gfx_flip_display_buffer = 0x80031470; // type:func
+gfx_submit_buffer = 0x800315DC; // type:func
+cdp_install_event_handlers = 0x80035C44; // type:func
+cdp_check_controller_firmware = 0x80035F4C; // type:func
+cdp_remove_event_handlers = 0x800360B8; // type:func
+mc_update_screen = 0x80039490; // type:func
+gfx_start_frame_queue = 0x8003D488; // type:func
+ptr_poll_pad = 0x8003E844; // type:func
+// the sound scope (CD player)
+scope_enable = 0x80049BD0; // type:func
+scope_update = 0x80049DB4; // type:func
+scope_init = 0x8004AD34; // type:func
+scope_active = 0x8011F834;
+scope_frame_count = 0x8011F844;
