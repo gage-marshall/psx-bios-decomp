@@ -942,3 +942,5 @@ disp_height = 0x800A6C38;
 disp_buffers = 0x8010B258;
 disp_buffer1 = 0x8010F670;
 SpuInit = 0x80052AE0; // type:func
+gfx_dump_queued_packets = 0x8003D458; // type:func
+FntPrint = 0x80050960; // type:func
