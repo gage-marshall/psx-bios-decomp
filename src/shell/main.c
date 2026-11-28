@@ -38,7 +38,7 @@ extern void SsSetMVol(), jingle_step_script1();
 extern void cdp_check_video_cd();
 #endif
 #ifdef SHELL_V20
-extern void SystemError(), SetDefDrawEnv(), PutDispEnv(), PadStop(), obj_stub();
+extern void SystemError(), SetDefDispEnv(), PutDispEnv(), PadStop(), obj_stub();
 #endif
 #ifdef SHELL_US20
 extern short disp_buffer0_disp[], disp_buffer0_screen_x, disp_buffer0_screen_y, disp_buffer0_screen_w, disp_buffer0_screen_h;
@@ -134,7 +134,7 @@ int shell_format_bios_version();
 /* v1.x: no PAL detection, no license-check options; the display is set up here, the pad and CD
  * are shut down after the menu loop */
 #define DISP_BUF1       0x96A8          /* (v1.x: 0x96A8-byte display buffers) */
-extern void SetDefDrawEnv(), PutDispEnv(), PadInit(), PadStop();
+extern void SetDefDispEnv(), PutDispEnv(), PadInit(), PadStop();
 
 int shell_main()
 {
@@ -181,8 +181,8 @@ int shell_main()
     sio_init_port(0xF2000002, 0x1000, 0x1000);
     sio_enable_port(0xF2000002);
     ResetGraph(1);
-    SetDefDrawEnv(disp_buffers + 0x5C, 0, 0, 640, 480);
-    SetDefDrawEnv(disp_buffers + DISP_BUF1 + 0x5C, 0, 0, 640, 480);
+    SetDefDispEnv(disp_buffers + 0x5C, 0, 0, 640, 480);
+    SetDefDispEnv(disp_buffers + DISP_BUF1 + 0x5C, 0, 0, 640, 480);
     PutDispEnv(disp_buffers + 0x5C);
     PutDispEnv(disp_buffers + DISP_BUF1 + 0x5C);
     fx_init_gte();
@@ -265,8 +265,8 @@ void shell_main()
     sio_enable_port(0xF2000002);
     ResetGraph(1);
 #ifdef SHELL_EU
-    SetDefDrawEnv(disp_buffers + 0x5C, 0, 2, 640, 478);
-    SetDefDrawEnv(disp_buffers + DISP_BUF1 + 0x5C, 0, 2, 640, 478);
+    SetDefDispEnv(disp_buffers + 0x5C, 0, 2, 640, 478);
+    SetDefDispEnv(disp_buffers + DISP_BUF1 + 0x5C, 0, 2, 640, 478);
     if (shell_is_pal != 0) {
         DISP_SHORT(0x64) = 2;
         DISP_SHORT(0x66) = 28;
@@ -281,8 +281,8 @@ void shell_main()
     PutDispEnv(disp_buffers + 0x5C);
     PutDispEnv(disp_buffers + DISP_BUF1 + 0x5C);
 #else
-    SetDefDrawEnv(disp_buffer0_disp, 0, 2, 640, 478);
-    SetDefDrawEnv(disp_buffer1_disp, 0, 2, 640, 478);
+    SetDefDispEnv(disp_buffer0_disp, 0, 2, 640, 478);
+    SetDefDispEnv(disp_buffer1_disp, 0, 2, 640, 478);
     if (shell_is_pal != 0) {
         disp_buffer0_screen_x = 2;
         disp_buffer0_screen_y = 28;

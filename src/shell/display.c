@@ -56,8 +56,8 @@ extern void ClearOTagR();
 extern void DrawOTag();
 extern void PutDrawEnv();
 extern void PutDispEnv();
-extern void SetDefDispEnv();
 extern void SetDefDrawEnv();
+extern void SetDefDispEnv();
 extern void AddPrim();
 extern void SetPolyF4();
 extern int VSync();
@@ -209,17 +209,17 @@ void disp_set_video_mode(arg)
         if (arg != 0) {
             disp_width = 640;
             disp_height = 480;
-            SetDefDispEnv(&disp_buffers, 0, 0, 640, 480);
-            SetDefDispEnv(&disp_buffer1, 0, 0, disp_width, disp_height);
-            SetDefDrawEnv(disp_buffer0_disp, 0, 0, disp_width, disp_height);
-            SetDefDrawEnv(disp_buffer1_disp, 0, 0, disp_width, disp_height);
+            SetDefDrawEnv(&disp_buffers, 0, 0, 640, 480);
+            SetDefDrawEnv(&disp_buffer1, 0, 0, disp_width, disp_height);
+            SetDefDispEnv(disp_buffer0_disp, 0, 0, disp_width, disp_height);
+            SetDefDispEnv(disp_buffer1_disp, 0, 0, disp_width, disp_height);
         } else {
             disp_width = 640;
             disp_height = 240;
-            SetDefDispEnv(&disp_buffers, 0, 0, 640, 240);
-            SetDefDispEnv(&disp_buffer1, 0, 240, disp_width, disp_height);
-            SetDefDrawEnv(disp_buffer0_disp, 0, 240, disp_width, disp_height);
-            SetDefDrawEnv(disp_buffer1_disp, 0, 0, disp_width, disp_height);
+            SetDefDrawEnv(&disp_buffers, 0, 0, 640, 240);
+            SetDefDrawEnv(&disp_buffer1, 0, 240, disp_width, disp_height);
+            SetDefDispEnv(disp_buffer0_disp, 0, 240, disp_width, disp_height);
+            SetDefDispEnv(disp_buffer1_disp, 0, 0, disp_width, disp_height);
         }
         SetBlockFill(&disp_buffers.bg);
         disp_buffers.bg.x0 = disp_buffers.clip.x;
@@ -244,10 +244,10 @@ void disp_set_video_mode(arg)
         if (arg != 0) {
             disp_width = 640;
             disp_height = 480;
-            SetDefDispEnv(&disp_buffers, 0, 0, 640, 480);
-            SetDefDispEnv(&disp_buffer1, 0, 0, disp_width, disp_height);
-            SetDefDrawEnv(disp_buffer0_disp, 0, 2, disp_width, disp_height - 2);
-            SetDefDrawEnv(disp_buffer1_disp, 0, 2, disp_width, disp_height - 2);
+            SetDefDrawEnv(&disp_buffers, 0, 0, 640, 480);
+            SetDefDrawEnv(&disp_buffer1, 0, 0, disp_width, disp_height);
+            SetDefDispEnv(disp_buffer0_disp, 0, 2, disp_width, disp_height - 2);
+            SetDefDispEnv(disp_buffer1_disp, 0, 2, disp_width, disp_height - 2);
 #ifdef SHELL_V20
             if (shell_is_pal != 0) {        /* (v2.0: only PAL sets the screen) */
                 disp_buffer0_screen_x = 2;
@@ -273,10 +273,10 @@ void disp_set_video_mode(arg)
         } else {
             disp_width = 640;
             disp_height = 240;
-            SetDefDispEnv(&disp_buffers, 0, 1, 640, 240);
-            SetDefDispEnv(&disp_buffer1, 0, 241, disp_width, disp_height);
-            SetDefDrawEnv(disp_buffer0_disp, 0, 241, disp_width, disp_height - 1);
-            SetDefDrawEnv(disp_buffer1_disp, 0, 1, disp_width, disp_height - 1);
+            SetDefDrawEnv(&disp_buffers, 0, 1, 640, 240);
+            SetDefDrawEnv(&disp_buffer1, 0, 241, disp_width, disp_height);
+            SetDefDispEnv(disp_buffer0_disp, 0, 241, disp_width, disp_height - 1);
+            SetDefDispEnv(disp_buffer1_disp, 0, 1, disp_width, disp_height - 1);
 #ifdef SHELL_V20
             if (shell_is_pal != 0) {        /* (v2.0: only PAL sets the screen) */
                 disp_buffer0_screen_x = 2;

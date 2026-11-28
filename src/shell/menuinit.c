@@ -27,7 +27,7 @@ extern int shell_is_pal;
 
 extern void SetBackColor(), SetFarColor(), SetGeomOffset(), SetGeomScreen();
 extern void gfx_set_hires_flag(), gfx_make_solid_image(), gfx_make_bevel_image();
-extern void PutDrawEnv(), PutDispEnv(), SetDefDispEnv(), SetDefDrawEnv();
+extern void PutDrawEnv(), PutDispEnv(), SetDefDrawEnv(), SetDefDispEnv();
 extern void SetPolyG4(), grid_init(), SetDispMask();
 extern void menu_init_bg_polygon();
 
@@ -132,10 +132,10 @@ void menu_init_display_buffers(buf)
     SetBackColor(0, 0, 0);
     SetFarColor(0x80, 0x80, 0xFF);
     gfx_set_hires_flag(1);
-    SetDefDispEnv(buf, 0, 0, 0x280, 0x1E0);
-    SetDefDispEnv(buf + BUF_SIZE, 0, 0, 0x280, 0x1E0);
-    SetDefDrawEnv(buf + 0x5C, 0, 2, 0x280, 0x1DE);
-    SetDefDrawEnv(buf + BUF_SIZE + 0x5C, 0, 2, 0x280, 0x1DE);
+    SetDefDrawEnv(buf, 0, 0, 0x280, 0x1E0);
+    SetDefDrawEnv(buf + BUF_SIZE, 0, 0, 0x280, 0x1E0);
+    SetDefDispEnv(buf + 0x5C, 0, 2, 0x280, 0x1DE);
+    SetDefDispEnv(buf + BUF_SIZE + 0x5C, 0, 2, 0x280, 0x1DE);
 #ifdef SHELL_V20
     if (shell_is_pal != 0) {            /* (v2.0: the PAL screen two lines higher, height 240) */
         *(short *)(buf + 0x68) = 0;
@@ -428,8 +428,8 @@ extern void SetBackColor(), SetFarColor(), SetGeomOffset(), SetGeomScreen();
 extern void DrawPrim(), StoreImage(), SetDispMask();
 extern void PutDrawEnv();
 extern void PutDispEnv();
-extern void SetDefDispEnv();
 extern void SetDefDrawEnv();
+extern void SetDefDispEnv();
 extern void SetPolyF4(), SetBlockFill(), SetLineF2();
 extern void menu_init_stub();
 extern void menu_init_bg_polygon();
@@ -651,10 +651,10 @@ void menu_init_display_buffers(buf)
 #endif
     menu_init_stub();
     gfx_set_hires_flag(1);
-    SetDefDispEnv(buf, 0, 0, 0x280, 0x1E0);
-    SetDefDispEnv(buf + BUF_SIZE, 0, 0, 0x280, 0x1E0);
-    SetDefDrawEnv(buf + 0x5C, 0, 0, 0x280, 0x1E0);
-    SetDefDrawEnv(buf + BUF_SIZE + 0x5C, 0, 0, 0x280, 0x1E0);
+    SetDefDrawEnv(buf, 0, 0, 0x280, 0x1E0);
+    SetDefDrawEnv(buf + BUF_SIZE, 0, 0, 0x280, 0x1E0);
+    SetDefDispEnv(buf + 0x5C, 0, 0, 0x280, 0x1E0);
+    SetDefDispEnv(buf + BUF_SIZE + 0x5C, 0, 0, 0x280, 0x1E0);
     *(char *)(buf + BUF_SIZE + 0x17) = 1;
     *(char *)(buf + 0x17) = 1;
     PutDrawEnv(buf);
@@ -692,7 +692,7 @@ void menu_init_display_buffers(buf)
     gen_ring_image(MENU_IMAGES + 0x28800, 0x80, 0x58, 0x58, 0x2C, 0x2C, 0x2B, -0xC, -0xC, col, col2);
 
     /* two solid images: fill a rectangle right of the screen in VRAM and read it back */
-    SetDefDispEnv(&env, 0, 0, 0x500, 0x1E0);
+    SetDefDrawEnv(&env, 0, 0, 0x500, 0x1E0);
     env.dfe = 1;
     PutDrawEnv(&env);
     rect.x = 0x280;
@@ -898,8 +898,8 @@ extern void SetBackColor(), SetFarColor(), SetGeomOffset(), SetGeomScreen();
 extern void DrawPrim();
 extern void PutDrawEnv();
 extern void PutDispEnv();
-extern void SetDefDispEnv();
 extern void SetDefDrawEnv();
+extern void SetDefDispEnv();
 extern void SetPolyF4();
 extern void menu_init_bg_polygon();
 
@@ -972,10 +972,10 @@ void menu_init_display_buffers(buf)
     SetBackColor(0, 0, 0);
     SetFarColor(0x80, 0x80, 0xFF);
     gfx_set_hires_flag(1);
-    SetDefDispEnv(buf, 0, 0, 0x280, 0x1E0);
-    SetDefDispEnv(buf + 0x1420, 0, 0, 0x280, 0x1E0);
-    SetDefDrawEnv(buf + 0x5C, 0, 2, 0x280, 0x1DE);
-    SetDefDrawEnv(buf + 0x147C, 0, 2, 0x280, 0x1DE);
+    SetDefDrawEnv(buf, 0, 0, 0x280, 0x1E0);
+    SetDefDrawEnv(buf + 0x1420, 0, 0, 0x280, 0x1E0);
+    SetDefDispEnv(buf + 0x5C, 0, 2, 0x280, 0x1DE);
+    SetDefDispEnv(buf + 0x147C, 0, 2, 0x280, 0x1DE);
 #ifdef SHELL_V20
     if (shell_is_pal != 0) {            /* (v2.0: the PAL screen two lines higher, height 240) */
         *(short *)(buf + 0x68) = 0;

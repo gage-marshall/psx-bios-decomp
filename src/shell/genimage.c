@@ -55,7 +55,7 @@ typedef struct {
 extern void StoreImage(RECT *rect, void *buf);   /* StoreImage */
 extern void DrawPrim(void *prim);              /* DrawPrim */
 extern void PutDrawEnv(DISPENV *env);            /* PutDispEnv */
-extern DISPENV *SetDefDispEnv(DISPENV *env, int x, int y, int w, int h);
+extern DISPENV *SetDefDrawEnv(DISPENV *env, int x, int y, int w, int h);
 extern void SetPolyG4(POLY_G4 *p);
 extern void SetBlockFill(FILL *p);
 extern void SetLineF2(LINE_F2 *p);
@@ -69,7 +69,7 @@ void gfx_make_solid_image(img, w, h, color)
     FILL fill;
     RECT rect;
 
-    SetDefDispEnv(&env, 0, 0, 0x348, 0x1E0);
+    SetDefDrawEnv(&env, 0, 0, 0x348, 0x1E0);
     env.isrgb24 = 1;
     PutDrawEnv(&env);
     rect.x = 0x280;
@@ -106,7 +106,7 @@ void gfx_make_bevel_image(img, w, h, top, bottom, c1, c2)
     LINE_F2 line;
     RECT rect;
 
-    SetDefDispEnv(&env, 0, 0, 0x348, 0x1E0);
+    SetDefDrawEnv(&env, 0, 0, 0x348, 0x1E0);
     env.isrgb24 = 1;
     PutDrawEnv(&env);
     rect.x = 0x280;

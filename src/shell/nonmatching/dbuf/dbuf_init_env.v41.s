@@ -20,7 +20,7 @@ dbuf_init_env:
 	.word	0x00002821	# addu        $a1, $zero, $zero
 	.word	0x00003021	# addu        $a2, $zero, $zero
 	.word	0x24070280	# addiu       $a3, $zero, 0x280
-	jal	SetDefDispEnv
+	jal	SetDefDrawEnv
 	.word	0xAFAE0010	# sw          $t6, 0x10($sp)
 	.word	0x3C0F8009	# lui         $t7, 0x8009
 	.word	0x8DEFAD50	# lw          $t7, -0x52B0($t7)
@@ -29,7 +29,7 @@ dbuf_init_env:
 	.word	0x00002821	# addu        $a1, $zero, $zero
 	.word	0x00003021	# addu        $a2, $zero, $zero
 	.word	0x24070280	# addiu       $a3, $zero, 0x280
-	jal	SetDefDispEnv
+	jal	SetDefDrawEnv
 	.word	0xAFAF0010	# sw          $t7, 0x10($sp)
 	.word	0x3C188009	# lui         $t8, 0x8009
 	.word	0x8F18AD50	# lw          $t8, -0x52B0($t8)
@@ -39,7 +39,7 @@ dbuf_init_env:
 	.word	0xAFA40034	# sw          $a0, 0x34($sp)
 	.word	0x00002821	# addu        $a1, $zero, $zero
 	.word	0x24060002	# addiu       $a2, $zero, 0x2
-	jal	SetDefDrawEnv
+	jal	SetDefDispEnv
 	.word	0x24070280	# addiu       $a3, $zero, 0x280
 	.word	0x3C088009	# lui         $t0, 0x8009
 	.word	0x8D08AD50	# lw          $t0, -0x52B0($t0)
@@ -49,7 +49,7 @@ dbuf_init_env:
 	.word	0xAFA40030	# sw          $a0, 0x30($sp)
 	.word	0x00002821	# addu        $a1, $zero, $zero
 	.word	0x24060002	# addiu       $a2, $zero, 0x2
-	jal	SetDefDrawEnv
+	jal	SetDefDispEnv
 	.word	0x24070280	# addiu       $a3, $zero, 0x280
 	.word	0x3C0A8009	# lui         $t2, 0x8009
 	.word	0x8D4AAD40	# lw          $t2, -0x52C0($t2)

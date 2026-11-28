@@ -33,8 +33,8 @@ extern char shell_sprite_pool[2][12][0x70];    /* sprites, double-buffered */
 
 extern void ResetGraph();
 extern void gfx_set_hires_flag();
-extern void SetDefDispEnv();    /* SetDefDrawEnv */
 extern void SetDefDrawEnv();    /* SetDefDispEnv */
+extern void SetDefDispEnv();    /* SetDefDrawEnv */
 extern int disp_swap_buffer();     /* current buffer index */
 extern void disp_end_frame();    /* end of frame */
 extern void jingle_step_script2();
@@ -79,10 +79,10 @@ void notps_fade_in()
 
     ResetGraph(3);
     gfx_set_hires_flag(1);
-    SetDefDispEnv(disp_buffers, 0, 0, 0x280, 0x1E0);
-    SetDefDispEnv(disp_buffer1, 0, 0, 0x280, 0x1E0);
-    SetDefDrawEnv(disp_buffer0_disp, 0, 0, 0x280, 0x1E0);
-    SetDefDrawEnv(disp_buffer1_disp, 0, 0, 0x280, 0x1E0);
+    SetDefDrawEnv(disp_buffers, 0, 0, 0x280, 0x1E0);
+    SetDefDrawEnv(disp_buffer1, 0, 0, 0x280, 0x1E0);
+    SetDefDispEnv(disp_buffer0_disp, 0, 0, 0x280, 0x1E0);
+    SetDefDispEnv(disp_buffer1_disp, 0, 0, 0x280, 0x1E0);
     for (fade = 0, frame = 0; frame < 0x1E; frame++) {
         buf = disp_swap_buffer();
         disp_buffer_index = buf;
@@ -140,10 +140,10 @@ void notps_fade_in()
 
     ResetGraph(3);
     gfx_set_hires_flag(1);
-    SetDefDispEnv(disp_buffers, 0, 2, 0x280, shell_screen_height - 2);
-    SetDefDispEnv(disp_buffer1, 0, 2, 0x280, shell_screen_height - 2);
-    SetDefDrawEnv(disp_buffer0_disp, 0, 2, 0x280, shell_screen_height - 2);
-    SetDefDrawEnv(disp_buffer1_disp, 0, 2, 0x280, shell_screen_height - 2);
+    SetDefDrawEnv(disp_buffers, 0, 2, 0x280, shell_screen_height - 2);
+    SetDefDrawEnv(disp_buffer1, 0, 2, 0x280, shell_screen_height - 2);
+    SetDefDispEnv(disp_buffer0_disp, 0, 2, 0x280, shell_screen_height - 2);
+    SetDefDispEnv(disp_buffer1_disp, 0, 2, 0x280, shell_screen_height - 2);
     if (shell_is_pal) {
         disp_buffer1_screen_x = 3;
         disp_buffer0_screen_x = 3;
@@ -222,10 +222,10 @@ void notps_fade_in()
 
     ResetGraph(3);
     gfx_set_hires_flag(1);
-    SetDefDispEnv(disp_buffers, 0, 2, 0x280, 0x1DE);
-    SetDefDispEnv(disp_buffer1, 0, 2, 0x280, 0x1DE);
-    SetDefDrawEnv(disp_buffer0_disp, 0, 2, 0x280, 0x1DE);
-    SetDefDrawEnv(disp_buffer1_disp, 0, 2, 0x280, 0x1DE);
+    SetDefDrawEnv(disp_buffers, 0, 2, 0x280, 0x1DE);
+    SetDefDrawEnv(disp_buffer1, 0, 2, 0x280, 0x1DE);
+    SetDefDispEnv(disp_buffer0_disp, 0, 2, 0x280, 0x1DE);
+    SetDefDispEnv(disp_buffer1_disp, 0, 2, 0x280, 0x1DE);
 #ifdef SHELL_V20
     if (shell_is_pal) {                 /* (v2.0: only PAL sets the screen) */
         disp_buffer0_screen_x = 2;

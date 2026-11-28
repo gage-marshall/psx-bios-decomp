@@ -21,7 +21,7 @@ extern void InitHeap(), audio_init_mixer(), audio_open_sound_bank(), jingle_catc
 extern void logo_run_until_done(), ResetGraph(), cdp_install_event_handlers(), printf();
 extern int cdp_check_disc_status();
 extern void audio_send_startup_notes(), cdp_remove_event_handlers(), PadInit(), PadStop();
-extern void sio_init_port(), sio_enable_port(), SetDefDrawEnv(), PutDispEnv(), SetGraphDebug();
+extern void sio_init_port(), sio_enable_port(), SetDefDispEnv(), PutDispEnv(), SetGraphDebug();
 extern void fx_init_gte(), A_2F(), sio_disable_port(), cdp_stop(), menu_init_display_buffers();
 extern void cdp_clear_flags(), cdp_init_state(), menu_init_cube(), menu_init_light_matrix(), menu_init_cube_prims();
 extern int sio_get_status(), cdp_read_toc(), menu_poll_frame();
@@ -152,8 +152,8 @@ int shell_main()
     sio_init_port(0xF2000002, 0x1000, 0x1000);
     sio_enable_port(0xF2000002);
     ResetGraph(1);
-    SetDefDrawEnv(disp_buffers + 0x5C, 0, 0, 640, 480);
-    SetDefDrawEnv(disp_buffers + DISP_BUF1 + 0x5C, 0, 0, 640, 480);
+    SetDefDispEnv(disp_buffers + 0x5C, 0, 0, 640, 480);
+    SetDefDispEnv(disp_buffers + DISP_BUF1 + 0x5C, 0, 0, 640, 480);
     PutDispEnv(disp_buffers + 0x5C);
     PutDispEnv(disp_buffers + DISP_BUF1 + 0x5C);
     SetGraphDebug(1);

@@ -7,7 +7,7 @@
 #include "common.h"
 
 extern int shell_is_pal, shell_screen_height;
-extern void gfx_set_hires_flag(), SetDefDispEnv(), SetDefDrawEnv(), PutDrawEnv(), PutDispEnv();
+extern void gfx_set_hires_flag(), SetDefDrawEnv(), SetDefDispEnv(), PutDrawEnv(), PutDispEnv();
 extern void DrawPrim(), SetPolyF4(), ClearOTagR(), AddPrim(), gfx_queue_frame();
 
 #ifdef SHELL_PSONE
@@ -47,10 +47,10 @@ void dbuf_init_env(buf)
     char *buf;
 {
     gfx_set_hires_flag(1);
-    SetDefDispEnv(buf, 0, 0, 0x280, shell_screen_height);
-    SetDefDispEnv(buf + DBUF_SIZE, 0, 0, 0x280, shell_screen_height);
-    SetDefDrawEnv(buf + 0x5C, 0, 2, 0x280, shell_screen_height - 2);
-    SetDefDrawEnv(buf + DBUF_SIZE + 0x5C, 0, 2, 0x280, shell_screen_height - 2);
+    SetDefDrawEnv(buf, 0, 0, 0x280, shell_screen_height);
+    SetDefDrawEnv(buf + DBUF_SIZE, 0, 0, 0x280, shell_screen_height);
+    SetDefDispEnv(buf + 0x5C, 0, 2, 0x280, shell_screen_height - 2);
+    SetDefDispEnv(buf + DBUF_SIZE + 0x5C, 0, 2, 0x280, shell_screen_height - 2);
     if (shell_is_pal == 1) {
         *(short *)(buf + DBUF_SIZE + 0x68) = 0;
         *(short *)(buf + 0x68) = 0;

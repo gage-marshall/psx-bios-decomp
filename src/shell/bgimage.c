@@ -7,7 +7,7 @@
  */
 #include "common.h"
 
-extern void SetDefDispEnv(), PutDrawEnv(), bg_draw_random_gradient_quads(), StoreImage();
+extern void SetDefDrawEnv(), PutDrawEnv(), bg_draw_random_gradient_quads(), StoreImage();
 extern void bmp_size_words(), bmp_init(), bmp_set_fill_stack(), bg_make_blob_mask();
 extern int A_2F();
 extern unsigned bmp_get_pixel();
@@ -56,7 +56,7 @@ void gen_noise_image(tim, w, h, n)
     int rx, ry;
     short *data;
 
-    SetDefDispEnv(&env, 0, 0, 0x348, 0x1E0);
+    SetDefDrawEnv(&env, 0, 0, 0x348, 0x1E0);
     env.dfe = 1;
     PutDrawEnv(&env);
     r.y = 0;
@@ -132,7 +132,7 @@ void gen_ring_image(tim, step, w, h, cx, cy, r, ox, oy, c1, c2)
     RECT rect;
     RING ring;
 
-    SetDefDispEnv(&env, 0, 0, 0x348, 0x1E0);
+    SetDefDrawEnv(&env, 0, 0, 0x348, 0x1E0);
     env.dfe = 1;
     PutDrawEnv(&env);
     rect.y = 0;

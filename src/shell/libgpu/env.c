@@ -14,13 +14,13 @@ typedef struct {
     s16 f0C, f0E, f10, f12; /* 0x0C */
     s16 f14;                /* 0x14 */
     u8 f16, f17, f18, f19, f1A, f1B;
-} DISP;
+} DRAW;
 
 typedef struct {
     s16 x, y, w, h;
     s16 f08, f0A, f0C, f0E;
     u8 f10, f11, f12, f13;
-} DRAW;
+} DISP;
 
 char gpu_env_rcsid[] = "ext.c,v 1.1 1995/02/15 04:59:46 shima Exp";     /* (Sony's file name) */
 
@@ -60,7 +60,7 @@ void LoadClut(int a0, int a1, int a2)
     GetClut(a1, a2);
 }
 
-DISP *SetDefDispEnv(DISP *d, int x, int y, int w, int h)
+DRAW *SetDefDrawEnv(DRAW *d, int x, int y, int w, int h)
 {
     d->w = w;
     d->f0C = 0;
@@ -84,7 +84,7 @@ DISP *SetDefDispEnv(DISP *d, int x, int y, int w, int h)
     return d;
 }
 
-DRAW *SetDefDrawEnv(DRAW *d, int x, int y, int w, int h)
+DISP *SetDefDispEnv(DISP *d, int x, int y, int w, int h)
 {
     d->x = x;
     d->y = y;

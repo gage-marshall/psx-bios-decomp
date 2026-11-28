@@ -82,7 +82,7 @@ extern void SetRotMatrix(), SetLightMatrix(), SetColorMatrix(), SetTransMatrix()
 extern void NormalColorDpq();
 extern int RotAverageNclip3();
 extern void DrawSync(), VSync(), ClearOTagR(), DrawOTag(), PutDrawEnv(), PutDispEnv(), AddPrim();
-extern void SetDefDispEnv(), SetDefDrawEnv();
+extern void SetDefDrawEnv(), SetDefDispEnv();
 extern int intro_unpack_model(), intro_camera_step();
 extern void intro_init_buffer_bg();
 #ifdef SHELL_JP10
@@ -233,10 +233,10 @@ void intro_run_scene(flag)
 #ifdef SHELL_JP10
     SetGraphDebug(1);
 #endif
-    SetDefDispEnv(&disp_buffers[0], 0, 0, 0x280, 0x1E0);
-    SetDefDispEnv(&disp_buffers[1], 0, 0, 0x280, 0x1E0);
-    SetDefDrawEnv(disp_buffers[0].disp, 0, 0, 0x280, 0x1E0);
-    SetDefDrawEnv(disp_buffers[1].disp, 0, 0, 0x280, 0x1E0);
+    SetDefDrawEnv(&disp_buffers[0], 0, 0, 0x280, 0x1E0);
+    SetDefDrawEnv(&disp_buffers[1], 0, 0, 0x280, 0x1E0);
+    SetDefDispEnv(disp_buffers[0].disp, 0, 0, 0x280, 0x1E0);
+    SetDefDispEnv(disp_buffers[1].disp, 0, 0, 0x280, 0x1E0);
     disp_buffers[1].env[0x17 - 8] = 0;
     disp_buffers[0].env[0x17 - 8] = 0;
     SetGeomOffset(0x140, 0xF0);
@@ -315,8 +315,8 @@ extern void NormalColorDpq();
 extern int RotAverageNclip3();
 extern void DrawSync();
 extern void ClearOTagR(), DrawOTag(), PutDrawEnv(), PutDispEnv();
-extern void SetDefDispEnv();    /* SetDefDrawEnv */
 extern void SetDefDrawEnv();    /* SetDefDispEnv */
+extern void SetDefDispEnv();    /* SetDefDrawEnv */
 extern void AddPrim();    /* AddPrim-like */
 extern void VSync();
 extern int intro_unpack_model();
@@ -359,10 +359,10 @@ void intro_run_scene(flag)
     if (flag)
         disp_fade_bg_out(&disp_buffers, &disp_cur_buffer, 0xB4, 0xB4, 0xB4, 0xC);
     shell_screen_height = 0x1E0;
-    SetDefDispEnv(&disp_buffers, 0, 0, 0x280, shell_screen_height);
-    SetDefDispEnv(&disp_buffer1, 0, 0, 0x280, shell_screen_height);
-    SetDefDrawEnv(disp_buffer0_disp, 0, 2, 0x280, shell_screen_height - 2);
-    SetDefDrawEnv(disp_buffer1_disp, 0, 2, 0x280, shell_screen_height - 2);
+    SetDefDrawEnv(&disp_buffers, 0, 0, 0x280, shell_screen_height);
+    SetDefDrawEnv(&disp_buffer1, 0, 0, 0x280, shell_screen_height);
+    SetDefDispEnv(disp_buffer0_disp, 0, 2, 0x280, shell_screen_height - 2);
+    SetDefDispEnv(disp_buffer1_disp, 0, 2, 0x280, shell_screen_height - 2);
     disp_buffer1_dfe = 0;
     disp_buffer0_dfe = 0;
     if (shell_is_pal) {
@@ -380,10 +380,10 @@ void intro_run_scene(flag)
 #else
     if (flag)
         disp_fade_out(0xC);
-    SetDefDispEnv(&disp_buffers, 0, 0, 0x280, 0x1E0);
-    SetDefDispEnv(&disp_buffer1, 0, 0, 0x280, 0x1E0);
-    SetDefDrawEnv(disp_buffer0_disp, 0, 2, 0x280, 0x1DE);
-    SetDefDrawEnv(disp_buffer1_disp, 0, 2, 0x280, 0x1DE);
+    SetDefDrawEnv(&disp_buffers, 0, 0, 0x280, 0x1E0);
+    SetDefDrawEnv(&disp_buffer1, 0, 0, 0x280, 0x1E0);
+    SetDefDispEnv(disp_buffer0_disp, 0, 2, 0x280, 0x1DE);
+    SetDefDispEnv(disp_buffer1_disp, 0, 2, 0x280, 0x1DE);
     disp_buffer1_dfe = 0;
     disp_buffer0_dfe = 0;
 #ifdef SHELL_V20
