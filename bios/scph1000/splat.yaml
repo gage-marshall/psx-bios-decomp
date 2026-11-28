@@ -195,5 +195,17 @@ segments:
       - [0x16D20, .data, kernel/pad]
       - [0x16DE0, data, scph1000/kernel/data_16de0]
   - [0x16F50, bin, scph1000/fill_16f50]   # stale bytes from an earlier build (shell help text)
-  - [0x18000, bin, scph1000/shell_fonts]
+
+  # copied to 0x80030000 and run (run_shell copies 0x67FF0 bytes: the fonts too)
+  - name: shell
+    type: code
+    start: 0x18000
+    vram: 0x80030000
+    bss_size: 0
+    subsegments:
+      - [0x18000, asm, scph1000/shell/all]
+      - [0x41510, data, scph1000/shell/data_41510]
+  - name: fonts
+    type: bin
+    start: 0x66000
   - [0x80000]
