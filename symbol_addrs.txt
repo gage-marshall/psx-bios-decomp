@@ -581,6 +581,7 @@ cd_unused_table = 0xBFC0DF78;
 ctype_1 = 0xBFC0DDB1;
 ctype = 0xBFC0DDB0;
 rom_header = 0xBFC00100;
+rom_font = 0xBFC64000; // the ROM font, read in place (src/font/font.s)
 rom_banner = 0xBFC0012C;
 duart_baud = 0xA000A020; // absolute:True
 duart_regs = 0xA000A028; // absolute:True

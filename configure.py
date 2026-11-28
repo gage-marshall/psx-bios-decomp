@@ -152,6 +152,23 @@ NM_RENAME = {}  # --non-matching: asm object name -> C file that replaces it (no
 NM_OWNED = {"asm": "c", "data": ".data", "rodata": ".rodata"}
 
 
+def needs_splat(cfg):
+    """Whether any piece still comes from splat's output (a listing or a binary from the ROM):
+    an asm piece without src/<name>.s, a data/rodata/textbin listing, a bin segment."""
+    for seg in cfg["segments"]:
+        if isinstance(seg, list):
+            if len(seg) >= 3:
+                return True
+            continue
+        if seg.get("type") == "bin":
+            return True
+        for sub in seg.get("subsegments", []):
+            start, kind, name = (sub[0], sub[1], sub[2]) if isinstance(sub, list) else (sub["start"], sub["type"], sub["name"])
+            if kind in ("data", "rodata", "textbin", "bin") or (kind == "asm" and not os.path.exists(os.path.join(ROOT, f"src/{name}.s"))):
+                return True
+    return False
+
+
 def subsegments(seg):
     for sub in seg.get("subsegments", []):
         if isinstance(sub, dict):
@@ -238,7 +255,7 @@ def main():
     first_name = first["name"] if isinstance(first, dict) else first[2]
     global ASM, ASSETS
     ASM, ASSETS = opts.get("asm_path", "asm"), opts.get("asset_path", "assets")
-    if a.split or not os.path.isdir(os.path.join(ROOT, ASM, first_name)):
+    if a.split or (needs_splat(cfg) and not os.path.isdir(os.path.join(ROOT, ASM, first_name))):
         run_splat(a.bios)
     # segments: dicts, or [start, type, name] lists (bin); a final [end] list gives the ROM size
     segs = [s if isinstance(s, dict) else {"start": s[0], "type": s[1], "name": s[2]}
@@ -289,6 +306,7 @@ def main():
         w("\n")
     w(f"rule asm2mips\n  command = python3 tools/asm2mips.py $in $out --syms $syms $flags\n"
       "  description = CONVERT $in\n\n")
+    w("rule objsyms\n  command = python3 tools/objsyms.py $in $base $out\n  description = SYMS $in\n\n")
     w(f"rule mas\n  command = {CC_CMD} -c -EL -G 0 -o $out $in\n  description = AS $in\n\n")
     w(f"rule sas\n  command = {CC_CMD} -c -EL -G 0 {defs} -Iinclude -o $out $in\n  description = AS $in\n\n")
     cflags = "-O2 -G 0" if a.toolchain == "news" else CFLAGS
@@ -426,14 +444,15 @@ def main():
                 conv = f"{B}/sgi/{src}"
                 sy = conv[:-2] + ".syms"
                 flags = "--section text" if order == ".text" else ""
-                w(f"build {conv} | {sy}: asm2mips {src} | tools/asm2mips.py\n  syms = {sy}\n  flags = {flags}\n")
                 hand = f"src/{name}.s"
                 if kind == "asm" and os.path.exists(os.path.join(ROOT, hand)):
-                    # hand-written assembly source (tools/asm2src.py made the first version); the
-                    # splat listing still gives the symbol list for the other segments' equates
+                    # hand-written assembly source; its labels (for the other segments' equates)
+                    # come from the object, so no splat listing is needed
                     obj = f"{B}/obj/{name}.o"
                     w(f"build {obj}: sas {hand} | {tool_dep} include/regdef.h\n")
+                    w(f"build {sy}: objsyms {obj} | tools/objsyms.py\n  base = {sub_start:#x}\n")
                 else:
+                    w(f"build {conv} | {sy}: asm2mips {src} | tools/asm2mips.py\n  syms = {sy}\n  flags = {flags}\n")
                     obj = f"{B}/obj/{src[:-2]}.o"
                     w(f"build {obj}: mas {conv} | {tool_dep}\n")
                 syms.append(sy)
@@ -477,7 +496,13 @@ def main():
         data_vram = vram + ((data_start if data_start is not None else end) - start)
         # entry: the function at the segment start (named func_<vram> or in symbol_addrs.txt)
         if subs[0][1] != "c":
-            entry = open(os.path.join(ROOT, asm_path(subs[0][1], subs[0][2]))).read().split("glabel ")[1].split()[0]
+            hand = os.path.join(ROOT, f"src/{subs[0][2]}.s")
+            if subs[0][1] == "asm" and os.path.exists(hand):        # the source's first label
+                import re as _re
+                entry = _re.search(r"(?m)^(\w+):", open(hand).read()).group(1)
+            else:
+                lst = open(os.path.join(ROOT, asm_path(subs[0][1], subs[0][2]))).read()
+                entry = (lst.split("glabel ") if "glabel " in lst else lst.split("dlabel "))[1].split()[0]
         else:
             entry = next((l.split("=")[0].strip() for l in open(os.path.join(ROOT, SYMS))
                           if "=" in l and l.split("=")[1].split(";")[0].strip().lower() == f"{vram:#x}"),

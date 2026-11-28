@@ -67,6 +67,8 @@ def main():
             known[name] = addr
             defined_by[name] = seg["name"]
     for f in layout["extra_symbol_files"]:
+        if not os.path.exists(f):           # splat's undefined_*_auto.txt: absent in a ROM-free build
+            continue
         for name, addr in read_assignments(f).items():
             known.setdefault(name, addr)
     lines = []

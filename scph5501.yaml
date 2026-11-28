@@ -353,8 +353,13 @@ segments:
       - [0x61DE0, .data, shell/libetc/intr_dma]
 
   # Fonts and other data read directly from ROM.
+  # The ROM font, read in place (src/font/font.s: the glyphs, and the version text the shell shows).
   - name: fonts
-    type: bin
+    type: code
     start: 0x64000
+    vram: 0xBFC64000
+    bss_size: 0
+    subsegments:
+      - [0x64000, asm, font/font]
 
   - [0x80000]
