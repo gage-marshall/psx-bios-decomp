@@ -313,7 +313,7 @@ for one v4.5 change): v4.1's code in the European shells' direction.
   empty, 11-15 gone (with ptr_card_toggle_state/f10 and ptr_debug_flag); the European bounds, the
   confirm dialog's YES/NO at the screen's bottom, the reverb marker one line higher.
 NON_MATCHING in the PS one shells: obj_init_from_packed_image, menu_setup_screen,
-cdp_highlight_transport_button, cdp_shuffle_tracks, cdp_update_transport_highlight,
+cdp_shuffle_tracks, cdp_update_transport_highlight,
 ptr_hit_test_buttons, ptr_check_hot_buttons, ptr_poll_pad, ptr_update_press_anim_and_draw (as in
 the other shells) and ptr_init_cursor_sprites (PS one only: without v4.1's stub 11 call uopt
 shares the constant 1 differently). menu_build_buttons and cdp_update_time_display match here
@@ -343,7 +343,7 @@ as framequeue functions of their own (gfx_present_queued_frame for the sound sco
 registers by address, fewer unreferenced words in .data/.bss, and no dead locals where SCPH-5501's
 sources need them for its frames (main, menuinit, ptr_poll_input, cdp_handle_number_key): when a
 v4.1 frame is smaller than the C gives, look for a dead local first. NON_MATCHING for v4.1 only:
-cdp_highlight_transport_button and cdp_shuffle_tracks (loop/register allocation),
+cdp_shuffle_tracks (loop/register allocation),
 cdp_update_time_display and cdp_update_transport_highlight (stack layout: frames 8 bytes
 smaller than the C gives, no dead local to drop), mc_upload_icons (new in v4.1: register allocation); the rest are SCPH-5501's or v4.0J's
 own NON_MATCHING functions. Further v4.1 changes: memcard's icon grid and label sprites move on
@@ -530,7 +530,7 @@ and 0x3FE out of registers), menu_add_line (register numbering), menu_bg_step (o
 slot), cdp_handle_number_key (v kept in $v1 and spilled), cdp_cycle_time_display (switch
 layout; the same-shaped cdp_cycle_repeat_mode matches), cdp_handle_pad_buttons (cdp_play_state
 reloaded per test), and, as in the other shells, menu_setup_screen,
-cdp_highlight_transport_button, cdp_shuffle_tracks, cdp_recheck_disc.
+cdp_shuffle_tracks, cdp_recheck_disc.
 
 v1.1's menudata from C too (2026-11-28), its last listing, so neither v1.x shell has listings
 left: the data from 0x41440 to cdctrl's is the same src/scph1000/shell/menudata.c (`SHELL_JP10`

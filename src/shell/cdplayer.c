@@ -1139,27 +1139,35 @@ int cdp_get_time_mode()
 
 #if defined(SHELL_PSONE)
 /* (the PS one shells: the European buttons, the others dimmed; the pointer marks the highlighted one) */
-/* NON_MATCHING: as SCPH-5501's: the ROM keeps the `slti i,208` loop tests, ours become `bne i,s1`
- * against a hoisted 0xD0 (an extra saved register) */
 void cdp_highlight_transport_button(arg0)
     int arg0;
 {
     int i;
 
     if (arg0 != cdp_highlighted_button || arg0 == 0xCC) {
-        for (i = 0xC9; i < 0xD0; i++) {
+        i = 0xC9;
+        for (;;) {
             if (i != arg0) {
                 spr_set_color(obj_get_sprite(i), 0xA, 0xA, 0xA);
                 spr_set_size(obj_get_sprite(i + 0x64), 0x30, 0x18);
             }
+            i++;
+            if (i < 0xD0)
+                continue;
+            break;
         }
         ptr_debug_stub_3(arg0 + 0x64);
         disp_buffer_index = disp_buffer_index == 0;
-        for (i = 0xC9; i < 0xD0; i++) {
+        i = 0xC9;
+        for (;;) {
             if (i != arg0) {
                 spr_set_color(obj_get_sprite(i), 0xA, 0xA, 0xA);
                 spr_set_size(obj_get_sprite(i + 0x64), 0x30, 0x18);
             }
+            i++;
+            if (i < 0xD0)
+                continue;
+            break;
         }
         disp_buffer_index = disp_buffer_index == 0;
         cdp_highlighted_button = arg0;
@@ -1167,55 +1175,71 @@ void cdp_highlight_transport_button(arg0)
 }
 #elif defined(SHELL_EU)
 /* (the European transport buttons have no colour change: the pointer marks the highlighted one) */
-/* NON_MATCHING: as SCPH-5501's: the ROM keeps the `slti i,208` loop tests, ours become `bne i,s1`
- * against a hoisted 0xD0 (an extra saved register, frame 0x28 vs 0x20) */
 void cdp_highlight_transport_button(arg0)
     int arg0;
 {
     int i;
 
     if (arg0 != cdp_highlighted_button || arg0 == 0xCC) {
-        for (i = 0xC9; i < 0xD0; i++) {
+        i = 0xC9;
+        for (;;) {
             if (i != arg0) {
                 spr_set_size(obj_get_sprite(i + 0x64), 0x30, 0x18);
             }
+            i++;
+            if (i < 0xD0)
+                continue;
+            break;
         }
         ptr_debug_stub_3(arg0 + 0x64);
         disp_buffer_index = disp_buffer_index == 0;
-        for (i = 0xC9; i < 0xD0; i++) {
+        i = 0xC9;
+        for (;;) {
             if (i != arg0) {
                 spr_set_size(obj_get_sprite(i + 0x64), 0x30, 0x18);
             }
+            i++;
+            if (i < 0xD0)
+                continue;
+            break;
         }
         disp_buffer_index = disp_buffer_index == 0;
         cdp_highlighted_button = arg0;
     }
 }
 #elif defined(SHELL_V41ON)
-/* (v4.1 on: the button icons stretched to the PAL screen's aspect) */
-/* NON_MATCHING: as SCPH-5501's: the ROM keeps the `slti i,208` loop tests, ours become `bne i,s2`
- * against a hoisted 0xD0 (one more saved register) */
+/* (v4.1: the button icons stretched to the PAL screen's aspect. The PS one shells take the copy above.) */
 void cdp_highlight_transport_button(arg0)
     int arg0;
 {
     int i;
-    int unused[2];
+    int unused[1];          /* sprite-pointer spill at 0x2C; unused[2] sits at 0x28, frame stays 0x40 */
 
     if (arg0 != cdp_highlighted_button || arg0 == 0xCC) {
-        for (i = 0xC9; i < 0xD0; i++) {
+        i = 0xC9;
+        for (;;) {
             if (i != arg0) {
                 spr_set_color(obj_get_sprite(i), 0xA, 0xA, 0xA);
                 spr_set_size(obj_get_sprite(i + 0x64), 0x30, PAL_H(0x30));
             }
+            i++;
+            if (i < 0xD0)
+                continue;
+            break;
         }
         spr_set_color(obj_get_sprite(arg0), 0xC8, 0xC8, 0xC8);
         spr_set_size(obj_get_sprite(arg0 + 0x64), 0x3C, PAL_H(0x3C));
         disp_buffer_index = disp_buffer_index == 0;
-        for (i = 0xC9; i < 0xD0; i++) {
+        i = 0xC9;
+        for (;;) {
             if (i != arg0) {
                 spr_set_color(obj_get_sprite(i), 0xA, 0xA, 0xA);
                 spr_set_size(obj_get_sprite(i + 0x64), 0x30, PAL_H(0x30));
             }
+            i++;
+            if (i < 0xD0)
+                continue;
+            break;
         }
         spr_set_color(obj_get_sprite(arg0), 0xC8, 0xC8, 0xC8);
         spr_set_size(obj_get_sprite(arg0 + 0x64), 0x3C, PAL_H(0x3C));
@@ -1224,39 +1248,42 @@ void cdp_highlight_transport_button(arg0)
     }
 }
 #else
-/* NON_MATCHING: 10 non-offset diffs; registers and frame now match. Only the loop test differs: the ROM keeps `slti i,208`
- * in both loops, uopt still strength-reduces it to `bne i,s2` against a hoisted 0xD0 (size +1). A trailing compiled-out
- * `if (i != 0xD0) ;` after the second loop keeps `i` live and makes the saved registers (s0/s1 only) match; the same check
- * after the first loop, `i == 0`, or storing i do nothing. Tried: for/while/do forms, <=, !=, ++i, continue, `if (i == arg0) ;
- * else`, int/char/short/unsigned i, register i, a separate counter per loop, an outer 2-iteration loop, a `break`; the dead
- * `unused[2]` is needed for the frame (0x40). */
 void cdp_highlight_transport_button(arg0)
     int arg0;
 {
     int i;
-    int unused[2];
+    int unused[2];          /* frame 0x40 */
 
     if (arg0 != cdp_highlighted_button || arg0 == 0xCC) {
-        for (i = 0xC9; i < 0xD0; i++) {
+        i = 0xC9;
+        for (;;) {
             if (i != arg0) {
                 spr_set_color(obj_get_sprite(i), 0xA, 0xA, 0xA);
                 spr_set_size(obj_get_sprite(i + 0x64), 0x30, 0x30);
             }
+            i++;
+            if (i < 0xD0)
+                continue;
+            break;
         }
         spr_set_color(obj_get_sprite(arg0), 0xC8, 0xC8, 0xC8);
         spr_set_size(obj_get_sprite(arg0 + 0x64), 0x3C, 0x3C);
         disp_buffer_index = disp_buffer_index == 0;
-        for (i = 0xC9; i < 0xD0; i++) {
+        i = 0xC9;
+        for (;;) {
             if (i != arg0) {
                 spr_set_color(obj_get_sprite(i), 0xA, 0xA, 0xA);
                 spr_set_size(obj_get_sprite(i + 0x64), 0x30, 0x30);
             }
+            i++;
+            if (i < 0xD0)
+                continue;
+            break;
         }
         spr_set_color(obj_get_sprite(arg0), 0xC8, 0xC8, 0xC8);
         spr_set_size(obj_get_sprite(arg0 + 0x64), 0x3C, 0x3C);
         disp_buffer_index = disp_buffer_index == 0;
         cdp_highlighted_button = arg0;
-        if (i != 0xD0) ;
     }
 }
 #endif

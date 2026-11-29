@@ -778,35 +778,42 @@ int cdp_get_time_mode()
     return cdp_time_mode;
 }
 
-/* NON_MATCHING: as in every shell, the ROM keeps the `slti i,208` loop tests; ours become `bne` against
-   a hoisted 0xD0 */
 void cdp_highlight_transport_button(arg0)
     int arg0;
 {
     int i;
-    int unused[2];
+    int unused[2];          /* frame 0x40 */
 
     if (arg0 != cdp_highlighted_button || arg0 == 0xCC) {
-        for (i = 0xC9; i < 0xD0; i++) {
+        i = 0xC9;
+        for (;;) {
             if (i != arg0) {
                 spr_set_color(obj_get_sprite(i), 0xA, 0xA, 0xA);
                 spr_set_size(obj_get_sprite(i + 0x64), 0x30, 0x30);
             }
+            i++;
+            if (i < 0xD0)
+                continue;
+            break;
         }
         spr_set_color(obj_get_sprite(arg0), 0xC8, 0xC8, 0xC8);
         spr_set_size(obj_get_sprite(arg0 + 0x64), 0x3C, 0x3C);
         disp_buffer_index = disp_buffer_index == 0;
-        for (i = 0xC9; i < 0xD0; i++) {
+        i = 0xC9;
+        for (;;) {
             if (i != arg0) {
                 spr_set_color(obj_get_sprite(i), 0xA, 0xA, 0xA);
                 spr_set_size(obj_get_sprite(i + 0x64), 0x30, 0x30);
             }
+            i++;
+            if (i < 0xD0)
+                continue;
+            break;
         }
         spr_set_color(obj_get_sprite(arg0), 0xC8, 0xC8, 0xC8);
         spr_set_size(obj_get_sprite(arg0 + 0x64), 0x3C, 0x3C);
         disp_buffer_index = disp_buffer_index == 0;
         cdp_highlighted_button = arg0;
-        if (i != 0xD0) ;
     }
 }
 

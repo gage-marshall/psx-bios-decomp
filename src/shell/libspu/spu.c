@@ -218,9 +218,12 @@ int spu_write_block(src, len)
     return len;
 }
 
-/* NON_MATCHING: 2 edits, 1 register: the ROM copies len to $s4 before src to $s0 (ours the other
- * way round) around the status masks. Poll loops count in spu_poll_count; the copy goes through x;
- * the dead int unused[5] gives the ROM's frame and $s3 save slot. */
+/* NON_MATCHING: 2 edits, 1 register. The ROM copies len to $s4 between the two status andis and
+ * src to $s0 after the second (ours copies src first, then len, both between the andis). A
+ * compiled-out `if (len == 0);` before the status load leaves src first; swapping the K&R
+ * parameter declarations stays at 2 edits. Same callee-saved swap as the libsnd notes. Poll loops
+ * count in spu_poll_count; the copy goes through x; the dead int unused[5] gives the ROM's frame
+ * and $s3 save slot. */
 void _spu_write(src, len)
     unsigned short *src;
     unsigned long len;
