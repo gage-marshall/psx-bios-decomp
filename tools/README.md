@@ -11,6 +11,7 @@
 | `asm2mips.py` | a splat listing → MIPS assembler syntax (only while a piece is still a listing) |
 | `frombios.py` | a piece of another BIOS's built image (SCPH-5903's first half is SCPH-5000's) |
 | `sha1check.py` | the final check: `<file>: OK` |
+| `nmfit.py` | `--non-matching` builds only: checks before each link that the C drafts fit the ROM's layout (data stays at the ROM's addresses), and names the drafts that grew |
 | `shell/pack.py`, `shell/packrom.py`, `shell/unpack.py` | the v4.x shells' compression: the original compressor, reconstructed byte-exact; the ROM piece around it; the decompressor |
 | `buildall.sh` | configure and build every BIOS, printing ninja's verdict for each |
 

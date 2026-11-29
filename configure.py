@@ -454,6 +454,9 @@ def main():
       f"-o $out -EL {cflags} {defs} $extra -Iinclude $in\n  description = CC $in (NON_MATCHING functions from the ROM)\n\n")
     w(f"rule externs\n  command = python3 tools/mkexterns.py $seg $out {B}/layout.json $cobjs\n"
       "  description = EXTERNS $seg\n\n")
+    if a.non_matching:   # the drafts must fit in the ROM's layout: tools/nmfit.py says what grew
+        w(f"rule mldfit\n  command = python3 tools/nmfit.py $fit $in && {LD_CMD} -N -T $text -D $data -e $entry -o $out $in\n"
+          "  description = LD $out\n\n")
     w(f"rule mld\n  command = {LD_CMD} -N -T $text -D $data -e $entry -o $out $in\n"
       "  description = LD $out\n\n")
     w("rule ecoff2bin\n  command = python3 tools/ecoff2bin.py $in $out --base $base --size $size\n"
@@ -510,6 +513,7 @@ def main():
             continue
         vram = seg["vram"]
         objs, syms, c_syms = [], [], {}
+        fit = []   # --non-matching: each C object's place in the ROM, for tools/nmfit.py
         bss = bss_cfg.get(seg["name"])
         if a.non_matching and (nm_cfg.get("bss") or {}).get(seg["name"]):
             extra = [o for o in nm_cfg["bss"][seg["name"]] if o[2] in NM_RENAME.values()]
@@ -591,6 +595,8 @@ def main():
                 else:
                     w(f"build {obj}: mcc src/{name}.c | {tool_dep} cflags.yaml\n  extra = {extra}\n")
                 c_syms.update({k: v for k, v in symaddrs.items() if lo <= v < hi})
+                fit.append({"obj": obj, "lo": lo, "hi": hi,
+                            "syms": {k: v for k, v in symaddrs.items() if lo <= v < hi}})
             else:
                 src = asm_path(kind, name)
                 conv = f"{B}/sgi/{src}"
@@ -662,8 +668,17 @@ def main():
                          f"func_{vram:08X}")
         out, bin_ = f"{B}/{seg['name']}.out", f"{B}/{seg['name']}.bin"
         bssflag = f" -B {bss['vram']:x}" if bss else ""
-        w(f"build {out}: mld {' '.join(objs)} {ext_o} | {tool_dep}\n  text = {vram:x}\n  data = {data_vram:x}{bssflag}\n"
-          f"  entry = {entry}\n")
+        fitdep, rule, fitvar = "", "mld", ""
+        if a.non_matching:
+            # the layout is the ROM's (data and .bss at fixed addresses), so the drafts must fit
+            # in the ROM's code: tools/nmfit.py checks that before the link and names what grew
+            fj = f"{B}/fit/{seg['name']}.json"
+            os.makedirs(os.path.join(ROOT, os.path.dirname(fj)), exist_ok=True)
+            json.dump({"segment": seg["name"], "text": vram, "data": data_vram, "objects": fit},
+                      open(os.path.join(ROOT, fj), "w"), indent=1)
+            fitdep, rule, fitvar = f" {fj} tools/nmfit.py", "mldfit", f"  fit = {fj}\n"
+        w(f"build {out}: {rule} {' '.join(objs)} {ext_o} | {tool_dep}{fitdep}\n  text = {vram:x}\n  data = {data_vram:x}{bssflag}\n"
+          f"  entry = {entry}\n{fitvar}")
         w(f"build {bin_}: ecoff2bin {out}\n  base = {vram:#x}\n  size = {end - start:#x}\n\n")
         if seg.get("packed"):
             # stored compressed: stub + pack(shell image) + decompressor + zeros up to `packed`
