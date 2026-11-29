@@ -993,14 +993,20 @@ int ptr_hit_test_buttons(x, y, hit, pad, result)
 }
 
 /* pad-only version of the hit test: returns -2 when a "hot" handler was triggered by a press */
-/* NON_MATCHING: 56/72. `t = b->id` copy in both loops gets the size right (0x120); the ROM's first (dead) search loop ends each exit with `move $3,$0` and reloads the table address for the second loop, which we do not reproduce */
+/* NON_MATCHING: same code and size as the ROM but for one load and the frame. Both searches are index
+ * loops (`obj_table[i]`, strength-reduced to a pointer: the dead `i = 0` is the `move $3,$0` at
+ * each exit of the first loop) written as while (1) { if (...) break; ... } to stay un-rotated.
+ * The ROM's second handler test compares with a register nothing in the function sets ($a3; $t0
+ * in the PS one shells): the original compared with a variable it never assigned. Ours,
+ * `exit_handler`, gets a stack home (one `lw` hoisted out of the loop, frame 0x28 vs 0x18) whatever
+ * its type, scope or `register` class, or a dead store after the loop; the ROM's handler is
+ * presumably cdp_exit_to_main_menu (ptr_hit_test_buttons tests the pair) */
 int ptr_check_hot_buttons(pad)
     int pad;
 {
     int id;
     int i;
-    struct Button *b;
-    int t;
+    int exit_handler;   /* never assigned (see above) */
 
 #ifndef SHELL_PSONE
     if (ptr_debug_flag != 0) {
@@ -1009,20 +1015,29 @@ int ptr_check_hot_buttons(pad)
     }
 #endif
     id = obj_get_selected_id();
-    for (b = obj_table, i = 0; (t = b->id) != 0 && id != t; b++) {
+    i = 0;
+    while (1) {
+        if (obj_table[i].id == 0)
+            break;
+        if (id == obj_table[i].id)
+            break;
+        i++;
     }
-    for (b = obj_table, i = 0; (t = b->id) != 0; b++) {
-        if (id == t) {
-            t = (int)b->func;
-            if (t == (int)mc_handle_pad_no_card && (pad & 0xF000F0)) {
+    i = 0;
+    while (1) {
+        if (obj_table[i].id == 0)
+            break;
+        if (id == obj_table[i].id) {
+            if (obj_table[i].func == mc_handle_pad_no_card && (pad & 0xF000F0)) {
                 ptr_start_press_anim();
                 return -2;
             }
-            if (t == (int)cdp_exit_to_main_menu && (pad & 0xF000F0)) {
+            if ((int)obj_table[i].func == exit_handler && (pad & 0xF000F0)) {
                 ptr_start_press_anim();
                 return -2;
             }
         }
+        i++;
     }
     return 0;
 }
@@ -1227,12 +1242,20 @@ void ptr_debug_stub_16()
 #endif
 
 /* poll the pad/mouse and compute the pad word menu_pad */
-/* NON_MATCHING: register allocation (the ROM keeps `hit` and the buttons in $a3) and the frame
- * (0x48 in the ROM). `buttons` is a two-word array on purpose: ptr_poll_input leaves its outputs
- * unwritten while mc_input_lock is set (the memory card screen's start-up), so the buttons are
- * then read uninitialised, and the stale word must be the ROM's: this puts `buttons` 0x10 below
- * the caller's sp, as in the ROM. With a plain int (0xC below) a leftover Cross bit made the
- * memory card screen press its own EXIT button (found with tools/bootcheck.py --screens memcard). */
+#ifdef SHELL_V41ON
+/* NON_MATCHING: v4.1 and the PS one shells only: the code matches but the ROM's frame is 0x38,
+ * 0x10 less than ours (0x48; 0x40 without the dead `unused[2]` the other shells need): the locals
+ * sit at the same distance from the top, so the ROM has two fewer unused uopt homes / call-result
+ * temps below `pad`. Not found: dropping `type` (one variable for both results) or the
+ * ptr_check_hot_buttons() == -2 temp (`res = ...`) changes nothing */
+#endif
+/* `buttons` is a two-word array on purpose: ptr_poll_input leaves its outputs unwritten while
+ * mc_input_lock is set (the memory card screen's start-up), so the buttons are then read
+ * uninitialised, and the stale word must be the ROM's: this puts `buttons` 0x10 below the caller's
+ * sp, as in the ROM. With a plain int (0xC below) a leftover Cross bit made the memory card screen
+ * press its own EXIT button (found with tools/bootcheck.py --screens memcard). The pad word is
+ * worked on in menu_pad itself (uopt keeps it in $a3 and stores it at each exit), and the dead
+ * `unused[2]` gives the ROM's 0x48 frame. */
 void ptr_poll_pad(arg)
     int arg;
 {
@@ -1241,60 +1264,55 @@ void ptr_poll_pad(arg)
     int pad;
     int type;
     int res;
+    int unused[2];
 
     if (ptr_press_anim_timer <= 0) {
         if (ptr_flash_timer == 0) {
             type = ptr_poll_input(&dx, &dy, buttons);
             ptr_pad_type = type;
+            menu_pad = buttons[0];
             if (type == 0x10) {
-                menu_pad = buttons[0];
-                res = ptr_hit_test_buttons(dx, dy, &ptr_hit_sprite, buttons[0], &pad);
-                buttons[0] = menu_pad;
-                if (buttons[0] == 0) {
+                res = ptr_hit_test_buttons(dx, dy, &ptr_hit_sprite, menu_pad, &pad);
+                if (menu_pad == 0) {
                     ptr_click_ready = 1;
                 }
                 if (res == 0) {
 #ifdef SHELL_V4X
-                    if (buttons[0] != 0x01000100) {
+                    if (menu_pad != 0x01000100) {
 #else
-                    if (!(buttons[0] & 0x08000800)) {
+                    if (!(menu_pad & 0x08000800)) {
 #endif
-                        if (buttons[0] != 0) {
+                        if (menu_pad != 0) {
                             ptr_click_ready = 0;
                         }
-                        buttons[0] = 0;
+                        menu_pad = 0;
                     }
                 } else if (res == -2) {
 #if defined(SHELL_PSONE)
-                    buttons[0] = 0;
+                    menu_pad = 0;
 #elif defined(SHELL_EU)
-                    if (!(buttons[0] & 0x08000800)) {
-                        buttons[0] = 0;
+                    if (!(menu_pad & 0x08000800)) {
+                        menu_pad = 0;
                     }
 #else
                     ptr_press_anim_timer = 0;
                     ptr_flash_timer = 0x40;
-                    buttons[0] = 0;
+                    menu_pad = 0;
 #endif
-                } else if (res == 1 && buttons[0] == 0) {
-                    buttons[0] = pad;
+                } else if (res == 1 && menu_pad == 0) {
+                    menu_pad = pad;
                 }
                 if (ptr_click_ready == 0) {
-                    buttons[0] = 0;
+                    menu_pad = 0;
                 }
                 if (menu_current_screen != 0) {
-                    menu_pad = buttons[0];
-                } else if (!(buttons[0] & 0xF000F0)) {
-                    menu_pad = buttons[0];
+                } else if (!(menu_pad & 0xF000F0)) {
                 } else {
                     ptr_flash_timer = 0x40;
                     menu_pad = 0;
                 }
-            } else if (type == -1) {
-                menu_pad = buttons[0];
-            } else {
-                menu_pad = buttons[0];
-                if (ptr_check_hot_buttons(buttons[0]) == -2) {
+            } else if (type != -1) {
+                if (ptr_check_hot_buttons(menu_pad) == -2) {
 #ifdef PTR_EU
                     menu_pad = 0;
 #else

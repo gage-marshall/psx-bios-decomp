@@ -942,6 +942,42 @@ variants until one reproduces the ROM; record what it finds here.
 - Storing x, y, w, h in that order let as1 hoist an `lh` into a load delay slot; x, w, y, h
   left a `nop`. Found: text_31800 vram_alloc_rects.
 
+### Draft-size pass (shell growers, 2026-11-29)
+- **A store through a pointer variable kills loads through another pointer; a store to an
+  indexed global kills only that global.** With `cs = &mc_card_state[slot]`, every char store
+  through `HDR(slot, last)` (an address built on mc_header_buf) made uopt reload `cs->f10`; written
+  `mc_card_state[slot].f10` the load survives the stores (one CSE'd address register, as `cs`
+  was). Found: mc_load_file_headers_step (447 -> 433; the ROM's 434).
+- **`move $v1,$0; sw $v1,G` = the global itself is the variable.** A local `fd` copied into
+  `mc_src_fd` stores `$zero`; assigning the call result straight to the global (`mc_src_fd =
+  B_open(...); if (mc_src_fd == -1)`) gives the promoted register and the ROM's
+  constant-through-the-register stores. Likewise ptr_poll_pad matched once its pad word was
+  worked on in `menu_pad` (uopt keeps it in `$a3`, stores it at each exit) instead of a
+  `buttons[0]` copy written back.
+- **Extra call arguments are often just registers left in place.** `B_write(fd, buf, n, fd)`,
+  `SpuMalloc(total, total, vagsz, 0x100)`, `spu_transfer_pending(vab)`: the ROM sets up only the
+  real arguments; the others are whatever `$a1`-`$a3` held (a promoted global, a loop bound).
+  Check the callee's definition before copying a register into an argument list.
+- **Retry loops with the call at the top and the counter test at the bottom** (`jal; li at,-1;
+  bne v0,at,ok; ...; addiu s0,1; slti; bnez top`): `top: if (f() == -1) { if (++retry < 10)
+  goto top; fail...; return -1; }`. `while (f() == -1)` duplicates the call; `while (1) { if
+  (f() != -1) break; ... }` gave it for three of mc_copy_file_step's loops but not the first.
+- **A return-0 block between a test and the final return**: `if (g) { ... } else return 0;
+  return 0;` (mc_copy_file_step's tail: the slot test's path jumps over the else's block).
+- **A strength-reduced search loop with `move $v1,$0` at each exit** (and before the loop) is
+  `i = 0; while (1) { if (T[i].id == 0) break; if (id == T[i].id) break; i++; }` followed by a
+  second `i = 0;` loop: the dead `i = 0`s survive the strength reduction into the exits.
+  Found: ptr_check_hot_buttons (with the `T[i].func == K` compares written on a fresh load:
+  constant register first).
+- **A register used with no definition in the function** (ptr_check_hot_buttons compares
+  `b->func` with `$a3`, `$t0` in the PS one shells): the original compared with a local it never
+  assigned. Unsolved: our never-assigned local always gets a stack home (one hoisted `lw` and
+  a bigger frame), whatever its type, scope, `register` class or a dead store after the use.
+- **uopt ranks short row-address temps above strength-reduced pointers.** notps's
+  `shell_sprite_pool[k][j]` everywhere in a k loop gives the ROM's three induction pointers and
+  its row recomputation, but rows 3-7 then take the saved registers and rows 1/2 go to the
+  stack (the ROM spills rows 3-5); unsolved.
+
 ### Other levers that matter
 - Dead locals (`int unused[2]`) for frame gaps; declaration order for some slot layouts.
 - `static` functions nothing calls are deleted by the optimizer.

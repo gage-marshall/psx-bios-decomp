@@ -268,54 +268,56 @@ void notps_fade_in()
     }
 }
 
-/* NON_MATCHING: register allocation (ROM keeps a/b/c in s5-s7 and spills the three shell_sprite_pool row addresses; we do the reverse); the divides now match; 245/289 instrs differ, size 0x498 vs 0x484 */
+/* NON_MATCHING: shorter than the ROM (257 vs 289 instructions). The ROM's shape is one loop over both
+ * buffers with `shell_sprite_pool[k][j]` written at every use: uopt strength-reduces rows 0-2 into
+ * three induction pointers ($s5-$s7, stepped by 0x540) and recomputes rows 3-7 from k at the top of
+ * the `if (show)` block, keeping rows 7/6 in $s0/$s2 and spilling 3-5 (0x58-0x60), with `int
+ * unused[16]` giving the 0x118 frame. Written that way (tried) the frame, divides and code shape
+ * match, but uopt ranks the row temps above the induction pointers: rows 3-5 take $s5-$s7, row 0
+ * $fp, and rows 1/2 are spilled (294 instructions). `row` (one base for rows 3-7) avoids that and
+ * keeps the draft inside the ROM's size */
 void notps_build_text_sprites(int show)
 {
+    int unused[16];             /* (dead: 64 bytes above the copy, as in the v2.0 version) */
     char str[80];
     int i, n, k;
+    char (*row)[0x70];          /* this buffer's sprites */
     int hires = 1;              /* resolution scale flag: always hi-res here (cf. text_284c0's arg0 ? 1 : 2) */
-    char *a, *b, *c;
 
-    a = shell_sprite_pool[0][0];
-    b = shell_sprite_pool[0][1];
-    c = shell_sprite_pool[0][2];
     for (k = 0; k < 2; k++) {
-        i = 0;
-        spr_init_from_tim(a, shell_strict_license_check ? notps_logo_tim_a : notps_logo_tim_b, NOTPS_TIM_MODE);
-        spr_init_from_tim(b, notps_small_tim, NOTPS_TIM_MODE);
-        spr_set_color(a, 0x80, 0x80, 0x80);
-        spr_set_color(b, 0x80, 0x80, 0x80);
-        spr_set_position(a, 0x148, 0x122 / (hires ? 1 : 2));
-        spr_set_size(a, 0xC8, 0x26 / (hires ? 1 : 2));
-        spr_set_position(b, 0x16C, 0x193 / (hires ? 1 : 2));
-        spr_set_size(b, 0x14, 8 / (hires ? 1 : 2));
-        for (; i < strlen(disc_license_text); i++)
+        spr_init_from_tim(shell_sprite_pool[k][0], shell_strict_license_check ? notps_logo_tim_a : notps_logo_tim_b, NOTPS_TIM_MODE);
+        spr_init_from_tim(shell_sprite_pool[k][1], notps_small_tim, NOTPS_TIM_MODE);
+        spr_set_color(shell_sprite_pool[k][0], 0x80, 0x80, 0x80);
+        spr_set_color(shell_sprite_pool[k][1], 0x80, 0x80, 0x80);
+        spr_set_position(shell_sprite_pool[k][0], 0x148, 0x122 / (hires ? 1 : 2));
+        spr_set_size(shell_sprite_pool[k][0], 0xC8, 0x26 / (hires ? 1 : 2));
+        spr_set_position(shell_sprite_pool[k][1], 0x16C, 0x193 / (hires ? 1 : 2));
+        spr_set_size(shell_sprite_pool[k][1], 0x14, 8 / (hires ? 1 : 2));
+        for (i = 0; i < strlen(disc_license_text); i++)
             str[i] = disc_license_text[i];
         str[i] = '\0';
         if (show) {
+            row = shell_sprite_pool[k];
             n = 0x16;
             if (strlen(&str[64]) == 3) {
                 n = -4;
-                notps_draw_text(shell_sprite_pool[k][7], &str[64], 0x214, 0x168, 0x10);
+                notps_draw_text(row[7], &str[64], 0x214, 0x168, 0x10);
             } else if (strlen(&str[64]) == 6) {
                 n = -0xE;
-                notps_draw_text(shell_sprite_pool[k][7], &str[64], 0x212, 0x168, 0x10);
+                notps_draw_text(row[7], &str[64], 0x212, 0x168, 0x10);
             } else
-                notps_draw_text(shell_sprite_pool[k][7], notps_blank_text, 0x240, 0x168, 0x10);
+                notps_draw_text(row[7], notps_blank_text, 0x240, 0x168, 0x10);
             str[64] = '\0';
-            notps_draw_text(shell_sprite_pool[k][6], &str[48], n + 0x1C0, 0x168, 0x10);
+            notps_draw_text(row[6], &str[48], n + 0x1C0, 0x168, 0x10);
             str[48] = '\0';
-            notps_draw_text(shell_sprite_pool[k][5], &str[32], n + 0x104, 0x168, 0x10);
+            notps_draw_text(row[5], &str[32], n + 0x104, 0x168, 0x10);
             str[32] = '\0';
-            notps_draw_text(shell_sprite_pool[k][4], &str[16], 0x1CD, 0x154, 0x10);
+            notps_draw_text(row[4], &str[16], 0x1CD, 0x154, 0x10);
             str[16] = '\0';
-            notps_draw_text(shell_sprite_pool[k][3], &str[0], 0x15D, 0x154, 0x10);
-            notps_draw_text(c, disc_region_id, 0x140, 0x190, 4);
+            notps_draw_text(row[3], &str[0], 0x15D, 0x154, 0x10);
+            notps_draw_text(shell_sprite_pool[k][2], disc_region_id, 0x140, 0x190, 4);
         } else
-            notps_draw_text(c, notps_label_text, 0x140, 0x190, 4);
-        a += 12 * 0x70;
-        b += 12 * 0x70;
-        c += 12 * 0x70;
+            notps_draw_text(shell_sprite_pool[k][2], notps_label_text, 0x140, 0x190, 4);
     }
 }
 #endif /* SHELL_V1X */

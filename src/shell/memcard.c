@@ -504,7 +504,14 @@ void mc_read_directory(slot)
     mc_card_file_count[slot] = n;
 }
 
-/* NON_MATCHING: 338/434. blk is no longer a named local (HDR(slot, last) at each use; slightly closer). ROM keeps the header pointer as a stack temp (100($sp)) and has no 6th saved register: we promote it to $s4 and cs lands in $s5; 13 instructions too long */
+/* NON_MATCHING: 433 vs 434 instructions. The later card-state accesses are written
+ * `mc_card_state[slot].f` (cs is only used up to the f10 == -1 test): through the cs pointer uopt
+ * reloads cs->f10 after every store through HDR() (the ROM doesn't) and was 13 instructions too long.
+ * Left: register allocation. The ROM keeps slot in its home (lw 0xD0($sp) at each use), cs in $s4
+ * and HDR(slot, last) in $a1 with a spill at 0x64 around mc_read_file_header; ours promotes slot to
+ * $s6 and the header pointer to $s4 (cs $s5), so the frame is 0xD8 not 0xD0. With the sprite loop
+ * indexed (`&mc_icon_sprites[slot][cs->f08 + i]`, no spr) slot and cs are allocated as in the ROM,
+ * but cs->f08 is then reloaded at every use (458); a named `blk` local is worse (442) */
 /* per-frame handler while loading the file headers of card `slot` */
 int mc_load_file_headers_step(slot)
     int slot;
@@ -538,7 +545,7 @@ int mc_load_file_headers_step(slot)
     if (cs->f10 == -1)
         return;
     count = &mc_card_file_count[slot];
-    if (*count >= cs->f10) {
+    if (*count >= mc_card_state[slot].f10) {
         if (slot == 0) {
             A_strcpy(path, mc_card0_path_prefix);
             period = 0x1E;
@@ -546,38 +553,37 @@ int mc_load_file_headers_step(slot)
             A_strcpy(path, mc_card1_path_prefix);
             period = 0x3C;
         }
-        last = cs->f04 - 1;
-        strcat(path, mc_dir_entries[slot][cs->f10].name);
+        last = mc_card_state[slot].f04 - 1;
+        strcat(path, mc_dir_entries[slot][mc_card_state[slot].f10].name);
         if (mc_read_file_header(path, HDR(slot, last)) != 0) {
-            for (i = cs->f10; i < *count; i++)
+            for (i = mc_card_state[slot].f10; i < *count; i++)
                 A_strcpy(mc_dir_entries[slot][i].name, mc_dir_entries[slot][i + 1].name);
             A_strcpy(mc_dir_entries[slot][i].name, mc_empty_name_read_error);
             *count -= 1;
             return;
         }
         if (HDR(slot, last)->nblk < 0x11 || HDR(slot, last)->nblk >= 0x14) {
-            for (i = cs->f10; i < *count; i++)
+            for (i = mc_card_state[slot].f10; i < *count; i++)
                 A_strcpy(mc_dir_entries[slot][i].name, mc_dir_entries[slot][i + 1].name);
             A_strcpy(mc_dir_entries[slot][i].name, mc_empty_name_bad_blocks);
             *count -= 1;
             return;
         }
-        HDR(slot, last)->icons = mc_dir_entries[slot][cs->f10].blocks;
+        HDR(slot, last)->icons = mc_dir_entries[slot][mc_card_state[slot].f10].blocks;
         if (HDR(slot, last)->icons <= 0 || HDR(slot, last)->icons >= 0x10) {
-            for (i = cs->f10; i < *count; i++)
+            for (i = mc_card_state[slot].f10; i < *count; i++)
                 A_strcpy(mc_dir_entries[slot][i].name, mc_dir_entries[slot][i + 1].name);
             A_strcpy(mc_dir_entries[slot][i].name, mc_empty_name_bad_icons);
             *count -= 1;
             return;
         }
-        mc_dir_entries[slot][cs->f10].blocks = HDR(slot, last)->icons;
+        mc_dir_entries[slot][mc_card_state[slot].f10].blocks = HDR(slot, last)->icons;
         mc_card_blocks_used[slot] += HDR(slot, last)->icons;
         nspr = HDR(slot, last)->nblk - 0x10;
 #ifdef SHELL_V41ON
         mc_upload_icons(slot, last, nspr, cs->f08);
 #else
-        spr = &mc_icon_sprites[slot][cs->f08];
-        for (i = 0; i < nspr; i++, spr++) {
+        for (i = 0, spr = &mc_icon_sprites[slot][cs->f08]; i < nspr; i++, spr++) {
             tim_build_image_packet(0x80020000, 4, 0x10, 0, (char *)HDR(slot, last) + 0x80 + i * 0x80, HDR(slot, last)->data);
             spr_init_from_tim(spr, 0x80020000, 1);
             spr_set_size(spr, 0x20, 0x20);
@@ -1391,7 +1397,16 @@ void mc_select_entry(sel)
 #include "mcselect.c"
 #endif
 
-/* NON_MATCHING: same logic and frame as the ROM, but uopt allocates $s1 (name, -1, &mc_copy_dst_prefix) where the ROM keeps name/nblk in memory and uses only $s0 (364 vs 339 instructions). The ROM also routes every `mc_src_fd = 0` / `mc_dst_fd = 0` through the promoted global's temp ($v1/$a3: `addu $v1,$zero; sw $v1`), ours stores $zero; for(;;){ if (f() != -1) break; ... } loops drop the $s1 -1 but give a different loop shape */
+/* NON_MATCHING: 337 vs 339 instructions; the code shape is the ROM's: the fds are the globals
+ * themselves (no `fd` local: uopt keeps mc_src_fd/mc_dst_fd in $v1/$a3, hence the ROM's `move $v1,$0;
+ * sw $v1`), B_write takes 3 arguments (the old 4th was just $a3 = mc_dst_fd), the retry loops are
+ * goto loops (a `while (1) { if (f() != -1) break; ...}` rotates the first one), and the second half
+ * is if/else with an `else return 0;` (the ROM's return-0 block between the slot test and the final
+ * return). Left: uopt keeps `name` and then the -1 compare constant in $s1, where the ROM leaves name
+ * in its home (lw 0xC4($sp) at each use) and loads -1 into $at at each compare, with no $s1; so our
+ * temps are one register lower, mc_copy_offset lands in $v1 not $v0, and the frame is 0xB8 not 0xC0.
+ * `char *volatile name` gives the home but $s1 then goes to &mc_copy_dst_prefix and -1; constant-first
+ * compares change nothing */
 /* copy a file between the cards: name != NULL opens source and creates the destination and reads the first
    0x80-byte header; later calls (name == NULL) copy one 0x80-byte sector per call, alternating read and write */
 #if defined(SHELL_US20) || defined(SHELL_V1X)
@@ -1411,7 +1426,6 @@ int mc_copy_file_step(slot, name, nblk)
     char tmp[0x40];
     char path[8];
     int retry;
-    int fd;
 
     retry = 0;
     if (name != NULL) {
@@ -1429,53 +1443,50 @@ int mc_copy_file_step(slot, name, nblk)
         strcat(mc_copy_src_path, name);
         strcat(tmp, mc_tmp_name_create);
         A_strcpy(mc_copy_name, name);
-        fd = B_open(dst, 1);
-        if (fd == -1) {
+        mc_src_fd = B_open(dst, 1);
+        if (mc_src_fd == -1) {
             mc_src_fd = 0;
             return -1;
         }
-        mc_src_fd = fd;
-        while (B_read(mc_src_fd, mc_copy_header_buf, 0x80) == -1) {
+    read_header:
+        if (B_read(mc_src_fd, mc_copy_header_buf, 0x80) == -1) {
             retry++;
-            if (retry >= 10) {
-                B_close(mc_src_fd);
-                mc_src_fd = 0;
-                return -1;
-            }
-        }
-        retry = 0;
-#if !defined(SHELL_US20) && !defined(SHELL_V1X)
-        mc_copy_block_count = nblk;
-#endif
-        B_erase(tmp);
-        fd = B_open(tmp, (mc_copy_block_count << 16) | 0x200);
-        if (fd == -1) {
-            mc_dst_fd = fd;
+            if (retry < 10)
+                goto read_header;
             B_close(mc_src_fd);
             mc_src_fd = 0;
             return -1;
         }
-        mc_dst_fd = fd;
-        B_close(fd);
-        fd = B_open(tmp, 2);
-        if (fd == -1) {
-            mc_dst_fd = fd;
+#if !defined(SHELL_US20) && !defined(SHELL_V1X)
+        mc_copy_block_count = nblk;
+#endif
+        retry = 0;
+        B_erase(tmp);
+        mc_dst_fd = B_open(tmp, (mc_copy_block_count << 16) | 0x200);
+        if (mc_dst_fd == -1) {
+            B_close(mc_src_fd);
+            mc_src_fd = 0;
+            return -1;
+        }
+        B_close(mc_dst_fd);
+        mc_dst_fd = B_open(tmp, 2);
+        if (mc_dst_fd == -1) {
             B_close(mc_src_fd);
             mc_src_fd = 0;
             B_erase(tmp);
             return -1;
         }
-        mc_dst_fd = fd;
-        while (B_write(mc_dst_fd, mc_copy_header_buf, 0x80, mc_dst_fd) == -1) {
+    write_header:
+        if (B_write(mc_dst_fd, mc_copy_header_buf, 0x80) == -1) {
             retry++;
-            if (retry >= 10) {
-                B_close(mc_src_fd);
-                B_close(mc_dst_fd);
-                mc_src_fd = 0;
-                mc_dst_fd = 0;
-                B_erase(tmp);
-                return -1;
-            }
+            if (retry < 10)
+                goto write_header;
+            B_close(mc_src_fd);
+            B_close(mc_dst_fd);
+            mc_src_fd = 0;
+            mc_dst_fd = 0;
+            B_erase(tmp);
+            return -1;
         }
         mc_copy_phase = 0;
         mc_copy_offset = 0x80;
@@ -1483,25 +1494,27 @@ int mc_copy_file_step(slot, name, nblk)
     }
     if (mc_src_fd != 0) {
         if (mc_copy_phase == 0) {
-            while (B_read(mc_src_fd, mc_copy_block_buf, 0x80) != 0x80) {
+        read_block:
+            if (B_read(mc_src_fd, mc_copy_block_buf, 0x80) != 0x80) {
                 retry++;
-                if (retry >= 10) {
-                    B_close(mc_dst_fd);
-                    B_close(mc_src_fd);
-                    mc_src_fd = 0;
-                    mc_dst_fd = 0;
-                    A_strcpy(tmp, mc_copy_dst_prefix);
-                    strcat(tmp, mc_tmp_name_read_err);
-                    B_erase(tmp);
-                    return -1;
-                }
+                if (retry < 10)
+                    goto read_block;
+                B_close(mc_dst_fd);
+                B_close(mc_src_fd);
+                mc_src_fd = 0;
+                mc_dst_fd = 0;
+                A_strcpy(tmp, mc_copy_dst_prefix);
+                strcat(tmp, mc_tmp_name_read_err);
+                B_erase(tmp);
+                return -1;
             }
             mc_copy_phase = 1;
-            return 0;
-        }
-        while (B_write(mc_dst_fd, mc_copy_block_buf, 0x80, mc_dst_fd) != 0x80) {
-            retry++;
-            if (retry >= 10) {
+        } else {
+        write_block:
+            if (B_write(mc_dst_fd, mc_copy_block_buf, 0x80) != 0x80) {
+                retry++;
+                if (retry < 10)
+                    goto write_block;
                 B_close(mc_dst_fd);
                 B_close(mc_src_fd);
                 mc_src_fd = 0;
@@ -1511,23 +1524,23 @@ int mc_copy_file_step(slot, name, nblk)
                 B_erase(tmp);
                 return -1;
             }
+            mc_copy_phase = 0;
+            mc_copy_offset += 0x80;
+            if (mc_copy_offset >= (mc_copy_block_count << 13)) {
+                B_close(mc_dst_fd);
+                B_close(mc_src_fd);
+                mc_src_fd = 0;
+                mc_dst_fd = 0;
+                A_strcpy(tmp, mc_copy_dst_prefix);
+                strcat(tmp, mc_tmp_name_done);
+                rename(tmp, mc_copy_src_path);
+                return mc_copy_block_count;
+            }
+            if (mc_copy_offset % 8192 == 0)
+                mc_copy_slot = -1;
         }
-        mc_copy_phase = 0;
-        mc_copy_offset += 0x80;
-        if (mc_copy_offset >= (mc_copy_block_count << 13)) {
-            B_close(mc_dst_fd);
-            B_close(mc_src_fd);
-            mc_src_fd = 0;
-            mc_dst_fd = 0;
-            A_strcpy(tmp, mc_copy_dst_prefix);
-            strcat(tmp, mc_tmp_name_done);
-            rename(tmp, mc_copy_src_path);
-            return mc_copy_block_count;
-        }
-        if (mc_copy_offset % 8192 == 0)
-            mc_copy_slot = -1;
+    } else
         return 0;
-    }
     return 0;
 }
 
