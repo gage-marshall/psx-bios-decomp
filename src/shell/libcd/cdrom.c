@@ -139,7 +139,7 @@ void cd_irq_enable_18()
     *cd_reg2 = 0x18;
 }
 
-/* NON_MATCHING: 2/29: only the status spill slot differs (ROM sp+28, ours sp+24 at the same frame size 40); raw read into a local first and the compiled-out `if (status == 0) ;` rank raw/status above the register pointers, as in the ROM */
+/* NON_MATCHING: 2/29: only the status spill slot differs (ROM sp+28, ours sp+24 at the same frame size 40); raw read into a local first and the compiled-out `if (status == 0) ;` rank raw/status above the register pointers, as in the ROM. The response byte is a third variable (ROM: raw $v0, status $v1, response $a0): with an `int r` local the words and registers all match but r's home ranks status's 4th (sp+24); with the response reusing raw the slot is right (sp+28) but raw takes $v1 and status becomes $a3 with an extra `addu $a3,$v0` copy; a dead local moves the spill to sp+28 but grows the frame to 0x30 (the unused-uopt-homes card: atoi, bp_cmd, card_mount). All six declaration orders and dead locals in every position tried */
 int cd_wait_response()
 {
     int r, raw, status;
