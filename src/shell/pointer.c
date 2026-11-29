@@ -784,7 +784,7 @@ void ptr_draw_cursor(mode, arg)
     }
 }
 
-/* NON_MATCHING: 8/53. Loop is `for (i = 0; i < 1; i++)` (the ROM's end pointer is ptr_visible = ptr_cursor_tims + 4: one iteration; the dead `move $2,$0` is the strength-reduced i = 0). Remaining: the ROM shares neither the constant 1 with the spr_set_shade_tex argument/compare (only the s->flag store uses the hoisted register, so it and the end pointer swap saved registers) */
+/* NON_MATCHING: 8/53. Loop is `for (i = 0; i < 1; i++)` (the ROM's end pointer is ptr_visible = ptr_cursor_tims + 4: one iteration; the dead `move $2,$0` is the strength-reduced i = 0). Remaining: the ROM shares neither the constant 1 with the spr_set_shade_tex argument/compare (only the s->flag store uses the hoisted register, so it and the end pointer swap saved registers). Statement order does not move it (flag store before the shade call, or both on one line: 5/53); `i != 1`, `i <= 0` and `int i = 0` bounds keep 2/53 */
 #ifdef SHELL_PSONE
 /* NON_MATCHING: the PS one shells (v4.1's code without the stub 11 call): the ROM keeps 1 in $s2
  * only for the flag store and the loop end (&ptr_visible) in $s3; ours shares the 1 with the

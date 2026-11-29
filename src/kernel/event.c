@@ -339,7 +339,7 @@ int syscall_handler(void)
             break;
         default:
 #ifndef BIOS_DTLH2000
-            DeliverEvent(0xF0000010, 0x4000);   /* unknown syscall (not reported on the DTL-H2000) */
+            DeliverEvent(0xF0000010, 0x4000);   /* unknown syscall (SYS(04h) and up; the kernel's "system call instruction" event, spec 0x4000; not reported on the DTL-H2000) */
 #endif
             break;
         }

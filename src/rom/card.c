@@ -302,10 +302,12 @@ clear:
 
 /* check the block chain of directory entry n; if it runs into another file's first block,
    free the whole chain and return 1 */
-/* NON_MATCHING: 4/31 (was 11/39): want reads the attr byte itself (shares its register as in the
- * ROM), the first loop indexes dir[next] (no b), the second loop's next goes through ok (the ROM's
- * $a0 copy) and ok = 1 comes first; left is the register order: ROM want $v0, dir $v1, e $a2,
- * blocks $a3, k $a1, first $t1 (ours dir $v0, e $v1, want $a2, blocks $a1, k $t1, first $a3) */
+/* NON_MATCHING: 4/31. want reads the attr byte itself, the first loop indexes dir[next], the
+ * second loop's next goes through ok and ok = 1 comes first. Register order is unchanged by
+ * declaration: all 720 orders of dir/e/want/blocks/k/first are 4/31 (b/ok/next held fixed).
+ * Folding first into next is 12/44. The 4 edits are the failure path: the ROM copies `return 0`
+ * into the bnez delay slot, copies blocks into k before the attr stores, and puts the 0xFFFF
+ * store in the blez delay slot. Hoisting `k = blocks` and one-lining that block don't move them. */
 int card_check_chain(int port, int n)
 {
     struct cardent *dir, *e, *b;
@@ -985,10 +987,11 @@ int dev_card_rename(struct FCB *f, char *old, struct FCB *f2, char *new)
     return 0;
 }
 
-/* NON_MATCHING: 2/50: frame and every stack slot now match (no call-result VREGs: `!f()`,
- * `n = f(); if (n != -1)`, bare `if (f())`; n declared second, so it spills to its own slot at
- * sp+0x88); left is register choice: the ROM keeps n in $a3, the element pointer in $a2 and the
- * 0xA1/0xFFFF/0x52 constants in $t3/$a0/$v1 (ours $t4, $a3, $a2/$a3/$a2) */
+/* NON_MATCHING: 2/50. Frame 0x90 and the spill of n at sp+0x88 match. The ROM keeps n in $a3,
+ * the element pointer in $a2 and 0xA1/0xFFFF/0x52 in $t3/$a0/$v1 (ours n in $t4). Locals for
+ * those constants grow the frame to 0x98; an element pointer local and moving n's declaration
+ * don't put n in $a3. The 2 edits are `lw` of chan copied into two branch delay slots before
+ * card_flush_dir; joining that if onto the call makes it 4 edits. */
 int dev_card_undelete(struct FCB *f, char *name)
 {
     int blk;

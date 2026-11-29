@@ -209,7 +209,11 @@ void _96_init(void)
 }
 
 /* read the primary volume descriptor and the path table */
-/* NON_MATCHING: prologue store/load scheduling of the D_A0009D7x globals */
+/* NON_MATCHING: 22/9. The four header stores are separate globals (each sw has its own lui, and
+ * bzero(&cd_path_table_size, 16) is why they sit together). The ROM interleaves the buf[0x84]/
+ * [0x50]/[0x8C] loads with the root-LBA shifts and passes the LBA register as a1 in the
+ * CdReadSector delay slot. One-lining that block, starting from the root byte, and parking the
+ * loads between the shifts all stay at 20-25 edits. */
 int cdfs_read_pvd(void)
 {
     unsigned char *p;

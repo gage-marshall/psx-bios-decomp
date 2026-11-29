@@ -667,7 +667,11 @@ variants until one reproduces the ROM; record what it finds here.
   (`if (++i < 39) continue; break;` is the same; `do ... while (++i < 39)`, `if (++i >= 39)
   break;`, cast or `<=` spellings are all rewritten. `(i < 39) != 0` keeps the `slti` but
   computes it into a temp instead of `$at`.)
-- **Found:** DTL-H2000 monitor cmd_help (2026-11-28).
+- **Found:** DTL-H2000 monitor cmd_help (2026-11-28). The same bottom test matches
+  cdp_highlight_transport_button in every shell: `for (i = 0xC9; i < 0xD0; i++)` was `bne`
+  against a hoisted 0xD0. v4.1's copy also needs `int unused[1]` (`unused[2]` leaves the
+  sprite-pointer spill at 0x28 instead of 0x2C; the frame stays 0x40 either way). The other
+  copies keep `unused[2]` for that 0x40 frame.
 
 ### Locals 8 bytes off, `lbu` where the ROM has `lb`: declaration order and the file's char sign
 - DTL-H2000 cmd_dir (2026-11-28): the "temporaries area 8 bytes bigger" note was wrong. `path[132]`
@@ -715,6 +719,16 @@ variants until one reproduces the ROM; record what it finds here.
 - A DMA channel struct's fields (MADR, BCR, CHCR) declared `volatile`: their stores keep source
   order, so a constant's `lui` lands after the preceding volatile store as in the ROM (all three
   fields needed). Found: libcd cdlib_dma_start (card lui-early).
+
+### One volatile store blocking a hoisted `lui`: cast that store
+- **Symptom:** one instruction pair. The ROM puts the next call's `lui` above a store to a
+  volatile struct field; ours stores first. Joining the store onto the call lets as1 move the
+  `jal` as well and gets worse.
+- **Cause:** `.set volatile` around the store stops as1 from lifting the call's address setup
+  over it. `*(long *)&field = 0` is the same store without that barrier, and the `lui` then sits
+  between the field's `lui` and the store.
+- **Found:** libmcrd MemCardExist and MemCardAccept (`mcrd_ctl.done`), every v4 shell
+  (2026-11-28).
 
 ### One register value read into a local (only where it's used once)
 - A status register read into a local first (`s = *GPUSTAT;` then `(s & m) ? 1 : 0`) takes
@@ -960,14 +974,16 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   a 4th slot (frame 0x30) or with two locals plus a temp (`return *REG` directly, but then the
   load moves after the compare). Frame ~ align8(0x18 + 4 * (declared locals + ?:/switch/
   return-of-load temps)). Files: build/cards/work-spill-slot/.
-- **Callee-saved register swaps** (libsnd SpuVmSeKeyOff $s2/$s3, qsort_sub $s5/$s6, and
-  others): card sreg-swap (~60 variants). The allocator seems to rank saved-register
+- **Callee-saved register swaps** (libsnd SpuVmSeKeyOff $s2/$s3, qsort_sub $s5/$s6,
+  _spu_write $s4/$s0, and others): card sreg-swap (~60 variants). The allocator seems to rank saved-register
   candidates by use weight relative to live-range length: i, count, then the table base (range
   starts after the guard), then n (its load is hoisted above the guard). The ROM's order needs n
   to gain weight without emitting code (three real extra uses reproduce it, with extra stores).
   Either a source form not yet found, or one more data point (with the libspu poll-loop store
   and cdp_poll_events's delay slot, docs/toolchain.md) that the ROM's compiler build differs
-  slightly from ours. Files: build/cards/work-sreg-swap/.
+  slightly from ours. Files: build/cards/work-sreg-swap/. _spu_write (2026-11-28): the ROM copies
+  len to $s4 between the two status `andi`s and src to $s0 after the second. `if (len == 0);`
+  before the status load leaves src first; swapping the K&R parameter declarations stays at 2 edits.
 - **heap_resize: the same header word loaded twice, and two `-4` masks not shared** (card
   two-loads, best 64 -> 25, not applied). uopt value-numbers loads by address *and type*, and
   shares a constant between ANDs of the same type: reading the entry header as
@@ -992,7 +1008,18 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   both were declaration order: the local sitting 8 bytes high was declared too early (cmd_dir's
   `path` goes last; CdromIoIrqFunc1's `volatile int i` after `st` and `irq`).
 
-- **Unused uopt homes (atoi, bp_cmd, card_mount; open, 2026-11-28):** with `cc2.11 -K` the x.O
+- **Spill home in the variable's own slot vs a fresh word below the block (cd_wait_response, solved
+  2026-11-29):** a value spilled across a call lands one word low: the ROM spills it at the
+  variable's own ccom slot, ours four bytes lower at the same frame size. uopt allocates the
+  spill home (`RSTR/RLOD J M lvl off 4 id`) below ccom's locals block (`DEF M` grows by 4) —
+  *unless* ccom's u-code contains one more read of the spilled variable's M slot, in which case
+  the home is that own slot. The extra read: a dead reassignment of *another* local from it
+  (`status = raw & 7; raw = status;` — uopt eliminates the copy, but the home stays). Registers,
+  instructions and frame are then the ROM's. Found: shell libcd cd_wait_response/cd_wait_response2
+  (2/29 each -> 0; the phase pipeline also runs standalone: `ccom2.11 -Xsigned -EL -Xg0 -O2 -XSsym.T
+  in out`, `uopt2.11 -G 0 -EL -g0 -O2 in out -t sym.T -t sym2.T`, `ugen2.11 -G 0 -EL -g0 -O2 in -l
+  out.s -t sym.T`, and `btou2.11` prints any u-code as text).
+- **Unused uopt homes (atoi, bp_cmd, card_mount, duart_set_baud; open, 2026-11-28):** with `cc2.11 -K` the x.O
   u-code shows uopt's `DEF M` and every `RSTR/RLOD` home. Each shrink-wrapped callee-saved
   register gets a home (the `REGS 0 1 <reg>` lines are the shrink-wrapped ones, `REGS 0 2` the
   prologue-saved), but some *prologue-saved* registers get a home too, which is then never used
@@ -1003,6 +1030,33 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   $s2's, bp_cmd `int unused;` drops its one: every slot then matches, but the frame is 8 too big),
   so the choice depends on the frame layout, not on the instructions. Declaration permutations,
   block scoping and dead locals did not find the ROM's set at the ROM's frame size.
+  duart_set_baud, once the shift is its own statement before the `duart_regs` load, the baud-code
+  call is stored before the `< 0` test, and the drain counts in `code`, has the same gap inside a
+  matching 0x58 frame (`int unused[2]`): ra at 0x1C vs 0x24, $s0 at 0x20 vs 0x2C, the baud spill
+  at 0x24 vs 0x30. `unused[1]` scores the same; `unused[3]` grows the frame to 0x60.
+- **card_check_chain (2026-11-28):** all 720 declaration orders of dir/e/want/blocks/k/first stay
+  4/31. Folding `first` into `next` is 12/44. The 4 edits are delay-slot copies on the failure
+  path (`return 0` in the bnez slot, blocks copied into k before the attr stores, the 0xFFFF
+  store in the blez slot). Hoisting `k = blocks` does not move them.
+- **dev_card_undelete (2026-11-28):** locals for 0xA1/0xFFFF/0x52 grow the frame from 0x90 to
+  0x98 and do not put n in $a3. Joining the tail test onto card_flush_dir turns the 2 delay-slot
+  edits into 4.
+- **cdfs_read_pvd (2026-11-28):** the four header words are separate globals. One-lining the
+  root-LBA block and reordering the buf loads stays at 20-25 edits. The ROM interleaves those
+  loads with the shifts and passes the LBA in the CdReadSector delay slot.
+- **libmcrd _mcrd_exist_step (2026-11-28):** `volatile` on `mcrd_known` reloads it but the
+  function grows (123 to 125 words, 5/37 to 9/33). The single `|=` sites in MemCardCreateFile,
+  MemCardDeleteFile, MemCardFormat and MemCardGetDirentry each gain 4 real diffs, and
+  _mcrd_test_hw, which does not use the flag, shrinks by 2 words.
+- **libmcrd _mcrd_result (2026-11-28):** one epilogue, `addu $v0, $v1`. The default branch
+  (r >= 5) lands on the last case's `b`, so that case's delay slot `ori $v1, $a0, 0x8000` runs.
+  A declared result, `register` included, is spilled (frame 0x8). Returning from each case is
+  five `jr` with the value in $v0. Reusing the argument shares the epilogue but keeps the value
+  in $a0, and the default branch lands on the epilogue.
+- **libmcrd _mcrd_readfile_step / _mcrd_writefile_step (2026-11-28):** the ROM stores the result
+  before loading the file handle and leaves a nop in B_close's delay slot. Ours puts the store
+  in that slot and is one word shorter. Joining the store onto the close, splitting the call,
+  and a volatile load of mcrd_fd stay at 2/15 or get worse.
 
 ## Data layout: first declaration order
 A file's `.data` follows the order in which each name is **first declared**, extern declarations

@@ -139,7 +139,6 @@ void cd_irq_enable_18()
     *cd_reg2 = 0x18;
 }
 
-/* NON_MATCHING: 2/29: only the status spill slot differs (ROM sp+28, ours sp+24 at the same frame size 40); raw read into a local first and the compiled-out `if (status == 0) ;` rank raw/status above the register pointers, as in the ROM */
 int cd_wait_response()
 {
     int r, raw, status;
@@ -148,6 +147,7 @@ int cd_wait_response()
         *cd_reg0 = 1;
         raw = *cd_reg3;
         status = raw & 7;
+        raw = status;
         if (status == 0) ;
     } while (status == 0);
     cd_ack_irq_flags();
@@ -158,7 +158,6 @@ int cd_wait_response()
     return r;
 }
 
-/* NON_MATCHING: 2/29: same residue as cd_wait_response (status spill slot sp+28 vs sp+24) */
 int cd_wait_response2()
 {
     int r, raw, status;
@@ -167,6 +166,7 @@ int cd_wait_response2()
         *cd_reg0 = 1;
         raw = *cd_reg3;
         status = raw & 7;
+        raw = status;
         if (status == 0) ;
     } while (status == 0);
     cd_ack_irq_flags();

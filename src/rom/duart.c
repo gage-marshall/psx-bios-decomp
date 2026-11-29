@@ -210,11 +210,13 @@ int dev_tty_ioctl(struct FCB *fcb, int cmd, int arg)
 }
 
 /* program the baud rate of channel ch */
-/* NON_MATCHING: 2/12 (was 2/34): locals and frame size now match (declaration order below, no dead
- * array); the ROM's save/spill area ($ra, the $s0 home, the baud spill) sits 8 bytes higher, its
- * uopt M area being 44 (ccom 36 + 2 homes) where ours is 52 (ccom 44: n, sr and the
- * `(code = f()) < 0` VREG), and as1 schedules the duart_regs load one slot later. (The
- * head/tail chain order is the ROM's: it stores +8 first.) */
+/* NON_MATCHING: 0 edits, 7 stack offsets (was 2/12). The shift is its own statement before the
+ * duart_regs load (`sr = code | (code << 4); u = ...`), the call result is stored before the
+ * `< 0` test, and the drain counts in `code` (no `n`). `int unused[2]` keeps the frame at 0x58
+ * so mr1/mr2/d1/d2 sit at 0x44/0x40/0x3C/0x38 as in the ROM. Left: the three uopt homes sit low
+ * (ra 0x1C vs 0x24, $s0 0x20 vs 0x2C, the baud spill 0x24 vs 0x30) — the same unused-home gap as
+ * atoi/card_mount. Tried: no dead array (frame 0x50, every offset -8), unused[1]/[3], the array
+ * or sr declared first, sr block-scoped, a compiled-out `if (sr == 0)`. */
 int duart_set_baud(unsigned int ch)
 {
     volatile struct duart *u;
@@ -224,14 +226,15 @@ int duart_set_baud(unsigned int ch)
     volatile unsigned char mr1;
     unsigned char mr2;
     volatile int d1, d2;
-    int n;
     int sr;
+    int unused[2];
 
     baud = &duart_baud[ch];
-    if ((code = duart_baud_code(*baud)) < 0)
+    code = duart_baud_code(*baud);
+    if (code < 0)
         return;
-    u = duart_regs[ch];
     sr = code | (code << 4);
+    u = duart_regs[ch];
     if (*baud == 110)
         mr2 = 0x0F;
     else
@@ -250,12 +253,12 @@ int duart_set_baud(unsigned int ch)
     post_code(ch + 10);
     for (d1 = 30000; --d1 > 0; )
         ;
-    n = 999;
+    code = 999;
     while ((stat = u->sr) & 1) {
         for (d2 = 300; --d2 > 0; )
             ;
         u->data;
-        if (--n <= 0)
+        if (--code <= 0)
             break;
     }
     u->cr = 0x50;

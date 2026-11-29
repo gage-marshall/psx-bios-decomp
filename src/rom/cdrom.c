@@ -18,7 +18,7 @@
 #define EvSpDE    0x0080
 #define EvSpERROR 0x8000
 #define EvSpTIMOUT 0x0100
-#define EvSpUNKNOWN 0x0200
+#define EvSpUNKNOWN 0x0200     /* the documented "unknown command" spec: an unsolicited interrupt with no command in progress */
 
 struct INTRQ {
     struct INTRQ *next;
@@ -436,11 +436,11 @@ int CdAsyncStandby(void)
     cd_undeliver_all();
     *CD_INDEX = 0;
     cd_state = 7;
-    *CD_REG1 = 7;               /* Standby */
+    *CD_REG1 = 7;               /* MotorOn (libcd's cd_cmd_standby) */
     return 1;
 }
 
-int CdAsyncStop(void)
+int CdAsyncPause(void)
 {
     switch (cd_state) {
     case 3:
@@ -460,7 +460,7 @@ int CdAsyncStop(void)
     if (cd_state == 0xE6 || cd_state == 0xEB || cd_state == 3 || cd_state == 4 || cd_state == 5)
         cd_pending_state = cd_state;
     *CD_INDEX = 0;
-    *CD_REG1 = 9;               /* Stop */
+    *CD_REG1 = 9;               /* Pause */
     cd_state = 9;
     return 1;
 }
@@ -487,7 +487,7 @@ int CdAsyncResume(void)
     return 1;
 }
 
-int CdAsyncPause(void)
+int CdAsyncStop(void)
 {
     switch (cd_state) {
     case 3:
@@ -507,7 +507,7 @@ int CdAsyncPause(void)
     if (cd_state == 0xE6 || cd_state == 0xEB || cd_state == 3 || cd_state == 4 || cd_state == 5)
         cd_pending_state = cd_state;
     *CD_INDEX = 0;
-    *CD_REG1 = 8;               /* Pause */
+    *CD_REG1 = 8;               /* Stop */
     cd_state = 8;
     return 1;
 }
@@ -685,7 +685,17 @@ int CdAsyncPlay(void)
     return 1;
 }
 
-/* (purpose unknown: Getstat in state 0x100, size a multiple of 0x920-byte sectors) */
+/*
+ * DTL-H2000 only (A(8Eh)): uploads a disc image into the board's CD-ROM drive emulator, the
+ * card that replaces the DTL-H2010 drive (the "CD-ROM Emulator Software" of the dev kit's
+ * manual; host files can also be read as if from CD through the kernel's separate "sim"
+ * device). The image is raw sectors without their 16-byte sync+header (size a multiple of
+ * 0x920): a Getstat starts it (state 0x100), then the debug drive's firmware requests each
+ * next record through the CD interrupt (cd_xfer_sector skips each record's 8-byte head,
+ * pushes 0x900 bytes and skips the last 0x18; it polls the parameter-ready bit 0x40 and
+ * re-inits the drive after 30000 misses). Completion is EvSpCOMP. nocash lists this A-table
+ * entry as "CdAsyncGetStatSpecial(r4,r5)".
+ */
 int CdAsyncXfer(long buf, int size)
 {
     if (cd_state != 0xFFFF)

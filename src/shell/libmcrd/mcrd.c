@@ -158,8 +158,6 @@ void MemCardStop()
     _mcrd_close_events();
 }
 
-/* NON_MATCHING: one instruction pair: the ROM hoists the next call's lui above the
- * mcrd_ctl.done store (as1 doesn't move it across the source line here) */
 long MemCardExist(chan)
     long chan;
 {
@@ -169,13 +167,17 @@ long MemCardExist(chan)
     }
     mcrd_now.cmd = 1;
     mcrd_now.result = 0;
-    mcrd_ctl.done = 0;
+    *(long *)&mcrd_ctl.done = 0;        /* not volatile, so as1 hoists the call's lui above it */
     mcrd_ctl.chan = chan;
     _mcrd_push_step(_mcrd_exist_step);
     return 1;
 }
 
-/* NON_MATCHING: mcrd_known stays in memory in the ROM (reloaded per use); ours keeps it in a register for the function (4 bytes longer) */
+/* NON_MATCHING: 5/37, 4 bytes longer. The ROM reloads mcrd_known at each use; uopt keeps the static
+ * in a register. `static volatile` reloads it but the function grows (123 to 125 words, 9/33), the
+ * single `mcrd_known |=` sites in MemCardCreateFile, MemCardDeleteFile, MemCardFormat and
+ * MemCardGetDirentry each pick up 4 real diffs, and _mcrd_test_hw (which does not use the flag)
+ * shrinks by 2 words. */
 long _mcrd_exist_step(step)
     long *step;
 {
@@ -220,8 +222,6 @@ long _mcrd_exist_step(step)
     return 0;
 }
 
-/* NON_MATCHING: one instruction pair: the ROM hoists the next call's lui above the
- * mcrd_ctl.done store (as1 doesn't move it across the source line here) */
 long MemCardAccept(chan)
     long chan;
 {
@@ -231,7 +231,7 @@ long MemCardAccept(chan)
     }
     mcrd_now.cmd = 2;
     mcrd_now.result = 0;
-    mcrd_ctl.done = 0;
+    *(long *)&mcrd_ctl.done = 0;        /* not volatile, so as1 hoists the call's lui above it */
     mcrd_ctl.chan = chan;
     _mcrd_push_step(_mcrd_accept_step);
     return 1;
@@ -493,7 +493,10 @@ long MemCardReadFile(chan, file, adrs, ofs, bytes)
     return 1;
 }
 
-/* NON_MATCHING: the end: the ROM stores the result before loading the file handle for close (an extra load-delay nop); ours schedules the store into the call's delay slot */
+/* NON_MATCHING: 2/15, one word short. The ROM stores the result (its own lui) before loading the
+ * file handle, and B_close's delay slot is a nop; ours moves that store into the delay slot, so
+ * every earlier branch is off by one word. Joining the store onto the close, splitting the call
+ * result, and a volatile load of mcrd_fd stay at 2/15 or get worse. */
 long _mcrd_readfile_step(step)
     long *step;
 {
@@ -568,7 +571,8 @@ long MemCardWriteFile(chan, file, adrs, ofs, bytes)
     return 1;
 }
 
-/* NON_MATCHING: as _mcrd_readfile_step */
+/* NON_MATCHING: as _mcrd_readfile_step (the same store-into-the-delay-slot, and the same joins do
+ * not move it) */
 long _mcrd_writefile_step(step)
     long *step;
 {
@@ -830,7 +834,11 @@ long MemCardUnformat(chan)
     return 1;
 }
 
-/* NON_MATCHING: the ROM keeps the result in $v1 although the default case leaves it unset; ours gives it a stack slot */
+/* NON_MATCHING: one epilogue, `addu $v0, $v1`. The default (r >= 5) branches to the last case's
+ * `b`, so that case's delay slot `ori $v1, $a0, 0x8000` runs. A declared result, `register`
+ * included, is spilled (frame 0x8, 10/9). Returning from each case is five `jr` with the value in
+ * $v0 (6/6). Reusing `r` shares the epilogue but keeps the value in $a0, and the default branch
+ * lands on the epilogue itself (0/7). */
 long _mcrd_result(r)
     long r;
 {
