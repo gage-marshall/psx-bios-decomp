@@ -1343,3 +1343,4 @@ ptr_marker_sprites = 0x800818D0;
 menu_btn_b_sprites = 0x80099BD0;
 menu_btn_a_count = 0x800A0BD4;
 menu_btn_a_sprites = 0x800A0BD8;
+menu_btn_c_sprites = 0x800A43E4; // (SCPH-5501: 0x800EA7C4)

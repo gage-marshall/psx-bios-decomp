@@ -83,3 +83,12 @@ intro_faces_v1 = 0x801586C8;
 intro_faces_v2 = 0x801586D0;
 intro_faces_n = 0x801586D8;
 intro_faces_rgb = 0x801586E0;
+// names only the NON_MATCHING C drafts use (the byte-exact build splices the ROM's words),
+// placed from the ROM's own references to them in this shell (base symbol + offset)
+menu_btn_b_sprite_buf1 = 0x8011D704; // menu_btn_b_sprites+0x3804 (SCPH-5501: 0x800E37B4)
+menu_btn_a_sprites1 = 0x80122B08; // menu_btn_a_sprites+0x1C00 (SCPH-5501: 0x800E8BB8)
+menu_btn_c_sprites1 = 0x80126634; // menu_btn_c_sprites+0x70 (SCPH-5501: 0x800EA834)
+disc_region_id_1 = 0x80090A65; // disc_region_id+0x1 (SCPH-5501: 0x80079F1D)
+disc_region_id_2 = 0x80090A66; // disc_region_id+0x2 (SCPH-5501: 0x80079F1E)
+disc_region_id_3 = 0x80090A67; // disc_region_id+0x3 (SCPH-5501: 0x80079F1F)
+disc_region_id_end = 0x80090A68; // disc_region_id+0x4 (SCPH-5501: 0x80079F20)

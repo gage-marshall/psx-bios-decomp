@@ -1284,6 +1284,7 @@ ptr_marker_sprites = 0x80081720;
 menu_btn_b_sprites = 0x80099A20;
 menu_btn_a_count = 0x800A0A24;
 menu_btn_a_sprites = 0x800A0A28;
+menu_btn_c_sprites = 0x800A4234; // (SCPH-5501: 0x800EA7C4)
 menu_init_display_buffers = 0x80030E10; // type:func
 menu_init_bg_polygon = 0x800312F8; // type:func
 grid_add_to_ot = 0x80049A40; // type:func

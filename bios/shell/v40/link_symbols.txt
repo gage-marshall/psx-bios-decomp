@@ -85,3 +85,12 @@ func_80046E70 = 0x80046E70;
 func_80047758 = 0x80047758;
 func_80047858 = 0x80047858;
 shell_unused_e54 = 0x8008BDCC;
+// names only the NON_MATCHING C drafts use (the byte-exact build splices the ROM's words),
+// placed from the ROM's own references to them in this shell (base symbol + offset)
+mc_card0_load_index = 0x8008FD48; // mc_card_state+0x10 (SCPH-5501: 0x800F0ED0)
+mc_card1_load_index = 0x8008FD5C; // mc_card_state+0x24 (SCPH-5501: 0x800F0EE4)
+obj_table_sprites = 0x80127E3C; // obj_table+0x3C (SCPH-5501: 0x80110F44)
+disc_region_id_1 = 0x8008BE9D; // disc_region_id+0x1 (SCPH-5501: 0x80079F1D)
+disc_region_id_2 = 0x8008BE9E; // disc_region_id+0x2 (SCPH-5501: 0x80079F1E)
+disc_region_id_3 = 0x8008BE9F; // disc_region_id+0x3 (SCPH-5501: 0x80079F1F)
+disc_region_id_end = 0x8008BEA0; // disc_region_id+0x4 (SCPH-5501: 0x80079F20)
