@@ -559,7 +559,13 @@ short SsVabOpen(vab, unused)
 }
 
 /* open a VAB header: claim a slot, check the id and sizes, compute the SPU addresses */
-/* NON_MATCHING: frame now 1096 as the ROM (dead `int unused[2]` was missing, plus the `magic` local so the magic compare is variable-first). Remaining: ROM allocates id/slot/ntones in $a1(9)/$t2/$t0 and total in $a1, ours one register higher with total in $t0; merging total into acc was worse */
+/* NON_MATCHING: 317 instructions as the ROM (was 323): spu_transfer_pending() and SpuMalloc(total)
+ * take no/one argument (the old extra arguments were just what $a0-$a3 held: vab, total, vagsz, the
+ * loop bound 0x100), `slot = i` before the count increment, and *vagsz read once into `n` before the
+ * shift test. Left: the ROM reuses the snd_progs_per_vab loaded for the size check ($a0, the header's
+ * count in $v0) for vagsz and reloads it for the loop test; ours loads it again for both (computing
+ * vagsz from `prog` before the two table stores gets the loop's reload but still not the reuse:
+ * 319), so the temps differ by a register; and slot's spill home is 0x444 where the ROM has 0x440 */
 short SsVabOpenHead(vab, id)
     char *vab;
     short id;
@@ -572,8 +578,9 @@ short SsVabOpenHead(vab, id)
     unsigned short *vagsz;
     int body;
     int magic;
+    int n;
 
-    if (spu_transfer_pending(vab) == 1)
+    if (spu_transfer_pending() == 1)
         return -1;
     spu_set_transfer_pending(1);
     if (id > 0) {
@@ -584,8 +591,8 @@ short SsVabOpenHead(vab, id)
         for (i = 0; i < 1; i++) {
             if (snd_vab_state[i] == 0) {
                 snd_vab_state[i] = 1;
-                snd_vab_count++;
                 slot = i;
+                snd_vab_count++;
                 break;
             }
         }
@@ -640,15 +647,16 @@ short SsVabOpenHead(vab, id)
     total = 0;
     for (i = 0; i < 0x100; i++, vagsz++) {
         if (ntones >= i) {
+            n = *vagsz;
             if (*(int *)(snd_cur_vab_hdr + 4) < 5)
-                sizes[i] = *vagsz * 4;
+                sizes[i] = n * 4;
             else
-                sizes[i] = *vagsz * 8;
+                sizes[i] = n * 8;
             total += sizes[i];
         }
     }
     snd_vab_body_src[slot] = (int)vagsz;
-    body = SpuMalloc(total, total, vagsz, 0x100);
+    body = SpuMalloc(total);
     if (body == -1) {
         snd_vab_state[id] = 0;
         spu_set_transfer_pending(0);
