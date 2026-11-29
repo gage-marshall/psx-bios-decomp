@@ -43,11 +43,13 @@ typedef struct {
     s16 x3, y3;
 } POLY_G4;
 
-typedef struct {
-    int unk0;
-    int unk4;
+typedef struct {            /* a TIM image: id 0x10, mode 2 (16bpp, no CLUT), the pixel block's
+                             * size (0xC header + w*h*2), then dx, dy, w, h and the pixels, as
+                             * tim.c's tim_upload_to_vram parses them */
+    int id;
+    int mode;
     int size;
-    s16 unkC, unkE;
+    s16 dx, dy;
     s16 w, h;
     char data[1];
 } IMG;
@@ -86,10 +88,10 @@ void gfx_make_solid_image(img, w, h, color)
     fill.b0 = color[2];
     DrawPrim(&fill);
     StoreImage(&rect, img->data);
-    img->unk0 = 0x10;
-    img->unk4 = 2;
-    img->unkC = 0;
-    img->unkE = 0;
+    img->id = 0x10;
+    img->mode = 2;
+    img->dx = 0;
+    img->dy = 0;
     img->w = w;
     img->h = h;
     img->size = w * h * 2 + 0xC;
@@ -167,10 +169,10 @@ void gfx_make_bevel_image(img, w, h, top, bottom, c1, c2)
     DrawPrim(&line);
 
     StoreImage(&rect, img->data);
-    img->unk0 = 0x10;
-    img->unk4 = 2;
-    img->unkC = 0;
-    img->unkE = 0;
+    img->id = 0x10;
+    img->mode = 2;
+    img->dx = 0;
+    img->dy = 0;
     img->w = w;
     img->h = h;
     img->size = w * h * 2 + 0xC;

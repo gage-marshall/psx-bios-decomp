@@ -200,9 +200,9 @@ a_table_rom:
 	.word	CdAsyncSetMode
 #ifdef BIOS_DTLH2000
 	.word	CdAsyncStandby		/* A(82h) */
-	.word	CdAsyncStop
-	.word	CdAsyncResume
 	.word	CdAsyncPause
+	.word	CdAsyncResume
+	.word	CdAsyncStop
 	.word	CdAsyncMute
 	.word	CdAsyncDemute
 	.word	CdMix		/* A(88h) */
@@ -211,7 +211,7 @@ a_table_rom:
 	.word	CdAsyncForward
 	.word	CdAsyncBackward
 	.word	CdAsyncPlay
-	.word	CdAsyncXfer
+	.word	CdAsyncXfer		/* A(8Eh): the DTL disc-image upload (nocash: CdAsyncGetStatSpecial) */
 	.word	CdAsyncXferEnd
 #else
 	.word	dev_ok		/* A(82h) */
