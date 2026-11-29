@@ -116,7 +116,7 @@ MATRIX *RotMatrixYXZ(r, m)
 }
 
 /* RotMatrixX: rotate m about the X axis by angle r */
-/* NON_MATCHING: the ROM keeps the three subtraction results in their own registers, sign-normalised (sll/sra) before the store (not the sums); uopt drops every short/register/struct temp, comma chain, chained assignment tried (the m loads after both calls, in this order, is right) */
+/* NON_MATCHING: the ROM keeps the three subtraction results in their own registers, sign-normalised (sll/sra) before the store (not the sums); uopt drops every short/register/struct temp, comma chain, chained assignment tried (the m loads after both calls, in this order, is right). Also tried: explicit (short) casts on the stores (dropped); a comma chain of all six stores keeps the narrowing only on the chain's last value (its result is the second use), the three chained alone keep none; second-use shapes through a local short array (copy, chained, reversed) scalarise back to the plain stores; -unsigned is identical */
 MATRIX *RotMatrixX(r, m)
     short r;
     MATRIX *m;
@@ -142,7 +142,7 @@ MATRIX *RotMatrixX(r, m)
 }
 
 /* RotMatrixY: rotate m about the Y axis by angle r */
-/* NON_MATCHING: the ROM keeps the three subtraction results in their own registers, sign-normalised (sll/sra) before the store (not the sums); uopt drops every short/register/struct temp, comma chain, chained assignment tried (the m loads after both calls, in this order, is right) */
+/* NON_MATCHING: the ROM keeps the three subtraction results in their own registers, sign-normalised (sll/sra) before the store (not the sums); uopt drops every short/register/struct temp, comma chain, chained assignment tried (the m loads after both calls, in this order, is right). Also tried: explicit (short) casts on the stores (dropped); a comma chain of all six stores keeps the narrowing only on the chain's last value (its result is the second use), the three chained alone keep none; second-use shapes through a local short array (copy, chained, reversed) scalarise back to the plain stores; -unsigned is identical */
 MATRIX *RotMatrixY(r, m)
     short r;
     MATRIX *m;
@@ -168,7 +168,7 @@ MATRIX *RotMatrixY(r, m)
 }
 
 /* RotMatrixZ: rotate m about the Z axis by angle r */
-/* NON_MATCHING: the ROM keeps the three subtraction results in their own registers, sign-normalised (sll/sra) before the store (not the sums); uopt drops every short/register/struct temp, comma chain, chained assignment tried (the m loads after both calls, in this order, is right) */
+/* NON_MATCHING: the ROM keeps the three subtraction results in their own registers, sign-normalised (sll/sra) before the store (not the sums); uopt drops every short/register/struct temp, comma chain, chained assignment tried (the m loads after both calls, in this order, is right). Also tried: explicit (short) casts on the stores (dropped); a comma chain of all six stores keeps the narrowing only on the chain's last value (its result is the second use), the three chained alone keep none; second-use shapes through a local short array (copy, chained, reversed) scalarise back to the plain stores; -unsigned is identical */
 MATRIX *RotMatrixZ(r, m)
     short r;
     MATRIX *m;
