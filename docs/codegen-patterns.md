@@ -1008,6 +1008,17 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   both were declaration order: the local sitting 8 bytes high was declared too early (cmd_dir's
   `path` goes last; CdromIoIrqFunc1's `volatile int i` after `st` and `irq`).
 
+- **Spill home in the variable's own slot vs a fresh word below the block (cd_wait_response, solved
+  2026-11-29):** a value spilled across a call lands one word low: the ROM spills it at the
+  variable's own ccom slot, ours four bytes lower at the same frame size. uopt allocates the
+  spill home (`RSTR/RLOD J M lvl off 4 id`) below ccom's locals block (`DEF M` grows by 4) —
+  *unless* ccom's u-code contains one more read of the spilled variable's M slot, in which case
+  the home is that own slot. The extra read: a dead reassignment of *another* local from it
+  (`status = raw & 7; raw = status;` — uopt eliminates the copy, but the home stays). Registers,
+  instructions and frame are then the ROM's. Found: shell libcd cd_wait_response/cd_wait_response2
+  (2/29 each -> 0; the phase pipeline also runs standalone: `ccom2.11 -Xsigned -EL -Xg0 -O2 -XSsym.T
+  in out`, `uopt2.11 -G 0 -EL -g0 -O2 in out -t sym.T -t sym2.T`, `ugen2.11 -G 0 -EL -g0 -O2 in -l
+  out.s -t sym.T`, and `btou2.11` prints any u-code as text).
 - **Unused uopt homes (atoi, bp_cmd, card_mount, duart_set_baud; open, 2026-11-28):** with `cc2.11 -K` the x.O
   u-code shows uopt's `DEF M` and every `RSTR/RLOD` home. Each shrink-wrapped callee-saved
   register gets a home (the `REGS 0 1 <reg>` lines are the shrink-wrapped ones, `REGS 0 2` the
