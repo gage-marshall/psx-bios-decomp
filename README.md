@@ -67,19 +67,19 @@ for nearly every release. One codebase covers them all: the differences are `#if
 ## Progress
 
 <!-- progress: tools/progress.py --readme -->
-**95.0% of functions match** across all 25 BIOS images (30,484 of 32,084; the rest are C drafts whose code the build still splices in).
+**95.0% of functions match** across all 25 BIOS images (30,485 of 32,084; the rest are C drafts whose code the build still splices in).
 
 | Segment | Functions (all images) | NON_MATCHING | Matching |
 |---|---|---|---|
 | rom | 8,195 | 276 | 96.6% |
 | kernel | 4,723 | 0 | 100.0% |
-| shell | 19,166 | 1324 | 93.0% |
+| shell | 19,166 | 1323 | 93.0% |
 
 | Image | Functions | NON_MATCHING | Matching | ROM | Kernel | Shell |
 |---|---|---|---|---|---|---|
 | `scph5501` | 1,294 | 59 | 95.4% | 96.6% | 100.0% | 93.8% |
 | `dtlh2000` | 606 | 11 | 98.1% | 97.4% | 100.0% | - |
-| `scph1000` | 1,243 | 75 | 93.9% | 96.4% | 100.0% | 91.3% |
+| `scph1000` | 1,243 | 74 | 94.0% | 96.4% | 100.0% | 91.4% |
 | `scph3000` | 1,223 | 69 | 94.3% | 96.4% | 100.0% | 91.9% |
 | `scph1001_v20` | 1,274 | 60 | 95.2% | 96.4% | 100.0% | 93.6% |
 | `scph1002_v20` | 1,262 | 58 | 95.4% | 96.4% | 100.0% | 93.8% |
