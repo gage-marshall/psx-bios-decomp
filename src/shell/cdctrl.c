@@ -904,6 +904,16 @@ void cdp_start_command(arg0)
     }
 }
 
+/* scanning backwards: v1.x looks at the scan direction only, later shells also at a rewind
+ * command in progress */
+#ifdef SHELL_V1X
+#define CDP_SCANNING_BACK()     (cdp_scan_dir == 2)
+#define CDP_SCANNING_BACK_ALL() (cdp_scan_dir == 2)
+#else
+#define CDP_SCANNING_BACK()     (cdp_scan_dir == 2 || cdp_cmd_state == 0x3B)
+#define CDP_SCANNING_BACK_ALL() (cdp_scan_dir == 2 && cdp_cmd_state == 0x3B)
+#endif
+
 /*
  * CD-ROM / event poller, run once per frame: handles the five libcd events (command complete,
  * data ready, end of track, error, ...), updates the position and track state, pops the
@@ -917,14 +927,22 @@ void cdp_start_command(arg0)
  * variable for each queue loop so it gets a temp register instead of s1; cdp_queue_len/cdp_next_cmd are
  * static (promoted in the tail, loop unrolled with the `<`-test) and cdp_cmd_state is extern.
  */
-/* NON_MATCHING: 5/1219: one `li $v0,0x3A` in a jal delay slot (probably an as1 difference, docs/toolchain.md) */
+/* NON_MATCHING: 5/1219: one `li $v0,0x3A` in a jal delay slot (probably an as1 difference, docs/toolchain.md;
+ * v1.1J, which has no 0x3A/0x3B play-state tests in the error branch, has no such word). v1.1J:
+ * same code but `found` is at 0x4C in the ROM (ours 0x68; declaration orders and a block-scope
+ * `found` tried) */
 void cdp_poll_events()
 {
+#ifdef SHELL_V1X
+    int i;
+#endif
     int found;
     int unused[2];
     int a;
     int save;
+#ifndef SHELL_V1X
     int i;
+#endif
     int n;
 
     if (B_TestEvent(cdp_event_complete) == 1) {
@@ -933,7 +951,9 @@ void cdp_poll_events()
         case 11:
             cdp_play_state = 0x32;
             cdp_cmd_state = 0x32;
+#ifndef SHELL_V1X
             cdp_update_time_display();
+#endif
             break;
         case 9:
         case 10:
@@ -1023,19 +1043,37 @@ void cdp_poll_events()
             if (cdp_cur_track != cdp_last_report_track && cdp_get_program_flag() == 0 && cdp_get_shuffle_flag() == 0 && cdp_get_repeat_mode() != 1) {
                 cdp_play_index = cdp_cur_track;
                 if (cdp_get_digit_entry_state() == 0) {
+#ifdef SHELL_V1X
+                    /* (v1.x: only the button just left or re-entered) */
+                    if (cdp_last_report_track < cdp_cur_track) {
+                        cdp_set_track_button_scale(cdp_last_report_track, TRACK_SCALE_OFF);
+                    } else if (cdp_cur_track < cdp_last_report_track) {
+                        cdp_set_track_button_scale(cdp_cur_track, TRACK_SCALE_ON);
+                    }
+#else
                     for (i = cdp_first_track; i < cdp_cur_track; i++) {
                         cdp_set_track_button_scale(i, TRACK_SCALE_OFF);
                     }
                     for (i = cdp_cur_track; i < cdp_last_track; i++) {
                         cdp_set_track_button_scale(i, TRACK_SCALE_ON);
                     }
+#endif
                 }
             }
             if (cdp_get_time_mode() == 4 && cdp_entered_track % 10 != 0) {
                 cdp_set_time_mode(cdp_saved_time_mode);
             }
+#ifdef SHELL_V1X
+            cdp_prev_abs_sec = cdp_abs_sec;
+            cdp_last_report_track = cdp_cur_track;
+            if (cdp_track_event_flag != 0 && cdp_play_state == 0x33 && cdp_rel_sec == 1) {
+                cdp_play_track(0);
+                cdp_track_event_flag = 0;
+            }
+#else
             cdp_last_report_track = cdp_cur_track;
             cdp_prev_abs_sec = cdp_abs_sec;
+#endif
         }
     }
     if (B_TestEvent(cdp_event_data_end) == 1) {
@@ -1049,7 +1087,7 @@ void cdp_poll_events()
                 cdp_play_track(cdp_track_order[cdp_play_index]);
             }
         } else if (cdp_get_program_flag() != 0 && cdp_play_index >= cdp_get_program_count()) {
-            if (cdp_scan_dir == 2 || cdp_cmd_state == 0x3B) {
+            if (CDP_SCANNING_BACK()) {
                 if (cdp_play_state == 0x34) {
                     cdp_queue_play_current(1);
                 } else {
@@ -1080,7 +1118,7 @@ void cdp_poll_events()
         } else if (cdp_play_index >= cdp_last_track && cdp_get_program_flag() == 0) {
             if (cdp_get_repeat_mode() == 2) {
                 if (cdp_get_shuffle_flag() != 0) {
-                    if (cdp_scan_dir != 2 && cdp_cmd_state != 0x3B) {
+                    if (!CDP_SCANNING_BACK()) {
                         save = cdp_play_state;
                         cdp_shuffle_tracks(1);
                         cdp_play_index = cdp_first_track;
@@ -1105,7 +1143,7 @@ void cdp_poll_events()
                         }
                     }
                 }
-            } else if (cdp_get_shuffle_flag() != 0 && cdp_scan_dir == 2 && cdp_cmd_state == 0x3B) {
+            } else if (cdp_get_shuffle_flag() != 0 && CDP_SCANNING_BACK_ALL()) {
                 cdp_queue_play_current(1);
             } else {
                 cdp_stop();
@@ -1119,7 +1157,7 @@ void cdp_poll_events()
             }
         } else {
             if (cdp_get_shuffle_flag() != 0 || cdp_get_program_flag() != 0) {
-                if (cdp_scan_dir == 2 || cdp_cmd_state == 0x3B) {
+                if (CDP_SCANNING_BACK()) {
                     if (cdp_requested_state == 0x34) {
                         cdp_queue_play_current(1);
                     } else {
@@ -1153,7 +1191,7 @@ void cdp_poll_events()
             } else if (cdp_scan_dir == 1) {
                 cdp_play_index += 1;
                 cdp_start_fast_forward();
-            } else if (cdp_scan_dir == 2 || cdp_cmd_state == 0x3B) {
+            } else if (CDP_SCANNING_BACK()) {
                 if (cdp_play_index == 1) {
                     if (cdp_requested_state == 0x34) {
                         cdp_queue_play_current(1);
@@ -1245,13 +1283,20 @@ void cdp_poll_events()
                     cdp_next_cmd = 0xA;
                 } else if (cdp_cmd_state == 0xB) {
                     cdp_next_cmd = 0xB;
+#ifdef SHELL_V1X
+                } else if (cdp_cmd_state == 0x3A || cdp_cmd_state == 0x3B) {    /* (v1.x: a scan is not restarted) */
+#else
                 } else if (cdp_cmd_state == 0x3A && cdp_play_state == 0x3A) {
                     cdp_next_cmd = 0x12;
                 } else if (cdp_cmd_state == 0x3B && cdp_play_state == 0x3B) {
                     cdp_next_cmd = 0x13;
-                } else if (cdp_cmd_state == 0x16) {
+#endif
+#if !defined(SHELL_V20) && !defined(SHELL_US21) && !defined(SHELL_EU21) && !defined(SHELL_JP21) && \
+    !defined(SHELL_DTLH1100) && !defined(SHELL_VCD22) && !defined(SHELL_V1X)
+                } else if (cdp_cmd_state == 0x16) {     /* (v3.0 on: the GetID retried too) */
                     cdp_error_flag = 0;
                     cdp_next_cmd = 0x16;
+#endif
                 }
             } else if (cdp_cmd_state == 0x33) {
                 cdp_next_cmd = 0x14;

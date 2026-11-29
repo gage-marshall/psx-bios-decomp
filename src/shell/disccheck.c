@@ -279,7 +279,7 @@ int disc_check_license(arg0)
     if (disc_read_sector(7, 5, disc_sector_buffer) <= 0)
         return -1;
     i = 0;
-#ifndef SHELL_DTLH1100  /* (the debugging station: the comparison overwritten by nops in its ROM) */
+#if !defined(SHELL_DTLH1100) && !defined(SHELL_V20)  /* (the debugging station: the comparison overwritten by nops in its ROM; v2.0: no strict check yet) */
     if (shell_strict_license_check != 0) {
         src = disc_sector_buffer;
         ref = disc_license_ref;

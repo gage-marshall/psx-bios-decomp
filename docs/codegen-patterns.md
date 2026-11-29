@@ -978,6 +978,28 @@ variants until one reproduces the ROM; record what it finds here.
   its row recomputation, but rows 3-7 then take the saved registers and rows 1/2 go to the
   stack (the ROM spills rows 3-5); unsolved.
 
+### Draft-size pass, older shells (v1.0J, v1.1J, v2.0, 2026-11-29)
+- **A grower 60+ instructions over the ROM is usually a missing #ifdef, not codegen.** Before
+  touching registers, disassemble the build's own words file with branch targets: v1.1J/US v2.0's
+  obj_init_from_packed_image has no 8x8 test and no run-length branch (163 vs 225 words; now
+  matches), v2.0's disc_check_license has no strict licence comparison, v1.0's mc_copy_file_step
+  has no retry loops, the v2.x cdp_poll_events has no GetID (0x16) retry, and v1.1J's is the v1.0
+  report/scan logic with v2.0's command cases. Draft size then equals the ROM's.
+- **Loop stores through `list[i]` vs `G[k][i]` (the same lever as above, in a loop).** The European
+  mc_select_entry's 16-entry loop through `list` reloaded the four template-sprite bytes in every
+  iteration (each int store kills char loads through any pointer); written to
+  `mc_dir_entries[cardi][i]` the loads become loop-invariant and uopt loads them once, in the
+  peeled first iteration, as the ROM does (-106 instructions).
+- **An empty `else if` that uopt keeps**: v1.1J's error branch has `beq x,0x3A,end; bne x,0x3B,end;
+  b end` = `} else if (cdp_cmd_state == 0x3A || cdp_cmd_state == 0x3B) { }` (one load for both
+  tests because they share a condition; two separate empty `else if`s reload the global).
+- **A global reloaded where uopt would keep it in a register**: v1.0's menu_poll_card_status
+  reloads menu_current_screen after an unrelated global store and in the last block; reading it
+  through `*(volatile int *)&menu_current_screen` at exactly those two places matches (the other
+  reads stay plain: one load serves `== 0 || == 3`).
+- **A dead `int unused[2]` first** gave v1.1J/v2.0's obj_init_from_packed_image its 0x40 frame
+  (permutation search over the declarations; with no dead local no order fits).
+
 ### Other levers that matter
 - Dead locals (`int unused[2]`) for frame gaps; declaration order for some slot layouts.
 - `static` functions nothing calls are deleted by the optimizer.

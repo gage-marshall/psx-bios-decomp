@@ -491,6 +491,41 @@ int obj_init_from_packed_image(dst, spr, mode)
     spr_init_from_tim(dst, hdr, 1);
     return 0;
 }
+#elif defined(SHELL_US20) || defined(SHELL_V1X)
+/* v1.1J and US v2.0: every packed image is 2bpp (no 8x8 placeholder test, no run-length
+ * branch), mode is passed through to spr_init_from_tim and nothing is returned */
+int obj_init_from_packed_image(dst, spr, mode)
+    char *dst;
+    char *spr;
+    int mode;
+{
+    int unused[2];
+    int n;
+    char *hdr;
+    char *src;
+    char *out;
+    int i;
+
+    n = *(int *)(spr + 0x34) & 0xFFF3;
+    src = spr + 0x40;
+    hdr = malloc(0x44);
+    if (hdr == NULL) {
+        printf(obj_malloc_fail_hdr_fmt, 0x44);
+    }
+    out = malloc(n);
+    if (out == NULL) {
+        printf(obj_malloc_fail_pixels_fmt, n);
+    }
+    for (i = 0; i < n / 2; i++) {
+        out[i * 2] = ((src[i] & 0xC0) >> 2) | ((src[i] & 0x30) >> 4);
+        out[i * 2 + 1] = ((src[i] & 0xC) * 4) | (src[i] & 3);
+    }
+    util_copy_bytes(spr, hdr, 0x44);
+    util_copy_bytes(out, hdr + 0x40, n);
+    spr_init_from_tim(dst, hdr, mode);
+    free(out);
+    free(hdr);
+}
 #else
 /* NON_MATCHING: spr stays in a1 until the first call and lives in its home slot (0x4C) afterwards in the ROM, with only src/n/out in
  * registers and hdr in memory; ours register-allocates spr (move t4,a1; frame 0x40 vs 0x48). 5040 declaration permutations: no change. */

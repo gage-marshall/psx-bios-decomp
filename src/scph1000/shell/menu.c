@@ -127,13 +127,13 @@ int menu_poll_frame()
     return 0;
 }
 
-/* NON_MATCHING: uopt keeps menu_current_screen in $a0 from the first test to the last block (the
- * ROM reloads it): the v1.1 code, whose logo call is an if, compiles to the reloads, this one's
- * unconditional call (no path from it to the last block) does not; no other change found */
+/* the ROM reloads menu_current_screen after the poll counter store and in the last block (the
+ * v1.1 code, whose logo call is an if, gets those reloads by itself; here uopt would keep it in
+ * $a0 from the first test on): those two reads are volatile */
 void menu_poll_card_status()
 {
     if ((menu_current_screen == 0 || menu_current_screen == 3) && menu_disc_poll_counter++ > 0x3C) {
-        if (menu_current_screen == 3 && cdp_play_state != 0x32) {
+        if (*(volatile int *)&menu_current_screen == 3 && cdp_play_state != 0x32) {
             menu_nodisc_ui_done = 0;
             return;
         } else {
@@ -192,7 +192,7 @@ void menu_poll_card_status()
             }
         }
     }
-    if (menu_current_screen == 0 && cdp_licensed_disc == 0 && cdp_audio_disc == 0 && cdp_lid_open == 0
+    if (*(volatile int *)&menu_current_screen == 0 && cdp_licensed_disc == 0 && cdp_audio_disc == 0 && cdp_lid_open == 0
         && cdp_disc_unidentified == 0 && cdp_left_player != 0) {
         SetGraphDebug(1);
         menu_pending_screen = 4;

@@ -495,7 +495,7 @@ void obj_update_and_draw_all(layer)
         if (obj_table[i].h.id != 0 && obj_table[i].spr[disp_buffer_index].f.depth != 0x3FE)
             spr_add_to_ot_by_depth(layer, &obj_table[i].spr[disp_buffer_index]);
     }
-#ifdef SHELL_V1X
+#if defined(SHELL_V1X) || defined(SHELL_V41)   /* (v1.x, v4.1: no obj_select_scale_off) */
     obj_select_scale = obj_select_scale_big;
 #else
     if (obj_select_scale_off != 0)
