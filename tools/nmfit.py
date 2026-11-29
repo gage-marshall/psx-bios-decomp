@@ -40,7 +40,7 @@ def sizes(starts, end):
 def main():
     fit = json.load(open(sys.argv[1]))
     objs = sys.argv[2:]
-    budget = fit["data"] - fit["text"]
+    budget = ((fit["data"] + 15) & ~15) - fit["text"]   # (ld rounds -D up to 16 bytes)
     used = sum(s.get(".text", 0) for s in map(sections, objs))    # (.rdata goes after -D, with the data)
     spare = budget - used
     seg = fit["segment"]
