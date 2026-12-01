@@ -535,14 +535,13 @@ void scope_stop()
     scope_mode = 0;
 }
 
-/* NON_MATCHING: the scope_play_delay store is scheduled into the first call's delay slot */
 void scope_rewind()
 {
-    scope_play_index = 0;
-    scope_play_delay = 0xAC;
-    sgfx_set_param_a(scope_save.param_a);
-    sgfx_set_param_b(scope_save.param_b);
-    scope_tick = 0;
+    menu_btn_b_sprites.play_index = 0;
+    menu_btn_b_sprites.play_delay = 0xAC;
+    sgfx_set_param_a(menu_btn_b_sprites.save.param_a);
+    sgfx_set_param_b(menu_btn_b_sprites.save.param_b);
+    menu_btn_b_sprites.tick = 0;
 }
 
 void scope_init()
