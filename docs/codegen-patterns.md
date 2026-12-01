@@ -1360,3 +1360,7 @@ one's bgimage.c). An object that combines functions of two files needs their tex
   Indexing the event member of that aggregate makes the checksum loop walk
   from the list base plus 0x8000, using offsets starting at 0x2AA4. The
   standalone event array gave the same opcodes with different addresses.
+- Recover switch case values from the jump table as well as the branch labels.
+  In `_mcrd_result` the four explicit cases, in source order, are 0, 2, 4, 1.
+  Case 3 and out-of-range inputs both take the default and set bit 15. With
+  every path assigning the result, the compiler returns it in a register.

@@ -834,30 +834,25 @@ long MemCardUnformat(chan)
     return 1;
 }
 
-/* NON_MATCHING: one epilogue, `addu $v0, $v1`. The default (r >= 5) branches to the last case's
- * `b`, so that case's delay slot `ori $v1, $a0, 0x8000` runs. A declared result, `register`
- * included, is spilled (frame 0x8, 10/9). Returning from each case is five `jr` with the value in
- * $v0 (6/6). Reusing `r` shares the epilogue but keeps the value in $a0, and the default branch
- * lands on the epilogue itself (0/7). */
 long _mcrd_result(r)
     long r;
 {
-    register long ret;
+    long ret;
 
     switch (r) {
     case 0:
         ret = 0;
         break;
-    case 1:
+    case 2:
         ret = 1;
         break;
-    case 2:
+    case 4:
         ret = 3;
         break;
-    case 3:
+    case 1:
         ret = 2;
         break;
-    case 4:
+    default:
         ret = r | 0x8000;
         break;
     }
