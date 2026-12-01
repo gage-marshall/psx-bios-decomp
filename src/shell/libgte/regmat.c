@@ -258,22 +258,19 @@ void SetFogFar(a, b)
  * short fields); cof holds the absolute 2x2 cofactors of d. The largest one selects which
  * two rows of d are kept (u, v); w = u x v, and the three columns of out are re-derived
  * with cross products + normalisation (OuterProduct12, fx_vec32_normalize).
- *
- * NON_MATCHING: size and frame now match (0x368, 0x100); 71/218 instructions differ, all
- * register naming. The ROM narrows d22 (lh/addiu/sll/sra) in one register ($31); ours uses a
- * temp ($3) plus a narrowed copy. The temp t2 (d.m[2][2] through a local) is what makes the
- * ROM's store/reload of d.m[1][1], d.m[1][2] appear; no temp -> 209 differ. The switch arms
- * are in ROM order (6-8, 3-5, 0-2).
  */
-/* NON_MATCHING: 71/218, register naming only (see above) */
 void gte_matrix_orthonormalize(m, out)
     MATRIX *m;
     MATRIX *out;
 {
     MATRIX d;
     int cof[9];
+    int i, j;
     VECTOR v, u, w, r0, r2, r1;
-    int i, j, max, idx, t2;
+    int max;
+    int idx;
+    int cof03;
+    short t2;
 
     d.m[0][0] = m->m[0][0] - 0x1000;
     d.m[0][1] = m->m[0][1];
@@ -288,10 +285,11 @@ void gte_matrix_orthonormalize(m, out)
     cof[0] = d.m[1][1] * d.m[2][2] - d.m[1][2] * d.m[2][1];
     cof[1] = d.m[1][0] * d.m[2][2] - d.m[0][2] * d.m[2][0];
     cof[2] = d.m[1][0] * d.m[2][1] - d.m[1][1] * d.m[2][0];
-    cof[3] = d.m[0][1] * d.m[2][2] - d.m[0][2] * d.m[2][1];
+    cof03 = d.m[0][1] * d.m[2][2] - d.m[0][2] * d.m[2][1];
+    cof[3] = cof03;
     cof[4] = d.m[0][0] * d.m[2][2] - d.m[0][2] * d.m[2][0];
     cof[5] = d.m[0][0] * d.m[2][1] - d.m[0][1] * d.m[2][0];
-    cof[6] = cof[3];
+    cof[6] = cof03;
     cof[7] = d.m[0][0] * d.m[1][2] - d.m[0][2] * d.m[1][0];
     cof[8] = d.m[0][0] * d.m[1][1] - d.m[0][1] * d.m[1][0];
     for (i = 0; i < 3; i++) {
