@@ -42,8 +42,6 @@ void grid_add_to_ot(g, ot)
     }
 }
 
-/* NON_MATCHING: frame and stack slots match; the ROM copies step to $s4 before the $s2/$s3 saves
- * and loads the stack arguments before saving $ra (prologue scheduling), 18 words */
 void grid_init(g, step, n, x, y, w, h, col)
     GRID *g;
     int step, n, x, y, w, h;
@@ -53,9 +51,9 @@ void grid_init(g, step, n, x, y, w, h, col)
     LINE_F2 *hl, *vl;
 
     g->step = step;
+    g->n = n;
     g->x = x;
     g->y = y;
-    g->n = n;
     g->w = w - step - x;
     g->h = h;
     g->r = col[0];
