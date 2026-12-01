@@ -20,7 +20,7 @@ extern char disc_license_ref[];
 extern int cdp_event_complete, cdp_event_data_end, cdp_event_error;
 extern char disc_region_id, disc_region_id_end;
 extern unsigned char disc_region_id_1, disc_region_id_2, disc_region_id_3;   /* GetID bytes 5-7: "SCEx" after disc_region_id */
-extern char disc_license_text[], cdp_track_order[];
+extern char disc_license_text[];
 extern char disc_not_ps_disk_msg[], disc_audio_disk_msg[], disc_shell_opened_msg[];
 
 #ifndef SHELL_JP10
@@ -251,31 +251,34 @@ int disc_check_license()
     return 1;
 }
 #else
-/* NON_MATCHING: 131/149; right frame/locals, ROM keeps the loop counter in $s2 across the copy loops and uses different pointer regs */
+/* NON_MATCHING: SCPH-5501 has the ROM's frame and instruction order. The fallback region byte
+   is loaded and stored through $t6 instead of $v0. A common store, ternary, or local holding
+   the fallback byte leaves the register difference. DTL-H1100's patched checks also differ. */
 int disc_check_license(arg0)
     int arg0;
 {
+    int unused[3];
+    char newline;
+    char *src, *ref;
+    int i, r;
     unsigned char info[8];
     unsigned char sp44;
-    int unused2[5];
-    char *src, *dst, *ref;
-    int i, r;
     char c;
 
     shell_set_post_code(0);
     disc_sector_buffer = (char *)0xA0010000;
     if (disc_read_sector(1, disc_license_lba, disc_sector_buffer) <= 0)
         return -1;
-    src = disc_sector_buffer;
-    dst = disc_license_text;
-    do {
-        c = *src;
-        if (c == '\n' || c == '\0')
+    newline = '\n';
+    for (i = 0; i < 0x48; i++) {
+        c = disc_sector_buffer[i];
+        if (newline == c)
             break;
-        *dst++ = c;
-        src++;
-    } while (dst != cdp_track_order);
-    *dst = '\0';
+        if (c == '\0')
+            break;
+        disc_license_text[i] = c;
+    }
+    disc_license_text[i] = '\0';
     if (disc_read_sector(7, 5, disc_sector_buffer) <= 0)
         return -1;
     i = 0;
@@ -284,8 +287,7 @@ int disc_check_license(arg0)
         src = disc_sector_buffer;
         ref = disc_license_ref;
         do {
-            c = *ref++;
-            if (*src++ != c) {
+            if (*src++ != *ref++) {
                 shell_set_post_code(7);
                 SystemError(0x42, 0x38D);
             }
@@ -336,18 +338,18 @@ int disc_poll_status(a, b)
     }
 }
 
-/* NON_MATCHING: 150/166; BCD conversion is identical, ROM shrink-wraps the $s1/$s3 saves and holds constant 1 in $s2 */
-/* NON_MATCHING: v1.0: the ROM's frame is 0x68 with t/res/st at 0x40/0x44/0x48 (ours 0x78: 16 bytes
-   more between the saved registers and the locals), and its tries/n/ret/one are in $s2/$s1/$s0/$s3
-   (ours one register off); the code is otherwise the ROM's */
+/* NON_MATCHING: 3 edits and 11 differing offsets on SCPH-5501. The first seek poll is still
+   laid out like disc_poll_status. The BCD temporary is at sp+0x48, with the ROM's at sp+0x38,
+   even though the frame size and saved-register slots match. The three trailing nops are
+   counted in the ROM span. */
 int disc_read_sector(mode, lba, buf)
     int mode, lba;
     char *buf;
 {
     char msf[8];
-    int unused[5];
+    int unused[3];
     volatile int t;
-    int tries, n, ret;
+    int tries, n, ret, one;
 
     lba += 150;
     t = lba / 4500;
@@ -359,22 +361,31 @@ int disc_read_sector(mode, lba, buf)
     msf[2] = (t % 10) + (t / 10) * 16;
     while (cd_cmd_seekl(msf) == 0)
         ;
-    ret = 1;
-    while (B_TestEvent(cdp_event_complete) != ret) {
-        if (B_TestEvent(cdp_event_error) == ret)
+    one = 1;
+    for (;;) {
+        if (B_TestEvent(cdp_event_complete) == one)
+            break;
+        if (B_TestEvent(cdp_event_error) == one)
             return -1;
     }
     tries = 99999;
     ret = CdRead(mode, buf, 0x80);
-    while (ret == 0 && --tries > 0)
-        ret = CdRead(mode, buf, 0x80);
+    if (ret == 0) {
+        do {
+            if (--tries <= 0)
+                break;
+            ret = CdRead(mode, buf, 0x80);
+        } while (ret == 0);
+    }
     n = 0;
     while (tries > 0) {
-        if (B_TestEvent(cdp_event_complete) == 1 && ++n > 0)
-            return mode;
-        if (B_TestEvent(cdp_event_error) == 1)
+        if (B_TestEvent(cdp_event_complete) == one && ++n > 0) {
+            ret = mode;
+            break;
+        }
+        if (B_TestEvent(cdp_event_error) == one)
             return -1;
-        if (B_TestEvent(cdp_event_data_end) == 1)
+        if (B_TestEvent(cdp_event_data_end) == one)
             return -1;
     }
     return ret;

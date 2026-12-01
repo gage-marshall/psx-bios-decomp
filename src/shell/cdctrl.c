@@ -927,10 +927,10 @@ void cdp_start_command(arg0)
  * variable for each queue loop so it gets a temp register instead of s1; cdp_queue_len/cdp_next_cmd are
  * static (promoted in the tail, loop unrolled with the `<`-test) and cdp_cmd_state is extern.
  */
-/* NON_MATCHING: 5/1219: one `li $v0,0x3A` in a jal delay slot (probably an as1 difference, docs/toolchain.md;
- * v1.1J, which has no 0x3A/0x3B play-state tests in the error branch, has no such word). v1.1J:
- * same code but `found` is at 0x4C in the ROM (ours 0x68; declaration orders and a block-scope
- * `found` tried) */
+/* NON_MATCHING: SCPH-5501 differs at the unused `li $v0,0x3A` in the no-disc call's delay
+ * slot and at the four accesses to the found spill (ROM sp+0x54, draft sp+0x74). v1.1J has
+ * only the four spill offsets (ROM sp+0x4C, draft sp+0x68). Local types, declaration orders,
+ * block scope and dead reassignments left the v1.1J spill unresolved. */
 void cdp_poll_events()
 {
 #ifdef SHELL_V1X
