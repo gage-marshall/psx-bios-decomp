@@ -248,9 +248,9 @@ typedef struct {
 extern SaveEnt mc_dir_entries[2][16];
 
 /*
- * NON_MATCHING: size 0x1368 vs ROM 0x136c (one instruction), frame 176 = ROM. Remaining: uopt promotes
- * disp_buffer_index into $s4, the ROM into $s5 (other saved registers permuted to follow); m/done pointer
- * locals dropped (indexed obj_move_state[i]/obj_move_done[i]) because they cost frame words.
+ * NON_MATCHING: 54 edits, 520 register differences (SCPH-5501), frame 176 as in the ROM.
+ * uopt promotes disp_buffer_index into $s4, where the ROM uses $s5. A partial local copy moved
+ * the register assignments further away, and changing the scope of done barely affected them.
  * Flag bits in OBJ.h.flags: 1 pulse+scale, 2 blink, 4 animate, 8 colour select (0x80 = alt),
  * 0x10 fade-out/explode into child icons, 0x20 fly-in A (drives mc_fly_slot/F10/F14, loads a
  * sub-menu), 0x40 fly-in B, 0x80 colour alt.
@@ -739,7 +739,10 @@ int obj_count_by_id_alt(id)
     return n;
 }
 
-/* NON_MATCHING: 39/98; body in ROM order, locals declared slot, i, o, n (puts n at 72 like the ROM). Remaining: the lazily saved $s16/$s22/$s23/$s30 sit 4 bytes lower than the ROM's (ROM has a word free at 48 and 68; a dead local grows the frame to 96), and the loop tail schedules `lw $9/$10` before `addu $2` / `addiu i` after the `lw n` (ours leaves a nop; one instruction longer) */
+/* NON_MATCHING: 7 edits, 7 register differences (SCPH-5501). A dead scalar between i and slot
+ * aligns the shrink-wrapped saves and slot reload. The frame is still 8 bytes high and n's spill
+ * 4 bytes high. Separate x/y load locals reproduce the loop tail's instruction order but grow
+ * the frame further. */
 #ifdef SHELL_V1X
 /* NON_MATCHING: v1.1: the shrink-wrapped saves sit one word higher in the ROM (an extra frame
  * word no local layout tried reproduces without growing the frame) and the two move-state
@@ -748,7 +751,9 @@ int obj_count_by_id_alt(id)
 int obj_duplicate_group(id, base)
     int id, base;
 {
-    int slot, i;
+    int i;
+    int unused;
+    int slot;
     OBJ *o;
     int n;
 

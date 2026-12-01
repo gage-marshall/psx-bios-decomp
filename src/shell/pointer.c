@@ -858,7 +858,11 @@ int ptr_init()
  * scroll arrow (*result = pad word), -2 when a pad press selected a "hot" handler, 0 for
  * nothing, -1 when a button handler was hit.
  */
-/* NON_MATCHING: 61/269: the handler calls pass only the first argument (bx, h, by already sit in $a1..$a3), and a dead `int unused[2]` gives the 0x58 frame. Remaining: register naming (ROM: walker $9, i $10, bx $5, 0x60/0x3FE in $12/$13, table in $31; ours i $5, bx $10, table $13, 0x60 in $31) */
+/* NON_MATCHING: 6 edits, 24 register differences (SCPH-5501). Skipping empty, inactive and
+ * hidden entries with separate continue statements recovers the loop registers. Remaining
+ * differences include a reordered coordinate load and two handler addresses materialized in the
+ * draft but absent from the ROM at the comparisons. Handler locals and moving the pad-mask
+ * tests did not recover those instructions. */
 int ptr_hit_test_buttons(x, y, hit, pad, result)
     int x;
     int y;
@@ -913,41 +917,45 @@ int ptr_hit_test_buttons(x, y, hit, pad, result)
     x += cur->h / 2;
     y += cur->w / 2;
     for (i = 0; i != 0x60; i++) {
-        if (obj_table[i].id != 0 && obj_table[i].func != 0 && obj_table[i].spr[disp_buffer_index].flag != 0x3FE) {
-            spr = &obj_table_sprites[i].spr[disp_buffer_index];
-            bx = spr->cx - obj_table[i].w / 2;
-            by = spr->cy - obj_table[i].h / 2;
-            if (bx < x && x < bx + obj_table[i].w && by < y && y < by + obj_table[i].h) {
-                if (id != obj_table[i].id && !(obj_table[i].flags & 0x20)) {
-                    if (menu_current_screen == 3 && obj_table[i].id == 0x16) {
-                        obj_select(10);
-                    } else {
-                        obj_select(obj_table[i].id);
-                    }
+        if (obj_table[i].id == 0)
+            continue;
+        if (obj_table[i].func == 0)
+            continue;
+        if (obj_table[i].spr[disp_buffer_index].flag == 0x3FE)
+            continue;
+        spr = &obj_table_sprites[i].spr[disp_buffer_index];
+        bx = spr->cx - obj_table[i].w / 2;
+        by = spr->cy - obj_table[i].h / 2;
+        if (bx < x && x < bx + obj_table[i].w && by < y && y < by + obj_table[i].h) {
+            if (id != obj_table[i].id && !(obj_table[i].flags & 0x20)) {
+                if (menu_current_screen == 3 && obj_table[i].id == 0x16) {
+                    obj_select(10);
+                } else {
+                    obj_select(obj_table[i].id);
                 }
-                *hit = spr;
-                if (obj_table[i].func == mc_handle_pad_cursor) {
-                    if (!(obj_table[i].flags & 0x20)) {
-#ifdef SHELL_EU
-                        mc_select_entry(1);
-                        mc_select_entry(0);
-#else
-                        mc_refresh_cursor(1);
-#endif
-                        mc_select_entry(obj_table[i].id);
-                    }
-                } else if (ptr_click_ready != 0) {
-                    if (obj_table[i].func == mc_handle_pad_no_card && (pad & 0xF000F0)) {
-                        ptr_start_press_anim();
-                        return -2;
-                    }
-                    if (obj_table[i].func == cdp_exit_to_main_menu && (pad & 0xF000F0)) {
-                        ptr_start_press_anim();
-                        return -2;
-                    }
-                }
-                return -1;
             }
+            *hit = spr;
+            if (obj_table[i].func == mc_handle_pad_cursor) {
+                if (!(obj_table[i].flags & 0x20)) {
+#ifdef SHELL_EU
+                    mc_select_entry(1);
+                    mc_select_entry(0);
+#else
+                    mc_refresh_cursor(1);
+#endif
+                    mc_select_entry(obj_table[i].id);
+                }
+            } else if (ptr_click_ready != 0) {
+                if (obj_table[i].func == mc_handle_pad_no_card && (pad & 0xF000F0)) {
+                    ptr_start_press_anim();
+                    return -2;
+                }
+                if (obj_table[i].func == cdp_exit_to_main_menu && (pad & 0xF000F0)) {
+                    ptr_start_press_anim();
+                    return -2;
+                }
+            }
+            return -1;
         }
     }
     if (menu_current_screen == 1) {
@@ -998,7 +1006,8 @@ int ptr_hit_test_buttons(x, y, hit, pad, result)
  * in the PS one shells): the original compared with a variable it never assigned. Ours,
  * `exit_handler`, gets a stack home (one `lw` hoisted out of the loop, frame 0x28 vs 0x18) whatever
  * its type, scope or `register` class, or a dead store after the loop; the ROM's handler is
- * presumably cdp_exit_to_main_menu (ptr_hit_test_buttons tests the pair) */
+ * presumably cdp_exit_to_main_menu (ptr_hit_test_buttons tests the pair). Block scope,
+ * function-pointer typing and dead assignments still leave the hoisted load. */
 int ptr_check_hot_buttons(pad)
     int pad;
 {
@@ -1330,7 +1339,9 @@ void ptr_poll_pad(arg)
     }
 }
 
-/* NON_MATCHING: ROM keeps x28/y2A as short temporaries and sign-extends them for the call (102/131) */
+/* NON_MATCHING: 3 edits, 35 register differences (SCPH-5501). Short locals keep the coordinate
+ * narrowing and the draw helper takes only its ordering table. The ROM still allocates the
+ * coordinates differently and increments the sprite pointer in the helper call's delay slot. */
 void ptr_update_press_anim_and_draw(arg)
     int arg;
 {
@@ -1374,20 +1385,19 @@ void ptr_update_press_anim_and_draw(arg)
                 menu_pad = 0xF000F0;
             } else if (ptr_press_anim_timer % 10 == 0) {
                 struct Sprite *s = ptr_press_sprite_ptr;
+                short y3A, x38, y2A, x28;
 
+                y3A = s->y3A - 1; x38 = s->x38 - 1;
+                y2A = s->y2A + 1; x28 = s->x28 - 1;
                 s->y32 = s->y32;
                 s->x30 = s->x30;
                 s->y22 = s->y22;
                 s->x20 = s->x20;
-                s->y3A--;
-                s->x28--;
-                s->y2A++;
-                s->x38--;
-#ifdef PTR_EU
+                s->y3A = y3A;
+                s->x38 = x38;
+                s->y2A = y2A;
+                s->x28 = x28;
                 ptr_debug_stub_10(arg);
-#else
-                ptr_debug_stub_10(arg, s->x28, s->y2A, s->x30);
-#endif
             } else {
                 ptr_debug_stub_10(arg);
             }

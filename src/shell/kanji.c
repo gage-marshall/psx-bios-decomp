@@ -52,10 +52,10 @@ char kanji_bad_sjis_fmt[] = "bad sjis code 0x%x\n";
             | BIT(v, (t) - 6) << 8 | BIT(v, (t) - 5) << 8 | BIT(v, (t) - 7) << 12 | BIT(v, (t) - 6) << 12; \
     } while (0)
 
-/* NON_MATCHING: 721/808, size 8 short (frame 0x121D0 matches via a dead int unused[2]; the ROM's extra 8 bytes are really in
- * the low area below the saved registers, so every saved-register slot is 8 lower in ours). The ROM spills n and blk to memory
- * and hoists 10, 0xBFC66000 and 15 into registers in the string loop (and 16, 4 in the blit loop); ours keeps n in $fp and
- * hoists a lui instead, so every register number after the first loop differs. */
+/* NON_MATCHING: 72 edits, 436 register differences (SCPH-5501). The ROM has the same 0x121D0
+ * frame, with saves 8 bytes higher. It spills n and blk and hoists 10, 0xBFC66000 and 15 in the
+ * string loop. Volatile counters forced memory accesses with a different schedule. Counter scope,
+ * dead-local sizing and equivalent texture-size and header expressions did not improve the draft. */
 int kanji_render_string(str, out, a2, a3, x, y, c1, c0, bold)
     unsigned char *str;
     unsigned long *out;

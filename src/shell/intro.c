@@ -458,10 +458,10 @@ void intro_run_scene(flag)
 }
 #endif /* SHELL_V1X */
 
-/* NON_MATCHING: 197/205 (size 0x318 vs 0x334). Behaviour is identical to the ROM (the face table is
- * walked with `base` itself, as the ROM does with $a0). Only register allocation differs: the ROM keeps
- * vert/norm/i/table/the two switch constants in $t0-$t5 and all single-use index/pointer temps in
- * $s2-$s7/$fp/$ra (10 saves, frame 0x68); we put the vars in $v0-$a3 and the temps in $t1-$t5. */
+/* NON_MATCHING: 46 edits, 130 register differences (SCPH-5501). The ROM's leaf saves $ra
+ * and nine saved registers in a 0x68 frame, while the draft uses primarily caller-saved
+ * registers. Indexing intro_faces at each use and joining coordinate stores into comma
+ * expressions improved some scheduling but did not reproduce that prologue. */
 int intro_unpack_model(base)
     u_long *base;
 {

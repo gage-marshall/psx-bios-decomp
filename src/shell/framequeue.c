@@ -327,7 +327,10 @@ void gfx_set_capture_buf(buf)
     gfx_capture_buf = buf;
 }
 #else
-/* NON_MATCHING: 58/76; $4 = &dst[n] now matches (arg 0 written as &dst[n] after n++); the ROM keeps the length temp in $3 and copies it to $6 for the call, we compute it into $6 directly (one instruction short) */
+/* NON_MATCHING: 7 edits, 16 register differences (SCPH-5501). The ROM extracts the packet
+ * length into $v1 and copies it to $a2 in the call's delay slot. This draft puts it in $a2
+ * directly. Length locals and a separate tag word did not recover that copy. Passing p + 1
+ * as the destination moved one instruction into place but made four more register differences. */
 void gfx_copy_packet_chain(src, dst)
     struct Tag *src;
     struct Tag *dst;

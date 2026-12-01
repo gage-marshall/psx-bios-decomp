@@ -1244,3 +1244,31 @@ one's bgimage.c). An object that combines functions of two files needs their tex
 - A declared but dead local (`ret`, `idx`) costs a frame slot and moves the saved registers or a
   struct: drop it when the ROM's layout is 4 bytes tighter (menu_build_buttons in v4.1,
   cdp_update_time_display in the PS one).
+
+## Shell graphics and pointer pass (2026-11-30)
+
+- **Reuse a live-range slot after its value is dead.** In `bmp_median9`, the first value from
+  row A drops out after the initial exchanges. Loading each row C value into that same local
+  recovers all 86 register differences without changing the 110-word exchange network.
+- **Name just the colour components the ROM keeps in variable registers.** In
+  `ring_make_slice`, the green and blue byte reads go through two reusable `int` locals.
+  This puts the colour pointers in `$a1/$a2` and the green and blue values in `$v0/$v1`.
+  Replacing the old two-word dead array with one dead scalar then puts the second angle's
+  spill at `sp+0x40` in the original 0x68-byte frame.
+- **Step to the block length before reading a TIM palette.** `tim_parse_header` advances
+  `p` to the palette length word and computes `q = p + (p[0] >> 2)` before the rectangle
+  stores. The compiler schedules the address arithmetic among those stores and allocates
+  `q` to `$v0`. Saving the unshifted length in a separate local kept `q` in `$v1`.
+- **One comma expression and source line per vertex colour.** In
+  `bg_draw_random_gradient_quads`, four separate RGB macro invocations give the 360-byte
+  frame and the ROM's interleaved colour loads and coordinate stores. Joining the four
+  invocations to the XY macro kept the opcode sequence but left eight register differences.
+- **Separate loop rejection tests can alter register allocation.** In
+  `ptr_hit_test_buttons`, three `continue` guards replace one compound test and reduce
+  the register differences from 60 to 24. The six opcode edits remain, including the
+  draft's two handler address loads. In `notps_build_text_sprites`, an early
+  `continue` after drawing the default label improves the later shells' branch layout.
+- **A right save layout can coexist with a large frame.** In `obj_duplicate_group`,
+  a dead scalar between the loop index and slot moves the shrink-wrapped saves into
+  place while growing the frame by eight bytes. Reading both coordinates into locals
+  also reproduced the loop-tail opcode order, with a larger frame and more slot differences.

@@ -97,7 +97,10 @@ int font_get_tim_size(u8 *str)
  * position, c1/c0 the two CLUT colours. With bold set every pixel is ORed with its
  * neighbour. Returns 0, or -1 on an invalid character.
  */
-/* NON_MATCHING: 360/468 differ positionally. ROM keeps idx in $ra and a copy in $s3 (slt s3,n at the loop exit), spills x and y (ours keeps y in $fp), hoists 0x8140/0x84BF/10 only; frame is 0x120B8 as in the ROM but its saves sit 8 higher (two more temp homes). See build/exp/nearmiss_brief.md notes */
+/* NON_MATCHING: 49 edits, 145 register differences (SCPH-5501). Computing size after the
+ * two word-count cases and testing the full-width case first bring the TIM header tail closer.
+ * The ROM spills y and has saves 8 bytes higher within the same 0x120B8 frame. The raster loop
+ * also keeps an extra copy of the glyph index. */
 int font_render_string(str, out, x, y, cx, cy, c1, c0, bold)
     u8 *str;
     u32 *out;
@@ -174,12 +177,11 @@ int font_render_string(str, out, x, y, cx, cy, c1, c0, bold)
     if (n < 16) {
         words = n << 5;
         nblk = row / 16;
-        size = words * 4;
     } else {
         nblk = row / 16;
         words = nblk * 0x200 + 0x200;
-        size = words * 4;
     }
+    size = words * 4;
     util_clear_bytes(out, size + 0x40);
     out[1] = 8;
     out[0] = 0x10;
@@ -189,7 +191,7 @@ int font_render_string(str, out, x, y, cx, cy, c1, c0, bold)
     out[5] = (c1 << 16) | c0;
     out[0xD] = size + 0xC;
     out[0xE] = (y << 16) | x;
-    out[0xF] = (((nblk * 16) + 0x10) << 16) | (n < 0x11 ? (row % 16) * 4 + 4 : 0x40);
+    out[0xF] = (((nblk * 16) + 0x10) << 16) | (n >= 0x11 ? 0x40 : (row % 16) * 4 + 4);
     if (n < 16) {
         col = 0;
         idx = 0;

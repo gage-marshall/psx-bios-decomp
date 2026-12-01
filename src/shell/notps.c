@@ -268,14 +268,10 @@ void notps_fade_in()
     }
 }
 
-/* NON_MATCHING: shorter than the ROM (257 vs 289 instructions). The ROM's shape is one loop over both
- * buffers with `shell_sprite_pool[k][j]` written at every use: uopt strength-reduces rows 0-2 into
- * three induction pointers ($s5-$s7, stepped by 0x540) and recomputes rows 3-7 from k at the top of
- * the `if (show)` block, keeping rows 7/6 in $s0/$s2 and spilling 3-5 (0x58-0x60), with `int
- * unused[16]` giving the 0x118 frame. Written that way (tried) the frame, divides and code shape
- * match, but uopt ranks the row temps above the induction pointers: rows 3-5 take $s5-$s7, row 0
- * $fp, and rows 1/2 are spilled (294 instructions). `row` (one base for rows 3-7) avoids that and
- * keeps the draft inside the ROM's size */
+/* NON_MATCHING: 105 edits, 91 register differences (SCPH-5501). Skipping directly to the
+ * next buffer after drawing the default label improves the branch layout. The ROM keeps
+ * three induction pointers for sprites 0–2, then computes the other sprite addresses from k.
+ * Indexing every use instead of retaining row grows the draft beyond the ROM's word count. */
 void notps_build_text_sprites(int show)
 {
     int unused[16];             /* (dead: 64 bytes above the copy, as in the v2.0 version) */
@@ -296,28 +292,29 @@ void notps_build_text_sprites(int show)
         for (i = 0; i < strlen(disc_license_text); i++)
             str[i] = disc_license_text[i];
         str[i] = '\0';
-        if (show) {
-            row = shell_sprite_pool[k];
-            n = 0x16;
-            if (strlen(&str[64]) == 3) {
-                n = -4;
-                notps_draw_text(row[7], &str[64], 0x214, 0x168, 0x10);
-            } else if (strlen(&str[64]) == 6) {
-                n = -0xE;
-                notps_draw_text(row[7], &str[64], 0x212, 0x168, 0x10);
-            } else
-                notps_draw_text(row[7], notps_blank_text, 0x240, 0x168, 0x10);
-            str[64] = '\0';
-            notps_draw_text(row[6], &str[48], n + 0x1C0, 0x168, 0x10);
-            str[48] = '\0';
-            notps_draw_text(row[5], &str[32], n + 0x104, 0x168, 0x10);
-            str[32] = '\0';
-            notps_draw_text(row[4], &str[16], 0x1CD, 0x154, 0x10);
-            str[16] = '\0';
-            notps_draw_text(row[3], &str[0], 0x15D, 0x154, 0x10);
-            notps_draw_text(shell_sprite_pool[k][2], disc_region_id, 0x140, 0x190, 4);
-        } else
+        if (!show) {
             notps_draw_text(shell_sprite_pool[k][2], notps_label_text, 0x140, 0x190, 4);
+            continue;
+        }
+        row = shell_sprite_pool[k];
+        n = 0x16;
+        if (strlen(&str[64]) == 3) {
+            n = -4;
+            notps_draw_text(row[7], &str[64], 0x214, 0x168, 0x10);
+        } else if (strlen(&str[64]) == 6) {
+            n = -0xE;
+            notps_draw_text(row[7], &str[64], 0x212, 0x168, 0x10);
+        } else
+            notps_draw_text(row[7], notps_blank_text, 0x240, 0x168, 0x10);
+        str[64] = '\0';
+        notps_draw_text(row[6], &str[48], n + 0x1C0, 0x168, 0x10);
+        str[48] = '\0';
+        notps_draw_text(row[5], &str[32], n + 0x104, 0x168, 0x10);
+        str[32] = '\0';
+        notps_draw_text(row[4], &str[16], 0x1CD, 0x154, 0x10);
+        str[16] = '\0';
+        notps_draw_text(row[3], &str[0], 0x15D, 0x154, 0x10);
+        notps_draw_text(shell_sprite_pool[k][2], disc_region_id, 0x140, 0x190, 4);
     }
 }
 #endif /* SHELL_V1X */
