@@ -106,6 +106,24 @@ extern int scope_level;
 extern SCOPESAVE scope_save;
 extern SCOPEEVENT scope_events[900];   /* (the file's data, right after scope_save) */
 
+/* The shared work area begins at the menu's B sprite list. The scope recording
+   follows both double-buffered lists, the menu selection and the scope state. */
+extern struct {
+    int count_b;
+    SPRITE buttons_b[2][128];
+    int count_a;
+    SPRITE buttons_a[2][64];
+    int first_button, button_count, pending_screen;
+    int active, mode;
+    unsigned long play_index, rec_index;
+    int frame_count, started, pattern_count, pattern;
+    unsigned long tick;
+    int play_delay, play_pad, level;
+    SCOPESAVE save;
+    SCOPEEVENT events[900];
+} menu_btn_b_sprites;
+
+
 void scope_enable();
 int scope_poll_pad();
 int scope_record_key();
@@ -636,7 +654,6 @@ int scope_card_load(port)
     return result;
 }
 
-/* NON_MATCHING: the ROM's loop pointer is biased (base scope_events - 0x2AA4, offsets 0x2AA4..); the instructions match otherwise */
 void scope_checksum(sum)
     long *sum;
 {
@@ -645,7 +662,7 @@ void scope_checksum(sum)
 
     s = 0;
     for (i = 0; i < 900; i++)
-        s += scope_events[i].time, s += scope_events[i].pad;
+        s += menu_btn_b_sprites.events[i].time, s += menu_btn_b_sprites.events[i].pad;
     *sum = s;
 }
 

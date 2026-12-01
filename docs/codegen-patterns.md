@@ -1355,3 +1355,8 @@ one's bgimage.c). An object that combines functions of two files needs their tex
   the constant and assigning it after the GetID poll changes the *preceding*
   loop's entry branch. The literal gives the ROM's branch through the
   second jump on an immediately successful GetID.
+- The sound scope recording is part of the shared menu work area. In every
+  v4.x symbol map the events start 0xAAA4 bytes after the B sprite list.
+  Indexing the event member of that aggregate makes the checksum loop walk
+  from the list base plus 0x8000, using offsets starting at 0x2AA4. The
+  standalone event array gave the same opcodes with different addresses.
