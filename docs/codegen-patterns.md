@@ -1345,3 +1345,9 @@ one's bgimage.c). An object that combines functions of two files needs their tex
 - In `disc_check_license`, copy all four GetID bytes into the global region
   string, terminate it, then test its first byte and replace zero with a
   space. This keeps both the first byte and its fallback in `$v0`.
+- Read the symbolic instructions in the words file when the comparison shows
+  a register with no definition. The second handler test in
+  `ptr_check_hot_buttons` gets its address from `la $7, cdp_exit_to_main_menu`.
+  The status tool skips `la`, which expands into two words here. Comparing
+  the function pointers directly removes the uninitialized local and its
+  stack load.

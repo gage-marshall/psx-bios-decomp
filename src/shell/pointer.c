@@ -999,21 +999,11 @@ int ptr_hit_test_buttons(x, y, hit, pad, result)
 }
 
 /* pad-only version of the hit test: returns -2 when a "hot" handler was triggered by a press */
-/* NON_MATCHING: same code and size as the ROM but for one load and the frame. Both searches are index
- * loops (`obj_table[i]`, strength-reduced to a pointer: the dead `i = 0` is the `move $3,$0` at
- * each exit of the first loop) written as while (1) { if (...) break; ... } to stay un-rotated.
- * The ROM's second handler test compares with a register nothing in the function sets ($a3; $t0
- * in the PS one shells): the original compared with a variable it never assigned. Ours,
- * `exit_handler`, gets a stack home (one `lw` hoisted out of the loop, frame 0x28 vs 0x18) whatever
- * its type, scope or `register` class, or a dead store after the loop; the ROM's handler is
- * presumably cdp_exit_to_main_menu (ptr_hit_test_buttons tests the pair). Block scope,
- * function-pointer typing and dead assignments still leave the hoisted load. */
 int ptr_check_hot_buttons(pad)
     int pad;
 {
     int id;
     int i;
-    int exit_handler;   /* never assigned (see above) */
 
 #ifndef SHELL_PSONE
     if (ptr_debug_flag != 0) {
@@ -1039,7 +1029,7 @@ int ptr_check_hot_buttons(pad)
                 ptr_start_press_anim();
                 return -2;
             }
-            if ((int)obj_table[i].func == exit_handler && (pad & 0xF000F0)) {
+            if (obj_table[i].func == cdp_exit_to_main_menu && (pad & 0xF000F0)) {
                 ptr_start_press_anim();
                 return -2;
             }
