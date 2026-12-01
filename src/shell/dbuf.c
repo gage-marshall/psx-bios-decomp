@@ -40,9 +40,6 @@ typedef struct {
     (p)->x2 = (_x0), (p)->y2 = (_y0) + (_h), (p)->x3 = (_x0) + (_w), (p)->y3 = (_y0) + (_h)
 
 /* both buffers' environments; on PAL the display starts at line 22 (0x16) and is 254 lines */
-/* NON_MATCHING: the ROM compares shell_is_pal with an immediate 1 (`li $at,1`) and loads 1 again
- * for the PAL branch's and the final byte stores; ours keeps one register with 1 for all three
- * (chained or separate stores, -signed: no change) */
 void dbuf_init_env(buf)
     char *buf;
 {
