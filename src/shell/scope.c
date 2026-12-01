@@ -713,16 +713,16 @@ void scope_build_sprites()
 }
 
 /* a sprite from a 16-bit image (black stays transparent) */
-/* NON_MATCHING: stack layout (ROM: a 0x68-byte frame, img at 0x38, info at 0x54) */
 void scope_make_sprite(tim, spr)
     TIM16 *tim;
     SPRITE *spr;
 {
-    TIMIMAGE img;
-    TIMINFO info;
     unsigned short *p;
     short w, h;
+    TIMINFO info;
+    TIMIMAGE img;
     int x, y;
+    int unused;
 
     h = tim->h;
     w = tim->w;
