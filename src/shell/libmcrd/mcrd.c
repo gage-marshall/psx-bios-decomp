@@ -25,7 +25,7 @@ extern int B_EnableEvent();             /* EnableEvent */
 extern int B_TestEvent();             /* TestEvent */
 extern int SYS_ExitCriticalSection();
 extern int A_strcpy();
-extern int firstfile2();             /* firstfile2 */
+extern char *firstfile2();             /* firstfile2 */
 extern int nextfile();             /* nextfile */
 extern int strcat();             /* strcat */
 extern int SYS_EnterCriticalSection();
@@ -619,7 +619,6 @@ long _mcrd_writefile_step(step)
     return 0;
 }
 
-/* NON_MATCHING: the loop: the ROM tests i < ofs before the copy and keeps i/n in other registers */
 long MemCardGetDirentry(chan, name, dir, files, ofs, max)
     long chan;
     char *name;
@@ -628,12 +627,12 @@ long MemCardGetDirentry(chan, name, dir, files, ofs, max)
     long ofs;
     long max;
 {
+    int n, i;
+    int retry;
+    long rslt;
     char path[0x20];
     char ent[0x28];
-    long rslt;
-    long end;
-    int retry;
-    int n, i;
+    char *entry;
 
     if (mcrd_now.cmd != 0) {
         printf("Access Denied. : system busy\n");
@@ -641,27 +640,30 @@ long MemCardGetDirentry(chan, name, dir, files, ofs, max)
     }
     _mcrd_path(chan, path);
     strcat(path, name);
-    end = ofs + max;
     mcrd_known |= 1 << mcrd_ctl.chan;
     retry = 0;
     rslt = 0;
     n = 0;
-    for (i = 0; i < end; i++) {
+    for (i = 0; i < ofs + max; i++) {
         if (i == 0) {
-            while (firstfile2(path, ent) == 0) {
+            for (;;) {
+                entry = firstfile2(path, ent);
+                if (entry != 0)
+                    break;
                 _mcrd_hold_callback();
                 MemCardAccept(chan);
                 MemCardSync(0, 0, &rslt);
                 _mcrd_restore_callback();
                 if (rslt == 0)
-                    goto found;
+                    break;
                 if (++retry >= 0x10)
                     return rslt;
             }
+            if (entry == 0)
+                break;
         } else if (nextfile(ent) == 0) {
             break;
         }
-    found:
         if (i >= ofs && dir != 0) {
             A_memcpy(dir + n++ * 0x28, ent, 0x28);
         }
