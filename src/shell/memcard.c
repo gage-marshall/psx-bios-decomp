@@ -22,7 +22,9 @@ typedef struct {
     u8 u0, v0; u8 p26[6];
     u8 u1, v1; u8 p2E[6];
     u8 u2, v2; u8 p36[6];
-    u8 u3, v3; u8 p3E[0x4A - 0x3E];
+    u8 u3, v3; u8 p3E[2];
+    short tpage;
+    u8 p42[0x4A - 0x42];
     SRect r0;   /* 0x4A */
     SRect r1;   /* 0x52 */
     u8 p5A[0x6C - 0x5A];
@@ -242,6 +244,9 @@ extern void mc_copy_bytes();
 extern void mc_clear_bytes();
 #endif
 extern int spr_init_from_tim();
+#ifdef SHELL_EU30
+extern void LoadImage(), spr_init_from_image();
+#endif
 extern int spr_set_position();
 extern int spr_set_size();
 extern int spr_set_depth();
@@ -508,7 +513,8 @@ void mc_read_directory(slot)
 /* NON_MATCHING: SCPH-5501 is 11 edits and 71 register differences away.
  * Taking the first icon index before the sprite loop keeps it across the TIM
  * calls. In v1.x the block count comes from the header itself. The v3.0E
- * shell uploads additional frames individually with LoadImage. */
+ * shell uploads additional frames individually with LoadImage. Both paths
+ * are present in the draft. The header and sprite pointers still differ. */
 #endif
 /* per-frame handler while loading the file headers of card `slot` */
 int mc_load_file_headers_step(slot)
@@ -522,6 +528,18 @@ int mc_load_file_headers_step(slot)
     int nspr;
 #ifndef SHELL_V41ON
     int first;
+#endif
+#ifdef SHELL_EU30
+    Spr *spr;
+    struct { short tpage, u, v; } info;
+    struct {
+        int mode;
+        struct { short x, y; unsigned short w, h; } pixels;
+        unsigned int *paddr;
+        struct { short x, y; unsigned short w, h; } clut;
+        unsigned int *caddr;
+    } img;
+    SRect r;
 #endif
 
     if (mc_state == 0)
@@ -582,12 +600,49 @@ int mc_load_file_headers_step(slot)
         mc_upload_icons(slot, last, nspr, mc_card_state[slot].f08);
 #else
         first = mc_card_state[slot].f08;
+#ifdef SHELL_EU30
+        /* The first TIM reserves VRAM. The following frames share its CLUT
+         * and occupy adjacent four-word strips on the texture page. */
+        tim_build_image_packet(0x80020000, 4, 0x10, 0, (char *)HDR(slot, last) + 0x80, HDR(slot, last)->data);
+        spr = &mc_icon_sprites[slot][first];
+        spr_init_from_tim(spr, 0x80020000, 1);
+        spr_set_size(spr, 0x20, 0x20);
+        spr_set_depth(spr, 0x203);
+        img.mode = 0;
+        img.pixels.x = spr->r1.x;
+        img.pixels.y = spr->r1.y;
+        img.pixels.w = spr->r1.w / 4;
+        img.pixels.h = spr->r1.h;
+        img.paddr = 0;
+        img.clut.x = spr->r0.x;
+        img.clut.y = spr->r0.y;
+        img.clut.w = spr->r0.w;
+        img.clut.h = spr->r0.h;
+        img.caddr = 0;
+        info.tpage = spr->tpage;
+        info.u = spr->u0;
+        info.v = spr->v0;
+        for (i = 1; i < nspr; i++) {
+            img.pixels.x += 4;
+            info.u += 16;
+            r.x = img.pixels.x;
+            r.y = img.pixels.y;
+            r.w = img.pixels.w;
+            r.h = img.pixels.h;
+            LoadImage(&r, (char *)HDR(slot, last) + 0x80 + i * 0x80);
+            spr = &mc_icon_sprites[slot][first + i];
+            spr_init_from_image(spr, &img, &info, 1);
+            spr_set_size(spr, 0x20, 0x20);
+            spr_set_depth(spr, 0x203);
+        }
+#else
         for (i = 0; i < nspr; i++) {
             tim_build_image_packet(0x80020000, 4, 0x10, 0, (char *)HDR(slot, last) + 0x80 + i * 0x80, HDR(slot, last)->data);
             spr_init_from_tim(&mc_icon_sprites[slot][first + i], 0x80020000, 1);
             spr_set_size(&mc_icon_sprites[slot][first + i], 0x20, 0x20);
             spr_set_depth(&mc_icon_sprites[slot][first + i], 0x203);
         }
+#endif
 #endif
         mc_create_icon_sprites(slot, period, last);
         mc_card_state[slot].f08 += nspr;
