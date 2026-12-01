@@ -221,7 +221,9 @@ int dev_tty_ioctl(struct FCB *fcb, int cmd, int arg)
  * registers"), and the ROM has room for one more such home than this code makes. Previously
  * the draft faked the size with `int unused[2]` (7 offsets off; slots misplaced). Tried on top
  * of this form: static/void/int-parameter definitions, dead K&R parameters, dead scalars and
- * arrays at every position, a double local, `code = 999` moved before the calls. */
+ * arrays at every position, a double local, `code = 999` moved before the calls. In this pass,
+ * unreachable five- to eight-argument calls guarded by a zero local or a redundant condition
+ * left the retail frame at 0x50. */
 int duart_set_baud(unsigned int ch)
 {
     int code;

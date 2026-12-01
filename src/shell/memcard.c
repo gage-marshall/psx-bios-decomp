@@ -504,19 +504,25 @@ void mc_read_directory(slot)
     mc_card_file_count[slot] = n;
 }
 
-/* NON_MATCHING: 433 vs 434 instructions. The later card-state accesses are written
+/* NON_MATCHING: 433 vs 434 instructions on SCPH-5501. The later card-state accesses are written
  * `mc_card_state[slot].f` (cs is only used up to the f10 == -1 test): through the cs pointer uopt
  * reloads cs->f10 after every store through HDR() (the ROM doesn't) and was 13 instructions too long.
  * Left: register allocation. The ROM keeps slot in its home (lw 0xD0($sp) at each use), cs in $s4
  * and HDR(slot, last) in $a1 with a spill at 0x64 around mc_read_file_header; ours promotes slot to
  * $s6 and the header pointer to $s4 (cs $s5), so the frame is 0xD8 not 0xD0. With the sprite loop
  * indexed (`&mc_icon_sprites[slot][cs->f08 + i]`, no spr) slot and cs are allocated as in the ROM,
- * but cs->f08 is then reloaded at every use (458); a named `blk` local is worse (442) */
+ * but cs->f08 is then reloaded at every use (458); a named `blk` local is worse (442).
+ * v4.1 onward: the frame and saved-register slots now match. The path and period sit
+ * 12 bytes high, and the final save and icon-index load are scheduled late. */
 /* per-frame handler while loading the file headers of card `slot` */
 int mc_load_file_headers_step(slot)
     int slot;
 {
-    int unused[12];   /* dead: the ROM's frame has 0x30 bytes above path */
+#ifdef SHELL_V41ON
+    int unused[9];
+#else
+    int unused[12];
+#endif
     char path[0x10];
     int period;
     int last;
@@ -699,7 +705,10 @@ void mc_upload_icons(slot, blk, n, first)
 }
 #endif
 
-/* NON_MATCHING: 329/347 instructions; the ROM's save-entry rectangle stores (q[]) and prologue allocation differ slightly (size 0x558 vs 0x56c). The ROM keeps `slot` in $s5 from entry (move $s5,$a0) and recomputes slot*0x1E00 each use; a `sl = slot` copy as first statement reproduces the $s5 but CSEs the address math (0x528, too short), and merging x1/y1 into x0/y0 trims the frame by 8 */
+/* NON_MATCHING: 329 vs 347 instructions on SCPH-5501. Copying slot at entry and indexing the
+ * card state and save entries directly brings the order closer. The ROM still recomputes the
+ * header address and schedules the rectangle stores differently. Reusing one corner pair
+ * for both sprites moves the frame and registers farther from the ROM's. */
 /* build the two title-line strings for card `slot` and fill its 16 save-icon entries (ent[0..15]; ent[k] is offset k*16 in y).
    The ROM loop writes 15 entries unrolled by hand 3x (the compiler's own 4x unroll gives a different shape). */
 void mc_build_card_labels(slot)
@@ -707,23 +716,23 @@ void mc_build_card_labels(slot)
 {
     char line1[0x201];
     char line2[0x201];
-    CardSlot *cs;
     char *p;
     int i, len;
+    int card;
 
+    card = slot;
     util_clear_bytes(line1, 0x201);
     util_clear_bytes(line2, 0x201);
-    if (slot == 0) {
+    if (card == 0) {
         A_strcpy(line1, mc_card0_blank_line1);
         A_strcpy(line2, mc_card0_blank_line2);
     } else {
         A_strcpy(line1, mc_card1_blank_line1);
         A_strcpy(line2, mc_card1_blank_line2);
     }
-    cs = &mc_card_state[slot];
     i = 0;
-    if (cs->f04 - 1 > 0) {
-        p = mc_header_buf + slot * 0x1E00 + 4;
+    if (mc_card_state[card].f04 - 1 > 0) {
+        p = mc_header_buf + card * 0x1E00 + 4;
         do {
             len = strlen(p);
             if (len < 0x20) {
@@ -732,13 +741,13 @@ void mc_build_card_labels(slot)
                 strcat(line2, mc_label_nl_b);
             } else {
                 strncat(line1, p, 0x20);
-                strncat(line2, mc_header_buf + slot * 0x1E00 + (i << 9) + 0x24, len >= 0x41 ? 0x20 : len - 0x20);
+                strncat(line2, mc_header_buf + card * 0x1E00 + (i << 9) + 0x24, len >= 0x41 ? 0x20 : len - 0x20);
                 if (len < 0x40)
                     strcat(line2, mc_label_nl_c);
             }
             i++;
             p += 0x200;
-        } while (i < cs->f04 - 1);
+        } while (i < mc_card_state[card].f04 - 1);
     }
     while (i < 0xF) {
         strcat(line1, mc_label_nl_d);
@@ -746,61 +755,60 @@ void mc_build_card_labels(slot)
         i++;
     }
     {
-        SaveEnt *ent = mc_dir_entries[slot];
         int a, t, k, id;
         int f00, f04, f08, f0C;
         Spr *spr;
         int x0, y0, x1, y1;   /* rectangle corners read from the entry */
 
-        a = mc_render_label_sprite(((slot << 9) + slot) * 0x80 + 0x80166000, line1, 6);
-        t = (a << 8) | mc_render_label_sprite(((slot << 9) + slot) * 0x80 + 0x8016E040, line2, 7);
+        a = mc_render_label_sprite(((card << 9) + card) * 0x80 + 0x80166000, line1, 6);
+        t = (a << 8) | mc_render_label_sprite(((card << 9) + card) * 0x80 + 0x8016E040, line2, 7);
         id = a * 0x8040 + 0x80166000;
-        ent->id = id;
+        mc_dir_entries[card][0].id = id;
         spr = TPL(0);
-        ent->f10 = t;
+        mc_dir_entries[card][0].f10 = t;
         f00 = spr[0].u0;
-        ent->f00 = f00;
+        mc_dir_entries[card][0].f00 = f00;
         f04 = spr[1].u0;
-        ent->f04 = f04;
+        mc_dir_entries[card][0].f04 = f04;
         f08 = spr[0].v0;
-        ent->f08 = f08;
+        mc_dir_entries[card][0].f08 = f08;
         f0C = spr[1].v0;
-        ent->f0C = f0C;
+        mc_dir_entries[card][0].f0C = f0C;
         for (k = 1; k < 16; k += 3) {
-            ent[k].f10 = t;
-            ent[k].id = id;
-            ent[k].f00 = f00;
-            ent[k].f04 = f04;
-            ent[k].f08 = f08 + (k << 4);
-            ent[k].f0C = f0C + (k << 4);
-            ent[k + 1].f10 = t;
-            ent[k + 1].id = id;
-            ent[k + 1].f00 = f00;
-            ent[k + 1].f04 = f04;
-            ent[k + 1].f08 = f08 + ((k + 1) << 4);
-            ent[k + 1].f0C = f0C + ((k + 1) << 4);
-            ent[k + 2].f10 = t;
-            ent[k + 2].id = id;
-            ent[k + 2].f00 = f00;
-            ent[k + 2].f04 = f04;
-            ent[k + 2].f08 = f08 + ((k + 2) << 4);
-            ent[k + 2].f0C = f0C + ((k + 2) << 4);
+            mc_dir_entries[card][k].f10 = t;
+            mc_dir_entries[card][k].id = id;
+            mc_dir_entries[card][k].f00 = f00;
+            mc_dir_entries[card][k].f04 = f04;
+            mc_dir_entries[card][k].f08 = f08 + (k << 4);
+            mc_dir_entries[card][k].f0C = f0C + (k << 4);
+            mc_dir_entries[card][k + 1].f10 = t;
+            mc_dir_entries[card][k + 1].id = id;
+            mc_dir_entries[card][k + 1].f00 = f00;
+            mc_dir_entries[card][k + 1].f04 = f04;
+            mc_dir_entries[card][k + 1].f08 = f08 + ((k + 1) << 4);
+            mc_dir_entries[card][k + 1].f0C = f0C + ((k + 1) << 4);
+            mc_dir_entries[card][k + 2].f10 = t;
+            mc_dir_entries[card][k + 2].id = id;
+            mc_dir_entries[card][k + 2].f00 = f00;
+            mc_dir_entries[card][k + 2].f04 = f04;
+            mc_dir_entries[card][k + 2].f08 = f08 + ((k + 2) << 4);
+            mc_dir_entries[card][k + 2].f0C = f0C + ((k + 2) << 4);
         }
 #ifdef SHELL_EU
         /* (both cards have their labels here, each with its own pair of templates) */
         {
             mc_sprite_count += 2;
-            util_copy_bytes(&spr[slot * 2], mc_sprites_minus2 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
-            util_copy_bytes(mc_template_sprite1 + disp_buffer_index * 0x1C0 + slot * 0xE0, mc_sprites_minus1 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
+            util_copy_bytes(&spr[card * 2], mc_sprites_minus2 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
+            util_copy_bytes(mc_template_sprite1 + disp_buffer_index * 0x1C0 + card * 0xE0, mc_sprites_minus1 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
 #else
-        if (ent == mc_dir_entries[0]) {
+        if (card == 0) {
             mc_sprite_count += 2;
             util_copy_bytes(spr, mc_sprites_minus2 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
             util_copy_bytes(mc_template_sprite1 + disp_buffer_index * 0x1C0, mc_sprites_minus1 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
 #endif
-            x0 = ent->f00;
+            x0 = mc_dir_entries[card][0].f00;
             SPR(mc_sprite_count - 2)->u0 = x0;
-            y0 = ent->f08;
+            y0 = mc_dir_entries[card][0].f08;
             SPR(mc_sprite_count - 2)->v3 = (y0 + 0xF) & 0xFF;
             SPR(mc_sprite_count - 2)->u3 = (x0 - 1) & 0xFF;
             SPR(mc_sprite_count - 2)->v1 = y0 & 0xFF;
@@ -808,9 +816,9 @@ void mc_build_card_labels(slot)
             SPR(mc_sprite_count - 2)->u1 = (x0 - 1) & 0xFF;
             SPR(mc_sprite_count - 2)->u2 = x0 & 0xFF;
             SPR(mc_sprite_count - 2)->v2 = (y0 + 0xF) & 0xFF;
-            x1 = ent->f04;
+            x1 = mc_dir_entries[card][0].f04;
             SPR(mc_sprite_count - 1)->u0 = x1;
-            y1 = ent->f0C;
+            y1 = mc_dir_entries[card][0].f0C;
             SPR(mc_sprite_count - 1)->v3 = (y1 + 0xF) & 0xFF;
             SPR(mc_sprite_count - 1)->u3 = (x1 - 1) & 0xFF;
             SPR(mc_sprite_count - 1)->v1 = y1 & 0xFF;
@@ -1102,7 +1110,10 @@ int mc_read_file_header(path, buf)
     return 0;
 }
 
-/* NON_MATCHING: same code shape and size as the ROM (spr computed before the icons test, as in the ROM), but our frame is 16 bytes bigger (ROM 160: two fewer local slots; removing any one local gives 160 or 168 but they are all needed) and cs/spr/k land in $s4/$s5/$s6 where the ROM has spr $s4, cs $s5, k $s6 (spr outranks cs here) */
+/* NON_MATCHING: 2 edits and 18 differing offsets on SCPH-5501. The ROM loads the first sprite
+   index before the icon-count test and computes the address inside it. The save slots now
+   match, but the menu packet and frame are 16 bytes high. Reusing x0/blkno or inlining the
+   position lookup moves the register allocation away from the ROM's. */
 /* open the icon animation sprites of a file in the list */
 void mc_create_icon_sprites(slot, x0, blkno)
     int slot, x0, blkno;
@@ -1120,10 +1131,9 @@ void mc_create_icon_sprites(slot, x0, blkno)
     CardBlock *blk;
     Spr *spr;
     Pt *pos;
+    int first;
     int win, n, k, w;
 
-    menu.a = slot + 3;
-    menu.b = x0 + blkno;
     menu.c = 0;
     menu.d = 0x140;
     menu.e = 0x140;
@@ -1139,15 +1149,17 @@ void mc_create_icon_sprites(slot, x0, blkno)
     menu.z = 0;
     menu.cb = mc_handle_pad_cursor;
     menu.color = 0xF9F0F9F0;
+    menu.a = slot + 3;
+    menu.b = x0 + blkno;
     blk = (CardBlock *)(mc_header_buf + slot * 0x1E00 + (blkno << 9));
     cs = &mc_card_state[slot];
     k = 0;
     w = blk->nblk - 0x10;
-    spr = &mc_icon_sprites[slot][cs->f08];
+    first = cs->f08;
     if (blk->icons > 0) {
+        spr = &mc_icon_sprites[slot][first];
         do {
 #ifdef SHELL_V41ON
-            n = 1;
             if (shell_is_pal) {
                 pos = &mc_icon_positions_pal[slot][cs->f00];
                 spr_set_position(spr, pos->x + MC_ICON_OFS, pos->y + MC_ICON_OFS);
@@ -1157,9 +1169,9 @@ void mc_create_icon_sprites(slot, x0, blkno)
             }
 #else
             pos = &mc_icon_positions[slot][cs->f00];
-            n = 1;
             spr_set_position(spr, pos->x + MC_ICON_OFS, pos->y + MC_ICON_OFS);
 #endif
+            n = 1;
             win = obj_create_from_sprite(&menu, spr);
             if (w >= 2) {
                 Spr *s = spr + 1;
@@ -1285,10 +1297,13 @@ void mc_refresh_cursor(mode)
 #define LABEL(n) (&mc_sprites[disp_buffer_index][mc_sprite_count - 4 + (n)])
 /* NON_MATCHING: a draft of the European version (both cards' label pairs are rebuilt, once after
  * mc_refresh_flag is set, and the entries' label rectangles moved without the cursor check);
- * not yet matched (0x9C0 bytes; the SCPH-5501 version is a near miss too). The loop writes
+ * not yet matched (0x9C0 bytes). The loop writes
  * mc_dir_entries[cardi][i], not list[i]: a store to an indexed global leaves the template sprite
  * loads loop-invariant (the ROM loads them once, in the peeled first iteration); through `list`
- * every store killed them and the draft was 80 instructions too big (now 598 vs 624) */
+ * every store killed them and the draft was 80 instructions too big (now 598 vs 624).
+ * The shared non-European version below still differs widely in scheduling and first/second
+ * register allocation. Putting its body in this file for a probe and indexing a typed array
+ * of template sprites retains those two indices in registers, but grows the draft by 12 words. */
 void mc_select_entry(sel)
     int sel;
 {
@@ -1517,8 +1532,8 @@ int mc_copy_file_step(slot, name)
  * return). Left: uopt keeps `name` and then the -1 compare constant in $s1, where the ROM leaves name
  * in its home (lw 0xC4($sp) at each use) and loads -1 into $at at each compare, with no $s1; so our
  * temps are one register lower, mc_copy_offset lands in $v1 not $v0, and the frame is 0xB8 not 0xC0.
- * `char *volatile name` gives the home but $s1 then goes to &mc_copy_dst_prefix and -1; constant-first
- * compares change nothing */
+ * A parameter copy used by the first strcat cuts the register/offset differences to 48, without
+ * changing the instruction count. A volatile name merely gives $s1 to another value. */
 /* copy a file between the cards: name != NULL opens source and creates the destination and reads the first
    0x80-byte header; later calls (name == NULL) copy one 0x80-byte sector per call, alternating read and write */
 #if defined(SHELL_V20) || defined(SHELL_V1X)
@@ -1537,9 +1552,11 @@ int mc_copy_file_step(slot, name, nblk)
     char dst[0x40];
     char tmp[0x40];
     char path[8];
+    char *filename;
     int retry;
 
     retry = 0;
+    filename = name;
     if (name != NULL) {
         if (slot == 0) {
             A_strcpy(path, mc_copy_src_card0);
@@ -1551,7 +1568,7 @@ int mc_copy_file_step(slot, name, nblk)
         A_strcpy(dst, path);
         A_strcpy(mc_copy_src_path, mc_copy_dst_prefix);
         A_strcpy(tmp, mc_copy_dst_prefix);
-        strcat(dst, name);
+        strcat(dst, filename);
         strcat(mc_copy_src_path, name);
         strcat(tmp, mc_tmp_name_create);
         A_strcpy(mc_copy_name, name);

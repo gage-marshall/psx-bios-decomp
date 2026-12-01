@@ -1303,3 +1303,33 @@ one's bgimage.c). An object that combines functions of two files needs their tex
   register. This reproduces the `$v1` save and reload across the ioctl calls.
   The spill slot and the order of the depth clears around the preset load still
   differ.
+
+## CD, memory card and boot pass (2026-11-30)
+
+- A dead self-assignment can keep a discarded volatile read in a result register. In DTL-H2000
+  `boot_main`, `dip = DIP_SWITCH; dip = dip;` emits the ROM's lone `lbu $v0` in each arm.
+  The standalone volatile read and a dead assignment by itself both emit `lbu $zero`.
+- The field read immediately after a signed division affects the scheduling of unrelated
+  stores. In `menu_setup_screen`, writing `t.h = r->d;` immediately after the assignment of
+  `t.g` puts the palette and page stores after the division branch. Putting `i` above
+  `spr`, and `r` between `spr` and `t`, gives the US and early v4.x stack layout.
+  In v2.1J and v3.0J, indexing `menu_screens[n]` at each use gives the frame 8 bytes
+  smaller. The screen address comparison is written with the constant address first
+  for those variants. The v1.1J items have a 0x34-byte stride.
+- An indexed byte copy can retain the counter's initialization after strength reduction.
+  The license text loop in `disc_check_license` starts with `i = 0` in $s2 and walks
+  both arrays in pointer registers. A named newline byte and two separate break tests give
+  the ROM's first compare operands. Rearranging the locals restores the two status-buffer
+  offsets. Only the fallback region byte's register differs in SCPH-5501.
+- In `disc_read_sector`, a top-tested event loop with explicit `break` and a separate
+  `one` local preserves the shared comparison constant. A guarded do/while with the retry
+  decrement first keeps the initial retry count in a saved register. Setting `ret = mode`
+  before breaking lets the successful read use the common return path.
+- Compute an index before a guard and its pointer inside the guard when the ROM splits
+  them that way. In `mc_create_icon_sprites` that split gives the ROM's saved registers.
+  Initializing the constant packet fields before `menu.a` and `menu.b` also brings the
+  prologue into order. The remaining differences are one save's scheduling and a 16-byte
+  frame excess.
+- Deferring the shuffle endpoint copies until the random-number loop finishes drops their
+  spills across calls. A copy of the filename parameter used only by the first concatenation
+  in `mc_copy_file_step` improves the frame and register offsets. The retry loops still differ.

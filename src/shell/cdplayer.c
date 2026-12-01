@@ -44,7 +44,11 @@ typedef struct Hook {
 typedef struct Item {
     int type;
     int id;
+#ifdef SHELL_JP11
+    char pad[0x2C];
+#else
     char pad[0x34];
+#endif
 } Item;
 
 typedef struct Rect6 {
@@ -528,7 +532,10 @@ int obj_init_from_packed_image(dst, spr, mode)
 }
 #else
 /* NON_MATCHING: spr stays in a1 until the first call and lives in its home slot (0x4C) afterwards in the ROM, with only src/n/out in
- * registers and hdr in memory; ours register-allocates spr (move t4,a1; frame 0x40 vs 0x48). 5040 declaration permutations: no change. */
+ * registers and hdr in memory; ours register-allocates spr (move t4,a1; frame 0x40 vs 0x48).
+ * A volatile spr parameter adds loads. Computing src first and using it to read the packed
+ * length leaves the first-call spill differences. Padding alone gives the ROM's frame size
+ * with the same instruction edits. */
 int obj_init_from_packed_image(dst, spr, mode)
     char *dst;
     char *spr;
@@ -809,13 +816,17 @@ void menu_setup_screen(n)
     ptr_init_cursor_sprites();
 }
 #else
-/* NON_MATCHING: stack layout now matches (t/spr at 0x40/0x64 from the declaration order below: one local above spr,
- * one between spr and t). Remaining: the ROM stores t.i..t.l/t.a after the t.g division branch, ours hoists them
- * above it (joining statements on one line, any of 512 join patterns, did not change it). */
+#ifdef SHELL_JP11
+/* NON_MATCHING: v1.1J uses 0x34-byte items and clears the CD UI flag for screens 2 and 3.
+ * The two equality tests become screen-pointer compares in the draft, and a range test
+ * gets closer. Both the item loop and the stack layout now follow the ROM. */
+#endif
 void menu_setup_screen(n)
     int n;
 {
+    int i;
     Sprite spr;
+    Rect6 *r;
     struct {
         short a, b, c, pad;
         int d;
@@ -823,11 +834,16 @@ void menu_setup_screen(n)
         int pad2;
         short i, j, k, l;
     } t;
+#ifdef SHELL_JP
+#define CURRENT_SCREEN (menu_screens[n])
+#else
     Screen *scr;
+#define CURRENT_SCREEN (*scr)
+#endif
     Item *it;
-    Rect6 *r;
+#ifndef SHELL_JP
     Sprite *s;
-    int i;
+#endif
 
 #ifndef SHELL_JP
     ptr_reset_bounds_full_screen();
@@ -848,32 +864,34 @@ void menu_setup_screen(n)
     } else if (n == 4) {
         obj_init_from_packed_image(&spr, menu_nodisc_image, 1);
     }
+#ifndef SHELL_JP
     scr = &menu_screens[n];
+#endif
     i = 0;
-    if (scr->items->id != 0) {
-        it = scr->items;
+    if (CURRENT_SCREEN.items->id != 0) {
+        it = CURRENT_SCREEN.items;
         do {
             t.d = 0;
-            r = &scr->rects[i];
+            r = &CURRENT_SCREEN.rects[i];
             t.e = r->a;
             t.f = r->b;
             t.g = r->c / 4;
+            t.h = r->d;
             t.i = spr.c0;
             t.j = spr.c1;
             t.k = spr.c2;
             t.l = spr.c3;
             t.a = spr.f40;
-            t.h = r->d;
             t.b = r->e * 4;
             t.c = r->f;
             obj_create_from_image(it, &t.d, &t);
-            it = &scr->items[i];
+            it = &CURRENT_SCREEN.items[i];
             if (it->type == 0x64) {
                 disp_buffer_index = disp_buffer_index == 0;
                 spr_set_depth(obj_get_sprite(it->id), 0x3FE);
                 disp_buffer_index = disp_buffer_index == 0;
-                spr_set_depth(obj_get_sprite(scr->items[i].id), 0x3FE);
-                it = &scr->items[i];
+                spr_set_depth(obj_get_sprite(CURRENT_SCREEN.items[i].id), 0x3FE);
+                it = &CURRENT_SCREEN.items[i];
             }
             i++;
             it++;
@@ -886,27 +904,34 @@ void menu_setup_screen(n)
         ptr_set_bounds_center_panel();
 #endif
     }
-    obj_select(scr->arg);
+    obj_select(CURRENT_SCREEN.arg);
 #ifndef SHELL_JP
     s = obj_get_sprite(obj_get_selected_id());
     ptr_set_position(s->x - 0xC, s->y - 0xC);
 #endif
     menu_current_screen = n;
-    if (scr == &menu_screens[3]) {
+#if defined(SHELL_JP11)
+    if ((unsigned int)n - 2 <= 1) {
+#elif defined(SHELL_JP)
+    if (&menu_screens[3] == &CURRENT_SCREEN) {
+#else
+    if (&CURRENT_SCREEN == &menu_screens[3]) {
+#endif
         cdp_ui_ready = 0;
 #ifdef SHELL_V4X
         scope_enable(0);
 #endif
     }
-    menu_btn_a_count = menu_build_buttons(scr->btnA, menu_btn_a_sprites, menu_btn_a_sprites1);
-    menu_btn_b_sprites = menu_build_buttons(scr->btnB, menu_btn_b_sprite_buf0, menu_btn_b_sprite_buf1);
-    menu_build_buttons(scr->btnC, menu_btn_c_sprites, menu_btn_c_sprites1);
+    menu_btn_a_count = menu_build_buttons(CURRENT_SCREEN.btnA, menu_btn_a_sprites, menu_btn_a_sprites1);
+    menu_btn_b_sprites = menu_build_buttons(CURRENT_SCREEN.btnB, menu_btn_b_sprite_buf0, menu_btn_b_sprite_buf1);
+    menu_build_buttons(CURRENT_SCREEN.btnC, menu_btn_c_sprites, menu_btn_c_sprites1);
     spr_set_semi_trans(menu_btn_c_sprites, 1);
     spr_set_semi_trans(menu_btn_c_sprites1, 1);
 #ifndef SHELL_JP
     ptr_init_cursor_sprites();
 #endif
 }
+#undef CURRENT_SCREEN
 #endif
 
 int menu_build_buttons(def, buf, save)
@@ -2051,8 +2076,10 @@ void cdp_enable_shuffle()
     cdp_shuffle_tracks(0);
 }
 
-/* NON_MATCHING: 183/199 insns; the ROM gives i to s0 and the strength-reduced cdp_track_order walker to s1 (ours the reverse) and
- * saves s1 lazily; declaration order of the scalars makes no difference (500 random permutations). size 0x314 vs 0x31c */
+/* NON_MATCHING: 193 vs 199 instructions on SCPH-5501. Reading the endpoints after the
+ * random calls removes spills. The ROM still assigns i and the track-order walker
+ * to opposite saved registers. Unsigned counts change the loop tests and leave the
+ * saved-register differences. */
 /* shuffle the program list between the first and last track: random keys, then selection */
 #ifdef SHELL_V41ON
 /* (v4.1 on: the track range read where it is used, not kept in locals) */
@@ -2140,13 +2167,13 @@ void cdp_shuffle_tracks(arg0)
         }
     }
     spr_set_depth(obj_get_sprite(0x16), 0x3FE);
-    lo = cdp_first_track;
-    hi = cdp_last_track;
-    n = hi - lo + 1;
+    n = cdp_last_track - cdp_first_track + 1;
     for (i = 0; i < n; i++) {
         rnd[i] = A_2F(n);
         n = cdp_last_track - cdp_first_track + 1;
     }
+    lo = cdp_first_track;
+    hi = cdp_last_track;
     for (j = lo; j <= hi; j++) {
         best = 0;
         for (k = 1; k < n; k++) {

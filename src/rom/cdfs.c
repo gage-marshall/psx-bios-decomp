@@ -216,7 +216,9 @@ void _96_init(void)
  * loads between the shifts all stay at 20-25 edits. 2026-11-30: all 24 orders of the four header
  * statements x root LBA in the global or a local x path-table LBA plain/local/volatile: best 9
  * edits/42 registers (root LBA in a local gives the ROM's load order, but in temps instead of the
- * ROM's in-place $v0). */
+ * ROM's in-place $v0). Staging the disk ID and path-table LBA in locals between the shifts
+ * showed that the root and disk ID can share an address base, but still changed the call
+ * setup and renumbered the later temporaries. */
 int cdfs_read_pvd(void)
 {
     unsigned char *p;
