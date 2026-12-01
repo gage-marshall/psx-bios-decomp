@@ -115,8 +115,13 @@ MATRIX *RotMatrixYXZ(r, m)
     return m;
 }
 
+#define SIGN_EXTEND_SHORT(x) ((int)((unsigned int)(x) << 16) >> 16)
+
 /* RotMatrixX: rotate m about the X axis by angle r */
-/* NON_MATCHING: the ROM keeps the three subtraction results in their own registers, sign-normalised (sll/sra) before the store (not the sums); uopt drops every short/register/struct temp, comma chain, chained assignment tried (the m loads after both calls, in this order, is right). Also tried: explicit (short) casts on the stores (dropped); a comma chain of all six stores keeps the narrowing only on the chain's last value (its result is the second use), the three chained alone keep none; second-use shapes through a local short array (copy, chained, reversed) scalarise back to the plain stores; -unsigned is identical */
+/* NON_MATCHING: 0 edits, 32 register differences (was 6/24).
+ * Explicit sign extension after each subtract and shift restores the missing sll/sra
+ * pairs. Short locals, casts to short and chained stores fold away the extension.
+ * The ROM evaluates each subtraction in one register, while the draft uses temps. */
 MATRIX *RotMatrixX(r, m)
     short r;
     MATRIX *m;
@@ -132,9 +137,9 @@ MATRIX *RotMatrixX(r, m)
     e = m->m[2][1];
     f = m->m[1][2];
     g = m->m[2][2];
-    m->m[1][0] = (c * a - s * b) >> 12;
-    m->m[1][1] = (c * d - s * e) >> 12;
-    m->m[1][2] = (c * f - s * g) >> 12;
+    m->m[1][0] = SIGN_EXTEND_SHORT((c * a - s * b) >> 12);
+    m->m[1][1] = SIGN_EXTEND_SHORT((c * d - s * e) >> 12);
+    m->m[1][2] = SIGN_EXTEND_SHORT((c * f - s * g) >> 12);
     m->m[2][0] = (s * a + c * b) >> 12;
     m->m[2][1] = (s * d + c * e) >> 12;
     m->m[2][2] = (s * f + c * g) >> 12;
@@ -142,7 +147,10 @@ MATRIX *RotMatrixX(r, m)
 }
 
 /* RotMatrixY: rotate m about the Y axis by angle r */
-/* NON_MATCHING: the ROM keeps the three subtraction results in their own registers, sign-normalised (sll/sra) before the store (not the sums); uopt drops every short/register/struct temp, comma chain, chained assignment tried (the m loads after both calls, in this order, is right). Also tried: explicit (short) casts on the stores (dropped); a comma chain of all six stores keeps the narrowing only on the chain's last value (its result is the second use), the three chained alone keep none; second-use shapes through a local short array (copy, chained, reversed) scalarise back to the plain stores; -unsigned is identical */
+/* NON_MATCHING: 2 edits, 48 register differences (was 7/44).
+ * Explicit sign extension after each subtract and shift restores the missing sll/sra
+ * pairs. Short locals, casts to short and chained stores fold away the extension.
+ * The ROM evaluates each subtraction in one register, while the draft uses temps. */
 MATRIX *RotMatrixY(r, m)
     short r;
     MATRIX *m;
@@ -158,9 +166,9 @@ MATRIX *RotMatrixY(r, m)
     e = m->m[2][1];
     f = m->m[0][2];
     g = m->m[2][2];
-    m->m[0][0] = (c * a - s * b) >> 12;
-    m->m[0][1] = (c * d - s * e) >> 12;
-    m->m[0][2] = (c * f - s * g) >> 12;
+    m->m[0][0] = SIGN_EXTEND_SHORT((c * a - s * b) >> 12);
+    m->m[0][1] = SIGN_EXTEND_SHORT((c * d - s * e) >> 12);
+    m->m[0][2] = SIGN_EXTEND_SHORT((c * f - s * g) >> 12);
     m->m[2][0] = (s * a + c * b) >> 12;
     m->m[2][1] = (s * d + c * e) >> 12;
     m->m[2][2] = (s * f + c * g) >> 12;
@@ -168,7 +176,10 @@ MATRIX *RotMatrixY(r, m)
 }
 
 /* RotMatrixZ: rotate m about the Z axis by angle r */
-/* NON_MATCHING: the ROM keeps the three subtraction results in their own registers, sign-normalised (sll/sra) before the store (not the sums); uopt drops every short/register/struct temp, comma chain, chained assignment tried (the m loads after both calls, in this order, is right). Also tried: explicit (short) casts on the stores (dropped); a comma chain of all six stores keeps the narrowing only on the chain's last value (its result is the second use), the three chained alone keep none; second-use shapes through a local short array (copy, chained, reversed) scalarise back to the plain stores; -unsigned is identical */
+/* NON_MATCHING: 0 edits, 32 register differences (was 6/24).
+ * Explicit sign extension after each subtract and shift restores the missing sll/sra
+ * pairs. Short locals, casts to short and chained stores fold away the extension.
+ * The ROM evaluates each subtraction in one register, while the draft uses temps. */
 MATRIX *RotMatrixZ(r, m)
     short r;
     MATRIX *m;
@@ -184,14 +195,16 @@ MATRIX *RotMatrixZ(r, m)
     e = m->m[1][1];
     f = m->m[0][2];
     g = m->m[1][2];
-    m->m[0][0] = (c * a - s * b) >> 12;
-    m->m[0][1] = (c * d - s * e) >> 12;
-    m->m[0][2] = (c * f - s * g) >> 12;
+    m->m[0][0] = SIGN_EXTEND_SHORT((c * a - s * b) >> 12);
+    m->m[0][1] = SIGN_EXTEND_SHORT((c * d - s * e) >> 12);
+    m->m[0][2] = SIGN_EXTEND_SHORT((c * f - s * g) >> 12);
     m->m[1][0] = (s * a + c * b) >> 12;
     m->m[1][1] = (s * d + c * e) >> 12;
     m->m[1][2] = (s * f + c * g) >> 12;
     return m;
 }
+
+#undef SIGN_EXTEND_SHORT
 
 /* rsin: sine of a 4096-unit angle, result scaled by 4096 */
 int rsin(a)

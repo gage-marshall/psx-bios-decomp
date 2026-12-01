@@ -276,19 +276,19 @@ void _spu_write(data, len)
     }
 }
 
-/* Command dispatcher. Status/shift are read once (status as the polled SPU status, shift = transfer
- * mode); spu_regs is re-read after each call since the compiler reloads the global. The ROM has
- * the same cases as before; the odd `x &= m` / `& 0xFFFF` forms reproduce its 16-bit narrowing. Residue:
- * temp register numbering (the ROM keeps the data local in $a1) and `sw $0` vs `sw $v0` for spu_poll_count = i
- * on the already-ready path. */
-/* NON_MATCHING: temp register numbering (the poll loops now count in spu_poll_count, as the ROM) */
+/* Command dispatcher. Preserve the 16-bit transfer address and poll against
+ * the status read on entry. */
+/* NON_MATCHING: 0 edits, 84 register/frame differences (was 0/91). Declaring tmp before
+ * status fixes the status spill, and using spu_trans_addr directly in the getter cases
+ * and x for the 0x6A status test reduces temporary differences. A separate address
+ * local and using spu_trans_addr for the setters did not give the ROM's $a1. */
 int spu_ioctl(unused, cmd, arg)
     int unused;
     unsigned long cmd;
     long *arg;
 {
     int pad[2];   /* dead: the ROM frame has 8 bytes more */
-    unsigned short status, tmp, x;
+    unsigned short tmp, status, x;
     int shift;
     long v;
     int i, sh;
@@ -374,12 +374,10 @@ int spu_ioctl(unused, cmd, arg)
         spu_trans_addr = tmp;
         break;
     case 0x2C:
-        tmp = spu_trans_addr;
-        *(unsigned short *)arg = tmp;
+        *(unsigned short *)arg = spu_trans_addr;
         break;
     case 0x2D:
-        tmp = spu_trans_addr;
-        *arg = tmp << (shift + 1);
+        *arg = spu_trans_addr << (shift + 1);
         break;
     case 0x2E:
     case 0x21:
@@ -412,7 +410,8 @@ int spu_ioctl(unused, cmd, arg)
         spu_regs[0xD5] = x;
         break;
     case 0x6A:
-        if (spu_regs[0xD5] & 0x80)
+        x = spu_regs[0xD5];
+        if (x & 0x80)
             *arg = 1;
         else
             *arg = 0;

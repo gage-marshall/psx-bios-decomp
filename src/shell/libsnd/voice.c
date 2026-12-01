@@ -353,7 +353,10 @@ void SpuVmKeyOffNow(unused)
 }
 
 /* pitch table lookup for the current note */
-/* NON_MATCHING: 17/54 differing, same size (unchanged with snd_vm_cur static); only the n/oct temp registers are swapped ($a2/$a3) (ROM: n in $a2, oct in $a3; ours the reverse; reordering/typing/compiled-out uses did not flip it). unsigned short fine gives the ROM's sltiu/andi copies; oct = n / 12 before the fine clamp gives the hoisted div. Also tried: decl orders, int/short n and oct, a separate quotient var, dead `if (n)` uses, 6 compiled-out n forms x 4 positions: none flips them. 2026-11-28: all 19 dependency-valid statement orders, 384 decl-order x int/short/unsigned combinations, ?: clamp and shift forms, n %= 12 / semitone / index temps, 4 forms of the n expression: none flips them */
+/* NON_MATCHING: 0 edits, 17 register differences. The ROM holds n in $a2 and oct in $a3.
+ * The draft swaps them. The unsigned fine clamp and early divide match. Local copies of
+ * n and oct, separate quotient/remainder locals, statement order, split arithmetic,
+ * compiled-out uses, and alternate clamp and shift branches did not fix the swap. */
 unsigned short snd_vm_note_pitch()
 {
     short n, oct;
@@ -488,7 +491,10 @@ int SpuVmSeKeyOn(ch, vab, prog, note, vol, pan)
 }
 
 /* key off every voice playing this channel/program/note/VAB */
-/* NON_MATCHING: only the saved registers for the voice count and the VOICE base are swapped ($s2/$s3); note unsigned short, i/count unsigned char, count++. Using the static snd_voice_count directly as the bound (no n) gives the same code (uopt promotes it); for/while/guarded do-while, nested ifs, `n > i`, pointer forms (v = &snd_voices[i], v = snd_voices before the loop) and n types are all identical or worse */
+/* NON_MATCHING: 0 edits, 11 register differences. The ROM holds the voice count in $s2
+ * and the voice table base in $s3. The draft swaps them. Using snd_voice_count directly,
+ * separate loop guards, different bound types, continue tests, and mixing table accesses
+ * through a pointer with direct indexing did not fix the swap. */
 int SpuVmSeKeyOff(ch, vab, prog, note)
     short ch, vab, prog;
     unsigned short note;
@@ -559,13 +565,11 @@ short SsVabOpen(vab, unused)
 }
 
 /* open a VAB header: claim a slot, check the id and sizes, compute the SPU addresses */
-/* NON_MATCHING: 317 instructions as the ROM (was 323): spu_transfer_pending() and SpuMalloc(total)
- * take no/one argument (the old extra arguments were just what $a0-$a3 held: vab, total, vagsz, the
- * loop bound 0x100), `slot = i` before the count increment, and *vagsz read once into `n` before the
- * shift test. Left: the ROM reuses the snd_progs_per_vab loaded for the size check ($a0, the header's
- * count in $v0) for vagsz and reloads it for the loop test; ours loads it again for both (computing
- * vagsz from `prog` before the two table stores gets the loop's reload but still not the reuse:
- * 319), so the temps differ by a register; and slot's spill home is 0x444 where the ROM has 0x440 */
+/* NON_MATCHING: 6 edits, 100 register/frame differences (was 12/98), 317 words as in
+ * the ROM. The unsigned program count local is used for the size check and VAG size
+ * table address, while the program loop rereads the global. The header count and table
+ * address still get different registers, and the slot spill is above the ROM's 0x440.
+ * Dead copies of slot and swapping the slot/ntones declarations did not fix its home. */
 short SsVabOpenHead(vab, id)
     char *vab;
     short id;
@@ -578,7 +582,7 @@ short SsVabOpenHead(vab, id)
     unsigned short *vagsz;
     int body;
     int magic;
-    int n;
+    unsigned int nprogs, vag_size;
 
     if (spu_transfer_pending() == 1)
         return -1;
@@ -624,7 +628,8 @@ short SsVabOpenHead(vab, id)
         snd_progs_per_vab = 0x40;
     else
         snd_progs_per_vab = 0x80;
-    if ((unsigned)snd_progs_per_vab < *(unsigned short *)(vab + 0x12)) {
+    nprogs = snd_progs_per_vab;
+    if (nprogs < *(unsigned short *)(vab + 0x12)) {
         snd_vab_state[id] = 0;
         spu_set_transfer_pending(0);
         snd_vab_count--;
@@ -633,7 +638,7 @@ short SsVabOpenHead(vab, id)
     prog = vab + 0x20;
     snd_vab_prog_tbl[slot] = (int)prog;
     snd_cur_prog_tbl = (ProgAtr *)prog;
-    vagsz = (unsigned short *)&snd_cur_prog_tbl[snd_progs_per_vab];
+    vagsz = (unsigned short *)&snd_cur_prog_tbl[nprogs];
     acc = 0;
     for (i = 0; i < snd_progs_per_vab; i++) {
         snd_cur_prog_tbl[i].first = acc;
@@ -647,11 +652,11 @@ short SsVabOpenHead(vab, id)
     total = 0;
     for (i = 0; i < 0x100; i++, vagsz++) {
         if (ntones >= i) {
-            n = *vagsz;
+            vag_size = *vagsz;
             if (*(int *)(snd_cur_vab_hdr + 4) < 5)
-                sizes[i] = n * 4;
+                sizes[i] = vag_size * 4;
             else
-                sizes[i] = n * 8;
+                sizes[i] = vag_size * 8;
             total += sizes[i];
         }
     }
@@ -738,11 +743,16 @@ unsigned short snd_vm_note2pitch(n, f)
 }
 
 /* simple key on: vab, prog, tone, note, fine, volume left/right */
-/* NON_MATCHING: 50/147, same size, frame 56 as the ROM. `(tone << 24) >> 24` for the f10 store stops the (signed char)tone CSE across the call (no spill); the vag null test first, then the store from a repeated load. Remaining: the ROM keeps vag in $a0 and tone in $a1 (ours $v1/$a0) and stores vag on both paths of the branch (delay slot). That shape is snd_vm_cur.vag promoted to a register (stored at each exit of the region, as SpuVmSeKeyOn's tone), which then takes $a0 and pushes tone to $a1. Our uopt promotes `snd_vm_cur.vag = TONE(vag); if (snd_vm_cur.vag == 0)` only when nothing reads snd_vm_cur.vag after the SpuVmAlloc call; the f00 store does (the ROM reads it from memory there too), and that keeps it a store + reload. Tried 2026-11-28: vag-first / assign-in-if / test-on-table forms x pri before/between/after x index via (signed char)tone or snd_vm_cur.tone x three f10 forms */
+/* NON_MATCHING: 6 edits, 15 register differences (was 11/19). A short vag local and a
+ * store on both paths reproduce the zero-VAG handling. Assigning the allocation result
+ * in the compare fixes its narrowing. The volatile read after the call preserves the
+ * reload, but its scheduling and tone/vag register allocation still differ. Assigning
+ * and testing snd_vm_cur.vag directly does not reproduce the two stores. */
 short SpuVmKeyOn(vab, prog, tone, note, fine, voll, volr)
     short vab, prog, tone, note, fine, voll, volr;
 {
     short v;
+    short vag;
 
     if (SpuVmVSetUp(vab, prog) != 0)
         return -1;
@@ -761,11 +771,13 @@ short SpuVmKeyOn(vab, prog, tone, note, fine, voll, volr)
         snd_vm_cur.vol = volr;
     }
     snd_vm_cur.pri = snd_cur_tone_tbl[(short)(snd_vm_cur.base * 0x10 + (signed char)tone)].pri;
-    if (snd_cur_tone_tbl[(short)(snd_vm_cur.base * 0x10 + (signed char)tone)].vag == 0)
+    vag = snd_cur_tone_tbl[(short)(snd_vm_cur.base * 0x10 + (signed char)tone)].vag;
+    if (vag == 0) {
+        snd_vm_cur.vag = vag;
         return -1;
-    snd_vm_cur.vag = snd_cur_tone_tbl[(short)(snd_vm_cur.base * 0x10 + (signed char)tone)].vag;
-    v = SpuVmAlloc();
-    if (snd_voice_count == v)
+    }
+    snd_vm_cur.vag = vag;
+    if (snd_voice_count == (v = SpuVmAlloc()))
         return -1;
     snd_vm_cur.voice = v;
     snd_voices[v].f0A = 0x20;
@@ -773,10 +785,10 @@ short SpuVmKeyOn(vab, prog, tone, note, fine, voll, volr)
     snd_voices[v].f0C = snd_vm_cur.base;
     snd_voices[v].f0E = prog;
     snd_voices[v].f10 = (tone << 24) >> 24;
-    snd_voices[v].f00 = snd_vm_cur.vag;
+    snd_voices[v].f00 = *(volatile short *)&snd_vm_cur.vag;
+    snd_voices[v].f08 = note;
     snd_voices[v].state = 1;
     snd_voices[v].age = 0;
-    snd_voices[v].f08 = note;
     snd_vm_set_voice_regs();
     SpuVmKeyOnNow(1, snd_vm_note2pitch((unsigned short)note, (unsigned short)fine));
     return v;
