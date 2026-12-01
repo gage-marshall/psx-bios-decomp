@@ -508,23 +508,14 @@ void SpuFree(p)
     spu_mem_compact();
 }
 
-/* NON_MATCHING: 9/51; only register/schedule differences remain */
 void spu_mem_dump()
 {
     int i;
-    BLK *b;
 
     spu_mem_compact();
-    i = 0;
-    if (spu_malloc_max >= 0) {
-        b = spu_malloc_tbl;
-        do {
-            printf(spu_malloc_dump_fmt, i, b->addr, b->size);
-            b = spu_malloc_tbl + i;
-            if (b->addr & BLK_END)
-                return;
-            i++;
-            b++;
-        } while (spu_malloc_max >= i);
+    for (i = 0; i <= spu_malloc_max; i++) {
+        printf(spu_malloc_dump_fmt, i, spu_malloc_tbl[i].addr, spu_malloc_tbl[i].size);
+        if (spu_malloc_tbl[i].addr & BLK_END)
+            return;
     }
 }

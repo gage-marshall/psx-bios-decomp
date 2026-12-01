@@ -89,19 +89,16 @@ int do_step();
 int do_Step();
 
 /* bp [addr ...]: list the breakpoints, or set them */
-/* NON_MATCHING: register and save-slot assignment only: the ROM keeps n in $s1 and i in $s2,
-   and saves $s0/$s3 one word higher (sp+40/36). */
 int bp_cmd(c)
     struct cmdline *c;
 {
     int n, i;
-    struct bp *bp;
 
     n = c->argc;
     if (n == 1) {
-        for (i = 0, bp = bptable; i < NBREAKS; i++, bp++)
-            if (bp->type)
-                printf("%d:\t0x%x\n", i, bp->addr);
+        for (i = 0; i < NBREAKS; i++)
+            if (bptable[i].type)
+                printf("%d:\t0x%x\n", i, bptable[i].addr);
         return 0;
     }
     for (i = 0; --n > 0; i++)
@@ -291,14 +288,14 @@ void new_bp(addr, type)
     free->type = type;
 }
 
-/* NON_MATCHING: register assignment only: the ROM gives the table end $a0 and the constant 1
-   $a1, here they are swapped. */
 void install_bps()
 {
     struct bp *bp;
 
     for (bp = bptable; bp < &bptable[NBREAKS]; bp++) {
-        if (bp->type != BP_NONE && bp->type != BP_SUSPENDED) {
+        if (bp->type == BP_NONE)
+            continue;
+        if (bp->type != BP_SUSPENDED) {
             bp->inst = *bp->addr;
             *bp->addr = cmd_break[0];
         }
@@ -314,8 +311,6 @@ void clear_bps()
 }
 
 /* the client stopped: fetch its registers and take the breakpoints out */
-/* NON_MATCHING: register assignment only: the ROM gives the table end $a3 and the constant 3
-   $t0, here they are swapped. */
 void remove_bps()
 {
     int i, kind;
@@ -325,14 +320,14 @@ void remove_bps()
         mon_regs[i] = pcb_table->thread->regs[i];
     bp_kind = kind = find_bp(mon_regs[R_CAUSE] & CAUSE_BD ? PC + 1 : PC);
     for (bp = bptable; bp < &bptable[NBREAKS]; bp++) {
-        if (bp->type != BP_NONE) {
-            if (bp->type != BP_SUSPENDED)
-                *bp->addr = bp->inst;
-            if (bp->type == BP_STEP && kind != BP_RESUME || bp->type == BP_RESUME)
-                bp->type = BP_NONE;
-            if (bp->type == BP_SUSPENDED)
-                bp->type = bp->oldtype;
-        }
+        if (bp->type == BP_NONE)
+            continue;
+        if (bp->type != BP_SUSPENDED)
+            *bp->addr = bp->inst;
+        if (bp->type == BP_STEP && kind != BP_RESUME || bp->type == BP_RESUME)
+            bp->type = BP_NONE;
+        if (bp->type == BP_SUSPENDED)
+            bp->type = bp->oldtype;
     }
 }
 
