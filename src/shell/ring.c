@@ -239,7 +239,6 @@ void ring_rebuild(ring)
     } while (a < 0x1000);
 }
 
-/* NON_MATCHING: 62 diffs; frame size matches (dead int unused[2]); remaining: ROM keeps the colour pointers in a1/a2 where mine uses v0/v1, a2 spill slot is 4 bytes off (64 vs 68). Tried: all 720 declaration orders, dead array sizes 1-4, local copies of c1/c2, array-typed params */
 void ring_make_slice(p, ang, cx, cy, rx, ry, ox, oy, c1, c2, step)
     POLY_G3 *p;
     int ang, cx, cy, rx, ry, ox, oy;
@@ -247,20 +246,27 @@ void ring_make_slice(p, ang, cx, cy, rx, ry, ox, oy, c1, c2, step)
     int step;
 {
     int x1, y1, x2;
-    int unused[2];
+    int unused;
     int a2;
     int y2;
+    int g, b;
 
     SetPolyG3(p);
     p->r0 = c2[0];
-    p->g0 = c2[1];
-    p->b0 = c2[2];
+    g = c2[1];
+    p->g0 = g;
+    b = c2[2];
+    p->b0 = b;
     p->r1 = c1[0];
-    p->g1 = c1[1];
-    p->b1 = c1[2];
+    g = c1[1];
+    p->g1 = g;
+    b = c1[2];
+    p->b1 = b;
     p->r2 = c1[0];
-    p->g2 = c1[1];
-    p->b2 = c1[2];
+    g = c1[1];
+    p->g2 = g;
+    b = c1[2];
+    p->b2 = b;
     x1 = (rx * rcos(ang)) >> 12;
     a2 = ang + step;
     x2 = (rx * rcos(a2)) >> 12;
