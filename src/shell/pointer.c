@@ -1239,36 +1239,28 @@ void ptr_debug_stub_16()
 #endif
 
 /* poll the pad/mouse and compute the pad word menu_pad */
-#ifdef SHELL_V41ON
-/* NON_MATCHING: v4.1 and the PS one shells only: the code matches but the ROM's frame is 0x38,
- * 0x10 less than ours (0x48; 0x40 without the dead `unused[2]` the other shells need): the locals
- * sit at the same distance from the top, so the ROM has two fewer unused uopt homes / call-result
- * temps below `pad`. Not found: dropping `type` (one variable for both results) or the
- * ptr_check_hot_buttons() == -2 temp (`res = ...`) changes nothing */
-#endif
 /* `buttons` is a two-word array on purpose: ptr_poll_input leaves its outputs unwritten while
  * mc_input_lock is set (the memory card screen's start-up), so the buttons are then read
  * uninitialised, and the stale word must be the ROM's: this puts `buttons` 0x10 below the caller's
  * sp, as in the ROM. With a plain int (0xC below) a leftover Cross bit made the memory card screen
  * press its own EXIT button (found with tools/bootcheck.py --screens memcard). The pad word is
- * worked on in menu_pad itself (uopt keeps it in $a3 and stores it at each exit), and the dead
- * `unused[2]` gives the ROM's 0x48 frame. */
-void ptr_poll_pad(arg)
-    int arg;
+ * worked on in menu_pad itself (uopt keeps it in $a3 and stores it at each exit), and the earlier
+ * shells have a 0x48 frame. */
+void ptr_poll_pad(res)
+    int res;
 {
     int dx, dy;
     int buttons[2];
     int pad;
-    int type;
-    int res;
-    int unused[2];
+#ifndef SHELL_V41ON
+    int unused[3];
+#endif
 
     if (ptr_press_anim_timer <= 0) {
         if (ptr_flash_timer == 0) {
-            type = ptr_poll_input(&dx, &dy, buttons);
-            ptr_pad_type = type;
+            ptr_pad_type = ptr_poll_input(&dx, &dy, buttons);
             menu_pad = buttons[0];
-            if (type == 0x10) {
+            if (ptr_pad_type == 0x10) {
                 res = ptr_hit_test_buttons(dx, dy, &ptr_hit_sprite, menu_pad, &pad);
                 if (menu_pad == 0) {
                     ptr_click_ready = 1;
@@ -1308,7 +1300,7 @@ void ptr_poll_pad(arg)
                     ptr_flash_timer = 0x40;
                     menu_pad = 0;
                 }
-            } else if (type != -1) {
+            } else if (ptr_pad_type != -1) {
                 if (ptr_check_hot_buttons(menu_pad) == -2) {
 #ifdef PTR_EU
                     menu_pad = 0;
