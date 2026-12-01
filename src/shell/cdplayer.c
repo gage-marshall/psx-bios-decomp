@@ -1512,19 +1512,13 @@ void cdp_update_time_display()
     }
 }
 
-#ifdef SHELL_V41ON
-/* NON_MATCHING: v4.1 on: the code matches; the ROM has ptr_x/ptr_y/btn at 0x24/0x20/0x18 in a
- * 0x38 frame, ours at 0x28/0x24/0x1C (no declaration order or padding tried gives the ROM's) */
-#endif
 void cdp_update_transport_highlight()
 {
     int sel;
     int pressed;
 #if defined(SHELL_JP)
     int btn;
-#elif defined(SHELL_V41ON)
-    struct { int btn, u0, ptr_y, ptr_x, u1; } v;
-#else
+#elif !defined(SHELL_V41ON)
     struct { int btn, ptr_y, ptr_x, u1, u2; } v;
 #endif
 
@@ -1564,6 +1558,10 @@ void cdp_update_transport_highlight()
                 }
             }
 #else
+#ifdef SHELL_V41ON
+            struct { int btn, u0, ptr_y, ptr_x, u1; } v;
+
+#endif
             ptr_poll_input(&v.ptr_x, &v.ptr_y, &v.btn);
             if (cdp_play_state == 0x3A) {
                 if (!(v.btn & 0xF000F0) && !(v.btn & 0x20002)) {
