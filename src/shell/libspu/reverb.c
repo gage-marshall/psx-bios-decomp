@@ -55,8 +55,12 @@ extern short spu_reverb_vol_r;
 extern int spu_reverb_depth_l;
 extern int spu_reverb_depth_r;
 
-/* NON_MATCHING: logic matches (cases 7/8 are a switch, as in the ROM); the ROM keeps `shift` in $v1 (saved around calls)
- * and `mask` in memory, ours does the opposite; size 0x570 vs 0x578, ~322/350 words differ */
+/* NON_MATCHING: 3 edits, 24 register/frame differences (was 24/193).
+ * Build shift in its unsigned local one operation at a time to keep it in $v1
+ * around the ioctl calls. The unused words before ret line up the command locals.
+ * The flag and shift slots are still 8 bytes high, and the ROM clears both depths
+ * before reloading the preset for ioctl 0x61. Chaining and reordering the clears
+ * did not fix that scheduling. */
 int SpuSetReverbModeParam(attr)
     struct SpuAttr *attr;
 {
@@ -64,13 +68,14 @@ int SpuSetReverbModeParam(attr)
     int mask;
     int all;
     int all2;
+    int unused[2];
     int ret;
     int cmd6a;
     int cmd60;
     int mode_set;
     int dep_set;
     int vol_set;
-    int shift;
+    unsigned int shift;
 
     mask = attr->mask;
     if (mask == 0) {
@@ -82,8 +87,11 @@ int SpuSetReverbModeParam(attr)
     mode_set = 0;
     dep_set = 0;
     vol_set = 0;
+    shift = spu_regs_state->flags;
+    shift &= 0xE;
+    shift >>= 1;
+    shift++;
     regs.mask = 0;
-    shift = ((spu_regs_state->flags & 0xE) >> 1) + 1;
     spu_ioctl(spu_dev, 0x6A, &cmd6a, attr);
     if (cmd6a != 0) {
         cmd60 = 0;
@@ -98,8 +106,8 @@ int SpuSetReverbModeParam(attr)
             ret = -1;
             all = 1;
         } else {
-            ret = 0;
             spu_reverb_type = attr->preset;
+            ret = 0;
         }
         spu_reverb_depth_l = 0;
         spu_reverb_depth_r = 0;
@@ -114,8 +122,8 @@ int SpuSetReverbModeParam(attr)
             spu_reverb_depth_r = 0xFF;
             break;
         case 8:
-            spu_reverb_depth_l = 0xFF;
             spu_reverb_depth_r = 0;
+            spu_reverb_depth_l = 0xFF;
             break;
         }
         spu_regs_state->vol_l = 0;

@@ -65,7 +65,11 @@ static char spu_malloc_dump_fmt[] = "[%d] %08x / %08x\n";
 static int spu_malloc_shift;
 static BLK *spu_malloc_tbl;
 
-/* NON_MATCHING: 79/133. Unrotated skip loop (while(1){b=p->addr; if (b != DEAD) break; p++;}), `break` out of the swap loop with i = i + 1, swap through a temp t = cur->addr, mirrored size compare. Remaining: in the merge loop the ROM indexes p with the copy j ($7) and sets i from the shared i+1 temp ($8); ours does the opposite; constant-first bne on BLK_DEAD; 0x40000000 const in $16 */
+/* NON_MATCHING: 4 edits, 10 register differences (was 6/18), 133 words as in the ROM.
+ * Set cur inside the sort guard and read the table entry directly in the sort and end
+ * tests. The merge loop still uses the shared i+1 temp where the ROM uses the j copy,
+ * and the skip compare and index scheduling differ. Moving j into the free-block arm,
+ * reversing the compare, and assignment-in-condition forms did not fix them. */
 void spu_mem_compact()
 {
     int i, j, n;
@@ -99,8 +103,8 @@ void spu_mem_compact()
         } while (i < n);
         i = 0;
     }
-    cur = tbl;
     if (n > 0) {
+        cur = tbl;
         do {
             if (cur->addr & BLK_END)
                 break;
@@ -111,8 +115,7 @@ void spu_mem_compact()
                     b = p->addr;
                     if (b & BLK_END)
                         break;
-                    a = cur->addr;
-                    if ((b & BLK_MASK) < (a & BLK_MASK)) {
+                    if ((b & BLK_MASK) < (cur->addr & BLK_MASK)) {
                         t = cur->addr;
                         cur->addr = b;
                         size = cur->size;
@@ -132,10 +135,9 @@ void spu_mem_compact()
     if (n > 0) {
         cur = tbl;
         do {
-            a = cur->addr;
-            if (a & BLK_END)
+            if (cur->addr & BLK_END)
                 break;
-            if (a == BLK_DEAD) {
+            if (cur->addr == BLK_DEAD) {
                 p = tbl + spu_malloc_next;
                 cur->addr = p->addr;
                 cur->size = p->size;
@@ -173,7 +175,11 @@ extern int spu_reverb_preset_sizes[];
 extern int spu_mem_carve();
 extern void printf();
 
-/* NON_MATCHING: 125/169; the rounding is three statements (`size = size + up; size = (long)size >> s; size = size << s;`), in place as in the ROM; the search loop now has the ROM's block layout (no `a` local there: fresh b->addr tests; `if (!(END)) { free test } else { idx = i; break; }` puts the END exit stub last). Remaining: register numbers (ROM: n $t2, reserve $t4, tbl $t5, 0x80000000 in $a0; ours runs out of temps and puts tbl in $31, plus a `move` copying a); 0x29c vs 0x2a4. Declaration order of the locals makes no difference (1500 permutations) */
+/* NON_MATCHING: 18 edits, 81 register differences (was 20/102). Testing the free
+ * bit as a signed address and reading the END bit from the block directly reduce
+ * register pressure. Rounding remains in three statements. The search-loop registers
+ * and the final split/return scheduling still differ. Global indexing throughout
+ * the search and replacing the bound with a local did not improve the result. */
 int SpuMalloc(size)
     unsigned long size;
 {
@@ -206,7 +212,7 @@ int SpuMalloc(size)
             b = spu_malloc_tbl;
             do {
                 if (!(b->addr & BLK_END)) {
-                    if ((b->addr & BLK_FREE) && b->size >= size) {
+                    if ((long)b->addr < 0 && b->size >= size) {
                         idx = i;
                         break;
                     }
@@ -223,7 +229,7 @@ int SpuMalloc(size)
         return -1;
     b = spu_malloc_tbl + idx;
     a = b->addr;
-    if (a & BLK_END) {
+    if (b->addr & BLK_END) {
         if (idx < spu_malloc_max) {
             if (b->size - reserve >= size) {
                 nb = spu_malloc_tbl + (idx + 1);
@@ -253,7 +259,11 @@ int SpuMalloc(size)
     return b->addr;
 }
 
-/* NON_MATCHING: 197/211 by the aligned metric but now the ROM's size 0x34c: the `n - 2 < idx` compare is written `spu_malloc_next > spu_malloc_max - 2` (gives the ROM's addiu -2 / slt order) and the tail is `nb++; nb->addr..; nb->size..` (ROM's trailing addiu nb,8). Remaining: ent in $v0 (ours $v1), a copied into $v1 (ours no copy), nb in $a3 (ours $t1 plus a `move` copy), frame 0x30 vs 0x28, the ROM's dead `addiu nb, 8` in the gap>0 arm. Earlier notes: Rebuilt against the ROM: volatile `left` (the ROM stores it to 0($sp) and reloads at each use), spu_malloc_next used directly (promoted into $t1), the common code duplicated per END/not-END arm. Remaining: register numbers (ROM: ent $v0, a copied $v1, nb $a3, reserve $t3), the ROM's dead `addiu nb, 8` after stores (nb++ in the source?), frame 0x28 vs 0x30 */
+/* NON_MATCHING: 24 edits, 111 register/frame differences. The ROM has a 0x30 frame,
+ * holds ent in $v0 and nb in $a3, and advances nb after the stores in the gap arm.
+ * Keep the volatile left slot and the separate END/non-END calculations. Direct
+ * table indexing, another address copy, and advancing nb explicitly in the gap arm
+ * did not reduce the remaining differences overall. */
 int spu_mem_carve(idx, start, size)
     int idx;
     unsigned long start;
@@ -352,7 +362,11 @@ int spu_mem_carve(idx, start, size)
     return start;
 }
 
-/* NON_MATCHING: 141/206, size 0x328 vs 0x338. The two roundings are written as three statements each (`a1 = a1 + rb; a1 = a1 >> s; a1 = a1 << s;`), which makes them in-place like the ROM's (the a1 one now matches exactly); `n - 2 < idx` is written `idx > n - 2`. Still different: the ROM rounds a0 into a separate register ($a1; a0's entry copy stays in $a3) with a `move` in a delay slot, tbl in $v1/i in $t0, saves at 40/60/24 of a 0x38 frame. Earlier: Rounding of both sizes is now if/else into ONE temp (as in the ROM), BLK.size is signed (the ROM compares sizes with slt, addresses with sltu). Remaining: register numbers (ROM keeps rounded a0 in $a1-style separate var, table pointer in $v1), the 0x38 frame and the spills across spu_mem_compact */
+/* NON_MATCHING: 13 edits, 95 register/frame differences (was 16/86).
+ * Copy the requested address to a separate start local before rounding. This gets
+ * the extra copy the ROM emits but leaves start in $a3 instead of $a1. The spill
+ * across spu_mem_compact and the search loop still differ. Indexing the global table
+ * throughout and adding dead scalar/array locals did not fix the frame. */
 int SpuMallocWithStartAddr(a0, a1)
     long a0, a1;
 {
@@ -365,6 +379,7 @@ int SpuMallocWithStartAddr(a0, a1)
     long ret;
     long reserve;
     BLK *b;
+    long start;
 
     mask = 1 << spu_malloc_shift;
     if (spu_reverb_reserve == 0)
@@ -379,40 +394,41 @@ int SpuMallocWithStartAddr(a0, a1)
     a1 = a1 + rb;
     a1 = a1 >> spu_malloc_shift;
     a1 = a1 << spu_malloc_shift;
-    if (a0 & ~mask)
+    start = a0;
+    if (start & ~mask)
         rb = mask;
     else
         rb = 0;
-    a0 = a0 + rb;
-    a0 = a0 >> spu_malloc_shift;
-    a0 = a0 << spu_malloc_shift;
-    if (a0 < 0x1000)
+    start = start + rb;
+    start = start >> spu_malloc_shift;
+    start = start << spu_malloc_shift;
+    if (start < 0x1000)
         return -1;
-    end = a0 + a1;
+    end = start + a1;
     if ((0x10000 << spu_malloc_shift) - reserve < end)
         return -1;
     if (spu_malloc_tbl->addr & BLK_END) {
-        avail = ((spu_malloc_tbl->size - a0) - a1) + 0x1000;
-        if (a0 > 0x1000) {
+        avail = ((spu_malloc_tbl->size - start) - a1) + 0x1000;
+        if (start > 0x1000) {
             if (spu_malloc_next > spu_malloc_max - 2)
                 return -1;
-            spu_malloc_tbl[1].addr = a0;
+            spu_malloc_tbl[1].addr = start;
             spu_malloc_tbl[1].size = a1;
             spu_malloc_tbl[2].addr = end | BLK_END;
             spu_malloc_tbl[0].addr = 0x80001000;
-            spu_malloc_tbl[0].size = a0 - 0x1000;
+            spu_malloc_tbl[0].size = start - 0x1000;
             spu_malloc_tbl[2].size = avail;
             spu_malloc_next = 2;
-            return a0;
+            return start;
         }
         if (spu_malloc_next >= spu_malloc_max)
             return -1;
-        spu_malloc_tbl[0].addr = a0;
+        spu_malloc_tbl[0].addr = start;
         spu_malloc_tbl[0].size = a1;
         spu_malloc_tbl[1].addr = end | BLK_END;
         spu_malloc_tbl[1].size = avail;
         spu_malloc_next = 1;
-        return a0;
+        return start;
     }
     spu_mem_compact();
     b = spu_malloc_tbl;
@@ -421,9 +437,9 @@ int SpuMallocWithStartAddr(a0, a1)
         addr = b->addr;
         if (addr & BLK_FREE) {
             unsigned long fa = addr & BLK_MASK;
-            if (a0 >= fa) {
-                avail = b->size - a0;
-                if (a0 >= fa + b->size) {
+            if (start >= fa) {
+                avail = b->size - start;
+                if (start >= fa + b->size) {
                     if (!(b[1].addr & BLK_END)) {
                         i++;
                         b++;
@@ -435,7 +451,7 @@ int SpuMallocWithStartAddr(a0, a1)
                     b++;
                     continue;
                 }
-                ret = spu_mem_carve(i, a0, a1);
+                ret = spu_mem_carve(i, start, a1);
                 break;
             }
             if (b->size < a1) {

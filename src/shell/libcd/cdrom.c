@@ -1399,24 +1399,34 @@ void cd_toc_end_result()
     *cd_reg1_b = 0x13;
 }
 
-/* NON_MATCHING: 62/70: ROM keeps the BCD value in $v1 (andi at the assignment, no re-narrowing, v=$3 b=$4 w=$5 st=$6 in definition order) with 4 stack words; ours puts v in $4 and re-narrows it for the +1; size 0x108 vs 0x118 */
+/* NON_MATCHING: 6 edits, 47 register differences (was 16/44). Read status before
+ * storing the last track and keep byte narrowing explicit in the BCD arithmetic.
+ * The joined encode/increment statements start the divide before updating the track.
+ * The ROM multiplies the nibbles in place and schedules the status pointer earlier.
+ * Byte locals and compound multiply assignments did not reproduce those sequences. */
 void cd_toc_gettn_result()
 {
-    unsigned char a, b, v;
+    unsigned char a, b, st;
+    unsigned int v, w;
     unsigned char bcd;
 
     a = *cd_reg1_b;
-    v = ((a >> 4) * 10 & 0xFF) + (a & 0xF);
+    v = a >> 4;
+    v = (v * 10) & 0xFF;
+    v = (v + (a & 0xF)) & 0xFF;
     cd_toc_first_track = v;
     b = *cd_reg1_b;
-    cd_toc_last_track = ((b >> 4) * 10 & 0xFF) + (b & 0xF);
-    if ((*cd_reg0_b & 8) != 8) {
+    st = *cd_reg0_b;
+    w = b >> 4;
+    w = (w * 10) & 0xFF;
+    w = (w + (b & 0xF)) & 0xFF;
+    cd_toc_last_track = w;
+    if ((st & 8) != 8) {
         cd_toc_cur_track = v;
         cdlib_nop();
         return;
     }
-    cd_toc_cur_track = v + 1;
-    bcd = (unsigned char)(v / 10 << 4) + v % 10;
+    bcd = (unsigned char)(v / 10 << 4) + v % 10; cd_toc_cur_track = (v = (v + 1) & 0xFF);
     cd_clear_param_fifo();
     *cd_reg0_b = 0;
     *cd_reg2_b = bcd;

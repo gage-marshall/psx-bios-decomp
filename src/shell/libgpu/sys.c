@@ -414,19 +414,31 @@ void SetDrawMode(p, dfe, dtd, tpage, tw)
     p[2] = gpu_cmd_texwindow(tw);
 }
 
-/* NON_MATCHING: 191 diffs; ROM keeps env/len/dr in s0/s1/s2 and p in v1 (spilled round each call at 0x2C), mine spills dr/len/p and takes one saved register (size 0x314 vs 0x304) */
+/* NON_MATCHING: 11 edits, 128 register/frame differences (was 71/112).
+ * Separate bottom-right coordinates and its command temporary bring the call and
+ * packet writes closer. The unaligned fill comes first and the tag count goes through
+ * the 8-bit field. The ROM keeps dr in $s2 and uses a 0x50 frame. Dummy locals,
+ * pointer assignment inside the store, and declaring len short still differ. */
 void SetDrawEnv(dr, env)
     unsigned long *dr;
     DRAWENV *env;
 {
     unsigned long *p;
     int len;
+    unsigned long cmd;
     RECT r;
+    short x, y, w, h;
 
-    dr[1] = gpu_cmd_drawarea_tl(env->clip.x, env->clip.y);
-    len = 2;
+    len = 1;
+    dr[len] = gpu_cmd_drawarea_tl(env->clip.x, env->clip.y);
+    len++;
+    h = env->clip.h;
+    y = env->clip.y;
+    x = env->clip.x;
+    w = env->clip.w;
+    cmd = gpu_cmd_drawarea_br(w + x - 1, y + h - 1);
     p = dr + len;
-    *p++ = gpu_cmd_drawarea_br(env->clip.x + env->clip.w - 1, env->clip.y + env->clip.h - 1);
+    *p++ = cmd;
     len++;
     *p++ = gpu_cmd_drawoffset(env->ofs[0], env->ofs[1]);
     len++;
@@ -443,14 +455,7 @@ void SetDrawEnv(dr, env)
         r.h = env->clip.h;
         r.w = r.w < 0 ? 0 : (r.w > 0x3FF ? 0x3FF : r.w);
         r.h = r.h < 0 ? 0 : ((gpu_type ? 0x3FF : 0x1FF) < r.h ? (gpu_type ? 0x3FF : 0x1FF) : r.h);
-        if ((r.x & 0x3F) == 0 && (r.w & 0x3F) == 0) {
-            *p++ = (env->b0 << 16) | 0x02000000 | (env->g0 << 8) | env->r0;
-            len++;
-            *p++ = *(unsigned long *)&r.x;
-            len++;
-            *p++ = *(unsigned long *)&r.w;
-            len++;
-        } else {
+        if ((r.x & 0x3F) != 0 || (r.w & 0x3F) != 0) {
             r.x -= env->ofs[0];
             r.y -= env->ofs[1];
             *p++ = (env->b0 << 16) | 0x60000000 | (env->g0 << 8) | env->r0;
@@ -461,9 +466,16 @@ void SetDrawEnv(dr, env)
             len++;
             r.x += env->ofs[0];
             r.y += env->ofs[1];
+        } else {
+            *p++ = (env->b0 << 16) | 0x02000000 | (env->g0 << 8) | env->r0;
+            len++;
+            *p++ = *(unsigned long *)&r.x;
+            len++;
+            *p++ = *(unsigned long *)&r.w;
+            len++;
         }
     }
-    setlen(dr, len - 1);
+    ((P_TAG *)dr)->len = (unsigned char)len - 1;
 }
 
 int gpu_cmd_drawmode(dfe, dtd, tpage)
@@ -776,7 +788,10 @@ int _addque2(fn, a1, a2, a3)
     _addque(fn, gpu_drawq[gpu_que_wr].saved, a3);
 }
 
-/* NON_MATCHING: 41 diffs, size now equal (0x144): left is the frame, ROM 0x20 vs mine 0x28 (ROM has no stack slot for `next`; nolocal/block-scope forms change the code). The DRAWQ a1/a2 fields are volatile (that is what matched _exeque) */
+/* NON_MATCHING: 11 edits, 14 register/frame differences, 81 words as in the ROM.
+ * The ROM has a 0x20 frame and reloads fn in the initial branch delay slot.
+ * Changing next's type or scope, adding a function-pointer copy, rotating the wait
+ * loop, and grouping the queue writes on one line did not fix the frame or scheduling. */
 int _addque(fn, a1, a2)
     int (*fn)();
     int a1, a2;

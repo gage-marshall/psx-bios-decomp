@@ -1272,3 +1272,34 @@ one's bgimage.c). An object that combines functions of two files needs their tex
   a dead scalar between the loop index and slot moves the shrink-wrapped saves into
   place while growing the frame by eight bytes. Reading both coordinates into locals
   also reproduced the loop-tail opcode order, with a larger frame and more slot differences.
+
+## Shell library matching pass (2026-11-30)
+
+- **Keep a reused calculation in a local.** In `gte_matrix_orthonormalize`, the
+  same cofactor goes into two array entries with other calculations in between.
+  Computing it into `cof03` keeps it in the ROM's register through the intervening
+  stores. Declaring the last adjusted matrix element as `short` makes the load,
+  subtraction and narrowing stay in one register. With the two loop counters
+  between the cofactor array and the vectors, the six vector stack slots also
+  match. The function went from 0 edits and 71 register differences to a match
+  in every shell.
+- **Copy an input pointer after the first hardware read.** In `_spu_write`, keep
+  the input as `data` and assign the walking `src` local after the status read.
+  The entry copy of `len` then lands between the two masks and the copy of
+  `data` follows. The live pointer takes the place of one unused stack word,
+  keeping the frame and save slots. The function matches in every shell.
+- **A packet length bitfield has its own read-modify-write sequence.** In
+  `SetDrawEnv`, `((P_TAG *)dr)->len = (unsigned char)len - 1` produces the
+  mask, subtract and XOR sequence at the end. Setting the high byte with
+  `setlen` uses a word AND/OR. The draw-area call order and bitfield reduce the
+  instruction edits substantially. The frame and packet-base register still differ.
+- **Explicit sign extension can keep shifts that a cast loses.** In
+  `RotMatrixX/Y/Z`, `(int)((unsigned int)x << 16) >> 16` retains the shift
+  pair before a halfword store. A cast to `short` is removed there. This gets the
+  ROM's instruction count, with different expression temporary allocation.
+- **Give a repeatedly updated value a named unsigned local.** In
+  `SpuSetReverbModeParam`, loading the flags and masking, shifting and
+  incrementing `shift` in separate statements keeps the computation in one
+  register. This reproduces the `$v1` save and reload across the ioctl calls.
+  The spill slot and the order of the depth clears around the preset load still
+  differ.
