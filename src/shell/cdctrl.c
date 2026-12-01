@@ -163,7 +163,7 @@ extern int cdp_fade_level;
 #ifndef SHELL_V4X
 extern Hook *cdp_event_hooks;
 #endif
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
 extern int cdp_fade_volume_step();
 #endif
 #ifdef SHELL_V4X
@@ -930,7 +930,8 @@ void cdp_start_command(arg0)
 /* NON_MATCHING: SCPH-5501 differs at the unused `li $v0,0x3A` in the no-disc call's delay
  * slot and at the four accesses to the found spill (ROM sp+0x54, draft sp+0x74). v1.1J has
  * only the four spill offsets (ROM sp+0x4C, draft sp+0x68). Local types, declaration orders,
- * block scope and dead reassignments left the v1.1J spill unresolved. */
+ * block scope and dead reassignments left the v1.1J spill unresolved. The PS one
+ * shells also poll the volume fade after updating the time display. */
 void cdp_poll_events()
 {
 #ifdef SHELL_V1X
@@ -1338,7 +1339,7 @@ void cdp_poll_events()
     } else if (cdp_play_state != 0x32) {
         cdp_update_time_display();
     }
-#ifdef SHELL_EU
+#if defined(SHELL_EU) || defined(SHELL_PSONE)
     if (cdp_fade_level != 0) {
         cdp_fade_level = cdp_fade_volume_step();
     }
