@@ -135,7 +135,10 @@ void ccs_loop(void)
 }
 
 /* read and execute one command packet */
-/* NON_MATCHING: the ROM re-reads the command byte from the stack at each node of the switch, and its frame is 16 bytes bigger (packet at sp+0x44) */
+/* NON_MATCHING: the ROM re-reads the command byte from the stack at each node of the switch, and its frame is 16 bytes bigger (packet at sp+0x44). 2026-11-30: declaring the packet first plus a dead int[4] gives the ROM's frame and packet slot
+   (17 edits/35 registers), but a switch on a byte of the packet is loaded once whatever its form
+   (union, unsigned char/short arrays, volatile casts; probes: a volatile local, a struct field,
+   an address-taken local all load once), so the per-node re-reads are not a plain switch */
 void ccs_poll(void)
 {
     struct ccsport *port;

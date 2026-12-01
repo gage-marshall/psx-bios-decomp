@@ -213,7 +213,10 @@ void _96_init(void)
  * bzero(&cd_path_table_size, 16) is why they sit together). The ROM interleaves the buf[0x84]/
  * [0x50]/[0x8C] loads with the root-LBA shifts and passes the LBA register as a1 in the
  * CdReadSector delay slot. One-lining that block, starting from the root byte, and parking the
- * loads between the shifts all stay at 20-25 edits. */
+ * loads between the shifts all stay at 20-25 edits. 2026-11-30: all 24 orders of the four header
+ * statements x root LBA in the global or a local x path-table LBA plain/local/volatile: best 9
+ * edits/42 registers (root LBA in a local gives the ROM's load order, but in temps instead of the
+ * ROM's in-place $v0). */
 int cdfs_read_pvd(void)
 {
     unsigned char *p;

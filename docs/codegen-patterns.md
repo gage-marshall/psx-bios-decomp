@@ -1043,6 +1043,37 @@ heap_resize, cd_toc_gettn, cd_toc_gettd. What they teach:
 - **Write the overflow test inline in the loop condition** (`val > (unsigned)-1 / base ||
   (unsigned)-1 - val < digit`, empty body) instead of hoisting a cutoff.
 
+### Second pass with the POPS forms (2026-11-30)
+- **Skip test at the top of a loop body: `if (x == NONE) continue;`** (DTL-H2000 install_bps,
+  remove_bps). Wrapping the body in `if (bp->type != BP_NONE) { ... }` hoists the constant and
+  the loop end in the other order: the ROM's table end and constant register were swapped
+  ($a0/$a1, $a3/$t0) and nothing else. `if (bp->type == BP_NONE) continue;` followed by the
+  body gives the ROM's order (an empty-then `if (bp->type == BP_NONE) ; else if (...)` does
+  too). Nested ifs, `&&`, switch, do-while, end-pointer locals and index loops do not.
+- **Index the global at every use, two more:** spu_mem_dump (`spu_malloc_tbl[i].addr` in the
+  printf and the end test, no BLK pointer; the ROM's "element pointer through a `$v0` temp" was
+  our pointer variable) and bp_cmd (`bptable[i]` in the listing loop: the `bp` pointer local
+  cost the unused uopt home ahead of `$s0`/`$s3`, so the save slots sat a word low).
+- **A hoisted constant shared by only some of its uses: give the others another type.**
+  ptr_init_cursor_sprites: the ROM keeps 1 in a saved register only for the `flag = 1` store;
+  the extra shade argument and the `menu_current_screen != 1` test load their own 1. uopt
+  shares a constant only between uses of the same type: a prototype with an `unsigned char`
+  parameter for the argument, and `!= 1U`, separate them (`(unsigned)screen != 1` too; making
+  the extern `unsigned` breaks another function).
+- **Frame bigger below the saved registers** (probes, cc2.11 -O2): the area under the saved
+  registers is 20 bytes plus 4 per caller-saved value uopt homes across a call (a parameter
+  homed in the caller's area counts; homes of shrink-wrapped callee-saved registers don't),
+  before the 8-byte rounding: `f(x){g(x);}` 24, `f(x){g(x);g(x+1);}` 32, two or three
+  parameters homed 32/40, `y = gg;` spilled plus `x` 40, two locals plus `x` 48. Dead calls
+  (`if (0) f6(1,2,3,4,5,6)`), unprototyped or varargs callees and dead K&R parameters add
+  nothing; a struct argument does. duart_set_baud's ROM frame is 8 bigger than this rule gives
+  for the ROM's own code (one home more than it shows), unexplained.
+- **POPS forms that changed nothing here:** the POPS tty_set_baud (duart_tty.c) gives our
+  duart_set_baud's code exactly (block-scoped `volatile int` delays from a DELAY macro, `code |=
+  code << 4`, the baud table indexed at both uses) but the same 8-byte-small frame; `static`
+  and `void`/`int` parameter variants don't move it. POPS uses dead `int pad;` locals in
+  dev_tty_open/dev_tty_ioctl as we do.
+
 ## Patterns that don't matter
 Identifier names (local, global, function), commutative operand order, `register`,
 K&R vs ANSI definitions, per-file flags (all alternatives are worse). Usually but not always:
@@ -1056,7 +1087,11 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   load moves after the compare). Frame ~ align8(0x18 + 4 * (declared locals + ?:/switch/
   return-of-load temps)). Files: build/cards/work-spill-slot/.
 - **Callee-saved register swaps** (libsnd SpuVmSeKeyOff $s2/$s3, _spu_write $s4/$s0, and
-  others; qsort_sub $s5/$s6 solved 2026-11-30 by a copy of a parameter, `int pivot = hi;`, used
+  others; install_bps/remove_bps solved 2026-11-30 by `if (type == NONE) continue;`; 2026-11-30
+  also tried on SpuVmSeKeyOff without effect: continue/empty-then/nested forms of the match test,
+  n types x assignment orders x declaration orders (148), guard on the static with the loop on
+  n and the reverse, dead ints; on _spu_write: dead scalars instead of the array (5 ints give
+  the same 2 edits), `len -= chunk` placement, chunk forms, a copy of len or src, `register`; qsort_sub $s5/$s6 solved 2026-11-30 by a copy of a parameter, `int pivot = hi;`, used
   in the comparisons while `hi` is used elsewhere: the copy shifts the use weights without code.
   `register` on its locals makes no difference): card sreg-swap (~60 variants). The allocator seems to rank saved-register
   candidates by use weight relative to live-range length: i, count, then the table base (range
@@ -1077,7 +1112,9 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   original; the second matches the existing `((long *)p)[1]` signed-header access. Both applied
   (owner decision, 2026-11-27).
   The remaining 25 are an `$a3`/`$t0` swap. Files: build/cards/work-two-loads/m2.c.
-- **Element pointer through a `$v0` temp instead of straight into `$s0`** (text_3e050
+- (Solved 2026-11-30: `spu_malloc_tbl[i]` at every use, no BLK pointer; see "Second pass with
+  the POPS forms". The notes below are what was tried before.)
+  **Element pointer through a `$v0` temp instead of straight into `$s0`** (text_3e050
   spu_mem_dump, `b = spu_malloc_tbl + i` in a do/while): uopt makes the address an available
   expression in a temp. Only `i++` between the assignment and the test removes it (but moves
   the increment to the wrong block). `extern` on the table: no change; `BLK *volatile`: 9 -> 6
@@ -1105,8 +1142,10 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   (2/29 each -> 0; the phase pipeline also runs standalone: `ccom2.11 -Xsigned -EL -Xg0 -O2 -XSsym.T
   in out`, `uopt2.11 -G 0 -EL -g0 -O2 in out -t sym.T -t sym2.T`, `ugen2.11 -G 0 -EL -g0 -O2 in -l
   out.s -t sym.T`, and `btou2.11` prints any u-code as text).
-- **Unused uopt homes (bp_cmd, duart_set_baud open; atoi and card_mount solved 2026-11-30:
-  dead locals, see "Frame 8 bytes off"):** with `cc2.11 -K` the x.O
+- **Unused uopt homes (duart_set_baud open; atoi and card_mount solved 2026-11-30 by dead
+  locals, see "Frame 8 bytes off"; bp_cmd solved 2026-11-30 by indexing `bptable[i]`, no `bp`
+  pointer local; duart_set_baud is now the POPS form with every slot right relative to the frame
+  top and the frame 8 small, see "Second pass with the POPS forms"):** with `cc2.11 -K` the x.O
   u-code shows uopt's `DEF M` and every `RSTR/RLOD` home. Each shrink-wrapped callee-saved
   register gets a home (the `REGS 0 1 <reg>` lines are the shrink-wrapped ones, `REGS 0 2` the
   prologue-saved), but some *prologue-saved* registers get a home too, which is then never used
@@ -1133,7 +1172,10 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   root-LBA block and reordering the buf loads stays at 20-25 edits. The ROM interleaves those
   loads with the shifts and passes the LBA in the CdReadSector delay slot. (2026-11-30: reading
   the path-table LBA second, through a `volatile long *`, as the POPS sources do, gives 17; their
-  header words are a struct, which is bigger here.)
+  header words are a struct, which is bigger here.) 2026-11-30: all 24 orders of the four header statements x root
+  LBA in the global or a local x path-table LBA plain/local/volatile (144) stay at 9+ edits; the
+  root LBA built in a local gives the ROM's load order but temps, built in the global gives the
+  ROM's in-place `$v0` but the wrong order.
 - **libmcrd _mcrd_exist_step (2026-11-28):** `volatile` on `mcrd_known` reloads it but the
   function grows (123 to 125 words, 5/37 to 9/33). The single `|=` sites in MemCardCreateFile,
   MemCardDeleteFile, MemCardFormat and MemCardGetDirentry each gain 4 real diffs, and
