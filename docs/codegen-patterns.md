@@ -1351,3 +1351,7 @@ one's bgimage.c). An object that combines functions of two files needs their tex
   The status tool skips `la`, which expands into two words here. Comparing
   the function pointers directly removes the uninitialized local and its
   stack load.
+- In `disc_poll_status`, compare both event results directly with 1. Naming
+  the constant and assigning it after the GetID poll changes the *preceding*
+  loop's entry branch. The literal gives the ROM's branch through the
+  second jump on an immediately successful GetID.

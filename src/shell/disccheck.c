@@ -332,19 +332,15 @@ int disc_check_license(arg0)
 #endif
 
 #ifndef SHELL_JP10
-/* NON_MATCHING: second loop is exact (test at top: if/break, falls off the end). The ROM lays the empty poll loop as `jal; beqz body; b exit; body: jal; beqz body` where we emit `bnez exit; nop` (size 0x8c vs 0x94); tried do/while, if+do/while, for(;;)+break, goto, assignments. Also tried: `while ((r = f()) == 0)` / `for (r = f(); r == 0; r = f())` reproduce the peeled first call (two call sites, loop head = the second) but the entry test stays `bnez exit; nop`; `if (f() == 0) { do { r = f(); } while (r == 0); }` same; the if's skip path then needs no `b`, and r=1 sinks only into the fallthrough (the ROM has it in the b's delay slot too — both delay slots filled: the beqz's with the loop's $a0 setup). if/else with r=1 in the else, `if (...) continue; break;` (draft shrinks to 30 words) and a one-case `switch` (39 words, 8 edits) are worse */
 int disc_poll_status(a, b)
     unsigned char *a, *b;
 {
-    int r;
-
     while (cd_cmd_getid(a, b) == 0)
         ;
-    r = 1;
     while (1) {
-        if (B_TestEvent(cdp_event_complete) == r)
+        if (B_TestEvent(cdp_event_complete) == 1)
             break;
-        if (B_TestEvent(cdp_event_error) == r)
+        if (B_TestEvent(cdp_event_error) == 1)
             return -1;
     }
 }
