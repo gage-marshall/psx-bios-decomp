@@ -743,11 +743,9 @@ unsigned short snd_vm_note2pitch(n, f)
 }
 
 /* simple key on: vab, prog, tone, note, fine, volume left/right */
-/* NON_MATCHING: 6 edits, 15 register differences (was 11/19). A short vag local and a
- * store on both paths reproduce the zero-VAG handling. Assigning the allocation result
- * in the compare fixes its narrowing. The volatile read after the call preserves the
- * reload, but its scheduling and tone/vag register allocation still differ. Assigning
- * and testing snd_vm_cur.vag directly does not reproduce the two stores. */
+/* NON_MATCHING: no opcode edits and nine register differences. Copying vag
+ * into the voice before tone schedules the volatile reload as in the ROM.
+ * The saved tone argument and the first read of vag still use different registers. */
 short SpuVmKeyOn(vab, prog, tone, note, fine, voll, volr)
     short vab, prog, tone, note, fine, voll, volr;
 {
@@ -784,8 +782,8 @@ short SpuVmKeyOn(vab, prog, tone, note, fine, voll, volr)
     snd_voices[v].f12 = vab;
     snd_voices[v].f0C = snd_vm_cur.base;
     snd_voices[v].f0E = prog;
-    snd_voices[v].f10 = (tone << 24) >> 24;
     snd_voices[v].f00 = *(volatile short *)&snd_vm_cur.vag;
+    snd_voices[v].f10 = (tone << 24) >> 24;
     snd_voices[v].f08 = note;
     snd_voices[v].state = 1;
     snd_voices[v].age = 0;
