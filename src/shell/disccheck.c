@@ -345,17 +345,13 @@ int disc_poll_status(a, b)
     }
 }
 
-/* NON_MATCHING: 3 edits and no register or slot differences on SCPH-5501. Declaring the
-   volatile BCD temporary last puts it at sp+0x38. The first seek poll still branches
-   directly to the event loop where the ROM branches through a second jump. The three trailing nops are
-   counted in the ROM span. */
 int disc_read_sector(mode, lba, buf)
     int mode, lba;
     char *buf;
 {
     char msf[8];
-    int unused[3];
-    int tries, n, ret, one;
+    int unused[4];
+    int tries, n, ret;
     volatile int t;
 
     lba += 150;
@@ -368,11 +364,10 @@ int disc_read_sector(mode, lba, buf)
     msf[2] = (t % 10) + (t / 10) * 16;
     while (cd_cmd_seekl(msf) == 0)
         ;
-    one = 1;
     for (;;) {
-        if (B_TestEvent(cdp_event_complete) == one)
+        if (B_TestEvent(cdp_event_complete) == 1)
             break;
-        if (B_TestEvent(cdp_event_error) == one)
+        if (B_TestEvent(cdp_event_error) == 1)
             return -1;
     }
     tries = 99999;
@@ -386,13 +381,13 @@ int disc_read_sector(mode, lba, buf)
     }
     n = 0;
     while (tries > 0) {
-        if (B_TestEvent(cdp_event_complete) == one && ++n > 0) {
+        if (B_TestEvent(cdp_event_complete) == 1 && ++n > 0) {
             ret = mode;
             break;
         }
-        if (B_TestEvent(cdp_event_error) == one)
+        if (B_TestEvent(cdp_event_error) == 1)
             return -1;
-        if (B_TestEvent(cdp_event_data_end) == one)
+        if (B_TestEvent(cdp_event_data_end) == 1)
             return -1;
     }
     return ret;
