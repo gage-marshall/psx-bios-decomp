@@ -251,9 +251,19 @@ int disc_check_license()
     return 1;
 }
 #else
-/* NON_MATCHING: SCPH-5501 has the ROM's frame and instruction order. The fallback region byte
-   is loaded and stored through $t6 instead of $v0. A common store, ternary, or local holding
-   the fallback byte leaves the register difference. DTL-H1100's patched checks also differ. */
+#ifdef SHELL_V20
+int disc_check_license()
+{
+    int unused[2];
+    char newline, c;
+    int r;
+    char *src, *ref;
+    int i;
+#else
+#ifdef SHELL_DTLH1100
+/* NON_MATCHING: DTL-H1100 retains the strict-comparison loop with patched-out
+   instructions. Omitting the loop changes its frame and register allocation. */
+#endif
 int disc_check_license(arg0)
     int arg0;
 {
@@ -261,9 +271,12 @@ int disc_check_license(arg0)
     char newline;
     char *src, *ref;
     int i, r;
+#endif
     unsigned char info[8];
     unsigned char sp44;
+#ifndef SHELL_V20
     char c;
+#endif
 
     shell_set_post_code(0);
     disc_sector_buffer = (char *)0xA0010000;
@@ -307,15 +320,13 @@ int disc_check_license(arg0)
             printf(disc_shell_opened_msg);
         return r;
     }
+    disc_region_id = info[4];
     disc_region_id_1 = info[5];
     disc_region_id_2 = info[6];
-    c = info[4];
     disc_region_id_3 = info[7];
     disc_region_id_end = 0;
-    if (c != 0)
-        disc_region_id = c;
-    else
-        disc_region_id = 0x20;
+    if (disc_region_id == 0)
+        disc_region_id = ' ';
     return 1;
 }
 #endif

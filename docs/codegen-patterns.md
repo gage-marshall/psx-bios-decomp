@@ -1342,3 +1342,6 @@ one's bgimage.c). An object that combines functions of two files needs their tex
   uopt keep the six inputs in registers. The three live results account for
   both the in-place subtractions and the sign-extension shifts before the
   halfword stores.
+- In `disc_check_license`, copy all four GetID bytes into the global region
+  string, terminate it, then test its first byte and replace zero with a
+  space. This keeps both the first byte and its fallback in `$v0`.
