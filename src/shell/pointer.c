@@ -83,7 +83,7 @@ extern void spr_set_position();
 extern void spr_set_depth();
 extern void spr_set_color();
 extern void spr_set_semi_trans();
-extern void spr_set_shade_tex();
+extern void spr_set_shade_tex(struct Sprite *, unsigned char);   /* (sprite.c's takes only the sprite) */
 extern void spr_add_to_ot_by_depth();
 extern void obj_select();
 extern int obj_get_selected_id();
@@ -784,12 +784,6 @@ void ptr_draw_cursor(mode, arg)
     }
 }
 
-/* NON_MATCHING: 8/53. Loop is `for (i = 0; i < 1; i++)` (the ROM's end pointer is ptr_visible = ptr_cursor_tims + 4: one iteration; the dead `move $2,$0` is the strength-reduced i = 0). Remaining: the ROM shares neither the constant 1 with the spr_set_shade_tex argument/compare (only the s->flag store uses the hoisted register, so it and the end pointer swap saved registers). Statement order does not move it (flag store before the shade call, or both on one line: 5/53); `i != 1`, `i <= 0` and `int i = 0` bounds keep 2/53 */
-#ifdef SHELL_PSONE
-/* NON_MATCHING: the PS one shells (v4.1's code without the stub 11 call): the ROM keeps 1 in $s2
- * only for the flag store and the loop end (&ptr_visible) in $s3; ours shares the 1 with the
- * shade argument and the screen compare (v4.1, with the call, matches) */
-#endif
 int ptr_init_cursor_sprites()
 {
     int i;
@@ -807,14 +801,18 @@ int ptr_init_cursor_sprites()
         spr_set_shade_tex(&ptr_cursor_sprites[i], 1);
         ptr_cursor_sprites[i].flag = 1;
     }
+#if defined(SHELL_EU20)
+    mc_input_lock = 0;      /* (and no return value) */
+#else
 #ifdef SHELL_US20
     mc_input_lock = 0;
 #else
-    if (menu_current_screen != 1) {
+    if (menu_current_screen != 1U) {
         mc_input_lock = 0;
     }
 #endif
     return 0;
+#endif
 }
 
 /* set the cursor rectangle */
