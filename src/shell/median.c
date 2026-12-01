@@ -41,7 +41,6 @@ void bmp_median_filter(img)
     }
 }
 
-/* NON_MATCHING: same median-of-9 network, but ROM register allocation differs (86/110 words equal) */
 int bmp_median9(a, b, c)
     int *a;
     int *b;
@@ -49,7 +48,6 @@ int bmp_median9(a, b, c)
 {
     int a0 = *a++, a1 = *a++, a2 = *a++;
     int b0 = *b++, b1 = *b++, b2 = *b++;
-    int c0, c1, c2;
 
     SORT(a0, b0);
     SORT(a1, b1);
@@ -58,21 +56,23 @@ int bmp_median9(a, b, c)
     SORT(a0, a2);
     SORT(b1, b2);
     SORT(b0, b2);
-    c0 = *c++;
-    SORT(c0, a1);
+
+    /* The first value is no longer needed. Reuse its slot for the third row. */
+    a0 = *c++;
+    SORT(a0, a1);
     SORT(a2, b0);
-    SORT(c0, a2);
-    SORT(c0, b1);
+    SORT(a0, a2);
+    SORT(a0, b1);
     SORT(b0, b1);
     SORT(a1, b1);
-    c1 = *c++;
-    SORT(c1, a1);
+    a0 = *c++;
+    SORT(a0, a1);
     SORT(a2, b0);
-    SORT(c1, a2);
+    SORT(a0, a2);
     SORT(a1, b0);
-    c2 = *c++;
+    a0 = *c++;
     SORT(a1, a2);
-    SORT(c2, a2);
-    SORT(c2, a1);
+    SORT(a0, a2);
+    SORT(a0, a1);
     return a1;
 }
