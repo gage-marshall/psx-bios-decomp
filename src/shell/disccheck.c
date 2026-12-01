@@ -125,19 +125,16 @@ retry:
     }
 }
 
-/* NON_MATCHING: v1.0: the ROM's frame is 0x68 with t/res/st at 0x40/0x44/0x48 (ours 0x78: 16 bytes
-   more between the saved registers and the locals), and its tries/n/ret/one are in $s2/$s1/$s0/$s3
-   (ours one register off); the code is otherwise the ROM's */
 int disc_read_sector(mode, lba, buf)
     int mode, lba;
     char *buf;
 {
     char msf[8];
-    int unused[5];
+    int tries, n, ret, retries;
+    int unused;
     unsigned char st[4];
     unsigned char res[4];
     volatile int t;
-    int tries, n, ret, retries;
 
     retries = 0;
     lba += 150;
@@ -153,7 +150,7 @@ retry:
     msf[2] = (t % 10) + (t / 10) * 16;
     while (cd_cmd_seekl(msf) == 0)
         ;
-    while (1) {
+    do {
         if (B_TestEvent(cdp_event_complete) == 1)
             break;
         if (B_TestEvent(cdp_event_error) == 1) {
@@ -167,35 +164,42 @@ retry:
             }
             break;
         }
-    }
+    } while (1);
     tries = 99999;
     n = 0;
     ret = CdRead(mode, buf, 0x80);
-    while (ret == 0 && --tries > 0)
-        ret = CdRead(mode, buf, 0x80);
-    while (tries > 0) {
-        if (B_TestEvent(cdp_event_complete) == 1 && ++n >= 2) {
-            ret = mode;
-            break;
-        }
-        if (B_TestEvent(cdp_event_ack) == 1 && ++n >= 2) {
-            ret = mode;
-            break;
-        }
-        if (B_TestEvent(cdp_event_error) == 1) {
-            while ((ret = cd_get_error(st, res)) == 0)
-                ;
-            if ((st[0] & 1) && (res[0] & 0x80))
-                goto retry;
-            if ((st[0] & 4) && (res[0] & 8)) {
-                SystemError(0x42, 0x38D);
-            } else {
-                ret = -1;
+    if (ret == 0) {
+        do {
+            if (--tries <= 0)
+                break;
+            ret = CdRead(mode, buf, 0x80);
+        } while (ret == 0);
+    }
+    if (tries > 0) {
+        do {
+            if (B_TestEvent(cdp_event_complete) == 1 && ++n >= 2) {
+                ret = mode;
                 break;
             }
-        }
-        if (B_TestEvent(cdp_event_data_end) == 1)
-            return -1;
+            if (B_TestEvent(cdp_event_ack) == 1 && ++n >= 2) {
+                ret = mode;
+                break;
+            }
+            if (B_TestEvent(cdp_event_error) == 1) {
+                while ((ret = cd_get_error(st, res)) == 0)
+                    ;
+                if ((st[0] & 1) && (res[0] & 0x80))
+                    goto retry;
+                if ((st[0] & 4) && (res[0] & 8)) {
+                    SystemError(0x42, 0x38D);
+                } else {
+                    ret = -1;
+                    break;
+                }
+            }
+            if (B_TestEvent(cdp_event_data_end) == 1)
+                return -1;
+        } while (tries > 0);
     }
     return ret;
 }
