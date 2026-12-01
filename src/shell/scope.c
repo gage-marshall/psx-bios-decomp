@@ -158,15 +158,14 @@ static SPRITE scope_markers[2][4];      /* the corner markers, per display buffe
 static int scope_marker_phase[4];
 static int scope_hold_frames;
 
-/* NON_MATCHING: 2 words: the scope_play_index store is scheduled after the scope_started load */
 void scope_enable(on)
     int on;
 {
     int i;
 
     if (on == 0) {
-        scope_active = 0;
-        scope_pattern = sgfx_get_pattern();
+        menu_btn_b_sprites.active = 0;
+        menu_btn_b_sprites.pattern = sgfx_get_pattern();
         return;
     }
 #ifdef SHELL_V41ON
@@ -174,21 +173,21 @@ void scope_enable(on)
 #else
     sgfx_start();
 #endif
-    scope_active = 1;
+    menu_btn_b_sprites.active = 1;
     scope_stop();
-    scope_play_index = 0;
+    menu_btn_b_sprites.play_index = 0;
     scope_hold_frames = 1;
-    if (scope_started == 0) {
+    if (menu_btn_b_sprites.started == 0) {
 #ifdef SHELL_PSONE
-        for (i = 0; i < (scope_frame_count & 0xFF); i++)
+        for (i = 0; i < (menu_btn_b_sprites.frame_count & 0xFF); i++)
 #else
-        for (i = 0; (u_char)(i < scope_frame_count); i++)
+        for (i = 0; (u_char)(i < menu_btn_b_sprites.frame_count); i++)
 #endif
             A_2F();
-        sgfx_set_pattern(ABS(A_2F() % scope_pattern_count));
-        scope_started++;
+        sgfx_set_pattern(ABS(A_2F() % menu_btn_b_sprites.pattern_count));
+        menu_btn_b_sprites.started++;
     } else {
-        sgfx_set_pattern(scope_pattern);
+        sgfx_set_pattern(menu_btn_b_sprites.pattern);
     }
     scope_marker(0, 3);
     scope_marker(1, 3);
