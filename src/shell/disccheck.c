@@ -349,9 +349,9 @@ int disc_poll_status(a, b)
     }
 }
 
-/* NON_MATCHING: 3 edits and 11 differing offsets on SCPH-5501. The first seek poll is still
-   laid out like disc_poll_status. The BCD temporary is at sp+0x48, with the ROM's at sp+0x38,
-   even though the frame size and saved-register slots match. The three trailing nops are
+/* NON_MATCHING: 3 edits and no register or slot differences on SCPH-5501. Declaring the
+   volatile BCD temporary last puts it at sp+0x38. The first seek poll still branches
+   directly to the event loop where the ROM branches through a second jump. The three trailing nops are
    counted in the ROM span. */
 int disc_read_sector(mode, lba, buf)
     int mode, lba;
@@ -359,8 +359,8 @@ int disc_read_sector(mode, lba, buf)
 {
     char msf[8];
     int unused[3];
-    volatile int t;
     int tries, n, ret, one;
+    volatile int t;
 
     lba += 150;
     t = lba / 4500;
