@@ -396,8 +396,12 @@ void _boot(void)
 
 #ifdef BIOS_DTLH2000
 /* boot by the DIP switch: 0 the CD, 1 the SN debugger, 2 the ROM monitor */
-/* NON_MATCHING: the ROM re-reads the DIP switch into the switch register at the end of each
-   case, and case 3 jumps straight to the final loop; the logic is the same. */
+/* NON_MATCHING: 4 registers (was 14 edits). Each case re-reads the DIP switch itself and case 3
+   breaks straight to the final loop, so the instructions, branches and frame are the ROM's; the
+   ROM's re-reads load into $v0, ours into $zero. A local or file static assigned from the read
+   (also used in an always-true loop test, or returned after the loop), `register`, unsigned
+   char and volatile locals all keep $zero or cost code; `mode = DIP_SWITCH;` in each case keeps
+   mode live in $s0 (7 edits). */
 void boot_main(void)
 {
     int mode;
@@ -407,21 +411,23 @@ void boot_main(void)
     case 0:
         tty_flag = 0;
         boot_cdrom();
+        (void)DIP_SWITCH;
         break;
     case 1:
         mon_boot(1);
+        (void)DIP_SWITCH;
         break;
     case 2:
         mon_boot(0);
+        (void)DIP_SWITCH;
         break;
     default:
         post_code(mode);
+        (void)DIP_SWITCH;
         break;
     case 3:
-        for (;;)
-            ;
+        break;
     }
-    mode = DIP_SWITCH;
     for (;;)
         ;
 }

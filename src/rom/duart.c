@@ -210,38 +210,38 @@ int dev_tty_ioctl(struct FCB *fcb, int cmd, int arg)
 }
 
 /* program the baud rate of channel ch */
-/* NON_MATCHING: 0 edits, 7 stack offsets (was 2/12). The shift is its own statement before the
- * duart_regs load (`sr = code | (code << 4); u = ...`), the call result is stored before the
- * `< 0` test, and the drain counts in `code` (no `n`). `int unused[2]` keeps the frame at 0x58
- * so mr1/mr2/d1/d2 sit at 0x44/0x40/0x3C/0x38 as in the ROM. Left: the three uopt homes sit low
- * (ra 0x1C vs 0x24, $s0 0x20 vs 0x2C, the baud spill 0x24 vs 0x30). atoi and card_mount had the
- * same gap and were solved by dead scalar locals and per-use global indexing (docs/codegen-patterns.md,
- * "Frame 8 bytes off"); one or two dead ints, at the top or the end, don't move this one. Tried: no dead array (frame 0x50, every offset -8), unused[1]/[3], the array
- * or sr declared first, sr block-scoped, a compiled-out `if (sr == 0)`. */
+/* NON_MATCHING: every instruction and register is the ROM's, and every frame slot is the ROM's
+ * relative to the top of the frame; only the frame is 8 bytes smaller (0x50 vs 0x58), so all
+ * $sp offsets are 8 low. This is the POPS BIOS's tty_set_baud (github.com/shoui520/psp2,
+ * duart_tty.c): `code |= code << 4` with no separate sr, duart_baud[ch] indexed at both uses (no
+ * pointer local: uopt CSEs the address and spills it, the ROM's sp+0x30), the drain loop on an
+ * `sr` byte, both delays block-scoped volatiles (POPS: a DELAY macro), mr2 volatile like mr1.
+ * The 8 bytes are below the saved registers: ugen's frame here is align8(M + saves + 20 + 4 per
+ * caller-saved uopt home) (probes in docs/codegen-patterns.md, "Frame bigger below the saved
+ * registers"), and the ROM has room for one more such home than this code makes. Previously
+ * the draft faked the size with `int unused[2]` (7 offsets off; slots misplaced). Tried on top
+ * of this form: static/void/int-parameter definitions, dead K&R parameters, dead scalars and
+ * arrays at every position, a double local, `code = 999` moved before the calls. */
 int duart_set_baud(unsigned int ch)
 {
-    volatile struct duart *u;
-    long *baud;
     int code;
-    unsigned char stat;
+    volatile struct duart *u;
+    int cnt;
+    unsigned char sr;
     volatile unsigned char mr1;
-    unsigned char mr2;
-    volatile int d1, d2;
-    int sr;
-    int unused[2];
+    volatile unsigned char mr2;
 
-    baud = &duart_baud[ch];
-    code = duart_baud_code(*baud);
+    code = duart_baud_code(duart_baud[ch]);
     if (code < 0)
         return;
-    sr = code | (code << 4);
+    code |= code << 4;
     u = duart_regs[ch];
-    if (*baud == 110)
+    if (duart_baud[ch] == 110)
         mr2 = 0x0F;
     else
         mr2 = 0x07;
     mr1 = 0x93;
-    u->sr = sr;
+    u->sr = code;
     delay4_rom();
     u->cr = 0x10;
     delay4_rom();
@@ -252,14 +252,22 @@ int duart_set_baud(unsigned int ch)
     ((volatile unsigned char *)duart_dev)[14] = 1;
     delay4_rom();
     post_code(ch + 10);
-    for (d1 = 30000; --d1 > 0; )
-        ;
-    code = 999;
-    while ((stat = u->sr) & 1) {
-        for (d2 = 300; --d2 > 0; )
+    {
+        volatile int d;
+
+        for (d = 30000; --d > 0; )
             ;
+    }
+    cnt = 999;
+    for (sr = u->sr; sr & 1; sr = u->sr) {
+        {
+            volatile int d;
+
+            for (d = 300; --d > 0; )
+                ;
+        }
         u->data;
-        if (--code <= 0)
+        if (--cnt <= 0)
             break;
     }
     u->cr = 0x50;
