@@ -123,24 +123,21 @@ int tim_upload_to_vram(tim, info, out)
     return 0;
 }
 
-/* NON_MATCHING: 50/75; p++ steps now match the ROM, but the ROM hoists the p[1] length load as a temp ($t0) where mine
- * allocates a saved-length local to $v0 (q lands in $v1 instead of $v0) and places the first addiu later */
 void tim_parse_header(p, t)
     unsigned long *p;
     TIMIMG *t;
 {
-    unsigned long *q, len;
+    unsigned long *q;
 
     t->mode = p[0];
     if ((t->mode >> 3) & 1) {
         /* palette block, then pixel block */
-        len = p[1];
-        t->crect.x = p[2] & 0xFFFF;
-        t->crect.y = (p[2] >> 16) & 0xFFFF;
-        t->crect.w = p[3] & 0xFFFF;
         p++;
+        q = p + (p[0] >> 2);
+        t->crect.x = p[1] & 0xFFFF;
+        t->crect.y = (p[1] >> 16) & 0xFFFF;
+        t->crect.w = p[2] & 0xFFFF;
         t->crect.h = (p[2] >> 16) & 0xFFFF;
-        q = p + (len >> 2);
         p++;
         p++;
         p++;
