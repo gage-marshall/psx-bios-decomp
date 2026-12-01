@@ -504,54 +504,44 @@ void mc_read_directory(slot)
     mc_card_file_count[slot] = n;
 }
 
-/* NON_MATCHING: 433 vs 434 instructions on SCPH-5501. The later card-state accesses are written
- * `mc_card_state[slot].f` (cs is only used up to the f10 == -1 test): through the cs pointer uopt
- * reloads cs->f10 after every store through HDR() (the ROM doesn't) and was 13 instructions too long.
- * Left: register allocation. The ROM keeps slot in its home (lw 0xD0($sp) at each use), cs in $s4
- * and HDR(slot, last) in $a1 with a spill at 0x64 around mc_read_file_header; ours promotes slot to
- * $s6 and the header pointer to $s4 (cs $s5), so the frame is 0xD8 not 0xD0. With the sprite loop
- * indexed (`&mc_icon_sprites[slot][cs->f08 + i]`, no spr) slot and cs are allocated as in the ROM,
- * but cs->f08 is then reloaded at every use (458); a named `blk` local is worse (442).
- * v4.1 onward: the frame and saved-register slots now match. The path and period sit
- * 12 bytes high, and the final save and icon-index load are scheduled late. */
+#ifndef SHELL_V41ON
+/* NON_MATCHING: SCPH-5501 is 11 edits and 71 register differences away.
+ * Taking the first icon index before the sprite loop keeps it across the TIM
+ * calls. In v1.x the block count comes from the header itself. The v3.0E
+ * shell uploads additional frames individually with LoadImage. */
+#endif
 /* per-frame handler while loading the file headers of card `slot` */
 int mc_load_file_headers_step(slot)
     int slot;
 {
-#ifdef SHELL_V41ON
-    int unused[9];
-#else
     int unused[12];
-#endif
     char path[0x10];
     int period;
     int last;
-    CardSlot *cs;
-    int *count;
     int i;
     int nspr;
-    Spr *spr;
+#ifndef SHELL_V41ON
+    int first;
+#endif
 
     if (mc_state == 0)
         return;
-    cs = &mc_card_state[slot];
-    if (cs->f0C <= 0) {
-        cs->f0C++;
+    if (mc_card_state[slot].f0C <= 0) {
+        mc_card_state[slot].f0C++;
         return;
     }
     if (mc_poll_card_event(slot) == -2)
         return -1;
-    cs->f0C = 0;
+    mc_card_state[slot].f0C = 0;
     if (mc_card0_load_index == -1 && mc_card1_load_index == -1) {
         mc_build_card_labels(0);
         mc_build_card_labels(1);
         mc_state = 0;
         return;
     }
-    if (cs->f10 == -1)
+    if (mc_card_state[slot].f10 == -1)
         return;
-    count = &mc_card_file_count[slot];
-    if (*count >= mc_card_state[slot].f10) {
+    if (mc_card_file_count[slot] >= mc_card_state[slot].f10) {
         if (slot == 0) {
             A_strcpy(path, mc_card0_path_prefix);
             period = 0x1E;
@@ -562,47 +552,50 @@ int mc_load_file_headers_step(slot)
         last = mc_card_state[slot].f04 - 1;
         strcat(path, mc_dir_entries[slot][mc_card_state[slot].f10].name);
         if (mc_read_file_header(path, HDR(slot, last)) != 0) {
-            for (i = mc_card_state[slot].f10; i < *count; i++)
+            for (i = mc_card_state[slot].f10; i < mc_card_file_count[slot]; i++)
                 A_strcpy(mc_dir_entries[slot][i].name, mc_dir_entries[slot][i + 1].name);
             A_strcpy(mc_dir_entries[slot][i].name, mc_empty_name_read_error);
-            *count -= 1;
+            mc_card_file_count[slot] -= 1;
             return;
         }
         if (HDR(slot, last)->nblk < 0x11 || HDR(slot, last)->nblk >= 0x14) {
-            for (i = mc_card_state[slot].f10; i < *count; i++)
+            for (i = mc_card_state[slot].f10; i < mc_card_file_count[slot]; i++)
                 A_strcpy(mc_dir_entries[slot][i].name, mc_dir_entries[slot][i + 1].name);
             A_strcpy(mc_dir_entries[slot][i].name, mc_empty_name_bad_blocks);
-            *count -= 1;
+            mc_card_file_count[slot] -= 1;
             return;
         }
+#ifndef SHELL_V1X
         HDR(slot, last)->icons = mc_dir_entries[slot][mc_card_state[slot].f10].blocks;
+#endif
         if (HDR(slot, last)->icons <= 0 || HDR(slot, last)->icons >= 0x10) {
-            for (i = mc_card_state[slot].f10; i < *count; i++)
+            for (i = mc_card_state[slot].f10; i < mc_card_file_count[slot]; i++)
                 A_strcpy(mc_dir_entries[slot][i].name, mc_dir_entries[slot][i + 1].name);
             A_strcpy(mc_dir_entries[slot][i].name, mc_empty_name_bad_icons);
-            *count -= 1;
+            mc_card_file_count[slot] -= 1;
             return;
         }
         mc_dir_entries[slot][mc_card_state[slot].f10].blocks = HDR(slot, last)->icons;
         mc_card_blocks_used[slot] += HDR(slot, last)->icons;
         nspr = HDR(slot, last)->nblk - 0x10;
 #ifdef SHELL_V41ON
-        mc_upload_icons(slot, last, nspr, cs->f08);
+        mc_upload_icons(slot, last, nspr, mc_card_state[slot].f08);
 #else
-        for (i = 0, spr = &mc_icon_sprites[slot][cs->f08]; i < nspr; i++, spr++) {
+        first = mc_card_state[slot].f08;
+        for (i = 0; i < nspr; i++) {
             tim_build_image_packet(0x80020000, 4, 0x10, 0, (char *)HDR(slot, last) + 0x80 + i * 0x80, HDR(slot, last)->data);
-            spr_init_from_tim(spr, 0x80020000, 1);
-            spr_set_size(spr, 0x20, 0x20);
-            spr_set_depth(spr, 0x203);
+            spr_init_from_tim(&mc_icon_sprites[slot][first + i], 0x80020000, 1);
+            spr_set_size(&mc_icon_sprites[slot][first + i], 0x20, 0x20);
+            spr_set_depth(&mc_icon_sprites[slot][first + i], 0x203);
         }
 #endif
         mc_create_icon_sprites(slot, period, last);
-        cs->f08 += nspr;
-        cs->f04++;
-        cs->f10++;
+        mc_card_state[slot].f08 += nspr;
+        mc_card_state[slot].f04++;
+        mc_card_state[slot].f10++;
     } else {
-        mc_card_icon_count[slot] = cs->f08;
-        cs->f10 = -1;
+        mc_card_icon_count[slot] = mc_card_state[slot].f08;
+        mc_card_state[slot].f10 = -1;
     }
 }
 
