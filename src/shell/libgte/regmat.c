@@ -115,8 +115,6 @@ MATRIX *RotMatrixYXZ(r, m)
     return m;
 }
 
-#define SIGN_EXTEND_SHORT(x) ((int)((unsigned int)(x) << 16) >> 16)
-
 /* RotMatrixX: rotate m about the X axis by angle r */
 MATRIX *RotMatrixX(r, m)
     short r;
@@ -140,31 +138,24 @@ MATRIX *RotMatrixX(r, m)
 }
 
 /* RotMatrixY: rotate m about the Y axis by angle r */
-/* NON_MATCHING: 2 edits, 48 register differences (was 7/44).
- * Explicit sign extension after each subtract and shift restores the missing sll/sra
- * pairs. Short locals, casts to short and chained stores fold away the extension.
- * The ROM evaluates each subtraction in one register, while the draft uses temps. */
 MATRIX *RotMatrixY(r, m)
     short r;
     MATRIX *m;
 {
     int c, s;
-    short a, b, d, e, f, g;
+    short x, y, z;
 
     c = rcos(r);
     s = -rsin(r);
-    a = m->m[0][0];
-    b = m->m[2][0];
-    d = m->m[0][1];
-    e = m->m[2][1];
-    f = m->m[0][2];
-    g = m->m[2][2];
-    m->m[0][0] = SIGN_EXTEND_SHORT((c * a - s * b) >> 12);
-    m->m[0][1] = SIGN_EXTEND_SHORT((c * d - s * e) >> 12);
-    m->m[0][2] = SIGN_EXTEND_SHORT((c * f - s * g) >> 12);
-    m->m[2][0] = (s * a + c * b) >> 12;
-    m->m[2][1] = (s * d + c * e) >> 12;
-    m->m[2][2] = (s * f + c * g) >> 12;
+    x = (c * m->m[0][0] - s * m->m[2][0]) >> 12;
+    y = (c * m->m[0][1] - s * m->m[2][1]) >> 12;
+    z = (c * m->m[0][2] - s * m->m[2][2]) >> 12;
+    m->m[2][0] = (s * m->m[0][0] + c * m->m[2][0]) >> 12;
+    m->m[2][1] = (s * m->m[0][1] + c * m->m[2][1]) >> 12;
+    m->m[2][2] = (s * m->m[0][2] + c * m->m[2][2]) >> 12;
+    m->m[0][0] = x;
+    m->m[0][1] = y;
+    m->m[0][2] = z;
     return m;
 }
 
@@ -189,8 +180,6 @@ MATRIX *RotMatrixZ(r, m)
     m->m[0][2] = z;
     return m;
 }
-
-#undef SIGN_EXTEND_SHORT
 
 /* rsin: sine of a 4096-unit angle, result scaled by 4096 */
 int rsin(a)

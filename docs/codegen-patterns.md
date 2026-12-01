@@ -1333,3 +1333,12 @@ one's bgimage.c). An object that combines functions of two files needs their tex
 - Deferring the shuffle endpoint copies until the random-number loop finishes drops their
   spills across calls. A copy of the filename parameter used only by the first concatenation
   in `mc_copy_file_step` improves the frame and register offsets. The retry loops still differ.
+
+## Matrix rotation and disc-check pass (2026-11-30)
+
+- In `RotMatrixX/Y/Z`, calculate the three differences into `short` locals,
+  then write the three sums directly to the matrix before copying the
+  differences back. Reading each input from the matrix at each use lets
+  uopt keep the six inputs in registers. The three live results account for
+  both the in-place subtractions and the sign-extension shifts before the
+  halfword stores.
