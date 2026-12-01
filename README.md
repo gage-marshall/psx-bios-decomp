@@ -5,6 +5,12 @@ known BIOS images** byte for byte, from the DTL-H2000 development board's ROM to
 with the compiler Sony built them with. No ROM is needed to build; each image is checked against
 its SHA1.
 
+**Thanks** to [garrettjwilke](https://github.com/garrettjwilke), whose pull request was the first
+outside contribution (five more matching functions and a stack of documented dead ends), and to
+[shoui520](https://github.com/shoui520), whose matching decompilation of the PSP's PS1 BIOS
+([psp2](https://github.com/shoui520/psp2)), built with the same compiler, showed us the source
+forms of nine of the last unmatched ROM functions.
+
 ![SCPH-5501 built from this source with two images swapped, booting a game in DuckStation](docs/demo.gif)
 
 *Because it is source, it can be changed: SCPH-5501 rebuilt with the boot screen's PlayStation
@@ -67,41 +73,41 @@ for nearly every release. One codebase covers them all: the differences are `#if
 ## Progress
 
 <!-- progress: tools/progress.py --readme -->
-**95.0% of functions match** across all 25 BIOS images (30,485 of 32,084; the rest are C drafts whose code the build still splices in).
+**95.7% of functions match** across all 25 BIOS images (30,706 of 32,084; the rest are C drafts whose code the build still splices in).
 
 | Segment | Functions (all images) | NON_MATCHING | Matching |
 |---|---|---|---|
-| rom | 8,195 | 276 | 96.6% |
+| rom | 8,195 | 55 | 99.3% |
 | kernel | 4,723 | 0 | 100.0% |
 | shell | 19,166 | 1323 | 93.0% |
 
 | Image | Functions | NON_MATCHING | Matching | ROM | Kernel | Shell |
 |---|---|---|---|---|---|---|
-| `scph5501` | 1,294 | 59 | 95.4% | 96.6% | 100.0% | 93.8% |
-| `dtlh2000` | 606 | 11 | 98.1% | 97.4% | 100.0% | - |
-| `scph1000` | 1,243 | 74 | 94.0% | 96.4% | 100.0% | 91.4% |
-| `scph3000` | 1,223 | 69 | 94.3% | 96.4% | 100.0% | 91.9% |
-| `scph1001_v20` | 1,274 | 60 | 95.2% | 96.4% | 100.0% | 93.6% |
-| `scph1002_v20` | 1,262 | 58 | 95.4% | 96.4% | 100.0% | 93.8% |
-| `scph1001_v21` | 1,294 | 59 | 95.4% | 96.6% | 100.0% | 93.8% |
-| `scph1002_v21` | 1,282 | 57 | 95.5% | 96.6% | 100.0% | 94.0% |
-| `scph3500` | 1,251 | 55 | 95.6% | 96.6% | 100.0% | 94.0% |
-| `scph1001_v22` | 1,294 | 59 | 95.4% | 96.6% | 100.0% | 93.8% |
-| `dtlh1100` | 1,251 | 56 | 95.5% | 96.6% | 100.0% | 93.8% |
-| `scph1002_v22` | 1,282 | 57 | 95.5% | 96.6% | 100.0% | 94.0% |
-| `scph5000` | 1,251 | 55 | 95.6% | 96.6% | 100.0% | 94.0% |
-| `scph5903` | 1,296 | 61 | 95.2% | 96.3% | 100.0% | 93.7% |
-| `scph5502` | 1,282 | 57 | 95.5% | 96.6% | 100.0% | 94.0% |
-| `scph5500` | 1,251 | 55 | 95.6% | 96.6% | 100.0% | 94.0% |
-| `scph7000` | 1,382 | 73 | 94.7% | 96.6% | 100.0% | 92.8% |
-| `scph7001` | 1,382 | 78 | 94.3% | 96.6% | 100.0% | 92.2% |
-| `scph7002` | 1,382 | 78 | 94.3% | 96.6% | 100.0% | 92.2% |
-| `scph7000w` | 1,382 | 78 | 94.3% | 96.6% | 100.0% | 92.2% |
-| `scph100` | 1,384 | 78 | 94.3% | 96.6% | 100.0% | 92.2% |
-| `scph101_v44` | 1,384 | 78 | 94.3% | 96.6% | 100.0% | 92.2% |
-| `scph102_v44` | 1,384 | 78 | 94.3% | 96.6% | 100.0% | 92.2% |
-| `scph101_v45` | 1,384 | 78 | 94.3% | 96.6% | 100.0% | 92.2% |
-| `scph102_v45` | 1,384 | 78 | 94.3% | 96.6% | 100.0% | 92.2% |
+| `scph5501` | 1,294 | 50 | 96.1% | 99.3% | 100.0% | 93.8% |
+| `dtlh2000` | 606 | 6 | 99.0% | 98.6% | 100.0% | - |
+| `scph1000` | 1,243 | 65 | 94.7% | 99.3% | 100.0% | 91.4% |
+| `scph3000` | 1,223 | 60 | 95.0% | 99.3% | 100.0% | 91.9% |
+| `scph1001_v20` | 1,274 | 51 | 95.9% | 99.3% | 100.0% | 93.6% |
+| `scph1002_v20` | 1,262 | 49 | 96.1% | 99.3% | 100.0% | 93.8% |
+| `scph1001_v21` | 1,294 | 50 | 96.1% | 99.3% | 100.0% | 93.8% |
+| `scph1002_v21` | 1,282 | 48 | 96.2% | 99.3% | 100.0% | 94.0% |
+| `scph3500` | 1,251 | 46 | 96.3% | 99.3% | 100.0% | 94.0% |
+| `scph1001_v22` | 1,294 | 50 | 96.1% | 99.3% | 100.0% | 93.8% |
+| `dtlh1100` | 1,251 | 47 | 96.2% | 99.3% | 100.0% | 93.8% |
+| `scph1002_v22` | 1,282 | 48 | 96.2% | 99.3% | 100.0% | 94.0% |
+| `scph5000` | 1,251 | 46 | 96.3% | 99.3% | 100.0% | 94.0% |
+| `scph5903` | 1,296 | 52 | 95.9% | 99.0% | 100.0% | 93.7% |
+| `scph5502` | 1,282 | 48 | 96.2% | 99.3% | 100.0% | 94.0% |
+| `scph5500` | 1,251 | 46 | 96.3% | 99.3% | 100.0% | 94.0% |
+| `scph7000` | 1,382 | 64 | 95.3% | 99.3% | 100.0% | 92.8% |
+| `scph7001` | 1,382 | 69 | 95.0% | 99.3% | 100.0% | 92.2% |
+| `scph7002` | 1,382 | 69 | 95.0% | 99.3% | 100.0% | 92.2% |
+| `scph7000w` | 1,382 | 69 | 95.0% | 99.3% | 100.0% | 92.2% |
+| `scph100` | 1,384 | 69 | 95.0% | 99.3% | 100.0% | 92.2% |
+| `scph101_v44` | 1,384 | 69 | 95.0% | 99.3% | 100.0% | 92.2% |
+| `scph102_v44` | 1,384 | 69 | 95.0% | 99.3% | 100.0% | 92.2% |
+| `scph101_v45` | 1,384 | 69 | 95.0% | 99.3% | 100.0% | 92.2% |
+| `scph102_v45` | 1,384 | 69 | 95.0% | 99.3% | 100.0% | 92.2% |
 <!-- /progress -->
 
 ## Layout

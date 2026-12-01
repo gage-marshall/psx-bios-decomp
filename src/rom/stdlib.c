@@ -1,9 +1,5 @@
 /*
- * needs -signed; owns the .rdata double at 0xDC60.
- * 6/10 match. strtoul/strtol/atoi: same code shape, but uopt gives the $s registers to the
- *   variables in a different order (permuter running on strtoul). strtol needs a volatile
- *   `cutoff` (the ROM reloads it each iteration and never uses it). atoi also keeps a dead
- *   ULONG_MAX / base. strtod: 23 off (FP register choice, compare operand order).
+ * strtoul/strtol/atoi/strtod...; needs -signed; owns the .rdata double at 0xDC60.
  */
 #include "common.h"
 
@@ -223,38 +219,35 @@ long labs(long n)
     return r;
 }
 
-/* NON_MATCHING: frame 8 bytes larger here (save slots shift), nothing else; see duart_getc. Ours has
- * exactly one VREG (the `switch (*s)` selector temp); tried: all 720 declaration orders, block-scoped
- * max, switch on s[0] / *++s, if-chain instead of switch, d = todigit() as its own statement */
-int atoi(char *s)
+int atoi(char *str)
 {
-    unsigned long val, d, base, max, cutoff;
+    unsigned int val;
     int sign;
+    unsigned int base;
+    unsigned int digit;
+    unsigned int limit;
 
     sign = 1;
     base = 10;
     val = 0;
-    max = 0;
-    if (s == NULL)
+    if (str == 0)
         return 0;
-    while (isspace(*s))
-        s++;
-    while (*s == '-') {
-        s++;
+    while (isspace(*str))
+        str++;
+    while (*str == '-') {
+        str++;
         sign = -sign;
     }
-    cutoff = (unsigned long)-1;    /* the limit; divided by the base below */
-    if (*s == '0') {
-        s++;
-        switch (*s) {
-        case 'X':
+    if (*str == '0') {
+        switch (*++str) {
         case 'x':
-            s++;
+        case 'X':
+            str++;
             base = 16;
             break;
-        case 'B':
         case 'b':
-            s++;
+        case 'B':
+            str++;
             base = 2;
             break;
         default:
@@ -262,19 +255,11 @@ int atoi(char *s)
             break;
         }
     }
-    if ((d = todigit(*s++)) < base) {
-        max = cutoff;
-        cutoff = max / base;
-        do {
-            if (val > cutoff) {
-                /* overflow: the handling is compiled out of this build, but its
-                 * test against max still shapes the code */
-                if (val > max)
-                    ;
-            }
-            val *= base;
-            val += d;
-        } while ((d = todigit(*s++)) < base);
+    while ((digit = todigit(*str++)) < base) {
+        if (val > (unsigned int)-1 / base || (unsigned int)-1 - val < digit)
+            ;
+        val *= base;
+        val += digit;
     }
     return val * sign;
 }

@@ -1,8 +1,6 @@
 /*
- * heap: InitHeap/malloc/free/realloc/calloc.
- * 6/7 match (all but heap_resize); malloc has no local for *heap_rover (fresh load at each use, constant-first compare). Heap globals at 0xA0009000-0xA000900C are
+ * heap: InitHeap/malloc/free/realloc/calloc. Heap globals at 0xA0009000-0xA000900C are
  * file-statics (uopt keeps them in registers); 0xA000B060/64 are separate globals.
- * heap_grow (grow): 18 instructions off, tail scheduling. 01C8C: size now matches (61/102 off, register numbering + -4 constant hoisting; the three exits each reload *hdr, hence the gotos). 01E5C: rough draft. Both round sizes with WORDALIGN (three increments).
  */
 #include "common.h"
 
@@ -22,7 +20,7 @@ extern char *bcopy(char *src, char *dst, int n);
 extern char *bzero(char *p, int n);
 
 int heap_grow(unsigned long size);
-void *heap_resize(void *ptr, unsigned long size);
+void *heap_resize(unsigned long *ptr, int size);
 void *malloc(unsigned long size);
 void free(void *ptr);
 
@@ -49,58 +47,52 @@ int heap_grow(unsigned long size)
 
 /*
  * Round up to a whole word. The original spells this as three increments: each one
- * survives as its own addiu in both this function and malloc.
+ * survives as its own addiu (heap_resize writes them out).
  */
 #define WORDALIGN(n) ((n)++, (n)++, (n)++, (n) &= ~3)
 
-/* NON_MATCHING: 25/102, a register swap ($a3/$t0) after the header loads; the int/long header
- * accesses below give the ROM's separate loads and unshared -4 mask (card two-loads) */
-void *heap_resize(void *ptr, unsigned long size)
+void *heap_resize(unsigned long *ptr, int size)
 {
-    unsigned long *hdr, *p;
-    unsigned long have, total, need;
-    void *ret;
+    unsigned long *hdr;
+    unsigned long *next;
+    unsigned long cur_size;
+    unsigned long need;
+    unsigned long *ret;
 
-    hdr = (unsigned long *)ptr - 1;
-    WORDALIGN(size);
-    /* the free-block test reads the header as an int (likely a header macro); the ROM loads it
-     * separately from the later unsigned reads */
-    if ((unsigned long)((int *)ptr)[-1] == (unsigned long)-2)
+    size++;
+    size++;
+    size++;
+    size &= ~3;
+    hdr = ptr - 1;
+    if (*hdr == (unsigned long)-2)
         return 0;
     ret = ptr;
-    total = *hdr;
-    if ((total & ~1) < size) {
-        p = hdr;
-        total &= ~1;
+    if ((*hdr & ~1) < size) {
+        next = hdr;
+        cur_size = *hdr & ~1;
         do {
-            p += (*p >> 2) + 1;
-            if (*p != (unsigned long)-2 && !(*p & 1)) {
-                total = *hdr;
-                goto done;
+            next = next + (*next >> 2) + 1;
+            if (*next != (unsigned long)-2 && (*next & 1) == 0)
+                break;
+            if (*next == (unsigned long)-2) {
+                need = size - cur_size;
+                if ((unsigned long)((heap_end - next) - 4) < need)
+                    break;
+                next[need >> 2] = -2;
+                *next = need | 1;
             }
-            if (*p == (unsigned long)-2) {
-                /* ROM bug: compares a word count with a byte count */
-                need = size - total;
-                if ((heap_end - p) - 4 < need) {
-                    total = *hdr;
-                    goto done;
-                }
-                p[need >> 2] = -2;
-                *p = need | 1;
-            }
-            *hdr += *p & ~1;
-            total += *p & ~1;
-        } while (total < size);
-        total = *hdr;
+            *hdr += *next & ~1;
+            cur_size += *next & ~1;
+        } while (cur_size < size);
     }
-done:   /* every exit above re-reads the header (the ROM duplicates this tail) */
-    if (size < ((long)total & ~3)) {   /* header seen as signed: the ROM rebuilds the -4 mask */
-        p = hdr + (int)size / 4;
-        p[1] = (total & ~1) - size - 4;
-        ((long *)p)[1] |= 1;    /* header seen as signed: the ROM reloads it here */
+    if (size < (*hdr & ~3)) {
+        next = hdr + (size / 4);
+        next[1] = (*hdr & ~1) - size - 4;
+        next[1] |= 1;
         *hdr = size | (*hdr & 1);
-    } else if ((total & ~1) < size)
+    } else if ((*hdr & ~1) < size) {
         ret = 0;
+    }
     return ret;
 }
 

@@ -97,8 +97,10 @@ variants until one reproduces the ROM; record what it finds here.
 - **Found:** dev_card_undelete counts its loops with `blk` (no `i`).
 
 ### `x[i]` via an alias pointer vs indexing the global
-- **Cause:** the original mixes `dir[i]` and `GLOBAL[port][i]` per site.
-  Found: card_mount, shell table walks.
+- **Cause:** the original mixes `dir[i]` and `GLOBAL[port][i]` per site, or indexes the global
+  at every use with no entry pointer at all. Found: shell table walks; card_mount,
+  card_check_chain, dev_card_open and dev_card_undelete write `card_dir[port][i].f` at every
+  use (2026-11-30, from the POPS sources: see "Source forms from the POPS BIOS").
 
 ### Compiled-out checks
 - **Symptom:** registers/liveness only explained by a use that generates no code.
@@ -704,8 +706,9 @@ variants until one reproduces the ROM; record what it finds here.
   the condition (`f()`, `!f()`) doesn't. These homes shift the shrink-wrapped save area, so a
   frame 8 smaller with saves 4 higher means one fewer call-result temp, not fewer locals.
   Count them with a ucode dump (`cc211 -j`, then `btou2.11`). Found: card_find_file
-  (`strlen(e->name) != 0 && card_match_name(e->name, name)`: card frame-parity). The same
-  mechanism is likely behind atoi (its `switch (*s)` temp), duart_getc and card_mount.
+  (`strlen(e->name) != 0 && card_match_name(e->name, name)`: card frame-parity). atoi and
+  card_mount, once thought to be this, were a dead local (see "Frame 8 bytes off"); duart_getc
+  may still be.
 
 ### An independent store hoisted into a delay slot: move the statement later
 - When as1 fills a multiply's delay slot with an independent store the ROM leaves elsewhere,
@@ -1017,8 +1020,28 @@ variants until one reproduces the ROM; record what it finds here.
   `*(char *)exec.b_addr = 0` in the loop reloads the field and keeps the store inside.
 - **Common code after an if/else duplicated into both arms** (DTL-H2000 cmd_readfile: the same
   `lw` in each arm, one in a delay slot): write it once after the if/else.
-- **BCD/`n *= 10` through as1's `mul` macro** is the same unsolved case on the DTL-H2000
-  (cd_toc_gettn); see Unsolved.
+- **BCD/`n *= 10` through as1's `mul` macro** (cd_toc_gettn, solved 2026-11-30): the track
+  number lives in the global itself (`cd_cur_track = (c >> 4) * 10; cd_cur_track += c & 0xF;`),
+  not in locals.
+
+### Source forms from the POPS BIOS (2026-11-30)
+shoui520's decompilation of the PSP's PS1 BIOS (POPS; github.com/shoui520/psp2, offered in issue
+#4) builds its ROM code with the same cc 2.11, and its C gave nine of our ROM functions in every
+build: atoi, card_mount, card_check_chain, dev_card_open, dev_card_undelete, qsort_sub,
+heap_resize, cd_toc_gettn, cd_toc_gettd. What they teach:
+- **Frame 8 bytes off with everything else right: a dead scalar local.** atoi declares
+  `unsigned int limit;` (after its other locals) and never uses it; card_mount has `int unused2;`
+  before its array. Without them the frame is 8 smaller and the save slots shift. Our earlier
+  dead *arrays* and 720-order permutations missed it because the local's type and position both
+  matter (one or two dead ints don't fix duart_set_baud).
+- **Index the global at every use** instead of an entry pointer (`card_dir[port][i].attr`), for
+  the card driver's directory walks.
+- **A parameter copy used in some places only** (`int pivot = hi;` in the compares) settles a
+  callee-saved register order.
+- **The global itself as the working variable** (`cd_cur_track` built in place from BCD) gives
+  as1's in-place `mul` macro.
+- **Write the overflow test inline in the loop condition** (`val > (unsigned)-1 / base ||
+  (unsigned)-1 - val < digit`, empty body) instead of hoisting a cutoff.
 
 ## Patterns that don't matter
 Identifier names (local, global, function), commutative operand order, `register`,
@@ -1032,8 +1055,10 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   a 4th slot (frame 0x30) or with two locals plus a temp (`return *REG` directly, but then the
   load moves after the compare). Frame ~ align8(0x18 + 4 * (declared locals + ?:/switch/
   return-of-load temps)). Files: build/cards/work-spill-slot/.
-- **Callee-saved register swaps** (libsnd SpuVmSeKeyOff $s2/$s3, qsort_sub $s5/$s6,
-  _spu_write $s4/$s0, and others): card sreg-swap (~60 variants). The allocator seems to rank saved-register
+- **Callee-saved register swaps** (libsnd SpuVmSeKeyOff $s2/$s3, _spu_write $s4/$s0, and
+  others; qsort_sub $s5/$s6 solved 2026-11-30 by a copy of a parameter, `int pivot = hi;`, used
+  in the comparisons while `hi` is used elsewhere: the copy shifts the use weights without code.
+  `register` on its locals makes no difference): card sreg-swap (~60 variants). The allocator seems to rank saved-register
   candidates by use weight relative to live-range length: i, count, then the table base (range
   starts after the guard), then n (its load is hoisted above the guard). The ROM's order needs n
   to gain weight without emitting code (three real extra uses reproduce it, with extra stores).
@@ -1042,7 +1067,9 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   slightly from ours. Files: build/cards/work-sreg-swap/. _spu_write (2026-11-28): the ROM copies
   len to $s4 between the two status `andi`s and src to $s0 after the second. `if (len == 0);`
   before the status load leaves src first; swapping the K&R parameter declarations stays at 2 edits.
-- **heap_resize: the same header word loaded twice, and two `-4` masks not shared** (card
+- (Solved 2026-11-30 from the POPS sources: `int size`, no running `total` copy, `*hdr` read at
+  every use, plain `break`s instead of the gotos; the notes below are what was tried before.)
+  **heap_resize: the same header word loaded twice, and two `-4` masks not shared** (card
   two-loads, best 64 -> 25, not applied). uopt value-numbers loads by address *and type*, and
   shares a constant between ANDs of the same type: reading the entry header as
   `((int *)ptr)[-1]` keeps the two loads apart, and masking `(long)total & ~3` keeps the second
@@ -1058,8 +1085,9 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
 - **CSE'd value allocated to `$v0`/an argument register where ours picks a `$t`:** function-
   table pointer gpu_funcs (libgpu ClearImage family), GP0/count registers, colour pointers.
   Instruction order, frame and branches otherwise identical. Candidate for a pattern card.
-- **In-place `$at` multiply on a local without the post-shift mask** (cd_toc_gettn): requires a
-  register-resident variable; parameters reproduce the macro but get stored (card 5).
+- (Solved 2026-11-30) **In-place `$at` multiply on a local without the post-shift mask**
+  (cd_toc_gettn): the variable is the global itself, not a local (see "Other levers that
+  matter" above).
 - **Divide order:** 2.11 hoists `mflo` above the checks only in some contexts; checks-first is
   produced by both 2.10 and 2.11, so it is not a compiler fingerprint.
 - (Solved 2026-11-28) **"Temporaries area 8 bytes bigger"** (DTL-H2000 CdromIoIrqFunc1, cmd_dir):
@@ -1077,7 +1105,8 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   (2/29 each -> 0; the phase pipeline also runs standalone: `ccom2.11 -Xsigned -EL -Xg0 -O2 -XSsym.T
   in out`, `uopt2.11 -G 0 -EL -g0 -O2 in out -t sym.T -t sym2.T`, `ugen2.11 -G 0 -EL -g0 -O2 in -l
   out.s -t sym.T`, and `btou2.11` prints any u-code as text).
-- **Unused uopt homes (atoi, bp_cmd, card_mount, duart_set_baud; open, 2026-11-28):** with `cc2.11 -K` the x.O
+- **Unused uopt homes (bp_cmd, duart_set_baud open; atoi and card_mount solved 2026-11-30:
+  dead locals, see "Frame 8 bytes off"):** with `cc2.11 -K` the x.O
   u-code shows uopt's `DEF M` and every `RSTR/RLOD` home. Each shrink-wrapped callee-saved
   register gets a home (the `REGS 0 1 <reg>` lines are the shrink-wrapped ones, `REGS 0 2` the
   prologue-saved), but some *prologue-saved* registers get a home too, which is then never used
@@ -1092,16 +1121,19 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   call is stored before the `< 0` test, and the drain counts in `code`, has the same gap inside a
   matching 0x58 frame (`int unused[2]`): ra at 0x1C vs 0x24, $s0 at 0x20 vs 0x2C, the baud spill
   at 0x24 vs 0x30. `unused[1]` scores the same; `unused[3]` grows the frame to 0x60.
-- **card_check_chain (2026-11-28):** all 720 declaration orders of dir/e/want/blocks/k/first stay
+- **card_check_chain (solved 2026-11-30: `card_dir[port][i]` at every use; before that,
+  2026-11-28):** all 720 declaration orders of dir/e/want/blocks/k/first stay
   4/31. Folding `first` into `next` is 12/44. The 4 edits are delay-slot copies on the failure
   path (`return 0` in the bnez slot, blocks copied into k before the attr stores, the 0xFFFF
   store in the blez slot). Hoisting `k = blocks` does not move them.
-- **dev_card_undelete (2026-11-28):** locals for 0xA1/0xFFFF/0x52 grow the frame from 0x90 to
+- **dev_card_undelete (solved 2026-11-30, as card_check_chain; before that, 2026-11-28):** locals for 0xA1/0xFFFF/0x52 grow the frame from 0x90 to
   0x98 and do not put n in $a3. Joining the tail test onto card_flush_dir turns the 2 delay-slot
   edits into 4.
 - **cdfs_read_pvd (2026-11-28):** the four header words are separate globals. One-lining the
   root-LBA block and reordering the buf loads stays at 20-25 edits. The ROM interleaves those
-  loads with the shifts and passes the LBA in the CdReadSector delay slot.
+  loads with the shifts and passes the LBA in the CdReadSector delay slot. (2026-11-30: reading
+  the path-table LBA second, through a `volatile long *`, as the POPS sources do, gives 17; their
+  header words are a struct, which is bigger here.)
 - **libmcrd _mcrd_exist_step (2026-11-28):** `volatile` on `mcrd_known` reloads it but the
   function grows (123 to 125 words, 5/37 to 9/33). The single `|=` sites in MemCardCreateFile,
   MemCardDeleteFile, MemCardFormat and MemCardGetDirentry each gain 4 real diffs, and

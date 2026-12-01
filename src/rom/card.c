@@ -1,9 +1,6 @@
 /*
  * memory card file system; needs -signed and owns its .data
  * (unreferenced 5-word table, the "bu" DCB, test strings).
- * 50/56 match (genuine BIOS compiler, -O2 -G 0 -signed). Remaining: card_mount, card_check_chain,
- * card_replace_sector, card_write_dir_frames (4 off), dev_card_open, card_find_file (6 off), dev_card_erase,
- * dev_card_undelete, card_format, card_ev_done (completion state machine, jump table at 0xDC90).
  */
 #include "common.h"
 
@@ -225,76 +222,78 @@ int card_check_header(int chan)
 }
 
 /* mount: read and check the header, directory and broken-sector list of a card */
-/* NON_MATCHING: stack slot assignment only (a call-spanning spill at sp+72 in the ROM, sp+64 here).
- * Tried: all 720 declaration orders, 1-2 dead locals at every position, `!f()` forms of the call-result
- * tests (the only VREGs, two, come from the first read/wait test) */
 int card_mount(int chan)
 {
-    struct cardent *dir;
-    int port, i, k;
+    int i;
+    int n;
     int next;
-    long refs[15];
+    int port;
+    int unused2;
+    int mark[15];
 
-    B__new_card();
     port = chan / 16;
-    dir = card_dir[port];
+    B__new_card();
     if (B__card_read(chan, 0, card_sector_buf[port]) != 1 || card_wait_done() == 0)
-        goto clear;
+        goto fail;
     if (card_sector_buf[port][0] != 'M' || card_sector_buf[port][1] != 'C') {
         if (card_auto_format == 1)
             return card_format(chan);
-        goto clear;
+        goto fail;
     }
     B__new_card();
-    B__card_write(chan, 0x3F, card_sector_buf[port]);
+    B__card_write(chan, 63, card_sector_buf[port]);
     card_wait_done();
-    for (i = 0; i != 15; i++) {
-        bzero(&dir[i], 0x20);
-        dir[i].attr = 0xA0;
-        dir[i].size = 0;
-    }
-    for (i = 0; i != 15; i++) {
-        if (B__card_read(chan, i + 1, card_sector_buf[port]) != 1 || card_wait_done() == 0)
-            goto clear;
-        if (card_check_frame(card_sector_buf[port]) == 0)
-            goto clear;
-        memcpy(&card_dir[port][i], card_sector_buf[port], 0x20);
-    }
-    for (i = 0; i != 15; i++) {
-        refs[i] = 0;
-        if (card_check_chain(port, i) == 1)
-            refs[i] = 0x52;
-    }
-    for (i = 0; i < 15; i++)    /* BIOS quirk: clears what the loop above just set */
-        refs[i] = 0;
+
     for (i = 0; i < 15; i++) {
-        if (dir[i].attr == 0x51 || dir[i].attr == 0xA1) {
-            refs[i] = 1;
-            next = dir[i].next;
-            for (k = dir[i].size / 0x2000 - 1; k > 0 && next != 0xFFFF; k--) {
-                refs[next]++;
-                next = dir[next].next;
+        bzero(&card_dir[port][i], 32);
+        card_dir[port][i].attr = 0xa0;
+        card_dir[port][i].size = 0;
+    }
+    for (i = 0; i < 15; i++) {
+        if (B__card_read(chan, i + 1, card_sector_buf[port]) != 1 || card_wait_done() == 0)
+            goto fail;
+        if (card_check_frame(card_sector_buf[port]) == 0)
+            goto fail;
+        memcpy(&card_dir[port][i], card_sector_buf[port], 32);
+    }
+    for (i = 0; i < 15; i++) {
+        mark[i] = 0;
+        if (card_check_chain(port, i) == 1)
+            mark[i] = 0x52;
+    }
+    for (i = 0; i < 15; i++)
+        mark[i] = 0;
+    for (i = 0; i < 15; i++) {
+        if (card_dir[port][i].attr == 0x51 || card_dir[port][i].attr == 0xa1) {
+            mark[i] = 1;
+            n = (int)card_dir[port][i].size / 8192 - 1;
+            next = card_dir[port][i].next;
+            while (n > 0 && next != 0xffff) {
+                mark[next]++;
+                next = card_dir[port][next].next;
+                n--;
             }
         }
     }
-    for (i = 0; i != 15; i++) {
-        if (refs[i] == 0) {
-            dir[i].size = 0;
-            dir[i].attr = 0xA0;
-            dir[i].next = 0xFFFF;
+    for (i = 0; i < 15; i++) {
+        if (mark[i] == 0) {
+            card_dir[port][i].size = 0;
+            card_dir[port][i].attr = 0xa0;
+            card_dir[port][i].next = 0xffff;
         }
     }
-    for (i = 0; i != 20; i++) {
-        if (B__card_read(chan, i + 0x10, card_sector_buf[port]) != 1 || card_wait_done() == 0)
-            goto clear;
+    for (i = 0; i < 20; i++) {
+        if (B__card_read(chan, i + 16, card_sector_buf[port]) != 1 || card_wait_done() == 0)
+            goto fail;
         if (card_check_frame(card_sector_buf[port]) == 0)
-            goto clear;
+            goto fail;
         memcpy(&card_broken_list[port][i], card_sector_buf[port], 4);
     }
     return 1;
-clear:
-    for (i = 0; i != 15; i++)
-        bzero(&dir[i], 0x20);
+
+fail:
+    for (i = 0; i < 15; i++)
+        bzero(&card_dir[port][i], 32);
     for (i = 0; i < 20; i++)
         card_broken_list[port][i] = -1;
     return 0;
@@ -302,51 +301,46 @@ clear:
 
 /* check the block chain of directory entry n; if it runs into another file's first block,
    free the whole chain and return 1 */
-/* NON_MATCHING: 4/31. want reads the attr byte itself, the first loop indexes dir[next], the
- * second loop's next goes through ok and ok = 1 comes first. Register order is unchanged by
- * declaration: all 720 orders of dir/e/want/blocks/k/first are 4/31 (b/ok/next held fixed).
- * Folding first into next is 12/44. The 4 edits are the failure path: the ROM copies `return 0`
- * into the bnez delay slot, copies blocks into k before the attr stores, and puts the 0xFFFF
- * store in the blez delay slot. Hoisting `k = blocks` and one-lining that block don't move them. */
-int card_check_chain(int port, int n)
+int card_check_chain(int port, int idx)
 {
-    struct cardent *dir, *e, *b;
-    int want, ok, blocks, k;
-    int first, next;
+    int bad_mask;
+    int n;
+    int cur;
+    int ok;
 
-    dir = card_dir[port];
-    e = &dir[n];
-    want = (unsigned char)e->attr;
-    if (want == 0x51)
-        want = 0xA0;
-    else if (want == 0xA1)
-        want = 0x50;
+    bad_mask = (unsigned char)card_dir[port][idx].attr;
+    if (bad_mask == 0x51)
+        bad_mask = 0xa0;
+    else if (bad_mask == 0xa1)
+        bad_mask = 0x50;
     else
         return 0;
+
     ok = 1;
-    blocks = e->size / 0x2000 - 1;
-    first = e->next;
-    next = first;
-    for (k = blocks; k > 0 && next != 0xFFFF; k--) {
-        if (want == (dir[next].attr & 0xF0)) {
+    n = (int)card_dir[port][idx].size / 8192 - 1;
+    cur = card_dir[port][idx].next;
+    while (n > 0 && cur != 0xffff) {
+        if ((card_dir[port][cur].attr & 0xf0) == bad_mask) {
             ok = 0;
             break;
         }
-        next = dir[next].next;
+        cur = card_dir[port][cur].next;
+        n--;
     }
     if (ok == 0) {
-        e->name[0] = 0;
-        e->attr = 0xA0;
-        e->size = 0;
-        e->next = 0xFFFF;
-        next = first;
-        for (k = blocks; k > 0 && next != 0xFFFF; k--) {
-            b = &dir[next];
-            ok = b->next;
-            b->attr = 0xA0;
-            b->size = 0;
-            b->next = 0xFFFF;
-            next = ok;
+        card_dir[port][idx].name[0] = 0;
+        n = (int)card_dir[port][idx].size / 8192 - 1;
+        card_dir[port][idx].attr = 0xa0;
+        card_dir[port][idx].size = 0;
+        cur = card_dir[port][idx].next;
+        card_dir[port][idx].next = 0xffff;
+        while (n > 0 && cur != 0xffff) {
+            ok = card_dir[port][cur].next;
+            card_dir[port][cur].attr = 0xa0;
+            card_dir[port][cur].size = 0;
+            card_dir[port][cur].next = 0xffff;
+            cur = ok;
+            n--;
         }
         return 1;
     }
@@ -547,69 +541,76 @@ void card_reset(void)
     card_reset_events();
 }
 
-/* NON_MATCHING: register numbering; three words longer here */
-int dev_card_open(struct FCB *f, char *name, int mode)
+int dev_card_open(struct FCB *fcb, char *name, int flags)
 {
-    int blocks, used, prev, n, first;
-    long attr[15];
-    struct cardent *e, *p;
-    int port, nfree, i;
+    int i;
+    int n;
+    int alloc_cnt;
+    int prev_blk;
+    int idx;
+    int first_blk;
+    int dirty[15];
+    int port;
+    int d1;
+    int d2;
 
-    port = f->unit / 16;
-    f->errno = 16;
+    fcb->errno = 16;
+    port = (int)fcb->unit / 16;
     if (card_async_state[port] != 0)
         return 1;
     card_reset_events();
-    if ((mode & 0x8000) != 0x8000 && card_check_header(f->unit) == 0)
-        return 1;
-    if ((mode & 0x200) == 0x200) {          /* create */
+    if ((flags & 0x8000) != 0x8000) {
+        if (card_check_header(fcb->unit) == 0)
+            return 1;
+    }
+    if ((flags & 0x200) == 0x200) {
         C_set_card_find_mode(0);
-        if ((n = card_find_file(f->unit, 0, name)) != -1) {
-            f->errno = 17;
+        idx = card_find_file(fcb->unit, 0, name);
+        if (idx != -1) {
+            fcb->errno = 17;
             return 1;
         }
-        for (i = 0, e = card_dir[port], nfree = 0; i < 15; i++, e++) {
-            attr[i] = 0;
-            if ((e->attr & 0xF0) == 0xA0)
-                nfree++;
+        for (i = 0, n = 0; i < 15; i++) {
+            dirty[i] = 0;
+            if ((card_dir[port][i].attr & 0xf0) == 0xa0)
+                n++;
         }
-        f->size = ((mode >> 16) & 0xFFFF) << 13;
-        if ((nfree << 13) >= f->size) {
-            blocks = f->size >> 13;
-            if (f->size & 0x1FFF)
-                blocks++;
-            used = 0;
-            for (i = 0, e = card_dir[port]; i != 15; i++, e++) {
-                if ((e->attr & 0xF0) == 0xA0) {
-                    if (used == 0) {
-                        e->attr = 0x51;
-                        prev = i;
-                        e->size = f->size;
-                        first = i;
-                        strncpy(e->name, name, 20);
-                        n = i;
-                        attr[i] = 0x51;
+        fcb->size = ((flags >> 16) & 0xffff) << 13;
+        if ((unsigned int)(n << 13) >= fcb->size) {
+            n = fcb->size >> 13;
+            if (fcb->size & 0x1fff)
+                n++;
+            alloc_cnt = 0;
+            for (i = 0; i < 15; i++) {
+                if ((card_dir[port][i].attr & 0xf0) == 0xa0) {
+                    if (alloc_cnt == 0) {
+                        card_dir[port][i].attr = 0x51;
+                        card_dir[port][i].size = fcb->size;
+                        prev_blk = i;
+                        first_blk = i;
+                        strncpy(card_dir[port][i].name, name, 20);
+                        dirty[i] = 0x51;
+                        idx = i;
                     } else {
-                        card_dir[port][prev].next = i;
-                        prev = i;
-                        e->attr = 0x52;
-                        if (attr[i] != 0x51)
-                            attr[i] = 0x52;
+                        card_dir[port][prev_blk].next = i;
+                        prev_blk = i;
+                        card_dir[port][i].attr = 0x52;
+                        if (dirty[i] != 0x51)
+                            dirty[i] = 0x52;
                     }
-                    used++;
-                    if (used >= blocks) {
-                        e->next = 0xFFFF;
-                        if (used >= 2)
-                            e->attr = 0x53;
-                        if (card_flush_dir(f->unit, attr) != 0) {
-                            do {                /* sic: reads back the 0xFFFF it just wrote */
-                                p = &card_dir[port][first];
-                                p->next = 0xFFFF;
-                                first = p->next;
-                                p->attr = 0xA0;
-                                p->size = 0;
-                            } while (first != 0);
-                            f->errno = 16;
+                    alloc_cnt++;
+                    if (alloc_cnt >= n) {
+                        card_dir[port][i].next = 0xffff;
+                        if (alloc_cnt >= 2)
+                            card_dir[port][i].attr = 0x53;
+                        if (card_flush_dir(fcb->unit, dirty) != 0) {
+                            do {
+                                card_dir[port][first_blk].next = 0xffff;
+                                card_dir[port][first_blk].attr = 0xa0;
+                                card_dir[port][first_blk].size = 0;
+                                first_blk = card_dir[port][first_blk].next;
+                            } while (first_blk != 0);
+                            fcb->errno = 16;
                             return 1;
                         }
                         break;
@@ -617,20 +618,21 @@ int dev_card_open(struct FCB *f, char *name, int mode)
                 }
             }
         } else {
-            f->errno = 28;
+            fcb->errno = 28;
             return 1;
         }
     } else {
         C_set_card_find_mode(0);
-        if ((n = card_find_file(f->unit, 0, name)) == -1) {
-            f->errno = 2;
+        idx = card_find_file(fcb->unit, 0, name);
+        if (idx == -1) {
+            fcb->errno = 2;
             return 1;
         }
     }
-    f->lba = n;
-    f->pos = 0;
-    f->errno = 0;
-    f->size = card_dir[port][n].size;
+    fcb->lba = idx;
+    fcb->size = card_dir[port][idx].size;
+    fcb->pos = 0;
+    fcb->errno = 0;
     return 0;
 }
 
@@ -987,86 +989,78 @@ int dev_card_rename(struct FCB *f, char *old, struct FCB *f2, char *new)
     return 0;
 }
 
-/* NON_MATCHING: 2/50. Frame 0x90 and the spill of n at sp+0x88 match. The ROM keeps n in $a3,
- * the element pointer in $a2 and 0xA1/0xFFFF/0x52 in $t3/$a0/$v1 (ours n in $t4). Locals for
- * those constants grow the frame to 0x98; an element pointer local and moving n's declaration
- * don't put n in $a3. The 2 edits are `lw` of chan copied into two branch delay slots before
- * card_flush_dir; joining that if onto the call makes it 4 edits. */
-int dev_card_undelete(struct FCB *f, char *name)
+int dev_card_undelete(struct FCB *fcb, char *name)
 {
-    int blk;
+    int i;
+    int idx;
+    int dirty[15];
     int n;
-    long attr[15];
-    int port;
     int chan;
-    unsigned next;
-    int k;
+    int port;
 
-    chan = f->unit;
-    f->errno = 16;
+    chan = fcb->unit;
+    fcb->errno = 16;
     port = chan / 16;
     if (card_async_state[port] != 0)
         return 1;
     card_reset_events();
-    if (!card_check_header(chan))
+    if (card_check_header(chan) == 0)
         return 1;
     C_set_card_find_mode(0);
-    n = card_find_file(chan, 0, name);
-    if (n != -1) {
-        f->errno = 17;
+    if (card_find_file(chan, 0, name) != -1) {
+        fcb->errno = 17;
         return 1;
     }
     C_set_card_find_mode(1);
-    n = card_find_file(chan, 0, name);
+    idx = card_find_file(chan, 0, name);
     C_set_card_find_mode(0);
-    if (n != -1) {
-        if (card_dir[port][n].attr == 0xA1) {
-            /* walk to the end of the deleted chain */
-            blk = n;
-            if (card_dir[port][n].next != 0xFFFF) {
-                blk = card_dir[port][n].next;
-                k = card_dir[port][n].size / 0x2000 - 1;
-                while (k > 0 && (next = card_dir[port][blk].next) != 0xFFFF && card_dir[port][blk].attr == 0xA2) {
-                    k--;
-                    blk = next;
-                }
-            }
-            if (card_dir[port][blk].attr == 0xA1 || card_dir[port][blk].attr == 0xA3) {
-                k = card_dir[port][n].size / 0x2000 - 1;
-                for (blk = 0; blk < 15; blk++)
-                    attr[blk] = 0;
-                card_dir[port][n].attr = 0x51;
-                attr[n] = 0x51;
-                blk = card_dir[port][n].next;
-                while (k > 0 && blk != 0xFFFF && card_dir[port][blk].attr == 0xA2) {
-                    card_dir[port][blk].attr = 0x52;
-                    attr[blk] = 0x52;
-                    blk = card_dir[port][blk].next;
-                    k--;
-                }
-                if (k > 0 && blk != 0xFFFF) {
-                    if (card_dir[port][blk].attr == 0xA3) {
-                        card_dir[port][blk].attr = 0x53;
-                        attr[blk] = 0x52;
-                    }
-                }
-                if (card_flush_dir(chan, attr)) {
-                    for (blk = 0; blk != 15; blk++) {
-                        if (attr[blk] != 0) {
-                            card_dir[port][blk].size = 0;
-                            card_dir[port][blk].next = 0xFFFF;
-                            card_dir[port][blk].attr = 0xA0;
-                        }
-                    }
-                    f->errno = 16;
-                    return 1;
-                }
-                f->errno = 0;
-                return 0;
-            }
+    if (idx == -1)
+        goto not_found;
+    if (card_dir[port][idx].attr != 0xa1)
+        goto not_found;
+    i = idx;
+    if (card_dir[port][idx].next != 0xffff) {
+        n = (int)card_dir[port][idx].size / 8192 - 1;
+        i = card_dir[port][idx].next;
+        while (n > 0 && card_dir[port][i].next != 0xffff && card_dir[port][i].attr == 0xa2) {
+            i = card_dir[port][i].next;
+            n--;
         }
     }
-    f->errno = 2;
+    if (card_dir[port][i].attr != 0xa1 && card_dir[port][i].attr != 0xa3)
+        goto not_found;
+    n = (int)card_dir[port][idx].size / 8192 - 1;
+    for (i = 0; i < 15; i++)
+        dirty[i] = 0;
+    card_dir[port][idx].attr = 0x51;
+    dirty[idx] = 0x51;
+    idx = card_dir[port][idx].next;
+    while (n > 0 && idx != 0xffff && card_dir[port][idx].attr == 0xa2) {
+        card_dir[port][idx].attr = 0x52;
+        dirty[idx] = 0x52;
+        idx = card_dir[port][idx].next;
+        n--;
+    }
+    if (n > 0 && idx != 0xffff && card_dir[port][idx].attr == 0xa3) {
+        card_dir[port][idx].attr = 0x53;
+        dirty[idx] = 0x52;
+    }
+    if (card_flush_dir(chan, dirty) != 0) {
+        for (i = 0; i < 15; i++) {
+            if (dirty[i] != 0) {
+                card_dir[port][i].size = 0;
+                card_dir[port][i].next = 0xffff;
+                card_dir[port][i].attr = 0xa0;
+            }
+        }
+        fcb->errno = 16;
+        return 1;
+    }
+    fcb->errno = 0;
+    return 0;
+
+not_found:
+    fcb->errno = 2;
     return 1;
 }
 

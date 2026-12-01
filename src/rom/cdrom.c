@@ -1350,66 +1350,54 @@ void cd_toc_start(void)
 #define BCD2BIN(x) ((unsigned char)(((x) >> 4) * 10) + ((x) & 0xF))
 #define BIN2BCD(x) ((unsigned char)(((x) / 10) * 16) + (x) % 10)
 
-/* NON_MATCHING: the ROM keeps first/last in $a0/$a1 and multiplies them in place (as1's
- * `mul rd,rs,10` macro through $at). 2.11 only leaves `x *= 10` to as1 when x is a
- * register-resident parameter; our locals get folded into shift sequences (3 words shorter).
- * K&R/ANSI parameter forms reproduce the macro but home the parameters to the stack. */
 void cd_toc_gettn(void)
 {
-    unsigned c, st;
-    unsigned char first, last;
+    unsigned char bcd1;
+    unsigned char bcd2;
+    unsigned char st;
+    unsigned int x;
 
-    /* BCD to binary; the ROM compiler promotes unsigned char to unsigned (srl, divu) */
-    c = *CD_REG1;
-    first = c >> 4;
-    first *= 10;
-    first += c & 0xF;
-    cd_first_track = first;
-    c = *CD_REG1;
-    last = c >> 4;
-    last *= 10;
-    last += c & 0xF;
-    cd_last_track = last;
-    if (((st = *CD_INDEX) & 0x10) != 0x10) {
-        cd_cur_track = first;
+    bcd1 = *CD_REG1;
+    cd_cur_track = (bcd1 >> 4) * 10;
+    cd_cur_track += bcd1 & 0xf;
+    cd_first_track = cd_cur_track;
+    bcd2 = *CD_REG1;
+    cd_last_track = (bcd2 >> 4) * 10;
+    cd_last_track += bcd2 & 0xf;
+    st = *CD_INDEX;
+    x = cd_cur_track & 0xff;
+    if ((st & 0x10) != 0x10) {
         cd_send_init();
         return;
     }
     *CD_INDEX = 0;
-    *CD_REG2 = BIN2BCD(first);
+    *CD_REG2 = (((x / 10) << 4) & 0xff) + (x % 10);
     cd_state = 0x14;
+    cd_cur_track++;
     *CD_REG1 = 0x14;
-    cd_cur_track = first + 1;
 }
 
-/* NON_MATCHING: 7 words, one register swap: `unsigned char bcd` gives the ROM's `andi`, but it
- * lands in $a0 where the ROM narrows in place in $v0 and keeps the CD_REG1 pointer in $a0 (ours
- * $a2). Tried: no local / cast store (16), check after the store (19), bcd before the index
- * store (11), cd_cur_track++ moved (7-9), no st (20) */
 void cd_toc_gettd(void)
 {
     unsigned char st;
     unsigned char bcd;
 
-    /* cd_cur_track is used directly (no local copy): uopt keeps it in a register and
-     * writes it back last */
     cd_toc_buf[cd_cur_track * 3 - 3] = *CD_REG1;
     cd_toc_buf[cd_cur_track * 3 - 2] = *CD_REG1;
-    if (cd_last_track < cd_cur_track) {
-        cd_state = 0xFFFF;
-        B_DeliverEvent(HwCdRom, EvSpCOMP);
+    if (cd_cur_track > cd_last_track) {
+        cd_state = 0xffff;
+        B_DeliverEvent(HwCdRom, 0x20);
         return;
     }
-    if (((st = *CD_INDEX) & 0x10) != 0x10) {
+    st = *CD_INDEX;
+    if ((st & 0x10) != 0x10) {
         cd_send_init();
         return;
     }
     *CD_INDEX = 0;
-    bcd = BIN2BCD(cd_cur_track);
-    if (bcd == 0)               /* compiled out; keeps bcd in a register of its own */
-        ;
-    *CD_REG2 = bcd;
+    bcd = (unsigned char)((unsigned char)((cd_cur_track / 10) << 4) + (cd_cur_track % 10));
     cd_cur_track++;
+    *CD_REG2 = bcd;
     cd_state = 0x14;
     *CD_REG1 = 0x14;
 }

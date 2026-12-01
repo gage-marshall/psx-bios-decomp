@@ -214,8 +214,9 @@ int dev_tty_ioctl(struct FCB *fcb, int cmd, int arg)
  * duart_regs load (`sr = code | (code << 4); u = ...`), the call result is stored before the
  * `< 0` test, and the drain counts in `code` (no `n`). `int unused[2]` keeps the frame at 0x58
  * so mr1/mr2/d1/d2 sit at 0x44/0x40/0x3C/0x38 as in the ROM. Left: the three uopt homes sit low
- * (ra 0x1C vs 0x24, $s0 0x20 vs 0x2C, the baud spill 0x24 vs 0x30) — the same unused-home gap as
- * atoi/card_mount. Tried: no dead array (frame 0x50, every offset -8), unused[1]/[3], the array
+ * (ra 0x1C vs 0x24, $s0 0x20 vs 0x2C, the baud spill 0x24 vs 0x30). atoi and card_mount had the
+ * same gap and were solved by dead scalar locals and per-use global indexing (docs/codegen-patterns.md,
+ * "Frame 8 bytes off"); one or two dead ints, at the top or the end, don't move this one. Tried: no dead array (frame 0x50, every offset -8), unused[1]/[3], the array
  * or sr declared first, sr block-scoped, a compiled-out `if (sr == 0)`. */
 int duart_set_baud(unsigned int ch)
 {

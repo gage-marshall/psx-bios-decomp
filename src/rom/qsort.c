@@ -1,7 +1,6 @@
 /*
- * qsort. 2/3 match (qsort, swap helper).
- * qsort_sub: written with two recursive calls (second one is a tail call that uopt turns
- * into the loop). Matches except $21/$22 (hi/compar) callee-saved numbering swapped. Globals at 0xA0009020/24 are likely statics.
+ * qsort: qsort_sub is written with two recursive calls (uopt turns the second, a tail call,
+ * into the loop). Globals at 0xA0009020/24 are likely statics.
  */
 #include "common.h"
 
@@ -14,10 +13,11 @@ extern char *memcpy(char *dst, char *src, int n);
 
 void qsort_swap(int a, int b, int width);
 
-/* NON_MATCHING: hi and compar swap callee-saved registers ($21/$22) */
 void qsort_sub(int lo, int hi, int width, int (*compar)())
 {
-    int i, j;
+    register int i;
+    register int j;
+    int pivot = hi;
 
     if (lo < hi) {
         qsort_swap((lo + hi) / 2, hi, width);
@@ -26,10 +26,10 @@ void qsort_sub(int lo, int hi, int width, int (*compar)())
         while (i < j) {
             do
                 i++;
-            while ((*compar)(qsort_base + width * i, qsort_base + width * hi) < 0 && i < j);
+            while ((*compar)(qsort_base + width * i, qsort_base + width * pivot) < 0 && i < j);
             do
                 j--;
-            while (i < j && (*compar)(qsort_base + width * j, qsort_base + width * hi) > 0);
+            while (i < j && (*compar)(qsort_base + width * j, qsort_base + width * pivot) > 0);
             if (i < j)
                 qsort_swap(i, j, width);
         }
