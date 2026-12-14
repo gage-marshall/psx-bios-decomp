@@ -490,25 +490,22 @@ int SpuVmSeKeyOn(ch, vab, prog, note, vol, pan)
 }
 
 /* key off every voice playing this channel/program/note/VAB */
-/* NON_MATCHING: 0 edits, 11 register differences. The ROM holds the voice count in $s2
- * and the voice table base in $s3. The draft swaps them. Using snd_voice_count directly,
- * separate loop guards, different bound types, continue tests, and mixing table accesses
- * through a pointer with direct indexing did not fix the swap. */
 int SpuVmSeKeyOff(ch, vab, prog, note)
     short ch, vab, prog;
     unsigned short note;
 {
     unsigned char i, count;
-    int n;
 
-    n = snd_voice_count;
     count = 0;
-    for (i = 0; i < n; i++) {
-        if (note == snd_voices[i].f08 && prog == snd_voices[i].f0E && ch == snd_voices[i].f0A && vab == snd_voices[i].f12) {
-            snd_vm_cur.voice = i;
-            SpuVmKeyOffNow(0);
-            count++;
-        }
+    for (i = 0; i < snd_voice_count; i++) {
+        if (note == snd_voices[i].f08)
+            if (prog == snd_voices[i].f0E)
+                if (ch == snd_voices[i].f0A)
+                    if (vab == snd_voices[i].f12) {
+                        snd_vm_cur.voice = i;
+                        SpuVmKeyOffNow(0);
+                        count++;
+                    }
     }
     return count;
 }

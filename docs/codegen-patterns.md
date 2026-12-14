@@ -609,6 +609,12 @@ variants until one reproduces the ROM; record what it finds here.
     expression into the global itself (`g = e & 0xFFFF; reg = g;`), not through a local.
     A local in one case only (`x = ...; g = x; reg = x;`) is what made `v` and the global
     take $v1/$a1 there: two values in one block interfere even when their uses don't overlap.
+  - *Nested ifs, and the file static itself as the loop bound* (SpuVmSeKeyOff, $s2/$s3):
+    `for (i = 0; i < snd_voice_count; i++) if (a) if (b) if (c) if (d) { ... }` gives the
+    ROM's order (count in $s2, table base in $s3). Neither half works alone: nested ifs with
+    a local copy of the bound stay swapped (2 differences at best), and `&&` with the static
+    stays at 11. The static is register-allocated across the call anyway, so no local is
+    needed; try both together on other callee-saved swaps.
 - A test copy sharing a register with a variable: `while ((rx = n--) != 0)` (gen_noise_image).
 - A frame short by 8-12 bytes may be a dead array in the middle of the declarations; scan
   sizes 1-4 at every position (gen_noise_image's `int unused[3]`).
@@ -1119,7 +1125,7 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   a 4th slot (frame 0x30) or with two locals plus a temp (`return *REG` directly, but then the
   load moves after the compare). Frame ~ align8(0x18 + 4 * (declared locals + ?:/switch/
   return-of-load temps)). Files: build/cards/work-spill-slot/.
-- **Callee-saved register swaps** (libsnd SpuVmSeKeyOff $s2/$s3, _spu_write $s4/$s0, and
+- **Callee-saved register swaps** (libsnd SpuVmSeKeyOff $s2/$s3 solved 2026-12-14, see the register-rotation fixes above; _spu_write $s4/$s0, and
   others; install_bps/remove_bps solved 2026-11-30 by `if (type == NONE) continue;`; 2026-11-30
   also tried on SpuVmSeKeyOff without effect: continue/empty-then/nested forms of the match test,
   n types x assignment orders x declaration orders (148), guard on the static with the loop on
