@@ -1066,8 +1066,19 @@ heap_resize, cd_toc_gettn, cd_toc_gettd. What they teach:
   before the 8-byte rounding: `f(x){g(x);}` 24, `f(x){g(x);g(x+1);}` 32, two or three
   parameters homed 32/40, `y = gg;` spilled plus `x` 40, two locals plus `x` 48. Dead calls
   (`if (0) f6(1,2,3,4,5,6)`), unprototyped or varargs callees and dead K&R parameters add
-  nothing; a struct argument does. duart_set_baud's ROM frame is 8 bigger than this rule gives
-  for the ROM's own code (one home more than it shows), unexplained.
+  nothing; a struct argument does. Refined 2026-12-14 by editing uopt's output and running ugen
+  on it: what ugen counts is the distinct memory locations uopt marks with a `VREG` line (a
+  variable or parameter read or written in memory; type and size don't matter, a byte counts).
+  A value uopt only saves around a call with `RSTR`/`RLOD` is not counted unless the location
+  also has a `VREG`, and dead locals make none. uopt writes the `VREG` when a variable is
+  stored to or loaded from its home by a real `STR`/`LOD`: a variable defined from a call
+  result or from an expression the call can change is stored at its definition (`STR` +
+  `VREG`, later `RLOD`; cdp_set_display_digit's `b`, ptr_hit_test_buttons's `spr`), where a
+  pointer to `table[param]` is merged with the CSE'd address and only `RSTR`-saved.
+  duart_set_baud's ROM frame needs three such locations and its code shows two (`ch`, mr2):
+  the third must be the saved `&duart_baud[ch]`, and turning its `RSTR` into `VREG` + `STR` in
+  the u-code gives the ROM exactly, but no C form found makes uopt do that (the function's
+  note lists what was tried).
 - **POPS forms that changed nothing here:** the POPS tty_set_baud (duart_tty.c) gives our
   duart_set_baud's code exactly (block-scoped `volatile int` delays from a DELAY macro, `code |=
   code << 4`, the baud table indexed at both uses) but the same 8-byte-small frame; `static`
