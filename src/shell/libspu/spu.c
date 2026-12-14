@@ -278,10 +278,8 @@ void _spu_write(data, len)
 
 /* Command dispatcher. Preserve the 16-bit transfer address and poll against
  * the status read on entry. */
-/* NON_MATCHING: 0 edits, 84 register/frame differences (was 0/91). Declaring tmp before
- * status fixes the status spill, and using spu_trans_addr directly in the getter cases
- * and x for the 0x6A status test reduces temporary differences. A separate address
- * local and using spu_trans_addr for the setters did not give the ROM's $a1. */
+/* (the transfer address is built in the global itself, spu_trans_addr, which keeps it in $a1; only
+   the 0x28 case goes through a local) */
 int spu_ioctl(unused, cmd, arg)
     int unused;
     unsigned long cmd;
@@ -330,9 +328,8 @@ int spu_ioctl(unused, cmd, arg)
         break;
     case 0x29:
     case 0x20:
-        tmp = (unsigned short)*arg & 0xFFFF;
-        spu_regs[0xD3] = tmp;
-        spu_trans_addr = tmp;
+        spu_trans_addr = (unsigned short)*arg & 0xFFFF;
+        spu_regs[0xD3] = spu_trans_addr;
         spu_delay();
         spu_delay();
         spu_poll_count = 0;
@@ -349,10 +346,9 @@ int spu_ioctl(unused, cmd, arg)
         sh = shift + 1;
         if (shift != 0 && v % shift != 0)
             v += shift;
-        tmp = v >> sh;
-        tmp &= 0xFFFF;
-        spu_regs[0xD3] = tmp;
-        spu_trans_addr = tmp;
+        x = (v >> sh) & 0xFFFF;
+        spu_trans_addr = x;
+        spu_regs[0xD3] = x;
         spu_delay();
         spu_delay();
         spu_delay();
@@ -369,9 +365,7 @@ int spu_ioctl(unused, cmd, arg)
         sh = shift + 1;
         if (shift != 0 && v % shift != 0)
             v += shift;
-        tmp = v >> sh;
-        tmp &= 0xFFFF;
-        spu_trans_addr = tmp;
+        spu_trans_addr = (v >> sh) & 0xFFFF;
         break;
     case 0x2C:
         *(unsigned short *)arg = spu_trans_addr;

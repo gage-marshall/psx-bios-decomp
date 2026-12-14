@@ -597,6 +597,18 @@ variants until one reproduces the ROM; record what it finds here.
   the in-place `addu`. When a draft has every instruction right and the registers rotated,
   try inlining its single-definition locals (searched as local-or-inline subsets times
   statement orders).
+- **More register-rotation fixes of the same kind** (2026-12-14):
+  - *A remainder local before the quotient* (snd_vm_note_pitch): `m = n % 12; oct = n / 12;`
+    puts n/oct in $a2/$a3; `(short)(n % 12)` inline at the use swaps them.
+  - *A value that sits in $a0 up to a call is probably its argument* (SpuVmKeyOn):
+    `SpuVmAlloc(snd_vm_cur.vag)` to a function that takes no parameter keeps the sample
+    number in $a0 and pushes tone to $a1, with the global stored, tested and re-read plainly
+    (no local, no volatile cast).
+  - *A global can own a register* (spu_ioctl): when the ROM loads a global into the same
+    uopt register in unrelated switch cases and builds its new value there, write the
+    expression into the global itself (`g = e & 0xFFFF; reg = g;`), not through a local.
+    A local in one case only (`x = ...; g = x; reg = x;`) is what made `v` and the global
+    take $v1/$a1 there: two values in one block interfere even when their uses don't overlap.
 - A test copy sharing a register with a variable: `while ((rx = n--) != 0)` (gen_noise_image).
 - A frame short by 8-12 bytes may be a dead array in the middle of the declarations; scan
   sizes 1-4 at every position (gen_noise_image's `int unused[3]`).
