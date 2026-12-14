@@ -1,7 +1,7 @@
 /*
  * CD file system + nullcon DCBs; needs -signed and owns
  * its .data (strings, then the two DCBs with their names after them).
- * Open: cdfs_read_pvd (constant-1 register sharing), cdfs_load_dir, dev_cd_open (5, tail
+ * Open: cdfs_load_dir, dev_cd_open (5, tail
  * scheduling), CdReadSector, dev_cd_nextfile (ROM recomputes i*24 for the name),
  * dev_cd_firstfile, cdfs_lookup.
  */
@@ -92,13 +92,17 @@ void _96_remove(void);
 
 extern struct cddir cd_dir[40];     /* current directory */
 extern struct cdpath cd_path_table[45];    /* path table */
-extern long cd_path_table_size;                 /* path table size */
-extern long cd_path_table_lba;                 /* path table LBA */
-extern long cd_root_lba;                 /* root directory LBA */
-extern long cd_disk_id;                 /* disk id: volume size ^ path table checksum */
-extern char cd_cwd[128];            /* current directory name */
+/* this file's .bss starts here (0xA0009D70): the volume header words are one file-static struct
+ * (cdfs_read_pvd stores root_lba and disk_id through one lui), then the current directory name */
+static struct {
+    long path_table_size;           /* path table size */
+    long path_table_lba;            /* path table LBA */
+    long root_lba;                  /* root directory LBA */
+    long disk_id;                   /* disk id: volume size ^ path table checksum */
+} cd_vol;
+static char cd_cwd[128];            /* current directory name */
 extern int cd_path_entries;                  /* path table entries */
-/* this file's .bss (0xA0009E00); cd_path_entries, cd_dir_loaded and cd_ff_active are used through
+/* (0xA0009E00) cd_path_entries, cd_dir_loaded and cd_ff_active are used through
  * their extern names */
 static int cd_path_entries_space;                    /* cd_path_entries */
 static int cd_dir_entries;                  /* directory entries (file-static: 0xA0009E04) */
@@ -195,7 +199,7 @@ void cd_init(void)
 void cdfs_init(void)
 {
     cd_init();
-    bzero(&cd_path_table_size, 16);
+    bzero(&cd_vol, sizeof(cd_vol));
 }
 
 void _96_init(void)
@@ -209,16 +213,6 @@ void _96_init(void)
 }
 
 /* read the primary volume descriptor and the path table */
-/* NON_MATCHING: 22/9. The four header stores are separate globals (each sw has its own lui, and
- * bzero(&cd_path_table_size, 16) is why they sit together). The ROM interleaves the buf[0x84]/
- * [0x50]/[0x8C] loads with the root-LBA shifts and passes the LBA register as a1 in the
- * CdReadSector delay slot. One-lining that block, starting from the root byte, and parking the
- * loads between the shifts all stay at 20-25 edits. 2026-11-30: all 24 orders of the four header
- * statements x root LBA in the global or a local x path-table LBA plain/local/volatile: best 9
- * edits/42 registers (root LBA in a local gives the ROM's load order, but in temps instead of the
- * ROM's in-place $v0). Staging the disk ID and path-table LBA in locals between the shifts
- * showed that the root and disk ID can share an address base, but still changed the call
- * setup and renumbered the later temporaries. */
 int cdfs_read_pvd(void)
 {
     unsigned char *p;
@@ -233,20 +227,20 @@ int cdfs_read_pvd(void)
         return 0;
     if (strncmp(cd_sector_buf + 1, "CD001", 5) != 0)
         return 0;
-    cd_path_table_size = *(long *)(cd_sector_buf + 0x84);
-    cd_root_lba = ((unsigned char *)cd_sector_buf)[0xA1];
-    cd_root_lba <<= 8;
-    cd_root_lba += ((unsigned char *)cd_sector_buf)[0xA0];
-    cd_root_lba <<= 8;
-    cd_root_lba += ((unsigned char *)cd_sector_buf)[0x9F];
-    cd_root_lba <<= 8;
-    cd_root_lba += ((unsigned char *)cd_sector_buf)[0x9E];
-    cd_disk_id = *(long *)(cd_sector_buf + 0x50);
-    cd_path_table_lba = *(long *)(cd_sector_buf + 0x8C);
-    if (CdReadSector(1, cd_path_table_lba, cd_sector_buf) != 1)
+    cd_vol.path_table_size = *(long *)(cd_sector_buf + 0x84);
+    cd_vol.path_table_lba = *(volatile long *)(cd_sector_buf + 0x8C);
+    cd_vol.root_lba = ((unsigned char *)cd_sector_buf)[0xA1];
+    cd_vol.root_lba <<= 8;
+    cd_vol.root_lba += ((unsigned char *)cd_sector_buf)[0xA0];
+    cd_vol.root_lba <<= 8;
+    cd_vol.root_lba += ((unsigned char *)cd_sector_buf)[0x9F];
+    cd_vol.root_lba <<= 8;
+    cd_vol.root_lba += ((unsigned char *)cd_sector_buf)[0x9E];
+    cd_vol.disk_id = *(long *)(cd_sector_buf + 0x50);
+    if (CdReadSector(1, cd_vol.path_table_lba, cd_sector_buf) != 1)
         return 0;
     for (w = (long *)cd_sector_buf; w < (long *)(cd_sector_buf + 0x800); w++)
-        cd_disk_id ^= *w;
+        cd_vol.disk_id ^= *w;
     p = (unsigned char *)cd_sector_buf;
     pt = cd_path_table;
     id = 1;
@@ -371,7 +365,7 @@ int dev_cd_open(struct FCB *fcb, char *name, int mode)
     }
     fcb->lba = cd_dir[i].lba;
     fcb->size = cd_dir[i].size;
-    fcb->diskid = cd_disk_id;
+    fcb->diskid = cd_vol.disk_id;
     fcb->pos = 0;
     fcb->errno = 0;
     return 0;
@@ -398,7 +392,7 @@ int dev_cd_read(struct FCB *fcb, void *buf, int n)
         fcb->errno = 16;
         return -1;
     }
-    if (cd_disk_id != fcb->diskid) {
+    if (cd_vol.disk_id != fcb->diskid) {
         fcb->errno = 16;
         return -1;
     }
@@ -606,14 +600,14 @@ struct DIRENTRY *dev_cd_nextfile(struct FCB *fcb, struct DIRENTRY *d)
     long id;
 
     if (CdGetStatus() & 0x10) {
-        id = cd_disk_id;
+        id = cd_vol.disk_id;
         if (cdfs_read_pvd() == 0) {
             cd_errno = 16;
             return NULL;
         }
-        if (id != cd_disk_id) {
+        if (id != cd_vol.disk_id) {
             cd_errno = 16;
-            cd_disk_id = id;
+            cd_vol.disk_id = id;
             return NULL;
         }
     }

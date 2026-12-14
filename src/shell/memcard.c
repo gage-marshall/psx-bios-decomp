@@ -55,6 +55,11 @@ typedef struct {
 #define MC_ICON_OFS     0x19
 #endif
 #ifdef SHELL_PSONE
+#define MC_ICON_OFS_OPEN 0x19           /* (PS one: mc_create_icon_sprites keeps the old centre) */
+#else
+#define MC_ICON_OFS_OPEN MC_ICON_OFS
+#endif
+#ifdef SHELL_PSONE
 #define MC_ICON_OFS_PAL MC_ICON_OFS     /* (PS one: the same grid on PAL) */
 #else
 #define MC_ICON_OFS_PAL (MC_ICON_OFS * 512 / 440)   /* (v4.1: stretched to the PAL screen) */
@@ -1158,27 +1163,22 @@ int mc_read_file_header(path, buf)
     return 0;
 }
 
-/* NON_MATCHING: 2 edits and 18 differing offsets on SCPH-5501. The ROM loads the first sprite
-   index before the icon-count test and computes the address inside it. The save slots now
-   match, but the menu packet and frame are 16 bytes high. Reusing x0/blkno or inlining the
-   position lookup moves the register allocation away from the ROM's. */
 /* open the icon animation sprites of a file in the list */
 void mc_create_icon_sprites(slot, x0, blkno)
     int slot, x0, blkno;
 {
     struct {
         int a, b, c;
-        int d, e, f, g;
+        int d, e;
+#ifndef SHELL_V1X
+        int f, g;       /* (v1.x: the menu packet has no f/g yet) */
+#endif
         int h, i, j, k;
         int mode;
         int z;
         void (*cb)();
         int color;
     } menu;
-    CardSlot *cs;
-    CardBlock *blk;
-    Spr *spr;
-    Pt *pos;
     int first;
     int win, n, k, w;
 
@@ -1199,39 +1199,29 @@ void mc_create_icon_sprites(slot, x0, blkno)
     menu.color = 0xF9F0F9F0;
     menu.a = slot + 3;
     menu.b = x0 + blkno;
-    blk = (CardBlock *)(mc_header_buf + slot * 0x1E00 + (blkno << 9));
-    cs = &mc_card_state[slot];
-    k = 0;
-    w = blk->nblk - 0x10;
-    first = cs->f08;
-    if (blk->icons > 0) {
-        spr = &mc_icon_sprites[slot][first];
-        do {
+    w = HDR(slot, blkno)->nblk - 0x10;
+    first = mc_card_state[slot].f08;
+    for (k = 0; k < HDR(slot, blkno)->icons; k++) {
 #ifdef SHELL_V41ON
-            if (shell_is_pal) {
-                pos = &mc_icon_positions_pal[slot][cs->f00];
-                spr_set_position(spr, pos->x + MC_ICON_OFS, pos->y + MC_ICON_OFS);
-            } else {
-                pos = &mc_icon_positions[slot][cs->f00];
-                spr_set_position(spr, pos->x + MC_ICON_OFS, pos->y + MC_ICON_OFS);
-            }
+        if (shell_is_pal) {
+            spr_set_position(&mc_icon_sprites[slot][first],
+                             mc_icon_positions_pal[slot][mc_card_state[slot].f00].x + MC_ICON_OFS_OPEN,
+                             mc_icon_positions_pal[slot][mc_card_state[slot].f00].y + MC_ICON_OFS_OPEN);
+        } else {
+            spr_set_position(&mc_icon_sprites[slot][first],
+                             mc_icon_positions[slot][mc_card_state[slot].f00].x + MC_ICON_OFS_OPEN,
+                             mc_icon_positions[slot][mc_card_state[slot].f00].y + MC_ICON_OFS_OPEN);
+        }
 #else
-            pos = &mc_icon_positions[slot][cs->f00];
-            spr_set_position(spr, pos->x + MC_ICON_OFS, pos->y + MC_ICON_OFS);
+        spr_set_position(&mc_icon_sprites[slot][first],
+                         mc_icon_positions[slot][mc_card_state[slot].f00].x + MC_ICON_OFS_OPEN,
+                         mc_icon_positions[slot][mc_card_state[slot].f00].y + MC_ICON_OFS_OPEN);
 #endif
-            n = 1;
-            win = obj_create_from_sprite(&menu, spr);
-            if (w >= 2) {
-                Spr *s = spr + 1;
-                do {
-                    obj_add_anim_frame(win, s);
-                    n++;
-                    s++;
-                } while (n != w);
-            }
-            k++;
-            cs->f00++;
-        } while (k < blk->icons);
+        win = obj_create_from_sprite(&menu, &mc_icon_sprites[slot][first]);
+        for (n = 1; n < w; n++) {
+            obj_add_anim_frame(win, &mc_icon_sprites[slot][first + n]);
+        }
+        mc_card_state[slot].f00++;
     }
 }
 

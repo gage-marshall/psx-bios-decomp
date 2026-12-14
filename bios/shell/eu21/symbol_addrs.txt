@@ -1205,6 +1205,7 @@ logo_mesh_tri_right = 0x800f4140;
 intro_faces = 0x800f4338;
 intro_matrix = 0x800f97d8;
 obj_move_done = 0x800f97f8;
+spu_reverb_attr = 0x800f9858;
 spu_reverb_type = 0x800f985c;
 spu_reverb_vol_l = 0x800f9860;
 spu_reverb_vol_r = 0x800f9862;

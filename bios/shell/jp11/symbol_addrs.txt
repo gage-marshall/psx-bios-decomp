@@ -959,6 +959,7 @@ shell_sprite_pool = 0x80141C48;
 logo_mesh_tri_left = 0x8014271C;
 logo_mesh_tri_right = 0x80142770;
 intro_faces = 0x80142968;
+spu_reverb_attr = 0x8014B6B8;
 spu_reverb_type = 0x8014B6BC;
 spu_reverb_vol_l = 0x8014B6C0;
 spu_reverb_vol_r = 0x8014B6C2;

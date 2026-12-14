@@ -1135,6 +1135,7 @@ scope_buffer = 0x8014e2d0; // the sound scope's sample buffers (its PsyQ code); 
 shell_sprite_pool = 0x80150AD0; // sprites of the logo and NotPS screens (0x2800 after the table, as in v4.0J)
 intro_faces = 0x80151010;
 obj_move_done = 0x801564d0;
+spu_reverb_attr = 0x80156530;
 spu_reverb_type = 0x80156534;
 spu_reverb_vol_l = 0x80156538;
 spu_reverb_vol_r = 0x8015653a;

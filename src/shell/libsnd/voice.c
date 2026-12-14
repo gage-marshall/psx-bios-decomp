@@ -353,21 +353,20 @@ void SpuVmKeyOffNow(unused)
 }
 
 /* pitch table lookup for the current note */
-/* NON_MATCHING: 0 edits, 17 register differences. The ROM holds n in $a2 and oct in $a3.
- * The draft swaps them. The unsigned fine clamp and early divide match. Local copies of
- * n and oct, separate quotient/remainder locals, statement order, split arithmetic,
- * compiled-out uses, and alternate clamp and shift branches did not fix the swap. */
 unsigned short snd_vm_note_pitch()
 {
     short n, oct;
     unsigned short fine;
     unsigned short p;
+    short m;
+
     n = snd_vm_cur.note - snd_vm_cur.center + 0x3C;
     fine = snd_vm_cur.shift / 8;
+    m = n % 12;
     oct = n / 12;
     if (fine >= 0x10)
         fine = 0xF;
-    p = snd_pitch_table[(short)(n % 12) * 0x10 + fine];
+    p = snd_pitch_table[m * 0x10 + fine];
     oct = oct - 5;
     if (oct > 0)
         p = p << oct;
@@ -491,25 +490,22 @@ int SpuVmSeKeyOn(ch, vab, prog, note, vol, pan)
 }
 
 /* key off every voice playing this channel/program/note/VAB */
-/* NON_MATCHING: 0 edits, 11 register differences. The ROM holds the voice count in $s2
- * and the voice table base in $s3. The draft swaps them. Using snd_voice_count directly,
- * separate loop guards, different bound types, continue tests, and mixing table accesses
- * through a pointer with direct indexing did not fix the swap. */
 int SpuVmSeKeyOff(ch, vab, prog, note)
     short ch, vab, prog;
     unsigned short note;
 {
     unsigned char i, count;
-    int n;
 
-    n = snd_voice_count;
     count = 0;
-    for (i = 0; i < n; i++) {
-        if (note == snd_voices[i].f08 && prog == snd_voices[i].f0E && ch == snd_voices[i].f0A && vab == snd_voices[i].f12) {
-            snd_vm_cur.voice = i;
-            SpuVmKeyOffNow(0);
-            count++;
-        }
+    for (i = 0; i < snd_voice_count; i++) {
+        if (note == snd_voices[i].f08)
+            if (prog == snd_voices[i].f0E)
+                if (ch == snd_voices[i].f0A)
+                    if (vab == snd_voices[i].f12) {
+                        snd_vm_cur.voice = i;
+                        SpuVmKeyOffNow(0);
+                        count++;
+                    }
     }
     return count;
 }
@@ -743,14 +739,12 @@ unsigned short snd_vm_note2pitch(n, f)
 }
 
 /* simple key on: vab, prog, tone, note, fine, volume left/right */
-/* NON_MATCHING: no opcode edits and nine register differences. Copying vag
- * into the voice before tone schedules the volatile reload as in the ROM.
- * The saved tone argument and the first read of vag still use different registers. */
+/* (SpuVmAlloc takes no parameter, but the tone's sample number is passed to it here: that is what
+   keeps it in $a0 up to the call) */
 short SpuVmKeyOn(vab, prog, tone, note, fine, voll, volr)
     short vab, prog, tone, note, fine, voll, volr;
 {
     short v;
-    short vag;
 
     if (SpuVmVSetUp(vab, prog) != 0)
         return -1;
@@ -769,20 +763,17 @@ short SpuVmKeyOn(vab, prog, tone, note, fine, voll, volr)
         snd_vm_cur.vol = volr;
     }
     snd_vm_cur.pri = snd_cur_tone_tbl[(short)(snd_vm_cur.base * 0x10 + (signed char)tone)].pri;
-    vag = snd_cur_tone_tbl[(short)(snd_vm_cur.base * 0x10 + (signed char)tone)].vag;
-    if (vag == 0) {
-        snd_vm_cur.vag = vag;
+    snd_vm_cur.vag = snd_cur_tone_tbl[(short)(snd_vm_cur.base * 0x10 + (signed char)tone)].vag;
+    if (snd_vm_cur.vag == 0)
         return -1;
-    }
-    snd_vm_cur.vag = vag;
-    if (snd_voice_count == (v = SpuVmAlloc()))
+    if (snd_voice_count == (v = SpuVmAlloc(snd_vm_cur.vag)))
         return -1;
     snd_vm_cur.voice = v;
     snd_voices[v].f0A = 0x20;
     snd_voices[v].f12 = vab;
     snd_voices[v].f0C = snd_vm_cur.base;
     snd_voices[v].f0E = prog;
-    snd_voices[v].f00 = *(volatile short *)&snd_vm_cur.vag;
+    snd_voices[v].f00 = snd_vm_cur.vag;
     snd_voices[v].f10 = (tone << 24) >> 24;
     snd_voices[v].f08 = note;
     snd_voices[v].state = 1;

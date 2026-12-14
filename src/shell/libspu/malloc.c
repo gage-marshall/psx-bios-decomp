@@ -65,88 +65,55 @@ static char spu_malloc_dump_fmt[] = "[%d] %08x / %08x\n";
 static int spu_malloc_shift;
 static BLK *spu_malloc_tbl;
 
-/* NON_MATCHING: 4 edits, 10 register differences (was 6/18), 133 words as in the ROM.
- * Set cur inside the sort guard and read the table entry directly in the sort and end
- * tests. The merge loop still uses the shared i+1 temp where the ROM uses the j copy,
- * and the skip compare and index scheduling differ. Moving j into the free-block arm,
- * reversing the compare, and assignment-in-condition forms did not fix them. */
 void spu_mem_compact()
 {
-    int i, j, n;
-    BLK *tbl, *cur, *p;
-    unsigned long a, b, size, t;
+    int i, j;
+    unsigned long t, size;
 
+    /* merge each free block with the free block that follows it */
     i = 0;
-    n = spu_malloc_max;
-    tbl = spu_malloc_tbl;
-    if (n > 0) {
-        cur = tbl;
-        do {
-            a = cur->addr;
-            j = i + 1;
-            if (a & BLK_FREE) {
-                p = tbl + j;
-                while (1) {
-                    b = p->addr;
-                    if (b != BLK_DEAD)
-                        break;
-                    p++;
-                }
-                if ((b & BLK_FREE) && (b & BLK_MASK) == (a & BLK_MASK) + cur->size) {
-                    p->addr = BLK_DEAD;
-                    cur->size = cur->size + p->size;
-                    continue;
-                }
+    while (i < spu_malloc_max) {
+        if (spu_malloc_tbl[i].addr & BLK_FREE) {
+            for (j = i + 1;; j++) {
+                if (spu_malloc_tbl[j].addr != BLK_DEAD)
+                    break;
             }
-            i = j;
-            cur++;
-        } while (i < n);
-        i = 0;
+            if ((spu_malloc_tbl[j].addr & BLK_FREE) &&
+                (spu_malloc_tbl[j].addr & BLK_MASK) == (spu_malloc_tbl[i].addr & BLK_MASK) + spu_malloc_tbl[i].size) {
+                spu_malloc_tbl[j].addr = BLK_DEAD;
+                spu_malloc_tbl[i].size += spu_malloc_tbl[j].size;
+                continue;
+            }
+        }
+        i++;
     }
-    if (n > 0) {
-        cur = tbl;
-        do {
-            if (cur->addr & BLK_END)
+    /* sort the blocks by address, up to the end marker */
+    for (i = 0; i < spu_malloc_max; i++) {
+        if (spu_malloc_tbl[i].addr & BLK_END)
+            break;
+        for (j = i + 1; j < spu_malloc_max; j++) {
+            if (spu_malloc_tbl[j].addr & BLK_END)
                 break;
-            j = i + 1;
-            if (i < n - 1) {
-                p = tbl + j;
-                do {
-                    b = p->addr;
-                    if (b & BLK_END)
-                        break;
-                    if ((b & BLK_MASK) < (cur->addr & BLK_MASK)) {
-                        t = cur->addr;
-                        cur->addr = b;
-                        size = cur->size;
-                        cur->size = p->size;
-                        p->addr = t;
-                        p->size = size;
-                    }
-                    j++;
-                    p++;
-                } while (j < n);
+            if ((spu_malloc_tbl[j].addr & BLK_MASK) < (spu_malloc_tbl[i].addr & BLK_MASK)) {
+                t = spu_malloc_tbl[i].addr;
+                spu_malloc_tbl[i].addr = spu_malloc_tbl[j].addr;
+                size = spu_malloc_tbl[i].size;
+                spu_malloc_tbl[i].size = spu_malloc_tbl[j].size;
+                spu_malloc_tbl[j].addr = t;
+                spu_malloc_tbl[j].size = size;
             }
-            i = i + 1;
-            cur++;
-        } while (i < n);
-        i = 0;
+        }
     }
-    if (n > 0) {
-        cur = tbl;
-        do {
-            if (cur->addr & BLK_END)
-                break;
-            if (cur->addr == BLK_DEAD) {
-                p = tbl + spu_malloc_next;
-                cur->addr = p->addr;
-                cur->size = p->size;
-                spu_malloc_next = i;
-                break;
-            }
-            i++;
-            cur++;
-        } while (i != n);
+    /* refill the first dead slot from the entry at spu_malloc_next, which becomes the next free slot */
+    for (i = 0; i < spu_malloc_max; i++) {
+        if (spu_malloc_tbl[i].addr & BLK_END)
+            break;
+        if (spu_malloc_tbl[i].addr == BLK_DEAD) {
+            spu_malloc_tbl[i].addr = spu_malloc_tbl[spu_malloc_next].addr;
+            spu_malloc_tbl[i].size = spu_malloc_tbl[spu_malloc_next].size;
+            spu_malloc_next = i;
+            break;
+        }
     }
 }
 

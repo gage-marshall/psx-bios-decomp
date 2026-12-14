@@ -586,7 +586,74 @@ variants until one reproduces the ROM; record what it finds here.
   in the back-branch delay slot); `while (v != K)` rotates it. Found: jingle_scale_timing_for_pal, disc_poll_status.
 - A single-use local is forward-substituted to its use, so as1 can't use it to fill divide
   latency; a compiled-out use (`if (mask == 0) ;`) keeps it where the ROM computes it
-  (bmp_get_pixel/A220). Writing `v <<= s` on a parameter gives the ROM's entry copy of it.
+  (tried on bmp_get_pixel; not what matched it). Writing `v <<= s` on a parameter gives the
+  ROM's entry copy of it.
+- **Locals versus repeated expressions decide who gets $v1/$a3** (bmp_get_pixel, bmp_set_pixel,
+  solved 2026-12-14): uopt hands its registers out in the order $v0 (void functions), $v1,
+  $a3, $t0... to user variables first and to CSE'd expressions after them. The ROM had the
+  remainder in $v1 and the copy of x in $a3 with bpp, the per-word count and the shift in $t0+,
+  which is `mod`, `mask` and `p` as the only locals and `b->bpp`, `32U / b->bpp` and
+  `32 - b->bpp` written out at each use. `p = base + row; p += col;` as two statements gives
+  the in-place `addu`. When a draft has every instruction right and the registers rotated,
+  try inlining its single-definition locals (searched as local-or-inline subsets times
+  statement orders).
+- **More register-rotation fixes of the same kind** (2026-12-14):
+  - *A remainder local before the quotient* (snd_vm_note_pitch): `m = n % 12; oct = n / 12;`
+    puts n/oct in $a2/$a3; `(short)(n % 12)` inline at the use swaps them.
+  - *A value that sits in $a0 up to a call is probably its argument* (SpuVmKeyOn):
+    `SpuVmAlloc(snd_vm_cur.vag)` to a function that takes no parameter keeps the sample
+    number in $a0 and pushes tone to $a1, with the global stored, tested and re-read plainly
+    (no local, no volatile cast).
+  - *A global can own a register* (spu_ioctl): when the ROM loads a global into the same
+    uopt register in unrelated switch cases and builds its new value there, write the
+    expression into the global itself (`g = e & 0xFFFF; reg = g;`), not through a local.
+    A local in one case only (`x = ...; g = x; reg = x;`) is what made `v` and the global
+    take $v1/$a1 there: two values in one block interfere even when their uses don't overlap.
+  - *Stack slots follow ccom's order of appearance* (cdp_poll_events, 2026-12-14): `-K` and
+    `btou` on the `.B` file show each local's offset. ccom gives slots to the function-level
+    locals first, then to block variables and to call-result temporaries as it meets them:
+    one temporary per call in a statement, reused by later statements, so `a && f() && g() &&
+    h()` claims three while four nested ifs claim one. A spilled flag two words below where a
+    function-level declaration can put it was a block variable declared after the first
+    call statement; the statement that would have claimed the slots in between became
+    nested ifs.
+  - *A constant loaded for nothing before a call* (cdp_poll_events, `li $v0,0x3A` in a `jal`
+    delay slot): an empty `if (g == 0x3A) { }` leaves it. uopt drops the test but has already
+    made the constant a shared expression with later uses. The v4.x shells have a real test
+    in that place.
+  - *uopt's own temporaries also size the frame* (mc_create_icon_sprites, frame 16 bytes
+    too big): at emit, uopt reserves a 4-byte stack temp for every expression used more than
+    once in a block, register or not, and reuses one only after its last use (gettemp in the
+    decompiled IDO uopt). So the frame counts ccom's locals plus the most such expressions
+    alive at once, and taking a local away can make the frame bigger. The fix here was fewer
+    pointer locals, not more: no `cs`/`blk`/`spr`/`pos`, the table accesses written out
+    (`mc_card_state[slot].f00`, `&mc_icon_sprites[slot][first]`) and plain `for` loops. A
+    register save scheduled after a hoisted address computation was the sign that the
+    address was a loop invariant uopt hoisted, not a user local assigned before the loop.
+  - *An initializer's temporary sits between the locals* (SpuSetReverbModeParam): ccom
+    allocates the temporary of a `?:` (or a call) in a declaration initializer right after
+    the variable being declared, and later statements reuse it, so no temporary is added at
+    the end. `int all = (mask == 0) ? 1 : 0;` put the flag's second copy in the ROM's slot
+    (uopt keeps the temporary alive as the value of `all` until `all` is reassigned), where
+    a second local needed a word more.
+  - *Stores and a load in source order: fields of one extern struct* (SpuSetReverbModeParam):
+    as1 hoists a load above stores to other symbols, but not above stores to other offsets
+    of the same symbol. Globals at consecutive addresses that mirror a parameter block
+    (preset, volumes, depths = struct SpuAttr) are one object. nmstatus does not compare
+    relocated operands, so check the store targets against the words too: this draft had
+    two stores swapped that only the full build showed.
+  - *Index the static table; let uopt make the pointers* (spu_mem_compact): a draft written
+    with `cur`/`p` pointers and locals for the count and table was 4 edits off in how `i + 1`
+    was shared. `spu_malloc_tbl[i]`/`[j]` with `for` loops on the file statics matches: uopt
+    strength-reduces to the same pointers and decides the sharing itself. The inner scan is
+    `for (j = i + 1;; j++) { if (tbl[j].addr != DEAD) break; }`; the `while` and
+    condition-in-`for` forms differ.
+  - *Nested ifs, and the file static itself as the loop bound* (SpuVmSeKeyOff, $s2/$s3):
+    `for (i = 0; i < snd_voice_count; i++) if (a) if (b) if (c) if (d) { ... }` gives the
+    ROM's order (count in $s2, table base in $s3). Neither half works alone: nested ifs with
+    a local copy of the bound stay swapped (2 differences at best), and `&&` with the static
+    stays at 11. The static is register-allocated across the call anyway, so no local is
+    needed; try both together on other callee-saved swaps.
 - A test copy sharing a register with a variable: `while ((rx = n--) != 0)` (gen_noise_image).
 - A frame short by 8-12 bytes may be a dead array in the middle of the declarations; scan
   sizes 1-4 at every position (gen_noise_image's `int unused[3]`).
@@ -1066,8 +1133,19 @@ heap_resize, cd_toc_gettn, cd_toc_gettd. What they teach:
   before the 8-byte rounding: `f(x){g(x);}` 24, `f(x){g(x);g(x+1);}` 32, two or three
   parameters homed 32/40, `y = gg;` spilled plus `x` 40, two locals plus `x` 48. Dead calls
   (`if (0) f6(1,2,3,4,5,6)`), unprototyped or varargs callees and dead K&R parameters add
-  nothing; a struct argument does. duart_set_baud's ROM frame is 8 bigger than this rule gives
-  for the ROM's own code (one home more than it shows), unexplained.
+  nothing; a struct argument does. Refined 2026-12-14 by editing uopt's output and running ugen
+  on it: what ugen counts is the distinct memory locations uopt marks with a `VREG` line (a
+  variable or parameter read or written in memory; type and size don't matter, a byte counts).
+  A value uopt only saves around a call with `RSTR`/`RLOD` is not counted unless the location
+  also has a `VREG`, and dead locals make none. uopt writes the `VREG` when a variable is
+  stored to or loaded from its home by a real `STR`/`LOD`: a variable defined from a call
+  result or from an expression the call can change is stored at its definition (`STR` +
+  `VREG`, later `RLOD`; cdp_set_display_digit's `b`, ptr_hit_test_buttons's `spr`), where a
+  pointer to `table[param]` is merged with the CSE'd address and only `RSTR`-saved.
+  duart_set_baud's ROM frame needs three such locations and its code shows two (`ch`, mr2):
+  the third must be the saved `&duart_baud[ch]`, and turning its `RSTR` into `VREG` + `STR` in
+  the u-code gives the ROM exactly, but no C form found makes uopt do that (the function's
+  note lists what was tried).
 - **POPS forms that changed nothing here:** the POPS tty_set_baud (duart_tty.c) gives our
   duart_set_baud's code exactly (block-scoped `volatile int` delays from a DELAY macro, `code |=
   code << 4`, the baud table indexed at both uses) but the same 8-byte-small frame; `static`
@@ -1086,7 +1164,7 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   a 4th slot (frame 0x30) or with two locals plus a temp (`return *REG` directly, but then the
   load moves after the compare). Frame ~ align8(0x18 + 4 * (declared locals + ?:/switch/
   return-of-load temps)). Files: build/cards/work-spill-slot/.
-- **Callee-saved register swaps** (libsnd SpuVmSeKeyOff $s2/$s3, _spu_write $s4/$s0, and
+- **Callee-saved register swaps** (libsnd SpuVmSeKeyOff $s2/$s3 solved 2026-12-14, see the register-rotation fixes above; _spu_write $s4/$s0, and
   others; install_bps/remove_bps solved 2026-11-30 by `if (type == NONE) continue;`; 2026-11-30
   also tried on SpuVmSeKeyOff without effect: continue/empty-then/nested forms of the match test,
   n types x assignment orders x declaration orders (148), guard on the static with the loop on
@@ -1097,9 +1175,9 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   candidates by use weight relative to live-range length: i, count, then the table base (range
   starts after the guard), then n (its load is hoisted above the guard). The ROM's order needs n
   to gain weight without emitting code (three real extra uses reproduce it, with extra stores).
-  Either a source form not yet found, or one more data point (with the libspu poll-loop store
-  and cdp_poll_events's delay slot, docs/toolchain.md) that the ROM's compiler build differs
-  slightly from ours. Files: build/cards/work-sreg-swap/. _spu_write (2026-11-28): the ROM copies
+  It was a source form (nested ifs on the static, above), and cdp_poll_events's delay slot
+  was too (an empty `if`, below), so neither is evidence that the ROM's compiler build differs
+  from ours. Files: build/cards/work-sreg-swap/. _spu_write (2026-11-28): the ROM copies
   len to $s4 between the two status `andi`s and src to $s0 after the second. `if (len == 0);`
   before the status load leaves src first; swapping the K&R parameter declarations stays at 2 edits.
 - (Solved 2026-11-30 from the POPS sources: `int size`, no running `total` copy, `*hdr` read at
@@ -1168,7 +1246,15 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
 - **dev_card_undelete (solved 2026-11-30, as card_check_chain; before that, 2026-11-28):** locals for 0xA1/0xFFFF/0x52 grow the frame from 0x90 to
   0x98 and do not put n in $a3. Joining the tail test onto card_flush_dir turns the 2 delay-slot
   edits into 4.
-- **cdfs_read_pvd (2026-11-28):** the four header words are separate globals. One-lining the
+- **cdfs_read_pvd (solved 2026-12-14):** the four header words are one **file-static struct**
+  (`cd_vol`, the start of cdfs.c's .bss), which is what the ROM's one `lui $at` for the adjacent
+  root-LBA and disk-ID stores says ("One `lui` shared by several stores"); the earlier "each sw
+  has its own lui" reading missed that pair. With the struct static, the POPS statement order
+  (size, path-table LBA through a `volatile long *`, root LBA built in the field, disk ID) is the
+  ROM's code in every build: the volatile read keeps the path-table LBA in `$v1` (stored, then
+  copied to `$a1` in the call's delay slot), and the field built in place is the `$v0`. The same
+  forms on extern scalars or an extern/common struct stay at 9+ edits. The notes below are what
+  was tried before. (2026-11-28) The four header words are separate globals. One-lining the
   root-LBA block and reordering the buf loads stays at 20-25 edits. The ROM interleaves those
   loads with the shifts and passes the LBA in the CdReadSector delay slot. (2026-11-30: reading
   the path-table LBA second, through a `volatile long *`, as the POPS sources do, gives 17; their

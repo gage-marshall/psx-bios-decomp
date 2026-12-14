@@ -918,29 +918,27 @@ void cdp_start_command(arg0)
  * CD-ROM / event poller, run once per frame: handles the five libcd events (command complete,
  * data ready, end of track, error, ...), updates the position and track state, pops the
  * command queue cdp_cmd_queue and refreshes the display.
- * NON_MATCHING: 5/1219 words. The frame now matches (st/fl are declared in the `B_TestEvent(cdp_event_error)`
- * block, which puts them below the function-scope slots as in the ROM). What is left: the ROM has
- * `li v0,0x3A` in the delay slot of the cdp_reset_ui_for_no_disc() call that ends the `st & 0x10` branch (a
- * dead write before the call; `return 0x3A` with an int return type puts it after the call, in the
- * delay slot of the branch to the epilogue, and a dead `a = 0x3A` is removed by uopt). `a`, `save`
- * and `unused[2]` are dead/spill locals that only fix the frame; `j` is a separate block-scope
- * variable for each queue loop so it gets a temp register instead of s1; cdp_queue_len/cdp_next_cmd are
- * static (promoted in the tail, loop unrolled with the `<`-test) and cdp_cmd_state is extern.
+ * The stack layout follows the order in which ccom hands out slots: the function-level locals,
+ * then block variables and per-statement call-result temporaries as they appear. `found` and
+ * `save` are block variables, the queue index is function-level, and the report test is four
+ * nested ifs (an && chain of three calls would claim two more temporaries before `found`).
+ * `unused[4]` is dead and only sizes the frame. cdp_queue_len/cdp_next_cmd are static
+ * (promoted in the tail, loop unrolled with the `<`-test) and cdp_cmd_state is extern.
+ * The PS one shells also poll the volume fade after updating the time display.
  */
-/* NON_MATCHING: SCPH-5501 differs at the unused `li $v0,0x3A` in the no-disc call's delay
- * slot and at the four accesses to the found spill (ROM sp+0x54, draft sp+0x74). v1.1J has
- * only the four spill offsets (ROM sp+0x4C, draft sp+0x68). Local types, declaration orders,
- * block scope and dead reassignments left the v1.1J spill unresolved. The PS one
- * shells also poll the volume fade after updating the time display. */
+#ifdef SHELL_V4X
+/* NON_MATCHING: the v4.x shells only (123 edits). Their extra `cdp_cmd_state == 0x3A ||
+ * cdp_cmd_state == 0x3B` test before the no-disc reset makes uopt keep cdp_cmd_state in $a0
+ * from the first switch on, where the ROM reloads it at each use as in the earlier shells.
+ * A switch, two ifs, else-if and goto forms of the test all do the same. */
+#endif
 void cdp_poll_events()
 {
 #ifdef SHELL_V1X
     int i;
 #endif
-    int found;
-    int unused[2];
-    int a;
-    int save;
+    int unused[4];
+    int j;
 #ifndef SHELL_V1X
     int i;
 #endif
@@ -1007,8 +1005,6 @@ void cdp_poll_events()
             break;
         }
         if (cdp_queue_len != 0) {
-            int j;
-
             cdp_cmd_busy = 1;
             cdp_start_command(cdp_cmd_queue[0]);
             for (j = 0; j < cdp_queue_len; j++) {
@@ -1041,7 +1037,10 @@ void cdp_poll_events()
                 cdp_cur_track = 1;
                 cdp_rel_sec = 1;
             }
-            if (cdp_cur_track != cdp_last_report_track && cdp_get_program_flag() == 0 && cdp_get_shuffle_flag() == 0 && cdp_get_repeat_mode() != 1) {
+            if (cdp_cur_track != cdp_last_report_track)
+            if (cdp_get_program_flag() == 0)
+            if (cdp_get_shuffle_flag() == 0)
+            if (cdp_get_repeat_mode() != 1) {
                 cdp_play_index = cdp_cur_track;
                 if (cdp_get_digit_entry_state() == 0) {
 #ifdef SHELL_V1X
@@ -1078,6 +1077,8 @@ void cdp_poll_events()
         }
     }
     if (B_TestEvent(cdp_event_data_end) == 1) {
+        int found;
+
         if (cdp_get_repeat_mode() == 1) {
             if (cdp_requested_state == 0x34) {
                 cdp_queue_play_current(1);
@@ -1120,6 +1121,8 @@ void cdp_poll_events()
             if (cdp_get_repeat_mode() == 2) {
                 if (cdp_get_shuffle_flag() != 0) {
                     if (!CDP_SCANNING_BACK()) {
+                        int save;
+
                         save = cdp_play_state;
                         cdp_shuffle_tracks(1);
                         cdp_play_index = cdp_first_track;
@@ -1234,9 +1237,12 @@ void cdp_poll_events()
             if (cdp_cmd_state == 0x33) {
                 cdp_play_state = 0x32;
             }
-#ifdef SHELL_V41ON
-            if (cdp_cmd_state == 0x3A || cdp_cmd_state == 0x3B) {   /* (v4.1 on: scanning too) */
+#ifdef SHELL_V4X
+            if (cdp_cmd_state == 0x3A || cdp_cmd_state == 0x3B) {   /* (v4.x: scanning too) */
                 cdp_play_state = 0x32;
+            }
+#else
+            if (cdp_play_state == 0x3A) {       /* empty before v4.0; leaves a load of 0x3A */
             }
 #endif
             cdp_reset_ui_for_no_disc();

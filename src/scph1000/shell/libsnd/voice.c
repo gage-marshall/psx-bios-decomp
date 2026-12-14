@@ -359,18 +359,22 @@ void SpuVmKeyOffNow(unused)
 }
 
 /* pitch table lookup for the current note */
-/* NON_MATCHING: as in the later library: n/oct in $a3/$a2 here, $a2/$a3 in the ROM (cc 2.0 and 2.11 alike) */
+/* NON_MATCHING: compiler: the later library's matching source (the remainder local m puts n/oct in the
+   ROM's $a2/$a3); what is left is MIPS cc 2.0's scheduling, as in the rest of this file */
 unsigned short snd_vm_note_pitch()
 {
     short n, oct;
     unsigned short fine;
     unsigned short p;
+    short m;
+
     n = snd_vm_cur.note - snd_vm_cur.center + 0x3C;
     fine = snd_vm_cur.shift / 8;
+    m = n % 12;
     oct = n / 12;
     if (fine >= 0x10)
         fine = 0xF;
-    p = snd_pitch_table[(short)(n % 12) * 0x10 + fine];
+    p = snd_pitch_table[m * 0x10 + fine];
     oct = oct - 5;
     if (oct > 0)
         p = p << oct;
@@ -740,7 +744,8 @@ unsigned short snd_vm_note2pitch(n, f)
 }
 
 /* simple key on: vab, prog, tone, note, fine, volume left/right */
-/* NON_MATCHING: as in the later library: the ROM keeps snd_vm_cur.vag in a register (stored on both paths of its test) and tone in $a1 (cc 2.0 and 2.11 alike) */
+/* NON_MATCHING: compiler: the tone lookup and the sample number passed to SpuVmAlloc are the later
+   library's matching source; the rest is MIPS cc 2.0's scheduling (not re-checked with cc 2.0) */
 short SpuVmKeyOn(vab, prog, tone, note, fine, voll, volr)
     short vab, prog, tone, note, fine, voll, volr;
 {
@@ -763,11 +768,10 @@ short SpuVmKeyOn(vab, prog, tone, note, fine, voll, volr)
         snd_vm_cur.vol = volr;
     }
     snd_vm_cur.pri = snd_cur_tone_tbl[(short)(snd_vm_cur.base * 0x10 + (signed char)tone)].pri;
-    if (snd_cur_tone_tbl[(short)(snd_vm_cur.base * 0x10 + (signed char)tone)].vag == 0)
-        return -1;
     snd_vm_cur.vag = snd_cur_tone_tbl[(short)(snd_vm_cur.base * 0x10 + (signed char)tone)].vag;
-    v = SpuVmAlloc();
-    if (snd_voice_count == v)
+    if (snd_vm_cur.vag == 0)
+        return -1;
+    if (snd_voice_count == (v = SpuVmAlloc(snd_vm_cur.vag)))
         return -1;
     snd_vm_cur.voice = v;
     snd_voices[v].f0A = 0x20;

@@ -213,17 +213,22 @@ int dev_tty_ioctl(struct FCB *fcb, int cmd, int arg)
 /* NON_MATCHING: every instruction and register is the ROM's, and every frame slot is the ROM's
  * relative to the top of the frame; only the frame is 8 bytes smaller (0x50 vs 0x58), so all
  * $sp offsets are 8 low. This is the POPS BIOS's tty_set_baud (github.com/shoui520/psp2,
- * duart_tty.c): `code |= code << 4` with no separate sr, duart_baud[ch] indexed at both uses (no
- * pointer local: uopt CSEs the address and spills it, the ROM's sp+0x30), the drain loop on an
- * `sr` byte, both delays block-scoped volatiles (POPS: a DELAY macro), mr2 volatile like mr1.
- * The 8 bytes are below the saved registers: ugen's frame here is align8(M + saves + 20 + 4 per
- * caller-saved uopt home) (probes in docs/codegen-patterns.md, "Frame bigger below the saved
- * registers"), and the ROM has room for one more such home than this code makes. Previously
- * the draft faked the size with `int unused[2]` (7 offsets off; slots misplaced). Tried on top
- * of this form: static/void/int-parameter definitions, dead K&R parameters, dead scalars and
- * arrays at every position, a double local, `code = 999` moved before the calls. In this pass,
- * unreachable five- to eight-argument calls guarded by a zero local or a redundant condition
- * left the retail frame at 0x50. */
+ * duart_tty.c): `code |= code << 4` with no separate sr, duart_baud[ch] indexed at both uses,
+ * the drain loop on an `sr` byte, both delays block-scoped volatiles (POPS: a DELAY macro).
+ * What the 8 bytes are (2026-12-14, u-code edits; docs/codegen-patterns.md, "Frame bigger below
+ * the saved registers"): ugen adds 4 bytes per memory location uopt marks with a VREG line, and
+ * the ROM needs three. `ch` is one; mr2 non-volatile (as here; same code as volatile) is the
+ * second. The third has to be the saved &duart_baud[ch] at sp+0x30: replacing uopt's
+ * `RSTR A M -40 .. 12` before the call with `VREG A M -40; LOD A R 12; STR A M -40` (a store to
+ * a variable's home, keeping the RLOD after the call) gives the ROM byte for byte. No C found
+ * that makes uopt emit that: a pointer local for the entry is always merged with the CSE'd
+ * address and spilled by RSTR (any type, position or `register`; assigned before, in or after
+ * the call's argument; one pointer reused for the tty buffer or for cnt; `bp = base; bp += ch`).
+ * It stays a variable only when the index can change across the call (a global index: store
+ * at the definition, VREG, frame 0x58) and then it is not reloaded into $v1 after the call.
+ * Also without effect: mr1 non-volatile in any form (folds to the constant), dead locals,
+ * struct or volatile parameter, a struct argument, static/void/int-parameter definitions,
+ * dead K&R parameters, a double local, unreachable five- to eight-argument calls. */
 int duart_set_baud(unsigned int ch)
 {
     int code;
@@ -231,7 +236,7 @@ int duart_set_baud(unsigned int ch)
     int cnt;
     unsigned char sr;
     volatile unsigned char mr1;
-    volatile unsigned char mr2;
+    unsigned char mr2;
 
     code = duart_baud_code(duart_baud[ch]);
     if (code < 0)
