@@ -1461,20 +1461,15 @@ void cdp_enable_shuffle()
     cdp_shuffle_tracks();
 }
 
-/* NON_MATCHING: as in every shell, the ROM gives i to s0 and the cdp_track_order walker to s1 (ours the
-   reverse) and saves s1 lazily (0x2B0 bytes, ours 0x2AC) */
 /* shuffle the program list between the first and last track: random keys, then selection */
 void cdp_shuffle_tracks()
 {
-    int out[100];
-    int rnd[100];
     int i;
     int j;
-    int k;
     int best;
-    int lo;
-    int hi;
-    int n;
+    int rnd[100];
+    int out[100];
+    int unused[2];
 
     for (i = cdp_first_track; i <= cdp_last_track; i++) {
         cdp_track_order[i] = i;
@@ -1484,42 +1479,35 @@ void cdp_shuffle_tracks()
         }
     }
     spr_set_depth(obj_get_sprite(0x16), 0x3FE);
-    lo = cdp_first_track;
-    hi = cdp_last_track;
-    n = hi - lo + 1;
-    for (i = 0; i < n; i++) {
-        rnd[i] = A_2F(n);
-        n = cdp_last_track - cdp_first_track + 1;
+    for (i = 0; (unsigned int)i < (unsigned int)(cdp_last_track - cdp_first_track + 1); i++) {
+        rnd[i] = A_2F();
     }
-    for (j = lo; j <= hi; j++) {
-        best = 0;
-        for (k = 1; k < n; k++) {
-            if (rnd[k] - rnd[best] > 0) {
-                best = k;
+    for (j = cdp_first_track; j <= cdp_last_track; j++) {
+        for (i = 1, best = 0; (unsigned int)i < (unsigned int)(cdp_last_track - cdp_first_track + 1); i++) {
+            if (rnd[i] - rnd[best] > 0) {
+                best = i;
             }
         }
-        out[j] = cdp_track_order[best + lo];
+        out[j] = cdp_track_order[best + cdp_first_track];
         rnd[best] = 0;
     }
     if (cdp_play_state == 0x33 && cdp_repeat_mode != 2) {
-        for (j = lo; j <= hi; j++) {
-            if (cdp_cur_track == out[j]) {
-                out[j] = out[lo];
-                out[lo] = cdp_cur_track;
+        for (i = cdp_first_track; i <= cdp_last_track; i++) {
+            if (cdp_cur_track == out[i]) {
+                out[i] = out[cdp_first_track];
+                out[cdp_first_track] = cdp_cur_track;
                 break;
             }
         }
-        cdp_play_index = lo;
+        cdp_play_index = cdp_first_track;
     } else {
         cdp_play_index = 0;
     }
-    for (j = lo; j <= hi; j++) {
-        cdp_track_order[j] = out[j];
+    for (i = cdp_first_track; i <= cdp_last_track; i++) {
+        cdp_track_order[i] = out[i];
     }
 }
 
-/* NON_MATCHING: the ROM lays the switch out with case 1's store after its message and the default
-   last (0x1B8 bytes, ours 0x1AC); cdp_cycle_repeat_mode, the same shape, matches */
 void cdp_cycle_time_display()
 {
     if (cdp_play_state == 0x32) {
@@ -1535,11 +1523,6 @@ void cdp_cycle_time_display()
         }
     } else {
         switch (++cdp_time_mode) {
-        case 0:
-        default:
-            cdp_show_message(cdp_msg_track_elapsed_top, cdp_msg_track_elapsed_bottom, 0, 0x28);
-            cdp_time_mode = 0;
-            break;
         case 1:
             cdp_show_message(cdp_msg_track_remaining_top, cdp_msg_track_remaining_bottom, 0, 0x28);
             break;
@@ -1550,6 +1533,11 @@ void cdp_cycle_time_display()
             } else {
                 cdp_show_message(cdp_msg_disc_remaining_top, cdp_msg_disc_remaining_bottom, 0, 0x28);
             }
+            break;
+        case 0:
+        default:
+            cdp_show_message(cdp_msg_track_elapsed_top, cdp_msg_track_elapsed_bottom, 0, 0x28);
+            cdp_time_mode = 0;
             break;
         }
         if (cdp_play_state == 0x34) {
