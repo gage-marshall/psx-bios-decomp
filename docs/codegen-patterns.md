@@ -609,6 +609,18 @@ variants until one reproduces the ROM; record what it finds here.
     expression into the global itself (`g = e & 0xFFFF; reg = g;`), not through a local.
     A local in one case only (`x = ...; g = x; reg = x;`) is what made `v` and the global
     take $v1/$a1 there: two values in one block interfere even when their uses don't overlap.
+  - *Stack slots follow ccom's order of appearance* (cdp_poll_events, 2026-12-14): `-K` and
+    `btou` on the `.B` file show each local's offset. ccom gives slots to the function-level
+    locals first, then to block variables and to call-result temporaries as it meets them:
+    one temporary per call in a statement, reused by later statements, so `a && f() && g() &&
+    h()` claims three while four nested ifs claim one. A spilled flag two words below where a
+    function-level declaration can put it was a block variable declared after the first
+    call statement; the statement that would have claimed the slots in between became
+    nested ifs.
+  - *A constant loaded for nothing before a call* (cdp_poll_events, `li $v0,0x3A` in a `jal`
+    delay slot): an empty `if (g == 0x3A) { }` leaves it. uopt drops the test but has already
+    made the constant a shared expression with later uses. The v4.x shells have a real test
+    in that place.
   - *Nested ifs, and the file static itself as the loop bound* (SpuVmSeKeyOff, $s2/$s3):
     `for (i = 0; i < snd_voice_count; i++) if (a) if (b) if (c) if (d) { ... }` gives the
     ROM's order (count in $s2, table base in $s3). Neither half works alone: nested ifs with
@@ -1136,9 +1148,9 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
   candidates by use weight relative to live-range length: i, count, then the table base (range
   starts after the guard), then n (its load is hoisted above the guard). The ROM's order needs n
   to gain weight without emitting code (three real extra uses reproduce it, with extra stores).
-  Either a source form not yet found, or one more data point (with the libspu poll-loop store
-  and cdp_poll_events's delay slot, docs/toolchain.md) that the ROM's compiler build differs
-  slightly from ours. Files: build/cards/work-sreg-swap/. _spu_write (2026-11-28): the ROM copies
+  It was a source form (nested ifs on the static, above), and cdp_poll_events's delay slot
+  was too (an empty `if`, below), so neither is evidence that the ROM's compiler build differs
+  from ours. Files: build/cards/work-sreg-swap/. _spu_write (2026-11-28): the ROM copies
   len to $s4 between the two status `andi`s and src to $s0 after the second. `if (len == 0);`
   before the status load leaves src first; swapping the K&R parameter declarations stays at 2 edits.
 - (Solved 2026-11-30 from the POPS sources: `int size`, no running `total` copy, `*hdr` read at
