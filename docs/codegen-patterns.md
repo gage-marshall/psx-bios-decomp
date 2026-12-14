@@ -642,6 +642,12 @@ variants until one reproduces the ROM; record what it finds here.
     (preset, volumes, depths = struct SpuAttr) are one object. nmstatus does not compare
     relocated operands, so check the store targets against the words too: this draft had
     two stores swapped that only the full build showed.
+  - *Index the static table; let uopt make the pointers* (spu_mem_compact): a draft written
+    with `cur`/`p` pointers and locals for the count and table was 4 edits off in how `i + 1`
+    was shared. `spu_malloc_tbl[i]`/`[j]` with `for` loops on the file statics matches: uopt
+    strength-reduces to the same pointers and decides the sharing itself. The inner scan is
+    `for (j = i + 1;; j++) { if (tbl[j].addr != DEAD) break; }`; the `while` and
+    condition-in-`for` forms differ.
   - *Nested ifs, and the file static itself as the loop bound* (SpuVmSeKeyOff, $s2/$s3):
     `for (i = 0; i < snd_voice_count; i++) if (a) if (b) if (c) if (d) { ... }` gives the
     ROM's order (count in $s2, table base in $s3). Neither half works alone: nested ifs with
