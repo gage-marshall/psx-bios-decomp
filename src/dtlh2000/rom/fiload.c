@@ -143,7 +143,7 @@ void ccs_loop(void)
    ccom's own for these eleven cases. ccom always copies a switch operand to a 4-byte temporary
    (every operand kind probed) and uopt keeps that in $v0; rewriting ccom's u-code by hand so the
    tree nodes load pkt.b[0] directly gives the ROM's per-node `lbu`s, so the ROM's uopt saw (or
-   made) that form. Not the cause: -O1/-O0/-Olimit, -std*/-varargs/-float, the operand's
+   made) that form. Not the cause: -O1, -O0, -Olimit, the -std modes, -varargs, -float, the operand's
    expression (& 0xFF, % 256, casts, the word's low byte), a separate or unmarked temporary. */
 void ccs_poll(void)
 {
