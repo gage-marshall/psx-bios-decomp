@@ -73,13 +73,13 @@ for nearly every release. One codebase covers them all: the differences are `#if
 ## Progress
 
 <!-- progress: tools/progress.py --readme -->
-**98.0% of functions match** across all 25 BIOS images (31,445 of 32,084; the rest are C drafts whose code the build still splices in).
+**98.0% of functions match** across all 25 BIOS images (31,454 of 32,084; the rest are C drafts whose code the build still splices in).
 
 | Segment | Functions (all images) | NON_MATCHING | Matching |
 |---|---|---|---|
 | rom | 8,195 | 26 | 99.6% |
 | kernel | 4,723 | 0 | 100.0% |
-| shell | 19,166 | 613 | 96.8% |
+| shell | 19,166 | 604 | 96.8% |
 
 | Image | Functions | NON_MATCHING | Matching | ROM | Kernel | Shell |
 |---|---|---|---|---|---|---|
@@ -99,15 +99,15 @@ for nearly every release. One codebase covers them all: the differences are `#if
 | `scph5903` | 1,296 | 23 | 98.2% | 99.3% | 100.0% | 97.3% |
 | `scph5502` | 1,282 | 23 | 98.2% | 99.6% | 100.0% | 97.1% |
 | `scph5500` | 1,251 | 20 | 98.4% | 99.6% | 100.0% | 97.4% |
-| `scph7000` | 1,382 | 30 | 97.8% | 99.6% | 100.0% | 96.6% |
-| `scph7001` | 1,382 | 31 | 97.7% | 99.6% | 100.0% | 96.5% |
-| `scph7002` | 1,382 | 31 | 97.7% | 99.6% | 100.0% | 96.5% |
-| `scph7000w` | 1,382 | 31 | 97.7% | 99.6% | 100.0% | 96.5% |
-| `scph100` | 1,384 | 32 | 97.6% | 99.6% | 100.0% | 96.4% |
-| `scph101_v44` | 1,384 | 32 | 97.6% | 99.6% | 100.0% | 96.4% |
-| `scph102_v44` | 1,384 | 32 | 97.6% | 99.6% | 100.0% | 96.4% |
-| `scph101_v45` | 1,384 | 32 | 97.6% | 99.6% | 100.0% | 96.4% |
-| `scph102_v45` | 1,384 | 32 | 97.6% | 99.6% | 100.0% | 96.4% |
+| `scph7000` | 1,382 | 29 | 97.9% | 99.6% | 100.0% | 96.7% |
+| `scph7001` | 1,382 | 30 | 97.8% | 99.6% | 100.0% | 96.6% |
+| `scph7002` | 1,382 | 30 | 97.8% | 99.6% | 100.0% | 96.6% |
+| `scph7000w` | 1,382 | 30 | 97.8% | 99.6% | 100.0% | 96.6% |
+| `scph100` | 1,384 | 31 | 97.7% | 99.6% | 100.0% | 96.5% |
+| `scph101_v44` | 1,384 | 31 | 97.7% | 99.6% | 100.0% | 96.5% |
+| `scph102_v44` | 1,384 | 31 | 97.7% | 99.6% | 100.0% | 96.5% |
+| `scph101_v45` | 1,384 | 31 | 97.7% | 99.6% | 100.0% | 96.5% |
+| `scph102_v45` | 1,384 | 31 | 97.7% | 99.6% | 100.0% | 96.5% |
 <!-- /progress -->
 
 ## Layout

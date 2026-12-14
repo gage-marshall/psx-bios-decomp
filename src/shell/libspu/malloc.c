@@ -142,19 +142,16 @@ extern int spu_reverb_preset_sizes[];
 extern int spu_mem_carve();
 extern void printf();
 
-/* NON_MATCHING: 18 edits, 81 register differences (was 20/102). Testing the free
- * bit as a signed address and reading the END bit from the block directly reduce
- * register pressure. Rounding remains in three statements. The search-loop registers
- * and the final split/return scheduling still differ. Global indexing throughout
- * the search and replacing the bound with a local did not improve the result. */
+/* NON_MATCHING: 0 edits, 67 register differences (was 18/81), exact 169 words and 0x30 frame.
+ * Direct table indexing, BLK_FREE bit test, assigning spu_malloc_next before indexing the END
+ * split, and a signed new_addr local (to prevent uopt from PRE-hoisting 0x80000000 across the
+ * search) match every instruction; only register coloring around reserve/shift/size remains. */
 int SpuMalloc(size)
     unsigned long size;
 {
-    int idx, i, up;
+    int i, idx, up;
     unsigned long avail, rest;
     long reserve, round;
-    BLK *b, *nb;
-    unsigned long a;
 
     i = 0;
     idx = -1;
@@ -175,55 +172,51 @@ int SpuMalloc(size)
         idx = 0;
     } else {
         spu_mem_compact();
-        if (spu_malloc_max > 0) {
-            b = spu_malloc_tbl;
-            do {
-                if (!(b->addr & BLK_END)) {
-                    if ((long)b->addr < 0 && b->size >= size) {
-                        idx = i;
-                        break;
-                    }
-                } else {
+        for (; i < spu_malloc_max; i++) {
+            if (!(spu_malloc_tbl[i].addr & BLK_END)) {
+                if ((spu_malloc_tbl[i].addr & BLK_FREE) && spu_malloc_tbl[i].size >= size) {
                     idx = i;
                     break;
                 }
-                i++;
-                b++;
-            } while (i < spu_malloc_max);
+            } else {
+                idx = i;
+                break;
+            }
         }
     }
     if (idx == -1)
         return -1;
-    b = spu_malloc_tbl + idx;
-    a = b->addr;
-    if (b->addr & BLK_END) {
+    if (spu_malloc_tbl[idx].addr & BLK_END) {
         if (idx < spu_malloc_max) {
-            if (b->size - reserve >= size) {
-                nb = spu_malloc_tbl + (idx + 1);
-                nb->addr = ((a & BLK_MASK) + size) | BLK_END;
-                nb->size = b->size - size;
-                b->size = size;
-                b->addr = b->addr & BLK_MASK;
+            if (spu_malloc_tbl[idx].size - reserve >= size) {
                 spu_malloc_next = idx + 1;
-                return b->addr;
+                spu_malloc_tbl[spu_malloc_next].addr = ((spu_malloc_tbl[idx].addr & BLK_MASK) + size) | BLK_END;
+                spu_malloc_tbl[spu_malloc_next].size = spu_malloc_tbl[idx].size - size;
+                spu_malloc_tbl[idx].size = size;
+                spu_malloc_tbl[idx].addr &= BLK_MASK;
+                return spu_malloc_tbl[idx].addr;
             }
             return -1;
         }
         return -1;
     }
-    avail = b->size;
+    avail = spu_malloc_tbl[idx].size;
     if (size < avail && spu_malloc_next < spu_malloc_max) {
-        nb = spu_malloc_tbl + spu_malloc_next;
-        rest = nb->size;
-        nb[1].addr = nb->addr;
-        nb->addr = (a + size) | BLK_FREE;
-        nb->size = avail - size;
-        nb[1].size = rest;
+        unsigned long end_addr;
+        long new_addr;
+        end_addr = spu_malloc_tbl[spu_malloc_next].addr;
+        rest = spu_malloc_tbl[spu_malloc_next].size;
+        new_addr = spu_malloc_tbl[idx].addr + size;
+        spu_malloc_tbl[spu_malloc_next + 1].addr = end_addr;
+        avail = avail - size;
+        spu_malloc_tbl[spu_malloc_next].addr = new_addr | (long)BLK_FREE;
+        spu_malloc_tbl[spu_malloc_next].size = avail;
+        spu_malloc_tbl[spu_malloc_next + 1].size = rest;
         spu_malloc_next++;
     }
-    b->addr = b->addr & BLK_MASK;
-    b->size = size;
-    return b->addr;
+    spu_malloc_tbl[idx].addr &= BLK_MASK;
+    spu_malloc_tbl[idx].size = size;
+    return spu_malloc_tbl[idx].addr;
 }
 
 /* NON_MATCHING: 24 edits, 111 register/frame differences. The ROM has a 0x30 frame,
