@@ -2391,7 +2391,6 @@ void cdp_handle_pad_buttons(arg0)
 }
 
 /* (v1.x) after the lid was opened: read the disc's status and TOC again and refresh the player */
-/* NON_MATCHING: the ROM keeps r in $v1 and saves it around the calls at 0x1C($sp); this homes r at 0x24($sp) right away (frame 0x28 instead of 0x20) */
 int cdp_recheck_disc()
 {
     int r;
@@ -2401,7 +2400,7 @@ int cdp_recheck_disc()
         if (r < 0)
             return r;
         if (cdp_licensed_disc != 0 || cdp_audio_disc != 0) {
-            if (cdp_lid_open == 0 && cdp_disc_unidentified != 0)
+            if (cdp_lid_open != 0 || cdp_disc_unidentified != 0)
                 return -1;
             if (cdp_read_toc() != 0) {
                 cdp_ui_ready = 0;
@@ -2410,8 +2409,8 @@ int cdp_recheck_disc()
                 cdp_update_ui();
             }
         }
+        return r;
     }
-    return r;
 }
 #else
 void cdp_handle_pad_buttons(arg0)

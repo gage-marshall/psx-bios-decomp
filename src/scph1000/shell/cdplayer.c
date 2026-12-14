@@ -1715,21 +1715,20 @@ void cdp_stub_b()
 
 extern int cdp_recheck_disc();
 
-/* NON_MATCHING: the ROM reloads cdp_play_state for each test (ours keeps it in $v1) */
 void cdp_handle_pad_buttons(arg0)
     int arg0;
 {
     if (cdp_lid_open == 0) {
         if (cdp_disc_unidentified == 0) {
             /* (v1.x: a stopped player looks at the disc again first) */
-            if ((menu_current_screen == 2 || menu_current_screen == 3) && cdp_play_state == 0x32 &&
+            if ((menu_current_screen == 2 || menu_current_screen == 3) && *(volatile int *)&cdp_play_state == 0x32 &&
                 cdp_recheck_disc() < 0) {
                 cdp_recheck_disc();
             }
             if (arg0 & 0x08000800) {
-                if (cdp_play_state == 0x33) {
+                if (*(volatile int *)&cdp_play_state == 0x33) {
                     cdp_toggle_pause();
-                } else if (cdp_play_state != 0x33) {
+                } else if (*(volatile int *)&cdp_play_state != 0x33) {
                     cdp_play_track(0);
                 }
             } else if (arg0 & 0x01000100) {
@@ -1748,8 +1747,6 @@ void cdp_handle_pad_buttons(arg0)
 }
 
 /* (v1.x) after the lid was opened: read the disc's status and TOC again and refresh the player */
-/* NON_MATCHING: v1.0 prints the disc state; the ROM keeps r in $v1 after the reload and tests
-   cdp_licensed_disc again after the printf (ours reuses the value loaded for it) */
 int cdp_recheck_disc()
 {
     int r;
@@ -1769,8 +1766,8 @@ int cdp_recheck_disc()
                 cdp_update_ui();
             }
         }
+        return r;
     }
-    return r;
 }
 
 void cdp_reset_ui_for_no_disc()
