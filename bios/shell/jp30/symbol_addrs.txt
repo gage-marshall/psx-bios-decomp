@@ -1252,6 +1252,7 @@ intro_faces = 0x801147a8;
 intro_matrix = 0x80119c48;
 obj_table = 0x80119c68;
 obj_move_done = 0x80140f68;
+spu_reverb_attr = 0x80140fc8;
 spu_reverb_type = 0x80140fcc;
 spu_reverb_vol_l = 0x80140fd0;
 spu_reverb_vol_r = 0x80140fd2;

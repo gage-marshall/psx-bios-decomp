@@ -49,44 +49,28 @@ struct SpuRegs spu_reverb_presets[10] = {   /* reverb register sets: off, room, 
 };
 struct SoundState *spu_regs_state = (struct SoundState *)0x1F801C00;   /* the SPU registers */
 extern int spu_dev;
-extern int spu_reverb_type;
-extern short spu_reverb_vol_l;
-extern short spu_reverb_vol_r;
-extern int spu_reverb_depth_l;
-extern int spu_reverb_depth_r;
+extern struct SpuAttr spu_reverb_attr;     /* the settings in effect (mask unused) */
 
-/* NON_MATCHING: 3 edits, 24 register/frame differences (was 24/193).
- * Build shift in its unsigned local one operation at a time to keep it in $v1
- * around the ioctl calls. The unused words before ret line up the command locals.
- * The flag and shift slots are still 8 bytes high, and the ROM clears both depths
- * before reloading the preset for ioctl 0x61. Chaining and reordering the clears
- * did not fix that scheduling. */
+/* The current settings are one struct SpuAttr, defined elsewhere: as1 then keeps loads and
+ * stores of its fields in source order. `all` is initialized with ?: in its declaration, so
+ * ccom puts that expression's temporary between the locals (it holds the "everything" flag
+ * until `all` is forced on); the unused words line up the rest of the frame. */
 int SpuSetReverbModeParam(attr)
     struct SpuAttr *attr;
 {
     struct SpuRegs regs;
-    int mask;
-    int all;
-    int all2;
-    int unused[2];
+    int mask = attr->mask;
+    int all = (mask == 0) ? 1 : 0;
+    int unused1[2];
     int ret;
     int cmd6a;
     int cmd60;
-    int mode_set;
-    int dep_set;
-    int vol_set;
+    int unused2[2];
+    int mode_set = 0;
+    int dep_set = 0;
+    int vol_set = 0;
     unsigned int shift;
 
-    mask = attr->mask;
-    if (mask == 0) {
-        all2 = 1;
-    } else {
-        all2 = 0;
-    }
-    all = all2;
-    mode_set = 0;
-    dep_set = 0;
-    vol_set = 0;
     shift = spu_regs_state->flags;
     shift &= 0xE;
     shift >>= 1;
@@ -97,78 +81,78 @@ int SpuSetReverbModeParam(attr)
         cmd60 = 0;
         spu_ioctl(spu_dev, 0x60, &cmd60, attr);
     }
-    if (all2 || (mask & 1)) {
+    if (all || (mask & 1)) {
         mode_set = 1;
         if (attr->preset >= 10 || attr->preset < 0 ||
             spu_mem_range_used(spu_reverb_preset_sizes[attr->preset] << shift) != 0) {
             cmd6a = 0;
-            spu_reverb_type = 0;
+            spu_reverb_attr.preset = 0;
             ret = -1;
             all = 1;
         } else {
-            spu_reverb_type = attr->preset;
+            spu_reverb_attr.preset = attr->preset;
             ret = 0;
         }
-        spu_reverb_depth_l = 0;
-        spu_reverb_depth_r = 0;
-        spu_ioctl(spu_dev, 0x61, &spu_reverb_preset_sizes[spu_reverb_type], attr);
-        A_memcpy(&regs, &spu_reverb_presets[spu_reverb_type], 0x44, attr);
-        switch (spu_reverb_type) {
+        spu_reverb_attr.depth_l = 0;
+        spu_reverb_attr.depth_r = 0;
+        spu_ioctl(spu_dev, 0x61, &spu_reverb_preset_sizes[spu_reverb_attr.preset], attr);
+        A_memcpy(&regs, &spu_reverb_presets[spu_reverb_attr.preset], 0x44, attr);
+        switch (spu_reverb_attr.preset) {
         case 0:
             cmd6a = 0;
             break;
         case 7:
-            spu_reverb_depth_l = 0xFF;
-            spu_reverb_depth_r = 0xFF;
+            spu_reverb_attr.depth_r = 0xFF;
+            spu_reverb_attr.depth_l = 0xFF;
             break;
         case 8:
-            spu_reverb_depth_r = 0;
-            spu_reverb_depth_l = 0xFF;
+            spu_reverb_attr.depth_r = 0;
+            spu_reverb_attr.depth_l = 0xFF;
             break;
         }
         spu_regs_state->vol_l = 0;
         spu_regs_state->vol_r = 0;
     }
     if (all || (mask & 8)) {
-        switch (spu_reverb_type) {
+        switch (spu_reverb_attr.preset) {
         case 7:
         case 8:
             dep_set = 1;
             if (mode_set == 0) {
-                A_memcpy(&regs, &spu_reverb_presets[spu_reverb_type], 0x44, attr);
+                A_memcpy(&regs, &spu_reverb_presets[spu_reverb_attr.preset], 0x44, attr);
                 regs.mask = 0x0C011C00;
             }
-            spu_reverb_depth_l = attr->depth_l;
-            regs.reg[10] = (spu_reverb_depth_l << 13) / 127 - regs.reg[0];
-            regs.reg[11] = (spu_reverb_depth_l << 12) / 127 - regs.reg[1];
-            regs.reg[12] = (spu_reverb_depth_l << 12) / 127 + regs.reg[13];
-            regs.reg[16] = (spu_reverb_depth_l << 12) / 127 + regs.reg[17];
-            regs.reg[26] = (spu_reverb_depth_l << 12) / 127 + regs.reg[28];
-            regs.reg[27] = (spu_reverb_depth_l << 12) / 127 + regs.reg[29];
+            spu_reverb_attr.depth_l = attr->depth_l;
+            regs.reg[10] = (spu_reverb_attr.depth_l << 13) / 127 - regs.reg[0];
+            regs.reg[11] = (spu_reverb_attr.depth_l << 12) / 127 - regs.reg[1];
+            regs.reg[12] = (spu_reverb_attr.depth_l << 12) / 127 + regs.reg[13];
+            regs.reg[16] = (spu_reverb_attr.depth_l << 12) / 127 + regs.reg[17];
+            regs.reg[26] = (spu_reverb_attr.depth_l << 12) / 127 + regs.reg[28];
+            regs.reg[27] = (spu_reverb_attr.depth_l << 12) / 127 + regs.reg[29];
             break;
         default:
-            spu_reverb_depth_l = 0;
+            spu_reverb_attr.depth_l = 0;
             break;
         }
     }
     if (all || (mask & 0x10)) {
-        switch (spu_reverb_type) {
+        switch (spu_reverb_attr.preset) {
         case 7:
         case 8:
             vol_set = 1;
             if (mode_set == 0) {
                 if (dep_set == 0) {
-                    A_memcpy(&regs, &spu_reverb_presets[spu_reverb_type], 0x44, attr);
+                    A_memcpy(&regs, &spu_reverb_presets[spu_reverb_attr.preset], 0x44, attr);
                     regs.mask = 0x80;
                 } else {
                     regs.mask |= 0x80;
                 }
             }
-            spu_reverb_depth_r = attr->depth_r;
-            regs.reg[7] = (spu_reverb_depth_r * 0x8100) / 127;
+            spu_reverb_attr.depth_r = attr->depth_r;
+            regs.reg[7] = (spu_reverb_attr.depth_r * 0x8100) / 127;
             break;
         default:
-            spu_reverb_depth_r = 0;
+            spu_reverb_attr.depth_r = 0;
             break;
         }
     }
@@ -178,11 +162,11 @@ int SpuSetReverbModeParam(attr)
     if (mode_set == 0) {
         if (all || (mask & 2)) {
             spu_regs_state->vol_l = attr->vol_l;
-            spu_reverb_vol_l = attr->vol_l;
+            spu_reverb_attr.vol_l = attr->vol_l;
         }
         if (all || (mask & 4)) {
             spu_regs_state->vol_r = attr->vol_r;
-            spu_reverb_vol_r = attr->vol_r;
+            spu_reverb_attr.vol_r = attr->vol_r;
         }
     }
     if (cmd6a != 0) {
@@ -199,10 +183,10 @@ void spu_set_reverb_depth_attr(attr)
 
     if (all || (mask & 2)) {
         spu_regs_state->vol_l = attr->vol_l;
-        spu_reverb_vol_l = attr->vol_l;
+        spu_reverb_attr.vol_l = attr->vol_l;
     }
     if (all || (mask & 4)) {
         spu_regs_state->vol_r = attr->vol_r;
-        spu_reverb_vol_r = attr->vol_r;
+        spu_reverb_attr.vol_r = attr->vol_r;
     }
 }

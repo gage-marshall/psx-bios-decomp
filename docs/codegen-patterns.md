@@ -630,6 +630,18 @@ variants until one reproduces the ROM; record what it finds here.
     (`mc_card_state[slot].f00`, `&mc_icon_sprites[slot][first]`) and plain `for` loops. A
     register save scheduled after a hoisted address computation was the sign that the
     address was a loop invariant uopt hoisted, not a user local assigned before the loop.
+  - *An initializer's temporary sits between the locals* (SpuSetReverbModeParam): ccom
+    allocates the temporary of a `?:` (or a call) in a declaration initializer right after
+    the variable being declared, and later statements reuse it, so no temporary is added at
+    the end. `int all = (mask == 0) ? 1 : 0;` put the flag's second copy in the ROM's slot
+    (uopt keeps the temporary alive as the value of `all` until `all` is reassigned), where
+    a second local needed a word more.
+  - *Stores and a load in source order: fields of one extern struct* (SpuSetReverbModeParam):
+    as1 hoists a load above stores to other symbols, but not above stores to other offsets
+    of the same symbol. Globals at consecutive addresses that mirror a parameter block
+    (preset, volumes, depths = struct SpuAttr) are one object. nmstatus does not compare
+    relocated operands, so check the store targets against the words too: this draft had
+    two stores swapped that only the full build showed.
   - *Nested ifs, and the file static itself as the loop bound* (SpuVmSeKeyOff, $s2/$s3):
     `for (i = 0; i < snd_voice_count; i++) if (a) if (b) if (c) if (d) { ... }` gives the
     ROM's order (count in $s2, table base in $s3). Neither half works alone: nested ifs with

@@ -1703,6 +1703,7 @@ intr_jmpbuf = 0x800DFF50; // absolute:True  jmp_buf for the handler
 vsync_callback = 0x800DFF80; // absolute:True  VSyncCallback hook
 dma_callbacks = 0x800DFF90; // absolute:True  DMA channel callbacks, 7 entries
 dma_error_callback = 0x800DFFAC; // absolute:True  DMA bus-error callback
+spu_reverb_attr = 0x8013E448; // absolute:True  current reverb attributes (mask, preset, volumes, depths)
 spu_reverb_type = 0x8013E44C; // absolute:True  current reverb preset
 spu_reverb_vol_l = 0x8013E450; // absolute:True  reverb output volume left
 spu_reverb_vol_r = 0x8013E452; // absolute:True  reverb output volume right
