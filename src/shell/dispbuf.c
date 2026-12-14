@@ -319,15 +319,11 @@ void menu_scroll_height(h)
 }
 
 /* (unused) draw a line from p0 to p1 */
-/* NON_MATCHING: register numbering only (the ROM loads the count into $t3, ours $t0) */
 void menu_add_line(p0, p1, buf)
     DVECTOR *p0, *p1;
     DBUF *buf;
 {
-    buf->line[menu_line_count].x0 = p0->vx;
-    buf->line[menu_line_count].y0 = p0->vy;
-    buf->line[menu_line_count].x1 = p1->vx;
-    buf->line[menu_line_count].y1 = p1->vy;
+    buf->line[menu_line_count].x0 = p0->vx, buf->line[menu_line_count].y0 = p0->vy, buf->line[menu_line_count].x1 = p1->vx, buf->line[menu_line_count].y1 = p1->vy;
     AddPrim(&buf->ot[0x3F6], &buf->line[menu_line_count++]);
 }
 

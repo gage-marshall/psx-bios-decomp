@@ -1442,18 +1442,21 @@ void cdp_set_display_digit(arg0, arg1)
     spr_set_depth(b, 3);
 }
 
-#ifdef SHELL_V41
-/* NON_MATCHING: v4.1: the code matches; the ROM's frame is 0x28 with t at 0x1C, ours 0x30
- * with t at 0x24 (idx's slot; the PS one shells, without idx, match) */
-#endif
 void cdp_update_time_display()
 {
+#ifdef SHELL_V41
+    int idx;
+    struct {
+        unsigned char f0, f1, f2, f3, f4, pad[3];
+    } t;
+#else
     struct {
         unsigned char f0, f1, f2, f3, f4, pad[3];
         int f8;
     } t;
 #ifndef SHELL_PSONE
     int idx;                    /* (unused in the European shells) */
+#endif
 #endif
 
     if (menu_current_screen == 3) {
