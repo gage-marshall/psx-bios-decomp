@@ -8,7 +8,7 @@ rom:
     - [0xA0009010, 0x4, rom/rand]
     - [0xA0009030, 0x104, rom/string]
     - [0xA0009150, 0xa0, rom/cdrom]
-    - [0xA0009E00, 0x10, rom/cdfs]
+    - [0xA0009D70, 0xa0, rom/cdfs]
     - [0xA0009F20, 0x8, rom/card]
 
 kernel:

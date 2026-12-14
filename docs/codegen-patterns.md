@@ -1168,7 +1168,15 @@ differently from `x = x - e` in cdp_add_track_to_program_time).
 - **dev_card_undelete (solved 2026-11-30, as card_check_chain; before that, 2026-11-28):** locals for 0xA1/0xFFFF/0x52 grow the frame from 0x90 to
   0x98 and do not put n in $a3. Joining the tail test onto card_flush_dir turns the 2 delay-slot
   edits into 4.
-- **cdfs_read_pvd (2026-11-28):** the four header words are separate globals. One-lining the
+- **cdfs_read_pvd (solved 2026-12-14):** the four header words are one **file-static struct**
+  (`cd_vol`, the start of cdfs.c's .bss), which is what the ROM's one `lui $at` for the adjacent
+  root-LBA and disk-ID stores says ("One `lui` shared by several stores"); the earlier "each sw
+  has its own lui" reading missed that pair. With the struct static, the POPS statement order
+  (size, path-table LBA through a `volatile long *`, root LBA built in the field, disk ID) is the
+  ROM's code in every build: the volatile read keeps the path-table LBA in `$v1` (stored, then
+  copied to `$a1` in the call's delay slot), and the field built in place is the `$v0`. The same
+  forms on extern scalars or an extern/common struct stay at 9+ edits. The notes below are what
+  was tried before. (2026-11-28) The four header words are separate globals. One-lining the
   root-LBA block and reordering the buf loads stays at 20-25 edits. The ROM interleaves those
   loads with the shifts and passes the LBA in the CdReadSector delay slot. (2026-11-30: reading
   the path-table LBA second, through a `volatile long *`, as the POPS sources do, gives 17; their
