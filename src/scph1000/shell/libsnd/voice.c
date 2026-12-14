@@ -744,7 +744,8 @@ unsigned short snd_vm_note2pitch(n, f)
 }
 
 /* simple key on: vab, prog, tone, note, fine, volume left/right */
-/* NON_MATCHING: as in the later library: the ROM keeps snd_vm_cur.vag in a register (stored on both paths of its test) and tone in $a1 (cc 2.0 and 2.11 alike) */
+/* NON_MATCHING: compiler: the tone lookup and the sample number passed to SpuVmAlloc are the later
+   library's matching source; the rest is MIPS cc 2.0's scheduling (not re-checked with cc 2.0) */
 short SpuVmKeyOn(vab, prog, tone, note, fine, voll, volr)
     short vab, prog, tone, note, fine, voll, volr;
 {
@@ -767,11 +768,10 @@ short SpuVmKeyOn(vab, prog, tone, note, fine, voll, volr)
         snd_vm_cur.vol = volr;
     }
     snd_vm_cur.pri = snd_cur_tone_tbl[(short)(snd_vm_cur.base * 0x10 + (signed char)tone)].pri;
-    if (snd_cur_tone_tbl[(short)(snd_vm_cur.base * 0x10 + (signed char)tone)].vag == 0)
-        return -1;
     snd_vm_cur.vag = snd_cur_tone_tbl[(short)(snd_vm_cur.base * 0x10 + (signed char)tone)].vag;
-    v = SpuVmAlloc();
-    if (snd_voice_count == v)
+    if (snd_vm_cur.vag == 0)
+        return -1;
+    if (snd_voice_count == (v = SpuVmAlloc(snd_vm_cur.vag)))
         return -1;
     snd_vm_cur.voice = v;
     snd_voices[v].f0A = 0x20;

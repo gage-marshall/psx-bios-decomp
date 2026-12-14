@@ -742,14 +742,12 @@ unsigned short snd_vm_note2pitch(n, f)
 }
 
 /* simple key on: vab, prog, tone, note, fine, volume left/right */
-/* NON_MATCHING: no opcode edits and nine register differences. Copying vag
- * into the voice before tone schedules the volatile reload as in the ROM.
- * The saved tone argument and the first read of vag still use different registers. */
+/* (SpuVmAlloc takes no parameter, but the tone's sample number is passed to it here: that is what
+   keeps it in $a0 up to the call) */
 short SpuVmKeyOn(vab, prog, tone, note, fine, voll, volr)
     short vab, prog, tone, note, fine, voll, volr;
 {
     short v;
-    short vag;
 
     if (SpuVmVSetUp(vab, prog) != 0)
         return -1;
@@ -768,20 +766,17 @@ short SpuVmKeyOn(vab, prog, tone, note, fine, voll, volr)
         snd_vm_cur.vol = volr;
     }
     snd_vm_cur.pri = snd_cur_tone_tbl[(short)(snd_vm_cur.base * 0x10 + (signed char)tone)].pri;
-    vag = snd_cur_tone_tbl[(short)(snd_vm_cur.base * 0x10 + (signed char)tone)].vag;
-    if (vag == 0) {
-        snd_vm_cur.vag = vag;
+    snd_vm_cur.vag = snd_cur_tone_tbl[(short)(snd_vm_cur.base * 0x10 + (signed char)tone)].vag;
+    if (snd_vm_cur.vag == 0)
         return -1;
-    }
-    snd_vm_cur.vag = vag;
-    if (snd_voice_count == (v = SpuVmAlloc()))
+    if (snd_voice_count == (v = SpuVmAlloc(snd_vm_cur.vag)))
         return -1;
     snd_vm_cur.voice = v;
     snd_voices[v].f0A = 0x20;
     snd_voices[v].f12 = vab;
     snd_voices[v].f0C = snd_vm_cur.base;
     snd_voices[v].f0E = prog;
-    snd_voices[v].f00 = *(volatile short *)&snd_vm_cur.vag;
+    snd_voices[v].f00 = snd_vm_cur.vag;
     snd_voices[v].f10 = (tone << 24) >> 24;
     snd_voices[v].f08 = note;
     snd_voices[v].state = 1;
