@@ -359,18 +359,22 @@ void SpuVmKeyOffNow(unused)
 }
 
 /* pitch table lookup for the current note */
-/* NON_MATCHING: as in the later library: n/oct in $a3/$a2 here, $a2/$a3 in the ROM (cc 2.0 and 2.11 alike) */
+/* NON_MATCHING: compiler: the later library's matching source (the remainder local m puts n/oct in the
+   ROM's $a2/$a3); what is left is MIPS cc 2.0's scheduling, as in the rest of this file */
 unsigned short snd_vm_note_pitch()
 {
     short n, oct;
     unsigned short fine;
     unsigned short p;
+    short m;
+
     n = snd_vm_cur.note - snd_vm_cur.center + 0x3C;
     fine = snd_vm_cur.shift / 8;
+    m = n % 12;
     oct = n / 12;
     if (fine >= 0x10)
         fine = 0xF;
-    p = snd_pitch_table[(short)(n % 12) * 0x10 + fine];
+    p = snd_pitch_table[m * 0x10 + fine];
     oct = oct - 5;
     if (oct > 0)
         p = p << oct;

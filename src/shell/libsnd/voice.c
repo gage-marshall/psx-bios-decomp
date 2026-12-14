@@ -353,21 +353,20 @@ void SpuVmKeyOffNow(unused)
 }
 
 /* pitch table lookup for the current note */
-/* NON_MATCHING: 0 edits, 17 register differences. The ROM holds n in $a2 and oct in $a3.
- * The draft swaps them. The unsigned fine clamp and early divide match. Local copies of
- * n and oct, separate quotient/remainder locals, statement order, split arithmetic,
- * compiled-out uses, and alternate clamp and shift branches did not fix the swap. */
 unsigned short snd_vm_note_pitch()
 {
     short n, oct;
     unsigned short fine;
     unsigned short p;
+    short m;
+
     n = snd_vm_cur.note - snd_vm_cur.center + 0x3C;
     fine = snd_vm_cur.shift / 8;
+    m = n % 12;
     oct = n / 12;
     if (fine >= 0x10)
         fine = 0xF;
-    p = snd_pitch_table[(short)(n % 12) * 0x10 + fine];
+    p = snd_pitch_table[m * 0x10 + fine];
     oct = oct - 5;
     if (oct > 0)
         p = p << oct;
