@@ -621,6 +621,15 @@ variants until one reproduces the ROM; record what it finds here.
     delay slot): an empty `if (g == 0x3A) { }` leaves it. uopt drops the test but has already
     made the constant a shared expression with later uses. The v4.x shells have a real test
     in that place.
+  - *uopt's own temporaries also size the frame* (mc_create_icon_sprites, frame 16 bytes
+    too big): at emit, uopt reserves a 4-byte stack temp for every expression used more than
+    once in a block, register or not, and reuses one only after its last use (gettemp in the
+    decompiled IDO uopt). So the frame counts ccom's locals plus the most such expressions
+    alive at once, and taking a local away can make the frame bigger. The fix here was fewer
+    pointer locals, not more: no `cs`/`blk`/`spr`/`pos`, the table accesses written out
+    (`mc_card_state[slot].f00`, `&mc_icon_sprites[slot][first]`) and plain `for` loops. A
+    register save scheduled after a hoisted address computation was the sign that the
+    address was a loop invariant uopt hoisted, not a user local assigned before the loop.
   - *Nested ifs, and the file static itself as the loop bound* (SpuVmSeKeyOff, $s2/$s3):
     `for (i = 0; i < snd_voice_count; i++) if (a) if (b) if (c) if (d) { ... }` gives the
     ROM's order (count in $s2, table base in $s3). Neither half works alone: nested ifs with
