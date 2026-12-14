@@ -688,8 +688,6 @@ int _clr(rect, rgb)
     return 0;
 }
 
-/* NON_MATCHING: register allocation: the ROM has n in $a0 (copied to $v1/$v0 for the loop) and the
-   GP1/GP0 pointers in $a2/$a1, the h clamp's temporary in $v0; ours n in $v1, pointers in $a1/$a0 */
 int _dws(rect, p)
     RECT *rect;
     unsigned long *p;
@@ -708,13 +706,14 @@ int _dws(rect, p)
     r.w = rect->w;
     r.h = rect->h;
     i = 0x800000;
-    r.w = r.w <= 0 ? 1 : (r.w > 0x3FF ? 0x3FF : r.w);
+    r.w = r.w <= 0 ? 1 : (r.w > 0x3FF ? 0x3FF : r.w),
     r.h = r.h <= 0 ? 1 : (r.h > 0x1FF ? 0x1FF : r.h);
     if (r.x >= 0x400) {
         r.x = (r.x - 0x400) / 2;
         hi = 1;
     }
     cnt = (r.w * r.h + 1) / 2;
+    n = cnt % 16;
     while (!(*gpu_gp1_reg & 0x04000000)) {
         if (i-- == 0)
             gpu_timeout_dump();
@@ -726,7 +725,6 @@ int _dws(rect, p)
         *gpu_gp0_reg = 0xA0000000;
     *gpu_gp0_reg = *(unsigned long *)&r.x;
     *gpu_gp0_reg = *(unsigned long *)&r.w;
-    n = cnt % 16;
     while (n--)
         *gpu_gp0_reg = *p++;
     if (cnt / 16 != 0) {
@@ -739,7 +737,6 @@ int _dws(rect, p)
     return 0;
 }
 
-/* NON_MATCHING: register allocation, as in _dws (n in $a0, GP1/GP0 pointers in $a2/$a1 in the ROM) */
 int _drs(rect, p)
     RECT *rect;
     unsigned long *p;
@@ -755,9 +752,10 @@ int _drs(rect, p)
     r.w = rect->w;
     r.h = rect->h;
     i = 0x800000;
-    r.w = r.w <= 0 ? 1 : (r.w > 0x3FF ? 0x3FF : r.w);
+    r.w = r.w <= 0 ? 1 : (r.w > 0x3FF ? 0x3FF : r.w),
     r.h = r.h <= 0 ? 1 : (r.h > 0x1FF ? 0x1FF : r.h);
     cnt = (r.w * r.h + 1) / 2;
+    n = cnt % 16;
     if (cnt == 0)
         return -1;
     while (!(*gpu_gp1_reg & 0x04000000)) {
@@ -770,7 +768,6 @@ int _drs(rect, p)
     *gpu_gp0_reg = *(unsigned long *)&r.w;
     while (!(*gpu_gp1_reg & 0x08000000))
         ;
-    n = cnt % 16;
     while (n--)
         *p++ = *gpu_gp0_reg;
     if (cnt / 16 != 0) {
