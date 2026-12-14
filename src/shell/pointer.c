@@ -1322,8 +1322,16 @@ void ptr_poll_pad(res)
 }
 
 /* NON_MATCHING: 3 edits, 35 register differences (SCPH-5501). Short locals keep the coordinate
- * narrowing and the draw helper takes only its ordering table. The ROM still allocates the
- * coordinates differently and increments the sprite pointer in the helper call's delay slot. */
+ * narrowing and the draw helper takes only its ordering table. Two things are left:
+ * - The ROM adds 0x18 to the sprite pointer ($v0) in the helper call's delay slot, a value
+ *   nothing reads. A dead `s = (char *)s + 0x18`, a `short *p` advanced at the end and a
+ *   vertex pointer stepped between the four corners are all removed by uopt.
+ * - The ROM's registers follow field order: y22 $v1, x28 $a1, y2A $a2, x30 $a3, y32 $t0,
+ *   x38 $t1, y3A $t2, then arg $t3, with only x20 copied through a temporary. So seven of the
+ *   eight coordinates are register candidates first seen in ascending order, while the loads
+ *   run y3A, x38, y2A, x28, y32, x30, y22, x20 (the order of right-to-left call arguments
+ *   for corners 0, 2, 1, 3). Eight short or int locals in ascending, descending or load
+ *   order, with four store orders, stay at 37 or more differences. */
 void ptr_update_press_anim_and_draw(arg)
     int arg;
 {
