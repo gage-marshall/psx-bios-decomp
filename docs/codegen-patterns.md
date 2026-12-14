@@ -586,7 +586,17 @@ variants until one reproduces the ROM; record what it finds here.
   in the back-branch delay slot); `while (v != K)` rotates it. Found: jingle_scale_timing_for_pal, disc_poll_status.
 - A single-use local is forward-substituted to its use, so as1 can't use it to fill divide
   latency; a compiled-out use (`if (mask == 0) ;`) keeps it where the ROM computes it
-  (bmp_get_pixel/A220). Writing `v <<= s` on a parameter gives the ROM's entry copy of it.
+  (tried on bmp_get_pixel; not what matched it). Writing `v <<= s` on a parameter gives the
+  ROM's entry copy of it.
+- **Locals versus repeated expressions decide who gets $v1/$a3** (bmp_get_pixel, bmp_set_pixel,
+  solved 2026-12-14): uopt hands its registers out in the order $v0 (void functions), $v1,
+  $a3, $t0... to user variables first and to CSE'd expressions after them. The ROM had the
+  remainder in $v1 and the copy of x in $a3 with bpp, the per-word count and the shift in $t0+,
+  which is `mod`, `mask` and `p` as the only locals and `b->bpp`, `32U / b->bpp` and
+  `32 - b->bpp` written out at each use. `p = base + row; p += col;` as two statements gives
+  the in-place `addu`. When a draft has every instruction right and the registers rotated,
+  try inlining its single-definition locals (searched as local-or-inline subsets times
+  statement orders).
 - A test copy sharing a register with a variable: `while ((rx = n--) != 0)` (gen_noise_image).
 - A frame short by 8-12 bytes may be a dead array in the middle of the declarations; scan
   sizes 1-4 at every position (gen_noise_image's `int unused[3]`).

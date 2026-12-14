@@ -95,65 +95,42 @@ void bmp_and(a, b, dst)
 }
 
 /* get pixel (-1 when outside) */
-/* NON_MATCHING: 4 edits, 19 register differences (SCPH-5501). A row pointer and the shift
- * computed at its use bring the multiply/divide schedule closer. The ROM still uses different
- * registers for bpp, per and mod, and positions the stride load differently. Inlining the bpp
- * and divisor expressions did not recover that allocation. */
 unsigned bmp_get_pixel(b, x, y)
     struct bitmap *b;
     short x;
     short y;
 {
-    short bpp;
-    unsigned per;
-    int shift;
     unsigned mod;
     unsigned mask;
-    unsigned *row;
+    unsigned *p;
 
     if (x < 0 || y < 0 || x >= b->w || y >= b->h) {
         return -1;
     }
-    bpp = b->bpp;
-    per = 32U / bpp;
-    shift = 32 - bpp;
-    mask = -1U << shift;
-    mod = x % per;
-    mask >>= mod;
-    if (mask == 0) ;
-    row = &b->data[b->stride * y];
-    return (row[x / per] & mask) >> (shift - mod);
+    mod = x % (32U / b->bpp);
+    mask = (-1U << (32 - b->bpp)) >> mod;
+    p = b->data + b->stride * y;
+    p += x / (32U / b->bpp);
+    return (*p & mask) >> ((32 - b->bpp) - mod);
 }
 
 /* set pixel */
-/* NON_MATCHING: 4 edits, 17 register differences (SCPH-5501). Forming the row pointer before adding
- * the word index recovers the address calculation. The ROM still schedules the shift and stride
- * load differently. An explicit column copy improved scheduling further but increased register
- * differences and removed the ROM's argument copy. */
 void bmp_set_pixel(b, x, y, v)
     struct bitmap *b;
     short x;
     short y;
     int v;
 {
-    short bpp;
-    unsigned per;
-    int shift;
     unsigned mod;
     unsigned mask;
     unsigned *p;
 
     if (x >= 0 && y >= 0 && x < b->w && y < b->h) {
-        bpp = b->bpp;
-        per = 32U / bpp;
-        shift = 32 - bpp;
-        mask = -1U << shift;
-        mod = x % per;
-        mask >>= mod;
-        if (mask == 0) ;
-        v <<= shift - mod;
-        p = &b->data[b->stride * y];
-        p += x / per;
+        mod = x % (32U / b->bpp);
+        mask = (-1U << (32 - b->bpp)) >> mod;
+        v <<= (32 - b->bpp) - mod;
+        p = b->data + b->stride * y;
+        p += x / (32U / b->bpp);
         *p = (*p & ~mask) | v;
     }
 }
