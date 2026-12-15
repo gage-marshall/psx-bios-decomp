@@ -317,11 +317,19 @@ int spu_mem_carve(idx, start, size)
     return start;
 }
 
-/* NON_MATCHING: 4 edits, 68 register differences (was 13/95), exact 206 words and 0x38 frame
- * with matching 0x28/0x3C/0x18 spills across all 17 shells. Combining the if/else return start,
- * dropping rb, and reusing avail ($a0) for all three loop size checks recovered the frame and
- * instruction count. Remaining diff is a 3-way rotation (start/fa/i in $t0/$a1/$a3 vs ROM's
- * $a1/$a3/$t0) and b/addr swapped between $v1/$v0. */
+/* NON_MATCHING: 2 edits, 36 register differences (SCPH-5501; was 4/68), exact 206 words and
+ * 0x38 frame. Two things moved it:
+ * - The search loop indexes spu_malloc_tbl[i] under `while (1)`, with no entry pointer. uopt
+ *   makes the pointer itself, and the ROM's b in $v0 / block address in $v1 follow. The same
+ *   loop under `for (;;)` or `do ... while (1)` keeps them swapped.
+ * - In the first-block branch the stores are written tbl[1], tbl[0], tbl[2]; the ROM's
+ *   temporaries show 0x80001000 and start - 0x1000 evaluated before end | BLK_END.
+ * What is left is one rotation: the ROM has start in $a1 (so the first spu_mem_carve call
+ * needs no move), the masked block address in $a3 and i in $t0; ours has the masked address
+ * in $a1, i in $a3 and start in $t0. Signedness of every local and parameter, named locals
+ * for the address, masked address and size, assigning the masked address to start before
+ * the second and third calls, and a dozen statement forms leave it there. `unused` holds the
+ * frame slot the entry pointer had. */
 int SpuMallocWithStartAddr(a0, a1)
     long a0, a1;
 {
@@ -329,7 +337,7 @@ int SpuMallocWithStartAddr(a0, a1)
     long mask;
     long avail;
     long start;
-    BLK *b;
+    long unused;
     long i;
     long ret;
     long reserve;
@@ -359,9 +367,9 @@ int SpuMallocWithStartAddr(a0, a1)
                 return -1;
             spu_malloc_tbl[1].addr = start;
             spu_malloc_tbl[1].size = a1;
-            spu_malloc_tbl[2].addr = end | BLK_END;
             spu_malloc_tbl[0].addr = 0x80001000;
             spu_malloc_tbl[0].size = start - 0x1000;
+            spu_malloc_tbl[2].addr = end | BLK_END;
             spu_malloc_tbl[2].size = avail;
             spu_malloc_next = 2;
         } else {
@@ -376,45 +384,40 @@ int SpuMallocWithStartAddr(a0, a1)
         return start;
     }
     spu_mem_compact();
-    b = spu_malloc_tbl;
     i = 0;
-    for (;;) {
-        if (b->addr & BLK_FREE) {
-            if (start >= (b->addr & BLK_MASK)) {
-                if (start >= (b->addr & BLK_MASK) + b->size) {
-                    if (!(b[1].addr & BLK_END)) {
+    while (1) {
+        if (spu_malloc_tbl[i].addr & BLK_FREE) {
+            if (start >= (spu_malloc_tbl[i].addr & BLK_MASK)) {
+                if (start >= (spu_malloc_tbl[i].addr & BLK_MASK) + spu_malloc_tbl[i].size) {
+                    if (!(spu_malloc_tbl[i + 1].addr & BLK_END)) {
                         i++;
-                        b++;
                         continue;
                     }
                 }
-                avail = (b->size - start) + (b->addr & BLK_MASK);
+                avail = (spu_malloc_tbl[i].size - start) + (spu_malloc_tbl[i].addr & BLK_MASK);
                 if (avail < a1) {
                     i++;
-                    b++;
                     continue;
                 }
                 ret = spu_mem_carve(i, start, a1);
                 break;
             }
-            avail = b->size;
+            avail = spu_malloc_tbl[i].size;
             if (avail < a1) {
                 i++;
-                b++;
                 continue;
             }
-            ret = spu_mem_carve(i, b->addr & BLK_MASK, a1);
+            ret = spu_mem_carve(i, spu_malloc_tbl[i].addr & BLK_MASK, a1);
             break;
         }
-        if (!(b->addr & BLK_END)) {
+        if (!(spu_malloc_tbl[i].addr & BLK_END)) {
             i++;
-            b++;
             continue;
         }
-        avail = b->size - reserve;
+        avail = spu_malloc_tbl[i].size - reserve;
         if (avail < a1)
             return -1;
-        ret = spu_mem_carve(i, b->addr & BLK_MASK, a1);
+        ret = spu_mem_carve(i, spu_malloc_tbl[i].addr & BLK_MASK, a1);
         break;
     }
     return ret;

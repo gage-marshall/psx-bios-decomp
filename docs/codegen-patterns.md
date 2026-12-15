@@ -1491,3 +1491,44 @@ one's bgimage.c). An object that combines functions of two files needs their tex
 - **A frame fixed by declaration scope under `#ifdef`.** v4.1's `cdp_update_time_display`
   declares `int idx;` before the time struct and drops the struct's `f8`; the other shells
   keep the old order.
+
+## libspu allocator pass (2026-12-15)
+
+`SpuMalloc` matched in every shell from a draft that already had every instruction right and
+67 register differences. What moved it, in order:
+
+- **Loads in `$t6`/`$t7` where the draft has `$v0`/`$a0`: the values are not variables.** uopt
+  hands out `$v0`-`$t5` (then the saved registers); `$t6`-`$t9` belong to ugen's expression
+  temporaries. The ROM's split block loads the two words of the next entry into `$t7` and
+  `$t6`, so they were never locals: the source copies them directly,
+  `tbl[next + 1].addr = tbl[next].addr; tbl[next + 1].size = tbl[next].size;`, and then
+  writes `tbl[next]`. The compiler still emits both loads first and the second copy's store
+  last, which is why the draft with `end_addr`/`rest` locals had the right instruction order.
+- **A value in a variable register that is computed in a different register from its
+  operand: a local whose right-hand side is a memory expression.** The ROM has the block size
+  in `$a2` and `size - request` in `$v0`. With an `avail` local, `left = avail - size` is
+  forwarded into a temporary and `avail = avail - size` reuses `$a0`. Reading the table at
+  both uses (`if (size < tbl[idx].size ...)`, `left = tbl[idx].size - size;`) makes the size a
+  common subexpression that the following stores kill, so `left` has to be kept in a
+  register. `left` is assigned before `new_addr`.
+- **Signedness of a local that is only subtracted and shifted.** The last 24 differences were
+  `$a2`/`$a3` swapped between (the shift count, `spu_malloc_next`) and (the 0x40000000
+  constant, the block size). `unsigned long reserve` instead of `long` swaps them; nothing
+  else of a dozen forms did.
+- **Colouring is not a simple usage ranking.** Changing only the split block moved registers
+  in the first twenty instructions of the function. Small changes to the number of register
+  candidates reorder everything, so fix the candidates (variables against expressions) first
+  and tune declarations and types last.
+- **Removing locals shrinks the frame.** The two locals that went away are replaced by a dead
+  `int unused[2]` in the same position.
+
+`SpuMallocWithStartAddr` (still open, 2 edits / 36 register differences):
+
+- **`while (1)` and `for (;;)` are different loops to uopt.** With the table indexed as
+  `spu_malloc_tbl[i]`, `while (1)` gives the ROM's `$v0`/`$v1` for the entry pointer and the
+  block address; `for (;;)` and `do ... while (1)` give them swapped.
+- **ugen's temporary numbers show evaluation order.** The ROM's first-block branch has
+  0x80001000 in `$t6`, `start - 0x1000` in `$t5` and `end | BLK_END` in `$t8`; ours had the OR
+  in `$t6`. Writing the stores as `tbl[1]`, `tbl[0]`, `tbl[2]` gives the ROM's numbering, though
+  the `tbl[2].addr` store is still emitted before the `tbl[0]` stores.
+- Open: `start` in `$a1` against the masked block address (see the function's note).
