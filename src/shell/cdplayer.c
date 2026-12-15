@@ -1442,18 +1442,21 @@ void cdp_set_display_digit(arg0, arg1)
     spr_set_depth(b, 3);
 }
 
-#ifdef SHELL_V41
-/* NON_MATCHING: v4.1: the code matches; the ROM's frame is 0x28 with t at 0x1C, ours 0x30
- * with t at 0x24 (idx's slot; the PS one shells, without idx, match) */
-#endif
 void cdp_update_time_display()
 {
+#ifdef SHELL_V41
+    int idx;
+    struct {
+        unsigned char f0, f1, f2, f3, f4, pad[3];
+    } t;
+#else
     struct {
         unsigned char f0, f1, f2, f3, f4, pad[3];
         int f8;
     } t;
 #ifndef SHELL_PSONE
     int idx;                    /* (unused in the European shells) */
+#endif
 #endif
 
     if (menu_current_screen == 3) {
@@ -2074,24 +2077,18 @@ void cdp_enable_shuffle()
     cdp_shuffle_tracks(0);
 }
 
-/* NON_MATCHING: 193 vs 199 instructions on SCPH-5501. Reading the endpoints after the
- * random calls removes spills. The ROM still assigns i and the track-order walker
- * to opposite saved registers. Unsigned counts change the loop tests and leave the
- * saved-register differences. */
 /* shuffle the program list between the first and last track: random keys, then selection */
-#ifdef SHELL_V41ON
-/* (v4.1 on: the track range read where it is used, not kept in locals) */
-/* NON_MATCHING: the ROM keeps n in $a0 (not live across the call) and saves $s1 only around the
- * three loops that use it; ours keeps n in $s1, saved for the whole function */
 void cdp_shuffle_tracks(arg0)
     int arg0;
 {
-    int rnd[100];
-    int out[100];
     int i;
     int j;
     int best;
-    unsigned int n;
+    int rnd[100];
+    int out[100];
+#ifndef SHELL_V41ON
+    int unused[2];
+#endif
 
     for (i = 1; i < cdp_first_track; i++) {
         cdp_track_order[i] = 0;
@@ -2106,14 +2103,11 @@ void cdp_shuffle_tracks(arg0)
         }
     }
     spr_set_depth(obj_get_sprite(0x16), 0x3FE);
-    n = cdp_last_track - cdp_first_track + 1;
-    for (i = 0; i < n; i++) {
-        rnd[i] = A_2F(n);
-        n = cdp_last_track - cdp_first_track + 1;
+    for (i = 0; (unsigned int)i < (unsigned int)(cdp_last_track - cdp_first_track + 1); i++) {
+        rnd[i] = A_2F();
     }
     for (j = cdp_first_track; j <= cdp_last_track; j++) {
-        best = 0;
-        for (i = 1; i < n; i++) {
+        for (i = 1, best = 0; (unsigned int)i < (unsigned int)(cdp_last_track - cdp_first_track + 1); i++) {
             if (rnd[i] - rnd[best] > 0) {
                 best = i;
             }
@@ -2138,68 +2132,6 @@ void cdp_shuffle_tracks(arg0)
     }
     cdp_update_time_display();
 }
-#else
-void cdp_shuffle_tracks(arg0)
-    int arg0;
-{
-    int out[100];
-    int rnd[100];
-    int i;
-    int j;
-    int k;
-    int best;
-    int lo;
-    int hi;
-    int n;
-
-    for (i = 1; i < cdp_first_track; i++) {
-        cdp_track_order[i] = 0;
-        cdp_set_track_button_scale(i, TRACK_SCALE_MIN);
-        spr_set_depth(obj_get_sprite(i), 0x3FE);
-    }
-    for (i = cdp_first_track; i <= cdp_last_track; i++) {
-        cdp_track_order[i] = i;
-        if (i < 0x15) {
-            cdp_set_track_button_scale(i, TRACK_SCALE_ON);
-            spr_set_depth(obj_get_sprite(i), 3);
-        }
-    }
-    spr_set_depth(obj_get_sprite(0x16), 0x3FE);
-    n = cdp_last_track - cdp_first_track + 1;
-    for (i = 0; i < n; i++) {
-        rnd[i] = A_2F(n);
-        n = cdp_last_track - cdp_first_track + 1;
-    }
-    lo = cdp_first_track;
-    hi = cdp_last_track;
-    for (j = lo; j <= hi; j++) {
-        best = 0;
-        for (k = 1; k < n; k++) {
-            if (rnd[k] - rnd[best] > 0) {
-                best = k;
-            }
-        }
-        out[j] = cdp_track_order[best + lo];
-        rnd[best] = 0;
-    }
-    if (arg0 == 0 && (cdp_play_state == 0x33 || cdp_play_state == 0x34)) {
-        for (j = lo; j <= hi; j++) {
-            if (cdp_cur_track == out[j]) {
-                out[j] = out[lo];
-                out[lo] = cdp_cur_track;
-                break;
-            }
-        }
-        cdp_play_index = lo;
-    } else {
-        cdp_play_index = 0;
-    }
-    for (j = lo; j <= hi; j++) {
-        cdp_track_order[j] = out[j];
-    }
-    cdp_update_time_display();
-}
-#endif
 
 void cdp_cycle_time_display()
 {
@@ -2388,7 +2320,6 @@ void cdp_handle_pad_buttons(arg0)
 }
 
 /* (v1.x) after the lid was opened: read the disc's status and TOC again and refresh the player */
-/* NON_MATCHING: the ROM keeps r in $v1 and saves it around the calls at 0x1C($sp); this homes r at 0x24($sp) right away (frame 0x28 instead of 0x20) */
 int cdp_recheck_disc()
 {
     int r;
@@ -2398,7 +2329,7 @@ int cdp_recheck_disc()
         if (r < 0)
             return r;
         if (cdp_licensed_disc != 0 || cdp_audio_disc != 0) {
-            if (cdp_lid_open == 0 && cdp_disc_unidentified != 0)
+            if (cdp_lid_open != 0 || cdp_disc_unidentified != 0)
                 return -1;
             if (cdp_read_toc() != 0) {
                 cdp_ui_ready = 0;
@@ -2407,8 +2338,8 @@ int cdp_recheck_disc()
                 cdp_update_ui();
             }
         }
+        return r;
     }
-    return r;
 }
 #else
 void cdp_handle_pad_buttons(arg0)

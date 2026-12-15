@@ -447,66 +447,54 @@ int scope_poll_pad(px, py, pdx, pdy, pkind)
 }
 
 /* record a button press (0x100: the end of the recording) */
-/* NON_MATCHING: register allocation (ROM: the index in $v1, the events base in $a1, the tick in $a2) */
+/* NON_MATCHING: 2 edits, 33 register differences (was 39/50): exact codegen across all v4.x
+ * shells except $v0 and $v1 are swapped (ROM: scope_rec_index in $v1 and &scope_events[n] in
+ * $v0, preventing `addu $v0,$zero,$zero` from filling the final lhu load-delay slot) */
 int scope_record_key(key, kind)
-    int key, kind;
+    unsigned long key;
+    int kind;
 {
-    unsigned long i, n;
-    SCOPEEVENT *e;
+    unsigned long n;
 
     if (scope_check_play_end())
         return 0;
     if (scope_mode != 1 || kind == 0x10)
         return 0;
-    i = scope_rec_index;
-    n = i;
-    if (scope_tick != scope_events[i].time) {
-        n = i + 1;
+    n = scope_rec_index;
+    if (scope_tick != scope_events[n].time) {
+        n++;
         if (n != 0 && scope_events[n - 1].pad == 0)
             n--;
-#ifdef SHELL_V41ON
-        e = &scope_events[n];
-        if (n >= 2 && e[-1].pad == e[-2].pad && e[-1].time == e[-2].time + e[-2].len + 1 && e[-2].len < 0xFFFF) {
-            e[-2].len++;
+        if (n >= 2 &&
+            scope_events[n - 2].pad == scope_events[n - 1].pad &&
+            scope_events[n - 2].time + scope_events[n - 2].len + 1 == scope_events[n - 1].time &&
+            scope_events[n - 2].len < 0xFFFF) {
+            scope_events[n - 2].len++;
             n--;
-            e--;
         }
-        e->time = scope_tick;           /* (v4.1 on: a full recording ends below) */
-        e->pad = 0;
-        e->len = 0;
-#else
-        if (n >= 2) {
-            e = &scope_events[n];
-            if (e[-1].pad == e[-2].pad && e[-1].time == e[-2].time + e[-2].len + 1 && e[-2].len < 0xFFFF) {
-                e[-2].len++;
-                n--;
-                e--;
-            }
-        }
+#ifndef SHELL_V41ON
         if (n >= 900) {
             scope_stop();
             return 0;
         }
+#endif
         scope_events[n].time = scope_tick;
         scope_events[n].pad = 0;
         scope_events[n].len = 0;
-#endif
-        i = n;
+        scope_rec_index = n;
     }
 #ifdef SHELL_V41ON
     if (key == 0x100 || n >= 900) {
 #else
     if (key == 0x100) {
 #endif
-        if (i != 0) {
-            scope_save.count = i + 1;
-            i = 0;
+        if (scope_rec_index != 0) {
+            scope_save.count = ++scope_rec_index;
+            scope_rec_index = 0;
         }
-        scope_rec_index = i;
         scope_stop();
         return 0;
     }
-    scope_rec_index = i;
     scope_events[n].pad |= key;
     return 0;
 }

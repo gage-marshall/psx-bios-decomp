@@ -225,22 +225,15 @@ extern int shell_is_pal, shell_screen_height;
 #endif
 
 /* swap the button-assignment bytes of two entries (e.g. cross <-> circle) */
-#ifdef SHELL_US20
-/* NON_MATCHING: v2.0 only: same loads and stores in the same order; the ROM keeps the first byte
- * in a temporary ($t6) and gives the others $v0/$a2/$a3/$t1/$t0/$a1/$v1, ours $v0-$t2 in order */
-#endif
 void obj_flip_sprite_horizontal(p)
     unsigned char *p;
 {
+#ifdef SHELL_US20
+    /* (v2.0: setUV4(p, p->u1, p->v1, p->u0, p->v0, p->u3, p->v3, p->u2, p->v2) bug: no flip) */
+    p[0x24] = p[0x2C], p[0x25] = p[0x2D], p[0x2C] = p[0x24], p[0x2D] = p[0x25], p[0x34] = p[0x3C], p[0x35] = p[0x3D], p[0x3C] = p[0x34], p[0x3D] = p[0x35];
+#else
     unsigned char a, b, c, d, e, f, g, h;
 
-#ifdef SHELL_US20
-    /* (v2.0: copies the right edge over the left, then back: no flip) */
-    a = p[0x2C]; b = p[0x2D]; p[0x24] = a; p[0x25] = b;
-    c = p[0x3C]; d = p[0x3D]; p[0x34] = c; p[0x35] = d;
-    e = p[0x35]; f = p[0x34]; g = p[0x25]; h = p[0x24];
-    p[0x3D] = e; p[0x3C] = f; p[0x2D] = g; p[0x2C] = h;
-#else
     a = p[0x24]; b = p[0x2C]; p[0x2C] = a; p[0x24] = b;
     c = p[0x34]; d = p[0x3C]; p[0x3C] = c; p[0x34] = d;
     e = p[0x25]; f = p[0x2D]; g = p[0x35]; h = p[0x3D];
@@ -858,11 +851,10 @@ int ptr_init()
  * scroll arrow (*result = pad word), -2 when a pad press selected a "hot" handler, 0 for
  * nothing, -1 when a button handler was hit.
  */
-/* NON_MATCHING: 6 edits, 24 register differences (SCPH-5501). Skipping empty, inactive and
- * hidden entries with separate continue statements recovers the loop registers. Remaining
- * differences include a reordered coordinate load and two handler addresses materialized in the
- * draft but absent from the ROM at the comparisons. Handler locals and moving the pad-mask
- * tests did not recover those instructions. */
+#ifdef SHELL_EU
+/* NON_MATCHING: European v2.0-v3.0 only (0 edits, 33 register differences: $t1 and $t2
+ * swapped between the loop index and the &obj_table[i] induction pointer). */
+#endif
 int ptr_hit_test_buttons(x, y, hit, pad, result)
     int x;
     int y;
@@ -870,14 +862,14 @@ int ptr_hit_test_buttons(x, y, hit, pad, result)
     int pad;
     int *result;
 {
-    struct Sprite *cur;
-    struct Sprite *spr;
     int id;
     int type;
     int i;
+    int w;
     int bx;
+    int h;
     int by;
-    int unused[2];
+    struct Sprite *spr;
 
 #ifdef SHELL_PSONE
     if (menu_current_screen == 4) {     /* (the no-disc screen has no buttons) */
@@ -913,10 +905,13 @@ int ptr_hit_test_buttons(x, y, hit, pad, result)
             return 1;
         }
     }
-    cur = &ptr_cursor_sprites[ptr_cursor_index];
-    x += cur->h / 2;
-    y += cur->w / 2;
+    x += ptr_cursor_sprites[ptr_cursor_index].h / 2;
+    y += ptr_cursor_sprites[ptr_cursor_index].w / 2;
+#ifdef SHELL_US20
+    for (i = 0; i != 0x50; i++) {
+#else
     for (i = 0; i != 0x60; i++) {
+#endif
         if (obj_table[i].id == 0)
             continue;
         if (obj_table[i].func == 0)
@@ -924,9 +919,11 @@ int ptr_hit_test_buttons(x, y, hit, pad, result)
         if (obj_table[i].spr[disp_buffer_index].flag == 0x3FE)
             continue;
         spr = &obj_table_sprites[i].spr[disp_buffer_index];
-        bx = spr->cx - obj_table[i].w / 2;
-        by = spr->cy - obj_table[i].h / 2;
-        if (bx < x && x < bx + obj_table[i].w && by < y && y < by + obj_table[i].h) {
+        w = obj_table[i].w;
+        h = obj_table[i].h;
+        bx = spr->cx - w / 2;
+        by = spr->cy - h / 2;
+        if (bx < x && x < bx + w && by < y && y < by + h) {
             if (id != obj_table[i].id && !(obj_table[i].flags & 0x20)) {
                 if (menu_current_screen == 3 && obj_table[i].id == 0x16) {
                     obj_select(10);
@@ -1375,18 +1372,7 @@ void ptr_update_press_anim_and_draw(arg)
                 menu_pad = 0xF000F0;
             } else if (ptr_press_anim_timer % 10 == 0) {
                 struct Sprite *s = ptr_press_sprite_ptr;
-                short y3A, x38, y2A, x28;
-
-                y3A = s->y3A - 1; x38 = s->x38 - 1;
-                y2A = s->y2A + 1; x28 = s->x28 - 1;
-                s->y32 = s->y32;
-                s->x30 = s->x30;
-                s->y22 = s->y22;
-                s->x20 = s->x20;
-                s->y3A = y3A;
-                s->x38 = x38;
-                s->y2A = y2A;
-                s->x28 = x28;
+                s->x20 = s->x20, s->y22 = s->y22, s->x28 = s->x28 - 1, s->y2A = s->y2A + 1, s->x30 = s->x30, s->y32 = s->y32, s->x38 = s->x38 - 1, s->y3A = s->y3A - 1;
                 ptr_debug_stub_10(arg);
             } else {
                 ptr_debug_stub_10(arg);

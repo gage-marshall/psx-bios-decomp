@@ -237,7 +237,6 @@ long MemCardAccept(chan)
     return 1;
 }
 
-/* NON_MATCHING: the case blocks are laid out in another order and the step pointer lives in another register */
 long _mcrd_accept_step(step)
     long *step;
 {
@@ -250,16 +249,19 @@ long _mcrd_accept_step(step)
         *step = 10;
         break;
     case 10:
-        if (mcrd_now.result == 0) {
+        switch (mcrd_now.result) {
+        case 3:
+            mcrd_accept_new = 1;
+            _mcrd_clear_events();
+            A_card_write_test(mcrd_ctl.chan);
+            *step = 21;
+            break;
+        case 0:
             *step = 30;
             break;
-        }
-        if (mcrd_now.result != 3)
+        default:
             return 1;
-        mcrd_accept_new = 1;
-        _mcrd_clear_events();
-        A_card_write_test(mcrd_ctl.chan);
-        *step = 21;
+        }
         break;
     case 21:
         if (_mcrd_test_hw() == 0)
