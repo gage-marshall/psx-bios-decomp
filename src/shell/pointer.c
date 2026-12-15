@@ -1318,8 +1318,11 @@ void ptr_poll_pad(res)
     }
 }
 
-/* NON_MATCHING: 3 edits, 35 register differences (SCPH-5501). Short locals keep the coordinate
- * narrowing and the draw helper takes only its ordering table. Two things are left:
+/* NON_MATCHING: 3 edits, 32 register differences (SCPH-5501). The eight corner fields are
+ * assigned in one comma expression in field order, with no locals. That gives the ROM's
+ * four -1/+1/-1/-1 adjustments and its count of loads and stores, but in ascending field
+ * order where the ROM runs descending; the same chain reversed is worse (5 edits, 39).
+ * Two things are left:
  * - The ROM adds 0x18 to the sprite pointer ($v0) in the helper call's delay slot, a value
  *   nothing reads. A dead `s = (char *)s + 0x18`, a `short *p` advanced at the end and a
  *   vertex pointer stepped between the four corners are all removed by uopt.

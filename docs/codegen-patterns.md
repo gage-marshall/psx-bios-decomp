@@ -1450,3 +1450,44 @@ one's bgimage.c). An object that combines functions of two files needs their tex
   In `_mcrd_result` the four explicit cases, in source order, are 0, 2, 4, 1.
   Case 3 and out-of-range inputs both take the default and set bit 15. With
   every path assigning the result, the compiler returns it in a register.
+
+## Shell pass from pull request 7 (2026-12-15)
+
+- **A loop bound re-read at every test, compared unsigned.** `cdp_shuffle_tracks` matched in
+  every shell once the track count stopped being a local: both inner loops test
+  `(unsigned int)i < (unsigned int)(cdp_last_track - cdp_first_track + 1)`, and every later
+  loop reads `cdp_first_track`/`cdp_last_track` directly instead of `lo`/`hi` copies. The
+  count local was what held `$s1` for the whole function. `i` is reused as the counter of
+  every loop, `best = 0` sits in the inner `for` initialiser, and the locals are declared
+  `i, j, best, rnd[100], out[100]` (plus a dead `int unused[2]` before v4.1) for the frame.
+  `A_2F()` takes no argument.
+- **An inner `switch` fixes the layout of an outer case's blocks.** `_mcrd_accept_step`
+  (v4.x) tested `mcrd_now.result` with two `if`s inside `case 10`; the ROM's block order and
+  the register of the step pointer came from `switch (mcrd_now.result) { case 3: ...; case 0:
+  ...; default: return 1; }`, cases in that source order.
+- **Source order of `switch` cases is the layout order.** v1.0's `cdp_cycle_time_display`
+  has `case 0: default:` written last, after cases 1 and 2; written first, the same code is
+  laid out in another order and comes out 12 bytes short.
+- **A value computed before the waits takes the earlier register.** In v1.x `_dws` and `_drs`
+  the word count's remainder (`n = cnt % 16;`) is assigned right after `cnt`, before the GPU
+  status loops, not where it is first used. The two clamps are one comma expression.
+- **No `return` on one path.** v1.x `cdp_recheck_disc` returns `r` inside the `if` and falls
+  off the end otherwise; a single `return r;` after the block homes `r` on the stack and
+  makes the frame 8 bytes bigger. (v1.1's copy also needed its lid test corrected to
+  `cdp_lid_open != 0 || cdp_disc_unidentified != 0`.)
+- **A global reloaded at each test in one function only: a cast at the use.** v1.0's
+  `cdp_handle_pad_buttons` reads `*(volatile int *)&cdp_play_state` at its three tests.
+  Declaring the variable `volatile` for the file makes the shell too big to link (its other
+  24 uses must stay in registers); a block-scope `extern volatile` is a "redeclaration"
+  error in ccom; a local `volatile int *` also comes out too big.
+- **Several stores as one comma expression** change scheduling and temporaries where separate
+  statements with locals did not: `menu_add_line` (v1.0, the count in `$t3`) and v2.0's
+  `obj_flip_sprite_horizontal` (eight byte stores, no locals) both matched that way. The
+  same form on `ptr_update_press_anim_and_draw` does not match (see its note).
+- **Size locals named before the bounds test.** `ptr_hit_test_buttons` matched outside the
+  European v2.0-v3.0 shells with `w = obj_table[i].w; h = obj_table[i].h;` read once,
+  locals declared `id, type, i, w, bx, h, by, spr`, and the cursor sprite indexed at each use
+  instead of through a pointer. The US v2.0 loop stops at 0x50 entries, not 0x60.
+- **A frame fixed by declaration scope under `#ifdef`.** v4.1's `cdp_update_time_display`
+  declares `int idx;` before the time struct and drops the struct's `f8`; the other shells
+  keep the old order.
