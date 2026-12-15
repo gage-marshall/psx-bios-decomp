@@ -142,16 +142,13 @@ extern int spu_reverb_preset_sizes[];
 extern int spu_mem_carve();
 extern void printf();
 
-/* NON_MATCHING: 0 edits, 67 register differences (was 18/81), exact 169 words and 0x30 frame.
- * Direct table indexing, BLK_FREE bit test, assigning spu_malloc_next before indexing the END
- * split, and a signed new_addr local (to prevent uopt from PRE-hoisting 0x80000000 across the
- * search) match every instruction; only register coloring around reserve/shift/size remains. */
 int SpuMalloc(size)
     unsigned long size;
 {
     int i, idx, up;
-    unsigned long avail, rest;
-    long reserve, round;
+    int unused[2];
+    unsigned long reserve;
+    long round;
 
     i = 0;
     idx = -1;
@@ -200,18 +197,16 @@ int SpuMalloc(size)
         }
         return -1;
     }
-    avail = spu_malloc_tbl[idx].size;
-    if (size < avail && spu_malloc_next < spu_malloc_max) {
-        unsigned long end_addr;
+    if (size < spu_malloc_tbl[idx].size && spu_malloc_next < spu_malloc_max) {
+        unsigned long left;
         long new_addr;
-        end_addr = spu_malloc_tbl[spu_malloc_next].addr;
-        rest = spu_malloc_tbl[spu_malloc_next].size;
+
+        left = spu_malloc_tbl[idx].size - size;
         new_addr = spu_malloc_tbl[idx].addr + size;
-        spu_malloc_tbl[spu_malloc_next + 1].addr = end_addr;
-        avail = avail - size;
-        spu_malloc_tbl[spu_malloc_next].addr = new_addr | (long)BLK_FREE;
-        spu_malloc_tbl[spu_malloc_next].size = avail;
-        spu_malloc_tbl[spu_malloc_next + 1].size = rest;
+        spu_malloc_tbl[spu_malloc_next + 1].addr = spu_malloc_tbl[spu_malloc_next].addr;
+        spu_malloc_tbl[spu_malloc_next + 1].size = spu_malloc_tbl[spu_malloc_next].size;
+        spu_malloc_tbl[spu_malloc_next].addr = new_addr | BLK_FREE;
+        spu_malloc_tbl[spu_malloc_next].size = left;
         spu_malloc_next++;
     }
     spu_malloc_tbl[idx].addr &= BLK_MASK;
