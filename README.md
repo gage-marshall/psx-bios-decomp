@@ -5,8 +5,10 @@ known BIOS images** byte for byte, from the DTL-H2000 development board's ROM to
 with the compiler Sony built them with. No ROM is needed to build; each image is checked against
 its SHA1.
 
-**Thanks** to [garrettjwilke](https://github.com/garrettjwilke), whose pull request was the first
-outside contribution (five more matching functions and a stack of documented dead ends), and to
+**Thanks** to [garrettjwilke](https://github.com/garrettjwilke), whose first pull request was the
+first outside contribution (five more matching functions and a stack of documented dead ends) and
+whose second matched eleven more shell functions, `cdp_shuffle_tracks` in every shell among them,
+and added tools for checking matches across all the shells; and to
 [shoui520](https://github.com/shoui520), whose matching decompilation of the PSP's PS1 BIOS
 ([psp2](https://github.com/shoui520/psp2)), built with the same compiler, showed us the source
 forms of nine of the last unmatched ROM functions.
