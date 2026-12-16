@@ -1532,3 +1532,53 @@ one's bgimage.c). An object that combines functions of two files needs their tex
   in `$t6`. Writing the stores as `tbl[1]`, `tbl[0]`, `tbl[2]` gives the ROM's numbering, though
   the `tbl[2].addr` store is still emitted before the `tbl[0]` stores.
 - Open: `start` in `$a1` against the masked block address (see the function's note).
+
+## Volatile-at-the-use pass (2026-12-16)
+
+Six functions matched from one idea, plus a closer draft of a seventh.
+
+- **A cast changes one function where the declaration would change the file.** A variable
+  that one function re-reads at every use and the rest keep in a register takes
+  `*(volatile T *)&var` at the reads in that function. The reverse also occurs: a field of a
+  volatile struct that one function reads once takes `*(T *)&s.field`. `_mcrd_exist_step`
+  needed both at once (`mcrd_known` re-read, `mcrd_ctl.chan` read once per case), and the
+  assignment `mcrd_exist_status = 4` before the `|=` it guards.
+- **One cast can be enough, and it need not sit where the difference shows.** uopt keeps a
+  global in a register across a whole function once enough plain reads of it line up.
+  `cdp_poll_events` (v4.x) kept `cdp_cmd_state` in `$a0` from the first switch on (123 edits);
+  a volatile cast on the `== 0x33` read just before the v4.x scanning test matches all five
+  v4.x shells and leaves the others unchanged. `menu_poll_card_status` (SCPH-5903) is the same
+  with `menu_current_screen` at the last check. Try each read in turn: several positions can
+  score zero, and positions upstream of them do not.
+- **as1 moves a plain load down a block to fill a later load-delay slot; it does not move a
+  volatile one.** ROM symptom: a load at the top of a block and an unfilled `nop` after a later
+  load, where ours has the first load sitting in that `nop`. `cc -S` shows the compiler's own
+  order. `_mcrd_vsync`: `func = (long (*)())*(volatile long *)&mcrd_callback;`. ccom drops
+  `volatile` on a function-pointer type (typedef, cast or declaration), so the cast goes
+  through `long`. The struct read back for the call (`mcrd_last`) is volatile as well.
+- **The same for a `jal` delay slot.** ROM `sw result; lw $a0, fd; jal close; nop` against ours
+  with the store in the delay slot: the argument's load is volatile
+  (`B_close(*(volatile long *)&mcrd_fd)`), so the store cannot pass it. Taking the address
+  makes every other read of the variable a reload, so `(mcrd_fd = B_open(...)) < 0` became a
+  local tested after the store. `_mcrd_readfile_step`, `_mcrd_writefile_step`.
+- **A store and immediate reload at the bottom of the frame may be uopt's own spill, not a
+  variable.** `spu_mem_carve`: thirteen values are live in one block, uopt has twelve
+  registers, and the loser is the common subexpression `sz - gap`, stored at `0($sp)` and
+  read back in the next instruction. A `volatile` local reproduces the traffic but, unlike the
+  spill, kills reuse of an earlier load through a pointer; an ordinary local for it gets a
+  register and something else is spilled. With no local the frame is also right: here the
+  frame is the declared locals plus 24 bytes, and the spill slot is below them.
+- **A dead `addiu reg, reg, 8` after a counter's increment is strength reduction.** It is
+  uopt stepping its own `&tbl[next]` when `next++` is written, and it appears only when the
+  table is indexed with the global at each use; pointer locals do not produce it.
+- **`x = *p; ...; *p = x & M` with a register copy of `x` right after the load** is the
+  load's value shared between a local and a later re-read of `*p` (`tbl[idx].addr &= M`),
+  not two locals.
+- **Open in `spu_mem_carve`:** with all of the above the draft has every instruction and the
+  frame, and differs only in which register uopt gives five values (table/address word,
+  base/reserve, gap/flag, the promoted `spu_malloc_next`). Declaration order, `register`,
+  the if/else shapes and locals for the entry pointer, table or flag do not move them.
+- **Deleting a words file alone does not rebuild the object.** The next configure drops the
+  file from the object's inputs, which does not make the object dirty, so the build still
+  reports OK from the old spliced object (seen once, with ten files removed and the source
+  untouched). Change or touch the source before trusting the verdict.

@@ -363,7 +363,13 @@ void gfx_copy_packet_chain(src, dst)
 extern void FntPrint();
 
 /* (v1.x) debug: print the length and link of each packet in the queued buffer */
-/* NON_MATCHING: the ROM keeps p in $s0 and loads the tag into a temporary; this keeps the tag in $s0 (one more saved register) */
+/* NON_MATCHING: 3 edits, 30 register differences (v1.1J). The ROM computes the packet's
+ * address in $v0, loads the tag once into $v1 for both arguments, and copies the address to
+ * $s0 for the test after the call; this keeps the tag in $s0 as well (one more saved
+ * register). A volatile cast on one argument's read (1 edit, 4 differences, but two loads) and
+ * a word local with the fields shifted out by hand (1 edit, 6) both fix the saved registers;
+ * neither gives the `$s0 = $v0` copy. Writing the address twice reloads gfx_queue_index,
+ * which is volatile here. */
 void gfx_dump_queued_packets()
 {
     int i;

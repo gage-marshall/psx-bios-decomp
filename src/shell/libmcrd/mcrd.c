@@ -105,7 +105,7 @@ static struct {
 } mcrd_io;
 static char mcrd_file[0x20];
 static long (*mcrd_callback)();
-static struct {
+static volatile struct {
     long cmd;                           /* the finished command and its result */
     long result;
 } mcrd_last;
@@ -173,11 +173,10 @@ long MemCardExist(chan)
     return 1;
 }
 
-/* NON_MATCHING: 5/37, 4 bytes longer. The ROM reloads mcrd_known at each use; uopt keeps the static
- * in a register. `static volatile` reloads it but the function grows (123 to 125 words, 9/33), the
- * single `mcrd_known |=` sites in MemCardCreateFile, MemCardDeleteFile, MemCardFormat and
- * MemCardGetDirentry each pick up 4 real diffs, and _mcrd_test_hw (which does not use the flag)
- * shrinks by 2 words. */
+/* Here the ROM reads mcrd_known again at each use and the channel once per case, the
+ * opposite of their declarations (a volatile mcrd_known breaks four other functions). */
+#define MCRD_KNOWN_NOW (*(volatile long *)&mcrd_known)
+#define MCRD_CHAN_ONCE (*(long *)&mcrd_ctl.chan)
 long _mcrd_exist_step(step)
     long *step;
 {
@@ -188,7 +187,7 @@ long _mcrd_exist_step(step)
         _mcrd_clear_events();
         *step = 10;
     case 10:
-        _card_info(mcrd_ctl.chan);
+        _card_info(MCRD_CHAN_ONCE);
         (*step)++;
         break;
     case 11:
@@ -197,13 +196,13 @@ long _mcrd_exist_step(step)
         mcrd_exist_status = _mcrd_wait_sw();
         switch (mcrd_exist_status) {
         case 4:
-            mcrd_known |= 1 << mcrd_ctl.chan;
+            MCRD_KNOWN_NOW |= 1 << MCRD_CHAN_ONCE;
             mcrd_now.result = _mcrd_result(mcrd_exist_status);
             return 1;
         case 0:
-            if (!(mcrd_known & (1 << mcrd_ctl.chan))) {
-                mcrd_known |= 1 << mcrd_ctl.chan;
+            if (!(MCRD_KNOWN_NOW & (1 << MCRD_CHAN_ONCE))) {
                 mcrd_exist_status = 4;
+                MCRD_KNOWN_NOW |= 1 << MCRD_CHAN_ONCE;
             }
             mcrd_now.result = _mcrd_result(mcrd_exist_status);
             return 1;
@@ -213,7 +212,7 @@ long _mcrd_exist_step(step)
                 break;
             }
         default:
-            mcrd_known &= ~(1 << mcrd_ctl.chan);
+            MCRD_KNOWN_NOW &= ~(1 << MCRD_CHAN_ONCE);
             mcrd_now.result = _mcrd_result(mcrd_exist_status);
             return 1;
         }
@@ -221,6 +220,8 @@ long _mcrd_exist_step(step)
     }
     return 0;
 }
+#undef MCRD_KNOWN_NOW
+#undef MCRD_CHAN_ONCE
 
 long MemCardAccept(chan)
     long chan;
@@ -495,10 +496,9 @@ long MemCardReadFile(chan, file, adrs, ofs, bytes)
     return 1;
 }
 
-/* NON_MATCHING: 2/15, one word short. The ROM stores the result (its own lui) before loading the
- * file handle, and B_close's delay slot is a nop; ours moves that store into the delay slot, so
- * every earlier branch is off by one word. Joining the store onto the close, splitting the call
- * result, and a volatile load of mcrd_fd stay at 2/15 or get worse. */
+/* The handle is read through a volatile cast for the close, which keeps the result's store
+ * ahead of it and out of the call's delay slot; with that cast the handle's address is taken,
+ * so the open's result is tested from a local. */
 long _mcrd_readfile_step(step)
     long *step;
 {
@@ -514,7 +514,9 @@ long _mcrd_readfile_step(step)
     case 10:
         if (mcrd_now.result != 0)
             return 1;
-        if ((mcrd_fd = B_open(mcrd_file, 0x8001)) < 0) {
+        r = B_open(mcrd_file, 0x8001);
+        mcrd_fd = r;
+        if (r < 0) {
             mcrd_now.result = 5;
             return 1;
         }
@@ -538,7 +540,7 @@ long _mcrd_readfile_step(step)
             break;
         }
         mcrd_now.result = _mcrd_result(r);
-        B_close(mcrd_fd);
+        B_close(*(volatile long *)&mcrd_fd);
         mcrd_fd = -1;
         return 1;
     }
@@ -573,8 +575,7 @@ long MemCardWriteFile(chan, file, adrs, ofs, bytes)
     return 1;
 }
 
-/* NON_MATCHING: as _mcrd_readfile_step (the same store-into-the-delay-slot, and the same joins do
- * not move it) */
+/* (the open and the close as in _mcrd_readfile_step) */
 long _mcrd_writefile_step(step)
     long *step;
 {
@@ -590,7 +591,9 @@ long _mcrd_writefile_step(step)
     case 10:
         if (mcrd_now.result != 0)
             return 1;
-        if ((mcrd_fd = B_open(mcrd_file, 0x8001)) < 0) {
+        r = B_open(mcrd_file, 0x8001);
+        mcrd_fd = r;
+        if (r < 0) {
             mcrd_now.result = 5;
             return 1;
         }
@@ -614,7 +617,7 @@ long _mcrd_writefile_step(step)
             break;
         }
         mcrd_now.result = _mcrd_result(r);
-        B_close(mcrd_fd);
+        B_close(*(volatile long *)&mcrd_fd);
         mcrd_fd = -1;
         return 1;
     }
@@ -863,7 +866,9 @@ long _mcrd_result(r)
     return ret;
 }
 
-/* NON_MATCHING: the ROM loads the callback before setting the done flag and copies the last command through other registers */
+/* The callback is read once, as a volatile word, before anything is stored (a plain read
+ * is moved down the block by the assembler), and mcrd_last is volatile here too: it is
+ * read back for the call. */
 void _mcrd_vsync()
 {
     long (*func)();
@@ -872,7 +877,7 @@ void _mcrd_vsync()
     if (_mcrd_steps_done() == 0) {
         _mcrd_run_step();
         if (_mcrd_steps_done() != 0) {
-            func = mcrd_callback;
+            func = (long (*)())*(volatile long *)&mcrd_callback;
             mcrd_ctl.done = 1;
             mcrd_last.cmd = mcrd_now.cmd;
             mcrd_last.result = mcrd_now.result;
