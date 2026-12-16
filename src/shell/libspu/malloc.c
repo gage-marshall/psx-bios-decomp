@@ -214,24 +214,27 @@ int SpuMalloc(size)
     return spu_malloc_tbl[idx].addr;
 }
 
-/* NON_MATCHING: 24 edits, 111 register/frame differences. The ROM has a 0x30 frame,
- * holds ent in $v0 and nb in $a3, and advances nb after the stores in the gap arm.
- * Keep the volatile left slot and the separate END/non-END calculations. Direct
- * table indexing, another address copy, and advancing nb explicitly in the gap arm
- * did not reduce the remaining differences overall. */
+/* NON_MATCHING: 0 edits, 98 register differences (SCPH-5501): every instruction and the
+ * 0x30 frame are the ROM's, and only uopt's register numbering differs. The ROM has the
+ * table in $t0 and the entry's address word in $a3 (ours $a3/$t0), the masked base in $a0
+ * and the reserve in $t3 (ours $t3/$a0), the gap in $t2 and the end flag in $t4 (ours
+ * $t4/$t2), and spu_malloc_next in $t1 (ours $a0).
+ * What the code shows: the table is indexed at each use (the dead `addiu $a3,8` after each
+ * spu_malloc_next++ is uopt stepping its own &tbl[next]); entries are copied field by field
+ * with no locals; the word at 0($sp) is not a variable but uopt's spilled `sz - gap`
+ * (thirteen values meet in one block, twelve registers); and the last arm reads the
+ * entry's address again, which uopt takes from the first load (hence the `$v1 = $a3` copy).
+ * A `volatile left` gives the same stack traffic but kills that reuse. */
 int spu_mem_carve(idx, start, size)
     int idx;
     unsigned long start;
     long size;
 {
-    BLK *ent, *nb;
-    unsigned long a, base, t;
+    unsigned long a, base;
     long sz, gap, usable, reserve;
-    volatile long left;
 
-    ent = spu_malloc_tbl + idx;
-    a = ent->addr;
-    sz = ent->size;
+    a = spu_malloc_tbl[idx].addr;
+    sz = spu_malloc_tbl[idx].size;
     if (spu_reverb_reserve == 0)
         reserve = 0;
     else
@@ -239,13 +242,11 @@ int spu_mem_carve(idx, start, size)
     if (a & BLK_END) {
         base = a & BLK_MASK;
         gap = start - base;
-        left = sz - gap;
-        usable = left - reserve;
+        usable = sz - gap - reserve;
     } else {
         base = a & BLK_MASK;
         gap = start - base;
-        left = sz - gap;
-        usable = left;
+        usable = sz - gap;
     }
     if (usable < size)
         return -1;
@@ -253,66 +254,55 @@ int spu_mem_carve(idx, start, size)
         if (gap > 0) {
             if (spu_malloc_next > spu_malloc_max - 2)
                 return -1;
-            nb = spu_malloc_tbl + spu_malloc_next;
-            nb->addr = nb->addr & BLK_MASK;
-            nb->addr = nb->addr | BLK_FREE;
-            nb->size = gap;
+            spu_malloc_tbl[spu_malloc_next].addr &= BLK_MASK;
+            spu_malloc_tbl[spu_malloc_next].addr |= BLK_FREE;
+            spu_malloc_tbl[spu_malloc_next].size = gap;
             spu_malloc_next++;
-            nb = spu_malloc_tbl + spu_malloc_next;
-            nb->addr = start;
-            nb->size = size;
+            spu_malloc_tbl[spu_malloc_next].addr = start;
+            spu_malloc_tbl[spu_malloc_next].size = size;
         } else {
             if (spu_malloc_next >= spu_malloc_max)
                 return -1;
-            nb = spu_malloc_tbl + spu_malloc_next;
-            nb->addr = nb->addr & BLK_MASK;
-            nb->size = size;
+            spu_malloc_tbl[spu_malloc_next].addr &= BLK_MASK;
+            spu_malloc_tbl[spu_malloc_next].size = size;
         }
-        nb++;
-        nb->addr = (base + gap + size) | BLK_END;
+        spu_malloc_tbl[spu_malloc_next + 1].addr = (base + gap + size) | BLK_END;
+        spu_malloc_tbl[spu_malloc_next + 1].size = sz - gap - size;
         spu_malloc_next++;
-        nb->size = left - size;
-        return start;
-    }
-    if (gap > 0) {
+    } else     if (gap > 0) {
         if (usable == size) {
             if (spu_malloc_next > spu_malloc_max - 2)
                 return -1;
         } else if (spu_malloc_next >= spu_malloc_max) {
             return -1;
         }
-        nb = spu_malloc_tbl + spu_malloc_next;
-        ent->size = gap;
-        t = nb->addr;
-        sz = nb->size;
-        nb->addr = start;
-        nb->size = size;
-        nb[1].addr = t;
-        nb[1].size = sz;
+        spu_malloc_tbl[idx].size = gap;
+        spu_malloc_tbl[spu_malloc_next + 1].addr = spu_malloc_tbl[spu_malloc_next].addr;
+        spu_malloc_tbl[spu_malloc_next + 1].size = spu_malloc_tbl[spu_malloc_next].size;
+        spu_malloc_tbl[spu_malloc_next].addr = start;
+        spu_malloc_tbl[spu_malloc_next].size = size;
         spu_malloc_next++;
         if (usable >= size) {
-            nb[2].addr = nb[1].addr;
-            nb[2].size = nb[1].size;
-            nb[1].addr = (base + gap + size) | BLK_FREE;
-            nb[1].size = usable - size;
+            spu_malloc_tbl[spu_malloc_next + 1].addr = spu_malloc_tbl[spu_malloc_next].addr;
+            spu_malloc_tbl[spu_malloc_next + 1].size = spu_malloc_tbl[spu_malloc_next].size;
+            spu_malloc_tbl[spu_malloc_next].addr = (base + gap + size) | BLK_FREE;
+            spu_malloc_tbl[spu_malloc_next].size = usable - size;
             spu_malloc_next++;
         }
-        return start;
-    }
+    } else {
     if (size < usable) {
         if (spu_malloc_next >= spu_malloc_max)
             return -1;
     }
-    ent->addr = a & BLK_MASK;
-    ent->size = size;
+    spu_malloc_tbl[idx].addr &= BLK_MASK;
+    spu_malloc_tbl[idx].size = size;
     if (size < usable) {
-        nb = spu_malloc_tbl + spu_malloc_next;
-        nb[1].addr = nb->addr;
-        sz = nb->size;
-        nb->addr = (base + size) | BLK_FREE;
-        nb->size = usable - size;
-        nb[1].size = sz;
+        spu_malloc_tbl[spu_malloc_next + 1].addr = spu_malloc_tbl[spu_malloc_next].addr;
+        spu_malloc_tbl[spu_malloc_next + 1].size = spu_malloc_tbl[spu_malloc_next].size;
+        spu_malloc_tbl[spu_malloc_next].addr = (base + size) | BLK_FREE;
+        spu_malloc_tbl[spu_malloc_next].size = usable - size;
         spu_malloc_next++;
+    }
     }
     return start;
 }
