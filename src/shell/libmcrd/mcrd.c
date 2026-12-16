@@ -496,10 +496,9 @@ long MemCardReadFile(chan, file, adrs, ofs, bytes)
     return 1;
 }
 
-/* NON_MATCHING: 2/15, one word short. The ROM stores the result (its own lui) before loading the
- * file handle, and B_close's delay slot is a nop; ours moves that store into the delay slot, so
- * every earlier branch is off by one word. Joining the store onto the close, splitting the call
- * result, and a volatile load of mcrd_fd stay at 2/15 or get worse. */
+/* The handle is read through a volatile cast for the close, which keeps the result's store
+ * ahead of it and out of the call's delay slot; with that cast the handle's address is taken,
+ * so the open's result is tested from a local. */
 long _mcrd_readfile_step(step)
     long *step;
 {
@@ -515,7 +514,9 @@ long _mcrd_readfile_step(step)
     case 10:
         if (mcrd_now.result != 0)
             return 1;
-        if ((mcrd_fd = B_open(mcrd_file, 0x8001)) < 0) {
+        r = B_open(mcrd_file, 0x8001);
+        mcrd_fd = r;
+        if (r < 0) {
             mcrd_now.result = 5;
             return 1;
         }
@@ -539,7 +540,7 @@ long _mcrd_readfile_step(step)
             break;
         }
         mcrd_now.result = _mcrd_result(r);
-        B_close(mcrd_fd);
+        B_close(*(volatile long *)&mcrd_fd);
         mcrd_fd = -1;
         return 1;
     }
@@ -574,8 +575,7 @@ long MemCardWriteFile(chan, file, adrs, ofs, bytes)
     return 1;
 }
 
-/* NON_MATCHING: as _mcrd_readfile_step (the same store-into-the-delay-slot, and the same joins do
- * not move it) */
+/* (the open and the close as in _mcrd_readfile_step) */
 long _mcrd_writefile_step(step)
     long *step;
 {
@@ -591,7 +591,9 @@ long _mcrd_writefile_step(step)
     case 10:
         if (mcrd_now.result != 0)
             return 1;
-        if ((mcrd_fd = B_open(mcrd_file, 0x8001)) < 0) {
+        r = B_open(mcrd_file, 0x8001);
+        mcrd_fd = r;
+        if (r < 0) {
             mcrd_now.result = 5;
             return 1;
         }
@@ -615,7 +617,7 @@ long _mcrd_writefile_step(step)
             break;
         }
         mcrd_now.result = _mcrd_result(r);
-        B_close(mcrd_fd);
+        B_close(*(volatile long *)&mcrd_fd);
         mcrd_fd = -1;
         return 1;
     }
