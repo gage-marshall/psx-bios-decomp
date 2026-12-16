@@ -1582,3 +1582,29 @@ Six functions matched from one idea, plus a closer draft of a seventh.
   file from the object's inputs, which does not make the object dirty, so the build still
   reports OK from the old spliced object (seen once, with ten files removed and the source
   untouched). Change or touch the source before trusting the verdict.
+
+## Loop and type forms from `mc_build_card_labels` (2026-12-16)
+
+Found while closing in on `mc_build_card_labels` (60 edits to 33; still spliced), so each is
+confirmed in the compiler's output but not yet by a full match.
+
+- **A `for` loop keeps the guard the ROM has.** `for (i = 0; i < n - 1; i++)` enters with
+  `addiu t,n,-1; blez t`. Writing the guard by hand (`if (n - 1 > 0) do { } while`) lets the
+  compiler fold it to `slti at,n,2`.
+- **Array indexing makes the walking pointer; a shift does not.** `((T (*)[15])buf)[card][i].title`
+  used three times becomes one pointer that steps by `sizeof(T)`. The same address written as
+  `buf + card * 0x1E00 + (i << 9) + 4` is rebuilt from `i` at each use. Multiplications by the loop
+  counter are strength-reduced; shifts are left alone.
+- **An unsigned local holds a product apart from the sum it feeds.** With `int i`,
+  `unsigned y = i * 16; a = f08 + y; b = f0C + y;` gives one running counter for `i * 16` and a
+  register copy into `y`. With `int y`, or the product written inside the sums, the compiler makes a
+  running counter for each sum (six in this function, where the ROM has three).
+- **A pointer-typed constant is not shared with the same integer constant.** `(char *)0x80166000 + n`
+  and `m + 0x80166000` each build the constant; two integer uses share one in a saved register.
+- **A stored byte is never reused.** `s->v0 = s->v1;` after `s->v1 = y;` always loads the byte back
+  (`lbu`), through a parameter, a local pointer or direct indexing. A run of `andi r2,r1,0xFF`
+  on values that were already masked comes from `int` locals, each assigned from the one before
+  with its own `& 0xFF`; byte-typed locals lose their masks when they are only stored.
+- **The optimizer's size limit is not in play.** `-Olimit` exists (default 1000 basic blocks);
+  the largest function in the SCPH-5501 build has 227, and every draft scores far worse with
+  the optimizer skipped.
