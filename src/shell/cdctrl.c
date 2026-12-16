@@ -925,13 +925,9 @@ void cdp_start_command(arg0)
  * `unused[4]` is dead and only sizes the frame. cdp_queue_len/cdp_next_cmd are static
  * (promoted in the tail, loop unrolled with the `<`-test) and cdp_cmd_state is extern.
  * The PS one shells also poll the volume fade after updating the time display.
+ * The no-disc test for 0x33 reads cdp_cmd_state through a volatile cast: without it the v4.x
+ * shells, whose next test reads it twice more, keep it in a register from the first switch on.
  */
-#ifdef SHELL_V4X
-/* NON_MATCHING: the v4.x shells only (123 edits). Their extra `cdp_cmd_state == 0x3A ||
- * cdp_cmd_state == 0x3B` test before the no-disc reset makes uopt keep cdp_cmd_state in $a0
- * from the first switch on, where the ROM reloads it at each use as in the earlier shells.
- * A switch, two ifs, else-if and goto forms of the test all do the same. */
-#endif
 void cdp_poll_events()
 {
 #ifdef SHELL_V1X
@@ -1234,7 +1230,7 @@ void cdp_poll_events()
             if (cdp_cmd_state == 0xB) {
                 cdp_play_state = 0x32;
             }
-            if (cdp_cmd_state == 0x33) {
+            if (*(volatile int *)&cdp_cmd_state == 0x33) {  /* read afresh; see above */
                 cdp_play_state = 0x32;
             }
 #ifdef SHELL_V4X
