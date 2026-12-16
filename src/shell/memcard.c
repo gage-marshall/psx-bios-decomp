@@ -758,18 +758,30 @@ void mc_upload_icons(slot, blk, n, first)
 }
 #endif
 
-/* NON_MATCHING: 329 vs 347 instructions on SCPH-5501. Copying slot at entry and indexing the
- * card state and save entries directly brings the order closer. The ROM still recomputes the
- * header address and schedules the rectangle stores differently. Reusing one corner pair
- * for both sprites moves the frame and registers farther from the ROM's. */
+/* a block header seen as text: the save title starts at byte 4 */
+typedef struct {
+    char magic[4];
+    char title[0x1FC];
+} CardHdrText;
+#define TITLE(slot, n) (((CardHdrText (*)[15])mc_header_buf)[slot][n].title)
+
+/* NON_MATCHING: 343 vs 347 instructions on SCPH-5501, 33 edits. The title loop, the fill loop's
+ * three running row offsets and the corner stores are now the ROM's instructions. What differs is
+ * allocation around the fill loop: the ROM keeps the entry address out of a saved register
+ * (it stores it at 0x60($sp) and reloads it into $s2 after the loop), rebuilds the constant
+ * 0x120 and the table address where ours keeps them in $ra and a saved register, and gives
+ * the row offsets $a0-$a2 with the counters in $a3, $s0 and $ra (ours: $v0/$a0 and $t4,
+ * $t5, $a1). The ROM also copies the second sprite's left edge into its own register. */
 /* build the two title-line strings for card `slot` and fill its 16 save-icon entries (ent[0..15]; ent[k] is offset k*16 in y).
-   The ROM loop writes 15 entries unrolled by hand 3x (the compiler's own 4x unroll gives a different shape). */
+   The ROM loop writes 15 entries unrolled by hand 3x (the compiler's own 4x unroll gives a different shape).
+   The row offset is unsigned: that keeps it apart from the int product, so the compiler makes one
+   running counter for each product (and not one for each sum). */
 void mc_build_card_labels(slot)
     int slot;
 {
     char line1[0x201];
     char line2[0x201];
-    char *p;
+    char *q;
     int i, len;
     int card;
 
@@ -783,69 +795,71 @@ void mc_build_card_labels(slot)
         A_strcpy(line1, mc_card1_blank_line1);
         A_strcpy(line2, mc_card1_blank_line2);
     }
-    i = 0;
-    if (mc_card_state[card].f04 - 1 > 0) {
-        p = mc_header_buf + card * 0x1E00 + 4;
-        do {
-            len = strlen(p);
-            if (len < 0x20) {
-                strncat(line1, p, len);
-                strcat(line1, mc_label_nl_a);
-                strcat(line2, mc_label_nl_b);
-            } else {
-                strncat(line1, p, 0x20);
-                strncat(line2, mc_header_buf + card * 0x1E00 + (i << 9) + 0x24, len >= 0x41 ? 0x20 : len - 0x20);
-                if (len < 0x40)
-                    strcat(line2, mc_label_nl_c);
-            }
-            i++;
-            p += 0x200;
-        } while (i < mc_card_state[card].f04 - 1);
+    for (i = 0; i < mc_card_state[card].f04 - 1; i++) {
+        len = strlen(TITLE(card, i));
+        if (len < 0x20) {
+            strncat(line1, TITLE(card, i), len);
+            strcat(line1, mc_label_nl_a);
+            strcat(line2, mc_label_nl_b);
+        } else {
+            q = &mc_header_buf[card * 0x1E00 + (i << 9) + 0x24];
+            strncat(line1, TITLE(card, i), 0x20);
+            strncat(line2, q, len >= 0x41 ? 0x20 : len - 0x20);
+            if (len < 0x40)
+                strcat(line2, mc_label_nl_c);
+        }
     }
-    while (i < 0xF) {
+    for (; i < 0xF; i++) {
         strcat(line1, mc_label_nl_d);
         strcat(line2, mc_label_nl_e);
-        i++;
     }
     {
-        int a, t, k, id;
+        int a, t, id;
         int f00, f04, f08, f0C;
         Spr *spr;
+        unsigned y;
+        SaveEnt *e;
         int x0, y0, x1, y1;   /* rectangle corners read from the entry */
+        int au0, av3, au3, av1, av0, au1, au2, av2;     /* the texture corners, each kept in a local */
+        int bu0, bv3, bu3, bv1, bv0, bu1, bu2, bv2;
 
-        a = mc_render_label_sprite(((card << 9) + card) * 0x80 + 0x80166000, line1, 6);
+        a = mc_render_label_sprite((char *)0x80166000 + ((card << 9) + card) * 0x80, line1, 6);
         t = (a << 8) | mc_render_label_sprite(((card << 9) + card) * 0x80 + 0x8016E040, line2, 7);
+        e = mc_dir_entries[card];
         id = a * 0x8040 + 0x80166000;
-        mc_dir_entries[card][0].id = id;
+        e->id = id;
         spr = TPL(0);
-        mc_dir_entries[card][0].f10 = t;
+        e->f10 = t;
         f00 = spr[0].u0;
-        mc_dir_entries[card][0].f00 = f00;
+        e->f00 = f00;
         f04 = spr[1].u0;
-        mc_dir_entries[card][0].f04 = f04;
+        e->f04 = f04;
         f08 = spr[0].v0;
-        mc_dir_entries[card][0].f08 = f08;
+        e->f08 = f08;
         f0C = spr[1].v0;
-        mc_dir_entries[card][0].f0C = f0C;
-        for (k = 1; k < 16; k += 3) {
-            mc_dir_entries[card][k].f10 = t;
-            mc_dir_entries[card][k].id = id;
-            mc_dir_entries[card][k].f00 = f00;
-            mc_dir_entries[card][k].f04 = f04;
-            mc_dir_entries[card][k].f08 = f08 + (k << 4);
-            mc_dir_entries[card][k].f0C = f0C + (k << 4);
-            mc_dir_entries[card][k + 1].f10 = t;
-            mc_dir_entries[card][k + 1].id = id;
-            mc_dir_entries[card][k + 1].f00 = f00;
-            mc_dir_entries[card][k + 1].f04 = f04;
-            mc_dir_entries[card][k + 1].f08 = f08 + ((k + 1) << 4);
-            mc_dir_entries[card][k + 1].f0C = f0C + ((k + 1) << 4);
-            mc_dir_entries[card][k + 2].f10 = t;
-            mc_dir_entries[card][k + 2].id = id;
-            mc_dir_entries[card][k + 2].f00 = f00;
-            mc_dir_entries[card][k + 2].f04 = f04;
-            mc_dir_entries[card][k + 2].f08 = f08 + ((k + 2) << 4);
-            mc_dir_entries[card][k + 2].f0C = f0C + ((k + 2) << 4);
+        e->f0C = f0C;
+        for (i = 1; i < 16; i += 3) {
+            mc_dir_entries[card][i].f10 = t;
+            mc_dir_entries[card][i].id = id;
+            mc_dir_entries[card][i].f00 = f00;
+            mc_dir_entries[card][i].f04 = f04;
+            y = i * 16;
+            mc_dir_entries[card][i].f08 = f08 + y;
+            mc_dir_entries[card][i].f0C = f0C + y;
+            mc_dir_entries[card][i + 1].f10 = t;
+            mc_dir_entries[card][i + 1].id = id;
+            mc_dir_entries[card][i + 1].f00 = f00;
+            mc_dir_entries[card][i + 1].f04 = f04;
+            y = (i + 1) * 16;
+            mc_dir_entries[card][i + 1].f08 = f08 + y;
+            mc_dir_entries[card][i + 1].f0C = f0C + y;
+            mc_dir_entries[card][i + 2].f10 = t;
+            mc_dir_entries[card][i + 2].id = id;
+            mc_dir_entries[card][i + 2].f00 = f00;
+            mc_dir_entries[card][i + 2].f04 = f04;
+            y = (i + 2) * 16;
+            mc_dir_entries[card][i + 2].f08 = f08 + y;
+            mc_dir_entries[card][i + 2].f0C = f0C + y;
         }
 #ifdef SHELL_EU
         /* (both cards have their labels here, each with its own pair of templates) */
@@ -854,31 +868,31 @@ void mc_build_card_labels(slot)
             util_copy_bytes(&spr[card * 2], mc_sprites_minus2 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
             util_copy_bytes(mc_template_sprite1 + disp_buffer_index * 0x1C0 + card * 0xE0, mc_sprites_minus1 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
 #else
-        if (card == 0) {
+        if (mc_dir_entries[card] == mc_dir_entries[0]) {
             mc_sprite_count += 2;
             util_copy_bytes(spr, mc_sprites_minus2 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
             util_copy_bytes(mc_template_sprite1 + disp_buffer_index * 0x1C0, mc_sprites_minus1 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
 #endif
             x0 = mc_dir_entries[card][0].f00;
-            SPR(mc_sprite_count - 2)->u0 = x0;
+            SPR(mc_sprite_count - 2)->u0 = au0 = x0;
             y0 = mc_dir_entries[card][0].f08;
-            SPR(mc_sprite_count - 2)->v3 = (y0 + 0xF) & 0xFF;
-            SPR(mc_sprite_count - 2)->u3 = (x0 - 1) & 0xFF;
-            SPR(mc_sprite_count - 2)->v1 = y0 & 0xFF;
-            SPR(mc_sprite_count - 2)->v0 = y0 & 0xFF;
-            SPR(mc_sprite_count - 2)->u1 = (x0 - 1) & 0xFF;
-            SPR(mc_sprite_count - 2)->u2 = x0 & 0xFF;
-            SPR(mc_sprite_count - 2)->v2 = (y0 + 0xF) & 0xFF;
+            SPR(mc_sprite_count - 2)->v3 = av3 = (y0 + 0xF) & 0xFF;
+            SPR(mc_sprite_count - 2)->u3 = au3 = (x0 + 0xFF) & 0xFF;
+            SPR(mc_sprite_count - 2)->v1 = av1 = y0 & 0xFF;
+            SPR(mc_sprite_count - 2)->v0 = av0 = av1 & 0xFF;
+            SPR(mc_sprite_count - 2)->u1 = au1 = au3 & 0xFF;
+            SPR(mc_sprite_count - 2)->u2 = au2 = au0 & 0xFF;
+            SPR(mc_sprite_count - 2)->v2 = av2 = av3 & 0xFF;
             x1 = mc_dir_entries[card][0].f04;
-            SPR(mc_sprite_count - 1)->u0 = x1;
+            SPR(mc_sprite_count - 1)->u0 = bu0 = x1;
             y1 = mc_dir_entries[card][0].f0C;
-            SPR(mc_sprite_count - 1)->v3 = (y1 + 0xF) & 0xFF;
-            SPR(mc_sprite_count - 1)->u3 = (x1 - 1) & 0xFF;
-            SPR(mc_sprite_count - 1)->v1 = y1 & 0xFF;
-            SPR(mc_sprite_count - 1)->v0 = y1 & 0xFF;
-            SPR(mc_sprite_count - 1)->u1 = (x1 - 1) & 0xFF;
-            SPR(mc_sprite_count - 1)->u2 = x1 & 0xFF;
-            SPR(mc_sprite_count - 1)->v2 = (y1 + 0xF) & 0xFF;
+            SPR(mc_sprite_count - 1)->v3 = bv3 = (y1 + 0xF) & 0xFF;
+            SPR(mc_sprite_count - 1)->u3 = bu3 = (x1 + 0xFF) & 0xFF;
+            SPR(mc_sprite_count - 1)->v1 = bv1 = y1 & 0xFF;
+            SPR(mc_sprite_count - 1)->v0 = bv0 = bv1 & 0xFF;
+            SPR(mc_sprite_count - 1)->u1 = bu1 = bu3 & 0xFF;
+            SPR(mc_sprite_count - 1)->u2 = bu2 = bu0 & 0xFF;
+            SPR(mc_sprite_count - 1)->v2 = bv2 = bv3 & 0xFF;
         }
     }
     mc_input_lock = 0;
