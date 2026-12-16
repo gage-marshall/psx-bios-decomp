@@ -173,11 +173,10 @@ long MemCardExist(chan)
     return 1;
 }
 
-/* NON_MATCHING: 5/37, 4 bytes longer. The ROM reloads mcrd_known at each use; uopt keeps the static
- * in a register. `static volatile` reloads it but the function grows (123 to 125 words, 9/33), the
- * single `mcrd_known |=` sites in MemCardCreateFile, MemCardDeleteFile, MemCardFormat and
- * MemCardGetDirentry each pick up 4 real diffs, and _mcrd_test_hw (which does not use the flag)
- * shrinks by 2 words. */
+/* Here the ROM reads mcrd_known again at each use and the channel once per case, the
+ * opposite of their declarations (a volatile mcrd_known breaks four other functions). */
+#define MCRD_KNOWN_NOW (*(volatile long *)&mcrd_known)
+#define MCRD_CHAN_ONCE (*(long *)&mcrd_ctl.chan)
 long _mcrd_exist_step(step)
     long *step;
 {
@@ -188,7 +187,7 @@ long _mcrd_exist_step(step)
         _mcrd_clear_events();
         *step = 10;
     case 10:
-        _card_info(mcrd_ctl.chan);
+        _card_info(MCRD_CHAN_ONCE);
         (*step)++;
         break;
     case 11:
@@ -197,13 +196,13 @@ long _mcrd_exist_step(step)
         mcrd_exist_status = _mcrd_wait_sw();
         switch (mcrd_exist_status) {
         case 4:
-            mcrd_known |= 1 << mcrd_ctl.chan;
+            MCRD_KNOWN_NOW |= 1 << MCRD_CHAN_ONCE;
             mcrd_now.result = _mcrd_result(mcrd_exist_status);
             return 1;
         case 0:
-            if (!(mcrd_known & (1 << mcrd_ctl.chan))) {
-                mcrd_known |= 1 << mcrd_ctl.chan;
+            if (!(MCRD_KNOWN_NOW & (1 << MCRD_CHAN_ONCE))) {
                 mcrd_exist_status = 4;
+                MCRD_KNOWN_NOW |= 1 << MCRD_CHAN_ONCE;
             }
             mcrd_now.result = _mcrd_result(mcrd_exist_status);
             return 1;
@@ -213,7 +212,7 @@ long _mcrd_exist_step(step)
                 break;
             }
         default:
-            mcrd_known &= ~(1 << mcrd_ctl.chan);
+            MCRD_KNOWN_NOW &= ~(1 << MCRD_CHAN_ONCE);
             mcrd_now.result = _mcrd_result(mcrd_exist_status);
             return 1;
         }
@@ -221,6 +220,8 @@ long _mcrd_exist_step(step)
     }
     return 0;
 }
+#undef MCRD_KNOWN_NOW
+#undef MCRD_CHAN_ONCE
 
 long MemCardAccept(chan)
     long chan;
