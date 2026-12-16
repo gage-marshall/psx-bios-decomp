@@ -105,7 +105,7 @@ static struct {
 } mcrd_io;
 static char mcrd_file[0x20];
 static long (*mcrd_callback)();
-static struct {
+static volatile struct {
     long cmd;                           /* the finished command and its result */
     long result;
 } mcrd_last;
@@ -864,7 +864,9 @@ long _mcrd_result(r)
     return ret;
 }
 
-/* NON_MATCHING: the ROM loads the callback before setting the done flag and copies the last command through other registers */
+/* The callback is read once, as a volatile word, before anything is stored (a plain read
+ * is moved down the block by the assembler), and mcrd_last is volatile here too: it is
+ * read back for the call. */
 void _mcrd_vsync()
 {
     long (*func)();
@@ -873,7 +875,7 @@ void _mcrd_vsync()
     if (_mcrd_steps_done() == 0) {
         _mcrd_run_step();
         if (_mcrd_steps_done() != 0) {
-            func = mcrd_callback;
+            func = (long (*)())*(volatile long *)&mcrd_callback;
             mcrd_ctl.done = 1;
             mcrd_last.cmd = mcrd_now.cmd;
             mcrd_last.result = mcrd_now.result;
