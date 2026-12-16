@@ -91,11 +91,8 @@ int menu_poll_frame()
     return 0;
 }
 
-#ifdef SHELL_VCD22
-/* NON_MATCHING: SCPH-5903 only: with the Video CD call in the unlicensed branch, uopt keeps
- * menu_current_screen in $a0 and reloads it on every edge into the last check, where the ROM
- * reloads it at each use (as in the other shells); the rest is the same */
-#endif
+/* The last check reads menu_current_screen through a volatile cast: without it SCPH-5903,
+ * with its Video CD call in the unlicensed branch, keeps the variable in a register. */
 void menu_poll_card_status()
 {
     if ((menu_current_screen == 0 || menu_current_screen == 3) && menu_disc_poll_counter++ > 0x3C) {
@@ -180,7 +177,7 @@ void menu_poll_card_status()
             }
         }
     }
-    if (menu_current_screen == 0 && cdp_licensed_disc == 0 && cdp_audio_disc == 0 && cdp_lid_open == 0
+    if (*(volatile int *)&menu_current_screen == 0 && cdp_licensed_disc == 0 && cdp_audio_disc == 0 && cdp_lid_open == 0
         && cdp_disc_unidentified == 0 && cdp_left_player != 0)
 #ifdef SHELL_VCD22
     {
