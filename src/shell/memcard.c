@@ -533,22 +533,6 @@ extern char mc_icon_tim_work[];
 #define MC_TIM_WORK 0x80020000
 #endif
 
-#ifdef SHELL_EU30
-/* NON_MATCHING: the v3.0E shell (SCPH-5502/5552) is 52 edits and 103 register differences away;
- * every other build matches. v3.0E builds one TIM, then uploads the additional frames
- * individually with LoadImage. The ROM keeps the first sprite pointer in $s0 and steps it
- * (ours spills it and recomputes the element), and it holds img.pixels.x/y/w/h and info.u in
- * $v0/$v1/$a2/$a3/$t0 from the copies before the loop up to the first call, storing them on
- * both arms of the loop test and reloading x and u on the back edge; ours stores each field at
- * once and reloads it in the loop. The ROM's frame is 8 bytes smaller (0xF0).
- * Dead ends: uopt never makes a field of a struct whose address is passed to a call a register
- * candidate (no source form tried changes that: pointer locals, inner blocks, casts, struct
- * assignment, &img.mode, volatile, prototypes; nor any uopt option), and separate locals in place
- * of the struct lose the stores of the fields that are only written. Patching ccom's ucode
- * header from `OPTN 0 3` to `OPTN 0 2` (not something C can ask for) gives the ROM's allocation
- * of the five fields (13 edits, 88 register differences left: the sprite pointer, the stores on
- * the loop's exit arm and the frame size). Stepping the sprite pointer (spr++) is not closer. */
-#endif
 /* per-frame handler while loading the file headers of card `slot` */
 int mc_load_file_headers_step(slot)
     int slot;
@@ -561,18 +545,6 @@ int mc_load_file_headers_step(slot)
     int i;
 #ifndef SHELL_V41ON
     int first;
-#endif
-#ifdef SHELL_EU30
-    Spr *spr;
-    struct { short tpage, u, v; } info;
-    struct {
-        int mode;
-        struct { short x, y; unsigned short w, h; } pixels;
-        unsigned int *paddr;
-        struct { short x, y; unsigned short w, h; } clut;
-        unsigned int *caddr;
-    } img;
-    SRect r;
 #endif
 
     if (mc_state == 0)
@@ -593,6 +565,17 @@ int mc_load_file_headers_step(slot)
     if (mc_card_state[slot].f10 == -1)
         return;
     if (mc_card_file_count[slot] >= mc_card_state[slot].f10) {
+#ifdef SHELL_EU30
+        struct { short tpage, u, v; } info;
+        struct {
+            int mode;
+            struct { short x, y; unsigned short w, h; } pixels;
+            unsigned int *paddr;
+            struct { short x, y; unsigned short w, h; } clut;
+            unsigned int *caddr;
+        } img;
+        SRect r;
+#endif
         if (slot == 0) {
             A_strcpy(path, mc_card0_path_prefix);
             period = 0x1E;
@@ -635,26 +618,27 @@ int mc_load_file_headers_step(slot)
         first = mc_card_state[slot].f08;
 #ifdef SHELL_EU30
         /* The first TIM reserves VRAM. The following frames share its CLUT
-         * and occupy adjacent four-word strips on the texture page. */
+         * and occupy adjacent four-word strips on the texture page. (No sprite
+         * pointer local: the table is indexed at each use, as in the other builds.) */
         tim_build_image_packet(MC_TIM_WORK, 4, 0x10, 0, ICONHDR(slot, last)->frames[0], ICONHDR(slot, last)->data);
-        spr = &mc_icon_sprites[slot][first];
-        spr_init_from_tim(spr, MC_TIM_WORK, 1);
-        spr_set_size(spr, 0x20, 0x20);
-        spr_set_depth(spr, 0x203);
+        spr_init_from_tim(&mc_icon_sprites[slot][first], MC_TIM_WORK, 1);
+        spr_set_size(&mc_icon_sprites[slot][first], 0x20, 0x20);
+        spr_set_depth(&mc_icon_sprites[slot][first], 0x203);
         img.mode = 0;
-        img.pixels.x = spr->r1.x;
-        img.pixels.y = spr->r1.y;
-        img.pixels.w = spr->r1.w / 4;
-        img.pixels.h = spr->r1.h;
+        img.pixels.x = mc_icon_sprites[slot][first].r1.x;
+        img.pixels.y = mc_icon_sprites[slot][first].r1.y;
+        img.pixels.w = mc_icon_sprites[slot][first].r1.w / 4;
+        img.pixels.h = mc_icon_sprites[slot][first].r1.h;
         img.paddr = 0;
-        img.clut.x = spr->r0.x;
-        img.clut.y = spr->r0.y;
-        img.clut.w = spr->r0.w;
-        img.clut.h = spr->r0.h;
+        img.clut.x = mc_icon_sprites[slot][first].r0.x;
+        img.clut.y = mc_icon_sprites[slot][first].r0.y;
+        img.clut.w = mc_icon_sprites[slot][first].r0.w;
+        img.clut.h = mc_icon_sprites[slot][first].r0.h;
         img.caddr = 0;
-        info.tpage = spr->tpage;
-        info.u = spr->u0;
-        info.v = spr->v0;
+        info.tpage = mc_icon_sprites[slot][first].tpage;
+        info.u = mc_icon_sprites[slot][first].u0;
+        info.v = mc_icon_sprites[slot][first].v0;
+        first++;
         for (i = 1; i < nspr; i++) {
             img.pixels.x += 4;
             info.u += 16;
@@ -663,10 +647,10 @@ int mc_load_file_headers_step(slot)
             r.w = img.pixels.w;
             r.h = img.pixels.h;
             LoadImage(&r, ICONHDR(slot, last)->frames[i]);
-            spr = &mc_icon_sprites[slot][first + i];
-            spr_init_from_image(spr, &img, &info, 1);
-            spr_set_size(spr, 0x20, 0x20);
-            spr_set_depth(spr, 0x203);
+            spr_init_from_image(&mc_icon_sprites[slot][first], &img, &info, 1);
+            spr_set_size(&mc_icon_sprites[slot][first], 0x20, 0x20);
+            spr_set_depth(&mc_icon_sprites[slot][first], 0x203);
+            first++;
         }
 #else
         for (i = 0; i < nspr; i++) {
