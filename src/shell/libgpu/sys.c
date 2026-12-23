@@ -765,29 +765,21 @@ int _addque2(fn, a1, a2, a3)
     _addque(fn, gpu_drawq[gpu_que_wr].saved, a3);
 }
 
-/* NON_MATCHING: 11 edits, 14 register/frame differences, 81 words as in the ROM.
- * The ROM has a 0x20 frame and reloads fn in the initial branch delay slot.
- * Changing next's type or scope, adding a function-pointer copy, rotating the wait
- * loop, and grouping the queue writes on one line did not fix the frame or scheduling. */
+/* The parameters are volatile: the ROM reads each one from its home with a volatile load
+ * and keeps none in a register. (2.11's ccom rejects a volatile function pointer
+ * parameter, so fn is an int here.) */
 int _addque(fn, a1, a2)
-    int (*fn)();
-    int a1, a2;
+    volatile int fn;
+    volatile int a1, a2;
 {
     int next;
 
     next = (gpu_que_wr + 1) & 0x3F;
     gpu_timeout_arm();
-    if (next == gpu_que_rd) {
-        while (1) {
-            if (gpu_timeout_check()) {
-                return -1;
-            }
-            if (next != gpu_que_rd) {
-                break;
-            }
-        }
-    }
-    gpu_drawq[gpu_que_wr].fn = fn;
+    while (next == gpu_que_rd)
+        if (gpu_timeout_check())
+            return -1;
+    gpu_drawq[gpu_que_wr].fn = (int (*)())fn;
     gpu_drawq[gpu_que_wr].a1 = a1;
     gpu_drawq[gpu_que_wr].a2 = a2;
     gpu_que_wr = next;

@@ -374,11 +374,12 @@ DRAWENV *GetDrawEnv(env)
     return env;
 }
 
-/* NON_MATCHING: the ROM's frame is 0x40 (ours 0x30) and it keeps the screen width clamp
-   (0x100 - x against w, its result unused), which our build drops as dead code */
+/* The screen rectangle's corners are computed, but only the vertical range is sent: the
+   horizontal range is a constant (x0/x1 are dead, and keep the width clamp alive). */
 DISPENV *PutDispEnv(env)
     DISPENV *env;
 {
+    int x0, y0, x1, y1;
     int mode;
     int sx, sy, sw, sh;
 
@@ -397,6 +398,10 @@ DISPENV *PutDispEnv(env)
     sy = sy < -0x10 ? -0x10 : (sy > 0xEF ? 0xEF : sy);
     sw = sw <= 0 ? 1 : (0x100 - sx < sw ? 0x100 - sx : sw);
     sh = sh <= 0 ? 1 : (0xF0 - sy < sh ? 0xF0 - sy : sh);
+    x0 = sx;
+    x1 = sx + sw;
+    y0 = sy;
+    y1 = sy + sh;
     if (env->disp.w < 0x119) {
         mode |= 0;
     } else if (env->disp.w < 0x161) {
@@ -418,7 +423,7 @@ DISPENV *PutDispEnv(env)
     else
         _ctl(((env->disp.y & 0x1FF) << 10) | 0x05000000 | (env->disp.x & 0x3FF));
     _ctl(0x06C60260);
-    _ctl((((sy + sh + 0x10) & 0x3FF) << 10) | 0x07000000 | ((sy + 0x10) & 0x3FF));
+    _ctl((((y1 + 0x10) & 0x3FF) << 10) | 0x07000000 | ((y0 + 0x10) & 0x3FF));
     A_memcpy(&gpu_dispenv_save, env, 0x14);
     return env;
 }
