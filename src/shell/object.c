@@ -267,6 +267,7 @@ void obj_update_and_draw_all(layer)
     int i, k, cur, d;
     int j;
     char *done;
+    int lim;
 
     for (i = 0; i < NOBJ; i++) {
         if (obj_table[i].h.id == 0)
@@ -309,7 +310,7 @@ void obj_update_and_draw_all(layer)
         }
         if (obj_table[i].h.flags & 0x10) {
             /* explode into the child icons of this entry, one frame at a time */
-            int cnt, made, base, slot, nth, tot, lim, kind;
+            int cnt, made, base, slot, nth, tot, kind;
 
             made = 0;
             tot = 0;
