@@ -696,20 +696,17 @@ typedef struct {
 extern int GetTPage(), GetClut(), gfx_get_hires_flag();
 extern void LoadImage(), SetPolyFT4(), spr_set_color();
 
-/* NON_MATCHING: 225/227 instructions, the same statements and stores (the setXYWH/setUVWH macros give
-   the ROM's sign-extended and masked copies); register allocation differs: the ROM keeps px and py
-   in their frame slots and strength-reduces the source pointer into $s2, where uopt here gives px
-   $s4 and keeps the source base in a stack temp; the ROM's frame is 16 bytes bigger (0xF8) */
 /* upload the n icon frames of block header `blk` of card `slot` (16x16, 4 bits per pixel, one
    CLUT) side by side to VRAM, and make them sprites mc_icon_sprites[slot][first..] (v4.1 on:
    instead of building a TIM for each frame) */
 void mc_upload_icons(slot, blk, n, first)
     int slot, blk, n, first;
 {
+    IconSpr *spr;
+    int tpage, hires;
     int px, py, cx, cy;
     RECT prect, crect, r;
-    IconSpr *spr;
-    int i;
+    int i, u, v;
 
     if (vram_alloc_rects(n * 4, 16, 16, 1, &prect, &crect) == 0)
         return;
@@ -719,15 +716,20 @@ void mc_upload_icons(slot, blk, n, first)
     vram_mark_clut_rect(&crect);
     cx = crect.x;
     cy = crect.y;
-    GetTPage(0, 0, px, py);
-    gfx_get_hires_flag();
+    tpage = GetTPage(0, 0, px, py);
+    hires = gfx_get_hires_flag();
+    if (hires) {    /* (both arms are empty in this build) */
+    } else {
+    }
     r.x = px;
     r.y = py;
     r.w = 4;
     r.h = 16;
     for (i = 0; i < n; i++) {
+        u = px % 64;    /* (u, v and tpage are never read; the macro below spells them out again) */
+        v = py % 256;
+        LoadImage(&r, ICONHDR(slot, blk)->frames[i]);
         spr = (IconSpr *)&mc_icon_sprites[slot][first + i];
-        LoadImage(&r, (char *)HDR(slot, blk) + 0x80 + (i << 7));
         spr->type = 1;
         SetPolyFT4(&spr->poly);
         spr->x = 0;
@@ -739,13 +741,13 @@ void mc_upload_icons(slot, blk, n, first)
         setUVWH(&spr->poly, px % 64 + i * 16, py % 256, 16, 16);
         spr->poly.clut = GetClut(cx, cy);
         spr->ix = px;
+        spr->iy = py;
         spr->iw = 4;
         spr->ih = 16;
-        spr->iy = py;
         spr->cx = cx;
+        spr->cy = cy;
         spr->cw = 16;
         spr->ch = 1;
-        spr->cy = cy;
         spr_set_color(spr, 0x80, 0x80, 0x80);
         spr_set_depth(spr, 0x203);
         r.x += 4;
@@ -754,7 +756,7 @@ void mc_upload_icons(slot, blk, n, first)
     r.y = cy;
     r.w = 16;
     r.h = 1;
-    LoadImage(&r, HDR(slot, blk)->data);
+    LoadImage(&r, ICONHDR(slot, blk)->data);
 }
 #endif
 
