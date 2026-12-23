@@ -401,7 +401,6 @@ void obj_update_and_draw_all(layer)
                             mc_copy_group_id = cur;
                             obj_select(mc_last_button);
                             mc_select_entry(1);
-                            obj_copy_src_slot = i;
                         } else {
                             OBJ *p = obj_table;
 
@@ -416,11 +415,13 @@ void obj_update_and_draw_all(layer)
                             mc_fly_slot = -1;
                             continue;
                         }
+                        obj_copy_src_slot = i;
                     }
-                    if (mc_copy_slot != -1)
+                    if (mc_copy_slot == -1) {
+                        mc_fly_slot = i;
+                        mc_copy_slot = i;
+                    } else
                         continue;
-                    mc_fly_slot = i;
-                    mc_copy_slot = i;
                 } else if (mc_fly_slot != i)
                     continue;
                 obj_table[i].spr[disp_buffer_index].f.depth = 1;
