@@ -254,19 +254,24 @@ extern SaveEnt mc_dir_entries[2][16];
 #endif
 
 /*
- * NON_MATCHING: 54 edits, 520 register differences (SCPH-5501), frame 176 as in the ROM.
- * uopt promotes disp_buffer_index into $s4, where the ROM uses $s5. A partial local copy moved
- * the register assignments further away, and changing the scope of done barely affected them.
+ * NON_MATCHING: 9 edits (every shell build; SCPH-5501 275 register differences, nearly all
+ * knock-ons of the few below), frame 176 as in the ROM. Left:
+ *  - the selected slot's address should be computed before the 0x1000 of obj_explode_scale's
+ *    reset (ours loads the constant first; one temporary's number differs);
+ *  - uopt reloads the loop bound ($a2) after the dimming call in the unselected animation, and
+ *    disp_buffer_index at the top of fly-in A's arrival block; the ROM does neither.
+ * Levers that got it here (from 54/520): mc_copy_slot's `else continue`; the source index
+ * stored after the if; obj_explode_scale static; the explode block's own counter n, reused for
+ * the count; lim at function scope; the card's x, y read before its target; the card list
+ * cleared by index; util_clear_bytes with two arguments; `tick > 0x1E / nframes`.
+ * No effect: a local for the selected object, declaration order inside the explode block,
+ * `[2][15]` or a row pointer for the icon positions, rewriting `&= ~0x20`. A flat
+ * `[0][tot + kind * 15]` index removed edits before the x/y order was found but shifted every
+ * later temporary.
  * Flag bits in OBJ.h.flags: 1 pulse+scale, 2 blink, 4 animate, 8 colour select (0x80 = alt),
  * 0x10 fade-out/explode into child icons, 0x20 fly-in A (drives mc_fly_slot/F10/F14, loads a
  * sub-menu), 0x40 fly-in B, 0x80 colour alt.
  */
-#ifdef SHELL_V1X
-/* NON_MATCHING: v1.1: register allocation and a few shapes in the card manager's copy/fly
- * block: the ROM walks obj_move_state[i] and obj_move_done[i] through two pointers set where
- * the fly starts (this draft keeps the later version's single `done` pointer); 992/1203
- * instructions differ (same size) */
-#endif
 void obj_update_and_draw_all(layer)
     int layer;
 {
