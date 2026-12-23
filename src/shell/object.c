@@ -112,7 +112,7 @@ static int obj_selected_slot = 0, obj_selected_id = 0;
 int obj_blink_level = 0x80, obj_blink_max = 0xC0, obj_blink_min = 0x40, obj_blink_step = 0;
 int obj_select_scale = 0x1000, obj_select_scale_big = 0x1400, obj_unused_scale = 0x1000, obj_unused_84 = 8;
 static int obj_selection_depth = 0;
-int obj_explode_scale = 0x1000;
+static int obj_explode_scale = 0x1000;
 extern int disp_buffer_index;
 extern int shell_is_pal;
 #ifdef SHELL_V41
@@ -317,8 +317,8 @@ void obj_update_and_draw_all(layer)
             if (cnt > 0)
                 obj_explode_scale -= 0x20 / cnt;
             if (obj_explode_scale < 0) {
-                obj_explode_scale = 0x1000;
                 cur = obj_table[i].h.id;
+                obj_explode_scale = 0x1000;
                 if (cur < 0x3C) {
                     lim = 0x2D;
                     base = 0x1E;
@@ -402,13 +402,9 @@ void obj_update_and_draw_all(layer)
                             obj_select(mc_last_button);
                             mc_select_entry(1);
                         } else {
-                            OBJ *p = obj_table;
-
-                            do {
-                                if (p->h.flags & 0x20)
-                                    p->h.id = 0;
-                                p++;
-                            } while (p != OBJ_END);
+                            for (j = 0; j < NOBJ; j++)
+                                if (obj_table[j].h.flags & 0x20)
+                                    obj_table[j].h.id = 0;
                             for (j = idx + 1; j < 0x10; j++)
                                 util_clear_bytes(&mc_dir_entries[which][j], 0x5C);
                             mc_input_lock = 0;
