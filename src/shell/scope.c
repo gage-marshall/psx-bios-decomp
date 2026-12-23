@@ -341,36 +341,25 @@ void scope_update()
 }
 
 /* the pad (or the recording being played back) */
-/* NON_MATCHING: 19 edits, 27 register differences on every v4.x shell (was 96/131).
- * What moved it: no element pointer and no index local in the playback block. A named
- * `e = &scope_events[i]` (any dereference of a pointer local) stops uopt keeping pad, whose
- * address is taken, in a register; with the events indexed by the global directly, pad lives in
- * $a3, reloaded after each call and stored back before the *pkind reads, as in the ROM. The tick
- * is a local copy (lw $t9; move $a0) reloaded after scope_rewind under the struct's name: read
- * as scope_tick again, uopt makes the copy the global itself and loads it afresh after the join.
- * What is left, all in the playback block:
- * - the ROM stores scope_play_index before the scope_rewind call and at the head of BOTH arms
- *   of the `tick < time` test; this C stores it right after the increment. uopt stores a kept
- *   global where its live range ends: an empty `if (scope_play_index) ;` after the inner if moves
- *   the store there, and a use in the first arm puts it in both arms (but leaves a branch).
- * - the ROM recomputes &scope_events[scope_play_index] (lui/addiu/sll/addu) at the join after
- *   the inner if, on both paths; this C adds 8 to the old pointer on the path without the call.
- *   An index local `i` (++i, scope_play_index = i in both arms, i = scope_play_index after the
- *   call) gives the ROM's stores and the recompute (2 edits), but uopt then keeps the global and
- *   i in two registers (addiu $a0,$a2,1 where the ROM has addiu $a2,$a2,1) and pad drops to $t0
- *   (140+ register differences); with scope_play_index volatile the load and the increment are
- *   in place but the +8 comes back. Types of i/t change nothing, nor does static.
- * - $a0/$a1/$a2 are rotated (ROM: tick $a0, key $a1, play index $a2); one more use of
- *   scope_play_index gives the ROM's order.
- * - the temps of `*pkind == 0x10` after the block are $t9/$t3 in the ROM, $t3/$t9 here. */
+/* step and skip only ever hold 1 and 0, and what the original's variables were is not known:
+ * the frame has four unused words (u1 and u2 are the other two), and the ROM's code needs these
+ * three values to reach the optimiser as variables, not literals. With `++scope_play_index` it
+ * adds 8 to the event's address instead of working it out again after the inner if; without a
+ * store of scope_play_index in the "not yet" arm it writes the index back once, right after
+ * the increment, instead of before the call and in both arms; and a plain second read of
+ * scope_tick is merged with the first. The events are indexed by the global itself: any
+ * dereference of a pointer local stops uopt keeping pad, whose address is taken, in a register. */
 int scope_poll_pad(px, py, pdx, pdy, pkind)
     int *px, *py, *pdx, *pdy, *pkind;
 {
     int pad;
-    int u1, u2, u3, u4;
+    int step, skip;
+    int u1, u2;
     unsigned long t;
     int key;
 
+    step = 1;
+    skip = 0;
     *pkind = ptr_poll_input(px, py, &pad);
     ptr_get_motion(pdx, pdy);
     if (*pkind == -1) {
@@ -398,15 +387,17 @@ int scope_poll_pad(px, py, pdx, pdy, pkind)
             t = scope_tick;
             if (t >= scope_events[scope_play_index].time) {
                 key = pad;
-                if (scope_events[scope_play_index].time + scope_events[scope_play_index].len < t) {
-                    if (++scope_play_index >= scope_save.count) {
+                if (t > scope_events[scope_play_index].time + scope_events[scope_play_index].len) {
+                    scope_play_index += step;
+                    if (scope_play_index >= scope_save.count) {
                         scope_rewind();
-                        t = menu_btn_b_sprites.tick;
+                        t = scope_tick + skip;
                     }
                 }
-                if (t >= scope_events[scope_play_index].time) {
-                    if (scope_events[scope_play_index].time + scope_events[scope_play_index].len >= t)
-                        pad = scope_events[scope_play_index].pad;
+                if (t < scope_events[scope_play_index].time) {
+                    scope_play_index += skip;
+                } else if (scope_events[scope_play_index].time + scope_events[scope_play_index].len >= t) {
+                    pad = scope_events[scope_play_index].pad;
                 }
                 if (key & 0x80F) {
                     pad = key;
