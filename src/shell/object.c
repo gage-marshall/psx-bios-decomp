@@ -310,13 +310,13 @@ void obj_update_and_draw_all(layer)
         }
         if (obj_table[i].h.flags & 0x10) {
             /* explode into the child icons of this entry, one frame at a time */
-            int cnt, made, base, slot, nth, tot, kind;
+            int n, made, base, slot, nth, tot, kind;
 
             made = 0;
             tot = 0;
-            cnt = obj_count_by_id_alt(obj_table[i].h.id);
-            if (cnt > 0)
-                obj_explode_scale -= 0x20 / cnt;
+            n = obj_count_by_id_alt(obj_table[i].h.id);
+            if (n > 0)
+                obj_explode_scale -= 0x20 / n;
             if (obj_explode_scale < 0) {
                 cur = obj_table[i].h.id;
                 obj_explode_scale = 0x1000;
@@ -329,17 +329,17 @@ void obj_update_and_draw_all(layer)
                     base = 0x3C;
                     kind = 1;
                 }
-                for (j = base; j < cur; j++)
-                    tot += obj_count_by_id_alt(j);
+                for (n = base; n < cur; n++)
+                    tot += obj_count_by_id_alt(n);
                 obj_remove_by_id(obj_table[i].h.id);
-                for (j = cur + 1; j < lim; j++) {
-                    int want = obj_count_by_id_alt(j);
+                for (n = cur + 1; n < lim; n++) {
+                    int want = obj_count_by_id_alt(n);
 
                     for (nth = 0; nth < want; nth++) {
-                        slot = obj_find_slot_by_id(j);
+                        slot = obj_find_slot_by_id(n);
                         if (slot == -1)
                             break;
-                        obj_table[slot].h.id = j - 1;
+                        obj_table[slot].h.id = n - 1;
 #ifdef SHELL_V41ON
                         obj_move_state[slot].x = obj_table[slot].h.x;
                         obj_move_state[slot].y = obj_table[slot].h.y;
