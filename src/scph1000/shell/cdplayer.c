@@ -489,12 +489,14 @@ void obj_init_from_packed_image(dst, spr, mode)
     free(hdr);
 }
 
-/* NON_MATCHING: v1.0 (Items of 0x34 bytes): the ROM's frame is 0xD0 with t at 0x38 and spr at 0x5C
-   (the later shells' layout, ours 0xD8), and it stores t's fields in another order */
+/* v1.0 (Items of 0x34 bytes): no pointer to the screen's entry (the compiler makes $s2 of
+   menu_screens[n] itself, and the stack frame has no slot for one) */
 void menu_setup_screen(n)
     int n;
 {
+    int i;
     Sprite spr;
+    Rect6 *r;
     struct {
         short a, b, c, pad;
         int d;
@@ -502,11 +504,7 @@ void menu_setup_screen(n)
         int pad2;
         short i, j, k, l;
     } t;
-    Screen *scr;
     Item *it;
-    Rect6 *r;
-    Sprite *s;
-    int i;
 
     vram_init(menu_screens[n].f14, menu_screens[n].f1C);
     obj_reset_all();
@@ -519,32 +517,31 @@ void menu_setup_screen(n)
     } else if (n == 4) {
         obj_init_from_packed_image(&spr, menu_nodisc_image, 1);
     }
-    scr = &menu_screens[n];
     i = 0;
-    if (scr->items->id != 0) {
-        it = scr->items;
+    if (menu_screens[n].items->id != 0) {
+        it = menu_screens[n].items;
         do {
             t.d = 0;
-            r = &scr->rects[i];
+            r = &menu_screens[n].rects[i];
             t.e = r->a;
             t.f = r->b;
             t.g = r->c / 4;
+            t.h = r->d;
             t.i = spr.c0;
             t.j = spr.c1;
             t.k = spr.c2;
             t.l = spr.c3;
             t.a = spr.f40;
-            t.h = r->d;
             t.b = r->e * 4;
             t.c = r->f;
             obj_create_from_image(it, &t.d, &t);
-            it = &scr->items[i];
+            it = &menu_screens[n].items[i];
             if (it->type == 0x64) {
                 disp_buffer_index = disp_buffer_index == 0;
                 spr_set_depth(obj_get_sprite(it->id), 0x3FE);
                 disp_buffer_index = disp_buffer_index == 0;
-                spr_set_depth(obj_get_sprite(scr->items[i].id), 0x3FE);
-                it = &scr->items[i];
+                spr_set_depth(obj_get_sprite(menu_screens[n].items[i].id), 0x3FE);
+                it = &menu_screens[n].items[i];
             }
             i++;
             it++;
@@ -554,15 +551,15 @@ void menu_setup_screen(n)
         mc_init_screen(0);
         mc_init_screen(1);
     }
-    obj_select(scr->arg);
+    obj_select(menu_screens[n].arg);
     menu_selected_id = obj_get_selected_id();
     menu_current_screen = n;
-    if (n == 3 || n == 2) {
+    if (menu_current_screen == 3 || menu_current_screen == 2) {
         cdp_ui_ready = 0;
     }
-    menu_btn_a_count = menu_build_buttons(scr->btnA, menu_btn_a_sprites, menu_btn_a_save);
-    menu_work.btn_b.count = menu_build_buttons(scr->btnB, menu_work.btn_b.spr, menu_btn_b_save);
-    menu_build_buttons(scr->btnC, menu_btn_c_sprites, menu_btn_c_save);
+    menu_btn_a_count = menu_build_buttons(menu_screens[n].btnA, menu_btn_a_sprites, menu_btn_a_save);
+    menu_work.btn_b.count = menu_build_buttons(menu_screens[n].btnB, menu_work.btn_b.spr, menu_btn_b_save);
+    menu_build_buttons(menu_screens[n].btnC, menu_btn_c_sprites, menu_btn_c_save);
     spr_set_semi_trans(menu_btn_c_sprites, 1);
     spr_set_semi_trans(menu_btn_c_save, 1);
 }
