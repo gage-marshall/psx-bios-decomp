@@ -3,17 +3,19 @@
  * file so memcard.c can include it where each shell defines it: v4.0J moved it to the end of the
  * file.
  */
-/* NON_MATCHING: 520 instructions for 518 (25 edits, 29 register differences on 5501).
+/* NON_MATCHING: 516 instructions for 518 (18 edits, 24 register differences on 5501).
  * What got it here (from 408/246): the template sprites typed as a 2D array (first/second stay
  * in $s1/$s2); no `list`/`cur` pointers, the entry is mc_dir_entries[cardi][idx] everywhere (uopt
  * keeps its address in $s4 and &mc_dir_entries[cardi] in the frame); the loop's two differences in
- * variables of their own; the last block's four fields read into variables before the stores; the
+ * variables of their own; the last block's four fields read into variables before the stores (the
+ * two u positions `unsigned`: that gives their $v1/$a3); the
  * unused arrays give the ROM's frame layout.
  * Left: in the two constant branches the &mc_dir_entries[cardi] temporary is stored before the
  * other assignments (the ROM: after `second`), the loop stores f00 one instruction early, and in
- * the last block the four fields land in other registers (ROM f00 $v1, f04 $a3, f08 $a2,
- * f0C $t0). Tried: explicit list/cur assignments at the end of the branches (dead code, no
- * change), reusing other variables in the last block, line joins and chain direction there */
+ * the last block the `u + 0xFF` values are stored without the ROM's `andi` (with `int` there
+ * the andi appears but the registers and two loads differ) and in another order. Tried: explicit
+ * list/cur assignments at the end of the branches (dead code, no change), reusing other variables
+ * in the last block, line joins and chain direction there */
 /* the template sprites of entry icon `n`, typed as the array they are */
 #define TPLS(n) (&((Spr (*)[4])mc_template_sprites)[disp_buffer_index][n])
 /* the entry the cursor is moving to */
@@ -30,8 +32,9 @@ void mc_select_entry(sel)
     int first, second;
     int idx;
     int i;
-    int x, y, u, w;
-    int spare2[2];
+    int base1, base2;           /* the first entry's two v positions */
+    int vpos1, vpos2;
+    unsigned upos1, upos2;
 
     if (sel == 0) {
         cardi = 0;
@@ -100,38 +103,38 @@ void mc_select_entry(sel)
         spr_set_size(TPLS(second), 0x100, 0x20);
         spr_set_shade_tex(TPLS(second), 1);
         if (mc_cursor_entry_id == mc_dir_entries[cardi][0].id) {
-            x = mc_dir_entries[cardi][0].f08;
-            y = mc_dir_entries[cardi][0].f0C;
+            base1 = mc_dir_entries[cardi][0].f08;
+            base2 = mc_dir_entries[cardi][0].f0C;
         } else {
-            x = mc_dir_entries[card][0].f08;
-            y = mc_dir_entries[card][0].f0C;
+            base1 = mc_dir_entries[card][0].f08;
+            base2 = mc_dir_entries[card][0].f0C;
         }
         for (i = 0; i < 16; i++) {
             if (mc_cursor_entry_id != mc_dir_entries[cardi][i].id) {
-                u = mc_dir_entries[cardi][i].f08 - x;
-                w = mc_dir_entries[cardi][i].f0C - y;
+                vpos1 = mc_dir_entries[cardi][i].f08 - base1;
+                vpos2 = mc_dir_entries[cardi][i].f0C - base2;
                 mc_dir_entries[cardi][i].f00 = TPLS(first)->u0;
                 mc_dir_entries[cardi][i].f04 = TPLS(second)->u0;
-                mc_dir_entries[cardi][i].f08 = TPLS(first)->v0 + u;
-                mc_dir_entries[cardi][i].f0C = TPLS(second)->v0 + w;
+                mc_dir_entries[cardi][i].f08 = TPLS(first)->v0 + vpos1;
+                mc_dir_entries[cardi][i].f0C = TPLS(second)->v0 + vpos2;
             }
         }
         mc_cursor_entry_id = CUR.id;
     }
     util_copy_bytes_b(TPLS(first), mc_sprites_minus2 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
     util_copy_bytes_b(TPLS(second), mc_sprites_minus1 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
-    x = CUR.f00;
-    y = CUR.f04;
-    w = CUR.f0C;
-    u = CUR.f08;
-    SPR(mc_sprite_count - 2)->u2 = SPR(mc_sprite_count - 2)->u0 = x;
-    SPR(mc_sprite_count - 1)->u2 = SPR(mc_sprite_count - 1)->u0 = y;
-    SPR(mc_sprite_count - 2)->u3 = SPR(mc_sprite_count - 2)->u1 = x + 0xFF;
-    SPR(mc_sprite_count - 2)->v1 = SPR(mc_sprite_count - 2)->v0 = u;
-    SPR(mc_sprite_count - 2)->v3 = SPR(mc_sprite_count - 2)->v2 = u + 0xF;
-    SPR(mc_sprite_count - 1)->v1 = SPR(mc_sprite_count - 1)->v0 = w;
-    SPR(mc_sprite_count - 1)->v3 = SPR(mc_sprite_count - 1)->v2 = w + 0xF;
-    SPR(mc_sprite_count - 1)->u3 = SPR(mc_sprite_count - 1)->u1 = y + 0xFF;
+    upos1 = CUR.f00;
+    upos2 = CUR.f04;
+    vpos1 = CUR.f08;
+    vpos2 = CUR.f0C;
+    SPR(mc_sprite_count - 2)->u2 = SPR(mc_sprite_count - 2)->u0 = upos1;
+    SPR(mc_sprite_count - 1)->u2 = SPR(mc_sprite_count - 1)->u0 = upos2;
+    SPR(mc_sprite_count - 2)->u3 = SPR(mc_sprite_count - 2)->u1 = upos1 + 0xFF;
+    SPR(mc_sprite_count - 2)->v1 = SPR(mc_sprite_count - 2)->v0 = vpos1;
+    SPR(mc_sprite_count - 2)->v3 = SPR(mc_sprite_count - 2)->v2 = vpos1 + 0xF;
+    SPR(mc_sprite_count - 1)->v1 = SPR(mc_sprite_count - 1)->v0 = vpos2;
+    SPR(mc_sprite_count - 1)->v3 = SPR(mc_sprite_count - 1)->v2 = vpos2 + 0xF;
+    SPR(mc_sprite_count - 1)->u3 = SPR(mc_sprite_count - 1)->u1 = upos2 + 0xFF;
 }
 #undef CUR
 #undef TPLS
