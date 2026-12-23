@@ -90,10 +90,12 @@ typedef struct {
     CVECTOR grid_color[15][15]; /* 0x93C */
     ANIM anim;                  /* 0xCC0 */
     SPRLIST btn_b;              /* 0xCD4 */
+    char f7CD8[0x3814];         /* 0x7CD8: menu_btn_a_count .. menu_button_count (other files' names) */
+    int frame_count;            /* 0xB4EC: menu_frame_count; see menu_bg_step */
 } MENUWORK;
 
 extern MENUWORK menu_work;
-extern int menu_frame_count, menu_cube_shown;
+extern int menu_cube_shown;
 extern void SetGraphDebug(), jingle_set_flag(), cdp_handle_pad_buttons();
 extern void cdp_show_message(), cdp_clear_flags();
 void cdp_track_button_pad();
@@ -114,17 +116,22 @@ extern long rsin();
 extern void RotMatrix(), TransMatrix();
 
 /* (unused) one step of the background grid's motion: -1 once it has settled */
-/* NON_MATCHING: the ROM loads menu_frame_count for the test before the `sra` (scheduling only) */
+/*
+ * (the frame count is read as a member of menu_work, not as the separate menu_frame_count the
+ * other files use: only then does as1 see its load and the store to trans.vy as possibly
+ * overlapping and keep the ROM's order)
+ */
 int menu_bg_step()
 {
-    menu_work.trans.vy = (rsin(menu_frame_count) * -500 >> 12) + 0xF0; if (menu_frame_count <= 0x400 && menu_work.trans.vy >= 0) {
+    menu_work.trans.vy = (rsin(menu_work.frame_count) * -500 >> 12) + 0xF0;
+    if (menu_work.frame_count <= 0x400 && menu_work.trans.vy >= 0) {
         return -1;
     }
-    if (menu_frame_count >= 0) {
+    if (menu_work.frame_count >= 0) {
         menu_work.angle.vx += 0x20;
         menu_work.angle.vy += 0x20;
         menu_work.angle.vz += 0x20;
-        menu_frame_count -= 0x18;
+        menu_work.frame_count -= 0x18;
     }
     RotMatrix(&menu_work.angle, &menu_work.rot);
     TransMatrix(&menu_work.rot, &menu_work.trans);
