@@ -1608,3 +1608,237 @@ confirmed in the compiler's output but not yet by a full match.
 - **The optimizer's size limit is not in play.** `-Olimit` exists (default 1000 basic blocks);
   the largest function in the SCPH-5501 build has 227, and every draft scores far worse with
   the optimizer skipped.
+
+## Session notes, 2026-12-23 (not yet merged into the sections above)
+
+Findings reported by the matching agents of one session, as they came in; each was the lever
+for a build-confirmed match unless it says otherwise. The script paths in them were scratch
+files of that session and are gone.
+
+Ten functions matched so far today with these levers. Check your diff against each symptom.
+
+### uopt prints its own register-allocation trace (the big one for register-only residue)
+`cc2.11 ... -Wo,-zdbug:N` writes a file `uoptlist` in the current directory (run in build/tmp/x/).
+- `-zdbug:6`: expression/variable table (hash index, bit number, kind, operands) and each colouring
+  decision `bit assigned (constrained|unconstrained) reg`. Register numbers: 1=$v0 2=$v1 3-6=$a0-$a3
+  7-12=$t0-$t5.
+- `-zdbug:5`: per live range: register, priority (adjsave), forbidden set, interference list, blocks.
+- `cc2.11 -K -S` + `btou2.11 x.O x.Ou` shows uopt's output ucode (`R 0 <4*regnum>`).
+- Example wrappers (hard-wired to malloc.c, adapt them): /home/user/wt/shared/spu-w/{dbg.py,lr.py,h.py};
+  /home/user/wt/shared/{tryv.py,ucdump.py,astest.py}; per-line insertion sweep
+  /home/user/wt/shared/pointer-w/sweep.py.
+How uopt colours (matches the IDO 7.1 uopt decompilation's `globalcolor`):
+- Leaf functions: a live range interfering with >= ~22 others is "constrained"; constrained ranges
+  are coloured first by descending priority (savings / blocks spanned); the rest in BIT-NUMBER order,
+  each taking the lowest free register. Bit numbers follow the order in which expressions/variables
+  first appear in the SOURCE TEXT (declaration order has no effect there). So an expression mentioned
+  early, even in a dead store that generates no code (`gap = start - (a & MASK);` re-assigned in both
+  arms later), moves its register earlier. Copy-propagated expressions get late bit numbers.
+- Non-leaf functions: every range is constrained: pure priority order, block weight 10^loop depth. A
+  value passed as a call argument is precoloured to that argument register; a cast on the argument
+  (`f(i, (long)(unsigned expr), n)`) makes a separate CVT value and frees the underlying expression.
+- Signedness: mixed signed/unsigned assignments add CVT nodes that are their own candidates; making
+  everything `long` (not `unsigned long`) changed 98 -> 54 register differences in one function.
+
+### Source-form levers
+- Working value is a file static itself, not a local copy: `G = (a >> 4) * 10; G += a & 0xF; A = G;
+  ... G / 10 ...; G++;`. Symptom: one register built in place, stored to globals at each exit; a
+  local spreads it over $t6..$t9 with extra moves/frame. Each assignment to a byte static emits one
+  `andi 0xFF`, which tells you the statement split.
+- Global assigned and then passed as the global (`G = f(); g(G, v, v);`), not via a local.
+- Bare `return;` where a draft says `return K;` in an int function (symptom: a promoted global in
+  $v1 where the ROM has $v0, plus an extra `li $v0,K`).
+- uopt hoists a constant (e.g. -1) into a saved register when two loops containing calls use it with
+  the same type; an `unsigned n = call(); if (n == -1)` in one of them stops the sharing.
+- Index global tables directly (`tab[slot].x = other[slot].h.x;`), no element-pointer local: gives
+  `lw; lw; sw; sw` with loads in ugen temps. Conversely a sub-struct pointer declared in an OUTER
+  block (`p = (T *)((char *)g + K);`) gives a kept dead `addiu rX,rX,K` with offsets folded.
+- Call results in named locals (`src = f(a, b); ... &t[src]`) vs nested calls (`&t[f(a, b)]`): the
+  nested call makes a ccom VREG after all function-scope locals (frame +8 or a slot a word off).
+- `p = param; len = 1; p[len++] = f(...);` (index fill on a local copy of the parameter) vs `*p++`:
+  walker in a caller-saved register spilled around each call ($v1 saved in jal delay slots).
+- Copy a parameter to a local first and use only the local, when the ROM has it in $sN and the draft
+  homes/reloads it.
+- `volatile` parameters (e.g. `volatile int a1, a2;` K&R) when the ROM reloads parameters from their
+  homes at each use and loads don't move; two or more non-volatile parameters living in their homes
+  across calls cost frame +8.
+- Block-scoped aggregates (`RECT r;` inside the `if` block) sit below VREGs made before the block.
+- Clamps joined by a comma into one statement change `?:` temp register roles.
+- Unreferenced scalars declared BEFORE the live locals get frame slots (after them: nothing).
+- Dead consumer one level down keeps a "half-dead" computation: `x1 = sx + sw;` unused keeps the `?:`
+  test and temp for sw but drops the store.
+- Empty tests the compiler deletes but that change allocation or leave a `b .+8`: `if (i == N) { }`
+  after a loop (swaps two $t registers, 0 code), `else if (A || B) { }` (leaves a `b` over nothing).
+  A per-line insertion sweep of such an empty test found one in ~200 compiles.
+- Eight int locals coloured in use-weight order where the ROM has declaration order: give every
+  initialiser an arithmetic operand (`x0 = p->x0 + 0;`).
+- Check every build's words when one has a strange instruction: another build's variant of the same
+  function often shows the source form plainly.
+- Later PsyQ library sources exist decompiled (gcc builds, newer revisions) in Xeeynamo/sotn-decomp
+  `src/main/psxsdk/` (libspu, libsnd, libgpu, libcd): not the same code, but they show the authors'
+  statement order and variables. (Network: only github is reachable, and maybe not that repo.)
+
+### Added later (from the small-functions agent)
+- as1 orders a load against a store BY SYMBOL: it moves a load freely past a store to a different
+  symbol but keeps the order when both use the same symbol at different offsets. Symptom: a global's
+  `lui/lw` one or two instructions early/late around a struct-field store, 0 register differences,
+  line joins don't help. Fix: the "separate" global is really a member of the same struct as the
+  stored field (v1.0's `menu_work` extends through menu_btn_a_count, the A sprites,
+  menu_button_first, menu_frame_count...). Test by assembling the file's `-S` output by hand with the
+  symbol replaced (cc2.11 accepts .s).
+- `volatile` struct fields (hardware registers: both stored fields volatile) interleave a following
+  comparison's `lui; xor; sltiu` between the stores.
+- uopt's cost for the first use of a new callee-saved register grows with the function's basic-block
+  count (movcost * blocks * 0.25, clamped 4..60). Symptom A: the ROM does NOT hoist a constant or
+  `la` into $sN in a loop with a call where the draft does. Symptom B: the ROM keeps a local in $v1
+  and saves it to its home around each call where the draft uses $s1. Cause: the original function
+  had more basic blocks, e.g. compiled-out debug code: `if (0) x;` leaves one block, `while (0) ;`
+  two, `{ }` none. Diagnostic: `-Wo,-no_const_in_reg` gives the ROM's code in such a case. An unused
+  local buffer (`char buf[0x78]`) next to it is evidence of compiled-out debug printing. Only commit
+  such dead blocks in a plausible form (a debug macro that expands to a constant-false test, with a
+  comment saying it stands in for unknown compiled-out code) and say so prominently in your report.
+- uopt diagnostic flags (never for the build, only to learn): -Wo,-no_const_in_reg -no_opt_saved_regs
+  -noheurAB -norlodrstropt -noprecolor -doassoc -docopy -docodehoist -moremotion -noixaopt
+  -nocreatebb -nogenvreg -norecur -no_r23 -varref.
+- ugen expression temps are a FIFO ($t6 $t7 $t8 $t9 $t0..$t5), freed ones go to the tail: a cyclic
+  rotation of $t temps from some point on comes from the order temps are released; swapping two
+  adjacent statements that share a CSE'd base fixed one. An identity bit-op (`| 0`) blocks uopt's
+  reassociation of `(base + K) + n*16`.
+- `if ((v = load) > n)` vs a statement before the `if` swaps the order of the two loads.
+- The IDO 7.1 uopt decompilation (same algorithm family) is at
+  /tmp/claude-0/s/776268277142/scratchpad/ido/ (read-only reference).
+
+### Added later (framequeue agent)
+- Value in $v1 copied to an argument register in the jal delay slot (draft colours it straight into
+  $aN): a value cast on the argument (`f(a, b, (int)s->len)`); a second use must carry the cast too.
+- Address expression with a volatile global read through a value cast (`buf[(short)vol_index]`)
+  gives `v0 = E; lw v1,(v0); s0 = v0` and one fewer saved register.
+- Parameter copied to $sN after an unrelated init in the prologue: `n = 0; s = src;` in the source.
+- `p = &dst[n]; n++; p->len = s->len;` (increment before the store through p).
+- Hand-inlined call: operands set up in reverse argument order (k, q, d).
+
+### Added later (font, cdplayer agents)
+- No local for a loaded word used by many shifts: repeat the array element through an expression
+  macro (`#define PIX(n) ((raw[idx][row] >> (n)) & 1)`), one store per source line.
+- Compact one-line arms (`if (..) { a = ..; b = ..; }` / `else if (..) { .. }`) change `lui` placement.
+- Scalars declared before arrays give the frame offsets (not a fake unused array).
+- `n == K` becomes an address compare `&T[n] == &T[K]` when &T[n] is in a register; to keep compares
+  on n, test the global just assigned from n (`G = n; if (G == 3 || G == 2)`).
+- An empty trailing `else { }` on an else-if chain flipped a parameter from $sN to its home slot.
+- `p = q + K` with one definition is always copy-propagated (K added in each arm); an empty
+  `if (p == NULL) { }` right after it keeps it in a register (but as a temp: frame +8).
+- A dead `i = 0` plus a second counter incremented mid-loop = two index variables (`src[i]`, `out[j]`).
+- Tool traps: `shellmatch.py diff` prints an EMPTY diff when the draft fails to compile (unary plus is
+  a syntax error in this ccom); `nmstatus.py` masks li immediates/offsets and can say 0/0 wrongly.
+  Confirm with `shellmatch.py check` and the real build.
+
+### Added later (scope, notps, mclabels agents)
+- Constant in $v1 before the first of two branches: an empty `if (x == K) ;` before
+  `if (x == 0 || x == K)` (uopt sees the constant twice).
+- $v0/$v1 swapped between a promoted global and a CSE'd address + final `return 0` not in a delay
+  slot: one common `return 0;` after if/else instead of an early return in an arm.
+- Dereferencing a named pointer local (`e = &tab[i]; e->x`) stops uopt keeping an ADDRESS-TAKEN local
+  in a register; with `tab[g].x` at each use the address-taken local lives in a register, reloaded
+  after each call.
+- Externs and struct fields are promoted too. A promoted global is stored back where its live range
+  ends (last block mentioning it), not at the assignment: one extra mention (even an empty `if (g) ;`)
+  moves the store later.
+- `t = g; ... f(); t = g;` collapses t into the global; re-reading under a struct alias of the same
+  address keeps t its own register.
+- Dead branches under a constant local flag (`int hires = 1; ... if (!hires) {...}`, `(hires ? x : x)`)
+  emit nothing but their blocks count when uopt ranks live ranges (short ranges drop in priority).
+- uopt unrolls/peels a plain `for (i = 0; i < 16; i++)` itself (trace: UNROLLING): do not hand-unroll.
+- `slot * 0x10080` gives `sll 9; addu; sll 7` in one register. `TPL(slot * 2)` vs `(slot << 1) + 1`:
+  shifts are not folded into the multiply.
+- `unsigned x = <int load>` stops x being replaced by the load. A second `andi` survives only through
+  a variable or the value of an assignment to a char field.
+
+### Added later (mcheaders, duart agents)
+- Base pointer in a stack temp with `base + (i << 7)` recomputed each iteration where the ROM has one
+  stepped pointer: index as a typed 2-D array (`((Block (*)[15])buf)[slot][n].frames[i]`), not char*
+  arithmetic; uopt then strength-reduces to one induction variable.
+- Order of induction-variable increments at the loop end and of their preheader inits follows first
+  textual appearance in the loop (`first++` at the end vs `first + i`; a never-read `u = px % 64;` as
+  the loop's first statement moves the hoisted expression earlier).
+- A local the ROM keeps in its frame slot (loaded to $v0/$v1 in call-free stretches) where the draft
+  has $sN: it lost the priority competition (priority = 1000 * weighted uses / blocks spanned); an
+  empty `if (flag) { } else { }` before the loop adds blocks to its range only (the else was needed).
+- as1 reorders stores within a block (DAG scheduler): final store order != source order; permuting
+  ugen's .s statements and re-assembling finds the needed statement order quickly
+  (/home/user/wt/shared/mcheaders-tmp/ast.py, perm.py).
+- Every declared scalar gets a frame slot, even register-resident or never-read ones: slots above
+  the first live local = scalars declared before it; discarded call results assigned to such locals
+  (`tpage = GetTPage(...)` unused) are natural.
+- CORRECTED: uopt DOES promote fields of a local struct whose address is passed to calls (in
+  registers through call-free stretches, stored before each call, reloaded after), UNLESS the
+  function loads through a named pointer local (`spr->x`): delete the pointer local and index the
+  global table at every use (`tab[slot][first].r1.x`, `first++`).
+- A `switch` on a byte of a local buffer re-read at every compare node: another access of a
+  different size to the same bytes went through a pointer local (`p = buf; *p = x;`).
+- Frame: ugen's area below saved registers is 20 + 4 * (distinct memory locations with a VREG line
+  in uopt's output); VREG appears only at a real LOD/STR of a register candidate or spilled CSE temp.
+
+### Added later (jp10cdctrl agent)
+- Empty tests of a promoted static place its stores: `if (G == A) { } else if (G == B) { }` counts as
+  an appearance of G, so its write-back lands there (symptom: `sw rX,G` duplicated in both arms of a
+  pointless diamond before a return; or a chain of empty else-ifs the ROM keeps). v1.0 often has the
+  empty tests of code later shells fill in: diff against the later shells' matched source.
+- `if (c) for (...) stmt;` WITHOUT braces vs braced: saved-register save moves to the start of the
+  enclosing branch (symptom: `sw $s0` many instructions early, one shared `lw $s0` at the join).
+- `G = x; T = tab[G];` vs `T = tab[x]; G = x;` swaps the colouring of two promoted globals.
+- `a() == 0 && b() != 1` costs one more temporary than nested ifs (a later local moves a word).
+- Sequential `if (x == A) x = B; if (x == C) ... else if ...` vs an else-if chain.
+
+### Added later (intro, jp10cdplayer agents)
+- A single-use index local never gets a register; an empty `if (idx) ;` after its uses keeps it in
+  one (`srl $s3; sll $s3,$s3,1; sll $t,$s3,2`). Empty ifs also split uopt's basic blocks, changing
+  which variables interfere; position matters more than what is tested.
+- A constant in two registers (a byte store `li $s0,0x20` and `case 0x20` `li $t4,0x20`) where the
+  draft shares one: the byte field is `char` (signed), not `unsigned char`.
+- Remove cached-word locals (`s2 = base[2]`) and write the expression at each use: smaller frame,
+  better registers.
+- Random search (statement order, declaration order, empty-if positions; score = edits*4 + regs +
+  frame penalty) solved a 10/65 residue in ~2000 compiles: /home/user/wt/intro/build/tmp/s.py.
+- No pointer local that is only `&table[n]`: write `table[n].x` out (frame one or two words off).
+- Strings in dead code (`if (0) printf("...")`) are still emitted to .data: compiled-out debug prints
+  were removed by the preprocessor, leaving empty conditionals (`else { DEBUG_PRINT((buf)); }`).
+- Frame arithmetic: every function-scope scalar gets a 4-byte slot in declaration order from the
+  frame top (register or not); only an unreferenced one declared after the last referenced local
+  gets none; block-scope declarations do not change the total; frame rounds to 8.
+
+### Added later (cdplayer2 agent)
+- Keeping `p = q + K` a REAL variable (spilled to its own slot) with no extra code: `p = q;` in an
+  earlier basic block (before an early-return test), then `p += K;` later. Not in the same block; not
+  when the first definition is a constant address.
+- uopt's frame = ccom's locals + 4 bytes per expression temporary: see the `DEF M <n>` line in the
+  post-uopt ucode (`cc2.11 -K -S`, `btou2.11 x.O`) vs the .B file's. A copy-propagated
+  `scr = &table[n]` held in $sN across the function costs a permanent 4 bytes: index the global
+  directly. ccom makes one shared VREG temp slot for any call result used inside an expression.
+- Loads of address-taken struct fields are not register candidates; a no-op CVT
+  (`(int)(unsigned)spr.px`) makes one.
+- $t numbers show statement order where as1 has reordered instructions: operand load and result
+  take consecutive temps at the statement's source position.
+- Tools: /home/user/wt/cdplayer2/build/tmp/w/{h.py,zd.py,uc2.py,sw.py} (generic over function/BIOS).
+
+### Added later (duart2, scope2 agents)
+- A constant-initialised local stored to the stack and reloaded as if volatile, frame 8 short with a
+  `volatile` draft: a plain local used through an identity bit-op (`u->mr = mr1 | 0;`): really stored
+  and reloaded, and gets a VREG (frame). Identity ops ccom does not fold: `x | 0`, `x * 1`, `x << 0`,
+  `x ^ 0`; `x + 0` and int/unsigned casts ARE folded.
+- Constant-valued locals (`step = 1; skip = 0;` set at the top) are a lever: `G += step` keeps the
+  in-place `addiu` but `&tab[G]` is recomputed at the next join instead of `addiu ptr,ptr,size`;
+  `G += skip` generates nothing but counts as a store of G in that block (moves the promoted
+  global's write-back there, no branch left); `t = G + skip` keeps a second read a real definition.
+  Evidence for them: unexplained local words in the ROM frame.
+- uopt writes back a promoted global at the end of the last block of its live range (at the head of
+  the outside successor if the block has one successor inside the range and one outside).
+- `t > a + b` vs `a + b < t`: same sltu, but temps released in the opposite order, which swaps two
+  $t registers in a LATER unrelated expression.
+- `cc -K -S` + `btou2.11 x.O x.u` (uopt's output ucode with source-line comments) shows where
+  strength-reduction updates, stores and reloads of promoted globals sit: often faster than -zdbug.
+  Helpers: /home/user/wt/shared/scope2-tmp/{h.py,uc.py}; /home/user/wt/duart2/build/tmp/w/scanall.py.
+
+### Added later (eu30 agent)
+- All struct locals 4 bytes off with the frame equal: ccom's call-result temp (`if (f(x) == -2)`) is
+  allocated when first met, right below the function-scope locals; aggregates declared at the top of
+  a later inner block go below it. Declare the structs in the block that uses them.
