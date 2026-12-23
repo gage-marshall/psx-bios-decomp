@@ -785,7 +785,19 @@ typedef struct {
  * is folded away), reading the fields back, chained assignments, `register`, a variable per
  * masked copy assigned and stored once (it is forwarded into the store and lands in $t6-$t9).
  * Tried for the compare: either operand order, casts, `&mc_dir_entries[slot][0]`, a pointer
- * variable for the entry (the loop then is not unrolled the same way). */
+ * variable for the entry (the loop then is not unrolled the same way), early return / goto,
+ * do-while and while loops, an empty `if (i == 16) { }` after the loop (44 edits).
+ * From uopt's own trace (-Wo,-zdbug:5): the corner code is two blocks, split after the second
+ * sprite's first store. In the first block the ROM colours twelve ranges in this order: left
+ * edge load ($v1), its copy ($a0), top load ($a1), [$a2], top ($a3), right ($t0), bottom ($t1),
+ * the three other masked copies ($t2-$t4, each live in both blocks with one definition and one
+ * use per block), second left edge load and copy ($t5, $ra). $a2 may be the compiler's own
+ * temporary (the one that holds the `?:` value for strncat in the title loop, already in $a2).
+ * A variable assigned `v & 0xFF` and stored once is only kept in a register when the expression
+ * still holds a memory load after copy propagation; an unsigned copy of the left edge keeps the
+ * copy from being replaced by the load (3 references, as the ROM's order needs). In the compare
+ * our address of mc_dir_entries is one candidate over the block before the loop and the block
+ * after it; it is split and the part over the loop gets $s3, the only register left. */
 /* build the two title-line strings for card `slot` and fill its 16 save-icon entries (ent[0..15]; ent[k] is offset k*16 in y),
    then (first card only, outside Europe) put the two label sprites on the list with their texture corners */
 void mc_build_card_labels(slot)
