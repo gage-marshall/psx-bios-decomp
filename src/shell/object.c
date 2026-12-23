@@ -247,6 +247,12 @@ typedef struct {
 } SaveEnt;
 extern SaveEnt mc_dir_entries[2][16];
 
+#ifdef SHELL_PSONE                      /* (PS one: the other icons aren't dimmed) */
+#define DIM(level)      (level)
+#else
+#define DIM(level)      ((level) / 2)
+#endif
+
 /*
  * NON_MATCHING: 54 edits, 520 register differences (SCPH-5501), frame 176 as in the ROM.
  * uopt promotes disp_buffer_index into $s4, where the ROM uses $s5. A partial local copy moved
@@ -306,7 +312,7 @@ void obj_update_and_draw_all(layer)
                 obj_table[i].spr[disp_buffer_index] = obj_table[i].anim[disp_buffer_index][obj_table[i].frame];
                 obj_table[i].tick = 0;
             }
-            spr_set_color(&obj_table[i].spr[disp_buffer_index], obj_table[i].level / 2, obj_table[i].level / 2, obj_table[i].level / 2);
+            spr_set_color(&obj_table[i].spr[disp_buffer_index], DIM(obj_table[i].level), DIM(obj_table[i].level), DIM(obj_table[i].level));
         }
         if (obj_table[i].h.flags & 0x10) {
             /* explode into the child icons of this entry, one frame at a time */
@@ -377,7 +383,7 @@ void obj_update_and_draw_all(layer)
         } else {
             done = &obj_move_done[i];
             if (obj_table[i].h.flags & 0x20) {
-                spr_set_color(&obj_table[i].spr[disp_buffer_index], obj_table[i].level / 2, obj_table[i].level / 2, obj_table[i].level / 2);
+                spr_set_color(&obj_table[i].spr[disp_buffer_index], DIM(obj_table[i].level), DIM(obj_table[i].level), DIM(obj_table[i].level));
                 cur = obj_table[i].h.id;
                 if (mc_fly_slot == -1 && (mc_copy_group_id == -1 || mc_copy_group_id == cur)) {
                     mc_input_lock = 1;
@@ -483,7 +489,7 @@ void obj_update_and_draw_all(layer)
         }
         }
         if (obj_table[obj_selected_slot].h.type != obj_table[i].h.type && obj_table[i].h.type != 0 && obj_table[i].h.type != 0x64)
-            spr_set_color(&obj_table[i].spr[disp_buffer_index], obj_table[i].level / 2, obj_table[i].level / 2, obj_table[i].level / 2);
+            spr_set_color(&obj_table[i].spr[disp_buffer_index], DIM(obj_table[i].level), DIM(obj_table[i].level), DIM(obj_table[i].level));
         for (k = 0; k < obj_selection_depth; k++) {
             if (obj_selection_stack[k] == obj_table[i].h.id)
                 spr_set_color(&obj_table[i].spr[disp_buffer_index], obj_blink_max, obj_blink_max, obj_blink_max);
