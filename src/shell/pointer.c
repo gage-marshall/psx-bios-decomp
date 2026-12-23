@@ -378,11 +378,6 @@ void ptr_get_motion(dx, dy)
 }
 #endif
 
-#ifdef SHELL_EU20
-/* NON_MATCHING: European v2.0 only: the ROM has one more word, a `b` over an empty block after
- * the second ptr_read_pad (the result copied at the join in both delay slots, as if uopt merged
- * the tails of an if/else); no source form tried reproduces it */
-#endif
 int ptr_poll_input(px, py, pbuttons)
     int *px;
     int *py;
@@ -415,9 +410,19 @@ int ptr_poll_input(px, py, pbuttons)
     }
 #else
     ret = ptr_read_pad(0, &dx, &dy, &buttons);
+#ifdef SHELL_EU20
+    /* European v2.0 has a `b` to the next instruction after the second call: what uopt leaves of
+     * an empty `else if` with two tests (the tests themselves are deleted, so which they were is
+     * a guess: the pad types ptr_read_pad returns) */
+    if (ret == -1) {
+        ret = ptr_read_pad(1, &dx, &dy, &buttons);
+    } else if (ret == 0x10 || ret == 0x20) {
+    }
+#else
     if (ret == -1) {
         ret = ptr_read_pad(1, &dx, &dy, &buttons);
     }
+#endif
 #endif
     if (mc_input_lock == 0) {
 #ifndef SHELL_V41ON
@@ -851,10 +856,6 @@ int ptr_init()
  * scroll arrow (*result = pad word), -2 when a pad press selected a "hot" handler, 0 for
  * nothing, -1 when a button handler was hit.
  */
-#ifdef SHELL_EU
-/* NON_MATCHING: European v2.0-v3.0 only (0 edits, 33 register differences: $t1 and $t2
- * swapped between the loop index and the &obj_table[i] induction pointer). */
-#endif
 int ptr_hit_test_buttons(x, y, hit, pad, result)
     int x;
     int y;
@@ -967,6 +968,11 @@ int ptr_hit_test_buttons(x, y, hit, pad, result)
 #elif defined(SHELL_EU)
         if (ptr_center_panel_mode == 0 && y >= 0x47 && y < 0x14C) {
             if (x >= 0x1B && x < 0xBD) {
+                /* (a read of `i` that leaves no code: without it the loop index and the
+                 * &obj_table[i] pointer of the loop above swap registers, $t1/$t2. Any empty
+                 * test of `i` here or in the branch below does it; which it was is a guess) */
+                if (i == 0x60) {
+                }
                 mc_select_entry(1);
                 mc_select_entry(0);
             } else if (x >= 0x19B && x < 0x23D) {
@@ -1318,20 +1324,22 @@ void ptr_poll_pad(res)
     }
 }
 
-/* NON_MATCHING: 3 edits, 32 register differences (SCPH-5501). The eight corner fields are
- * assigned in one comma expression in field order, with no locals. That gives the ROM's
- * four -1/+1/-1/-1 adjustments and its count of loads and stores, but in ascending field
- * order where the ROM runs descending; the same chain reversed is worse (5 edits, 39).
- * Two things are left:
- * - The ROM adds 0x18 to the sprite pointer ($v0) in the helper call's delay slot, a value
- *   nothing reads. A dead `s = (char *)s + 0x18`, a `short *p` advanced at the end and a
- *   vertex pointer stepped between the four corners are all removed by uopt.
- * - The ROM's registers follow field order: y22 $v1, x28 $a1, y2A $a2, x30 $a3, y32 $t0,
- *   x38 $t1, y3A $t2, then arg $t3, with only x20 copied through a temporary. So seven of the
- *   eight coordinates are register candidates first seen in ascending order, while the loads
- *   run y3A, x38, y2A, x28, y32, x30, y22, x20 (the order of right-to-left call arguments
- *   for corners 0, 2, 1, 3). Eight short or int locals in ascending, descending or load
- *   order, with four store orders, stay at 37 or more differences. */
+/* the corners of a sprite's primitive (a POLY_FT4 at Sprite + 0x18) */
+struct SpritePrim {
+    char pad0[8];
+    short x0, y0;
+    char pad1[4];
+    short x1, y1;
+    char pad2[4];
+    short x2, y2;
+    char pad3[4];
+    short x3, y3;
+};
+#define SPRITE_PRIM(s)  ((struct SpritePrim *)((char *)(s) + 0x18))
+#define setXY4(p, _x0, _y0, _x1, _y1, _x2, _y2, _x3, _y3) \
+    ((p)->x0 = (_x0), (p)->y0 = (_y0), (p)->x1 = (_x1), (p)->y1 = (_y1), \
+     (p)->x2 = (_x2), (p)->y2 = (_y2), (p)->x3 = (_x3), (p)->y3 = (_y3))
+
 void ptr_update_press_anim_and_draw(arg)
     int arg;
 {
@@ -1344,16 +1352,14 @@ void ptr_update_press_anim_and_draw(arg)
         /* the no-disc screen: objects 3 and 4 pulse */
         ptr_pulse_level3 = 0;
         ptr_pulse_level4 -= 6;
-        s = (struct Sprite *)obj_get_sprite(3);
+        ptr_hit_sprite = (struct Sprite *)obj_get_sprite(3);
         v = 0x80 - ptr_pulse_level3;
         v = (ABS(v) & 0x7F) + 0xF;
-        ptr_hit_sprite = s;
-        spr_set_color(s, v, v, v);
-        s = (struct Sprite *)obj_get_sprite(4);
+        spr_set_color(ptr_hit_sprite, v, v, v);
+        ptr_hit_sprite = (struct Sprite *)obj_get_sprite(4);
         v = 0x80 - ptr_pulse_level4;
         v = (ABS(v) & 0x7F) + 0xF;
-        ptr_hit_sprite = s;
-        spr_set_color(s, v, v, v);
+        spr_set_color(ptr_hit_sprite, v, v, v);
         if (ptr_pulse_level3 < 2) {
             ptr_hit_sprite = s = (struct Sprite *)obj_get_sprite(3);
             spr_set_color(s, 0x80, 0x80, 0x80);
@@ -1370,12 +1376,32 @@ void ptr_update_press_anim_and_draw(arg)
 #endif
     {
         if (ptr_press_anim_timer > 0) {
+            /* (taken before the countdown: in most builds uopt folds the 0x18 into the field
+             * offsets and still adds it to the register afterwards) */
+            struct SpritePrim *p = SPRITE_PRIM(ptr_press_sprite_ptr);
+
             ptr_press_anim_timer--;
             if (ptr_press_anim_timer == 0) {
                 menu_pad = 0xF000F0;
             } else if (ptr_press_anim_timer % 10 == 0) {
-                struct Sprite *s = ptr_press_sprite_ptr;
-                s->x20 = s->x20, s->y22 = s->y22, s->x28 = s->x28 - 1, s->y2A = s->y2A + 1, s->x30 = s->x30, s->y32 = s->y32, s->x38 = s->x38 - 1, s->y3A = s->y3A - 1;
+                /* every tenth frame: corners 1 and 3 move in */
+#ifdef SHELL_EU20
+                /* (v2.0: through int locals, x first; the `+ 0`s are needed: with them all
+                 * eight get their registers in declaration order, as the ROM has them) */
+                int x0, x1, x2, x3, y0, y1, y2, y3;
+
+                x0 = p->x0 + 0;
+                x1 = p->x1 - 1;
+                x2 = p->x2 + 0;
+                x3 = p->x3 - 1;
+                y0 = p->y0 + 0;
+                y1 = p->y1 + 1;
+                y2 = p->y2 + 0;
+                y3 = p->y3 - 1;
+                setXY4(p, x0, y0, x1, y1, x2, y2, x3, y3);
+#else
+                setXY4(p, p->x0, p->y0, p->x1 - 1, p->y1 + 1, p->x2, p->y2, p->x3 - 1, p->y3 - 1);
+#endif
                 ptr_debug_stub_10(arg);
             } else {
                 ptr_debug_stub_10(arg);
@@ -1389,7 +1415,11 @@ void ptr_update_press_anim_and_draw(arg)
                 menu_pad = 0xF000F0;
             }
 #else
+#ifdef SHELL_EU20
+            if (ptr_flash_timer == 0) {
+#else
             if (ptr_flash_timer <= 0) {
+#endif
                 menu_pad = 0xF000F0;
                 spr_set_color(ptr_hit_sprite, 0x80, 0x80, 0x80);
             }
