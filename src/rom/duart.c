@@ -228,7 +228,17 @@ int dev_tty_ioctl(struct FCB *fcb, int cmd, int arg)
  * at the definition, VREG, frame 0x58) and then it is not reloaded into $v1 after the call.
  * Also without effect: mr1 non-volatile in any form (folds to the constant), dead locals,
  * struct or volatile parameter, a struct argument, static/void/int-parameter definitions,
- * dead K&R parameters, a double local, unreachable five- to eight-argument calls. */
+ * dead K&R parameters, a double local, unreachable five- to eight-argument calls.
+ * 2026-12-23: ugen's area below the saved registers is 20 + 4 * (distinct locations with a VREG
+ * in uopt's output); the draft has two (ch, mr2), the ROM needs a third, and any extra VREG line
+ * put into the u-code by hand gives frame 0x58. uopt only emits VREG at a real LOD/STR of a
+ * register candidate or of a spilled CSE temporary, never for RSTR/RLOD or volatile accesses.
+ * A pointer copy survives copy propagation only when its source is reassigned in or after the
+ * using block (`q = bp; ... bp = 0; ... *q`), and then as a register move with bp still spilled
+ * by RSTR/RLOD. Also without effect (about 600 compiles): the pointer in nine types at five
+ * assignment and three declaration positions, two- and three-pointer chains, the tty buffer
+ * pointer reused, compiler flags (-g3, -Olimit, -float, -varargs, -std), register volatile,
+ * mr2 volatile or by ?:, unused labels, do/while(0), switch(0), goto, the call in the test. */
 int duart_set_baud(unsigned int ch)
 {
     int code;
