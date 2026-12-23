@@ -540,7 +540,14 @@ extern char mc_icon_tim_work[];
  * (ours spills it and recomputes the element), and it holds img.pixels.x/y/w/h and info.u in
  * $v0/$v1/$a2/$a3/$t0 from the copies before the loop up to the first call, storing them on
  * both arms of the loop test and reloading x and u on the back edge; ours stores each field at
- * once and reloads it in the loop. The ROM's frame is 8 bytes smaller (0xF0). */
+ * once and reloads it in the loop. The ROM's frame is 8 bytes smaller (0xF0).
+ * Dead ends: uopt never makes a field of a struct whose address is passed to a call a register
+ * candidate (no source form tried changes that: pointer locals, inner blocks, casts, struct
+ * assignment, &img.mode, volatile, prototypes; nor any uopt option), and separate locals in place
+ * of the struct lose the stores of the fields that are only written. Patching ccom's ucode
+ * header from `OPTN 0 3` to `OPTN 0 2` (not something C can ask for) gives the ROM's allocation
+ * of the five fields (13 edits, 88 register differences left: the sprite pointer, the stores on
+ * the loop's exit arm and the frame size). Stepping the sprite pointer (spr++) is not closer. */
 #endif
 /* per-frame handler while loading the file headers of card `slot` */
 int mc_load_file_headers_step(slot)
