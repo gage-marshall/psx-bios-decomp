@@ -74,13 +74,13 @@ for nearly every release. One codebase covers them all: the differences are `#if
 ## Progress
 
 <!-- progress: tools/progress.py --readme -->
-**99.8% of functions match** across all 25 BIOS images (32,021 of 32,084; the rest are C drafts whose code the build still splices in).
+**99.8% of functions match** across all 25 BIOS images (32,023 of 32,084; the rest are C drafts whose code the build still splices in).
 
 | Segment | Functions (all images) | NON_MATCHING | Matching |
 |---|---|---|---|
 | rom | 8,195 | 0 | 100.0% |
 | kernel | 4,723 | 0 | 100.0% |
-| shell | 19,166 | 63 | 99.6% |
+| shell | 19,166 | 61 | 99.6% |
 
 | Image | Functions | NON_MATCHING | Matching | ROM | Kernel | Shell |
 |---|---|---|---|---|---|---|
@@ -94,7 +94,7 @@ for nearly every release. One codebase covers them all: the differences are `#if
 | `scph1002_v21` | 1,282 | 2 | 99.8% | 100.0% | 100.0% | 99.7% |
 | `scph3500` | 1,251 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
 | `scph1001_v22` | 1,294 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
-| `dtlh1100` | 1,251 | 3 | 99.7% | 100.0% | 100.0% | 99.5% |
+| `dtlh1100` | 1,251 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
 | `scph1002_v22` | 1,282 | 2 | 99.8% | 100.0% | 100.0% | 99.7% |
 | `scph5000` | 1,251 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
 | `scph5903` | 1,296 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
@@ -127,9 +127,11 @@ for nearly every release. One codebase covers them all: the differences are `#if
 ## Rules
 
 - **No post-processing of compiler output.** Every byte of an object built from C comes from the
-  compiler. The one exception repeats a patch the original carries: SCPH-5903's `run_shell` is
-  SCPH-5501's compiled code with four bytes edited in the binary, and the build makes the same edit
-  (`tools/binpatch.py`, documented at the function in `src/rom/main.c`). A function that doesn't match yet keeps its C draft in the source, marked
+  compiler. The one exception repeats patches the originals carry: two images are retail code
+  edited in the binary (SCPH-5903's `run_shell`: four bytes of SCPH-5501's code; DTL-H1100's
+  license checks: 29 instructions of the Japanese v2.2 shell overwritten by `nop`s), and the build
+  makes the same edits to the compiled code (`tools/binpatch.py`, `configure.py`'s `BIN_PATCHES`,
+  documented at each function). A function that doesn't match yet keeps its C draft in the source, marked
   `/* NON_MATCHING: <why> */`, and the build puts the original's words in its place from
   `src/<dir>/nonmatching/<file>/<func>.s` (`<func>.<build>.s` where a build's words differ).
   Each is a self-contained task: improve the C until it compiles to those words.

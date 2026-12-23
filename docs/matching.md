@@ -151,14 +151,22 @@ at the spot in the source. A natural form that still matches should replace any 
 
 ## Hand-patched ROM code (cannot match from C)
 
-- `run_shell` on SCPH-5903: the ROM has `lui a1,0xBFC8; ori a1,a1,0`. Every C spelling of
-  0xBFC80000 reaches as1 as `li $5, 0xBFC80000`, which it assembles to the `lui` alone (checked
-  2026-12-23: the literal, `| 0`, base + offset, a shifted local; an extern symbol gives
-  `lui`/`addiu`). as1 emits `ori a1,a1,0` only when the assembly says so. Sony changed the
-  immediates of SCPH-5501's `lui 0xBFC1; ori 0x8000` in the binary. **The build repeats that
-  edit**: SCPH-5903 compiles SCPH-5501's statement and `tools/binpatch.py` changes the four bytes
-  in the built ROM segment (`configure.py`'s `BIN_PATCHES`; each byte is checked to be the
-  compiled one first). It is the only post-processing of compiler output in the build, allowed
-  because the original was made the same way; it is not a tool for other functions.
-- `shell_check_disc_and_show_logo` and `disc_check_license` on DTL-H1100: compare-and-branch
-  instructions overwritten with `nop`s inside compiled code. Still NON_MATCHING (spliced words).
+Two images are retail code edited in the binary. The build repeats the edits instead of keeping
+the functions' words: it compiles the retail source and `tools/binpatch.py` changes the bytes in
+the built segment (`configure.py`'s `BIN_PATCHES`; every range is checked to hold the compiled
+bytes first, so a patch cannot hide a difference). This is the only post-processing of compiler
+output in the build, allowed because the originals were made the same way; it is not a tool for
+making other functions match. Each case is documented at its function.
+
+- `run_shell` on SCPH-5903 (`src/rom/main.c`): the ROM has `lui a1,0xBFC8; ori a1,a1,0`. Every C
+  spelling of 0xBFC80000 reaches as1 as `li $5, 0xBFC80000`, which it assembles to the `lui`
+  alone (checked 2026-12-23: the literal, `| 0`, base + offset, a shifted local; an extern
+  symbol gives `lui`/`addiu`). as1 emits `ori a1,a1,0` only when the assembly says so. Sony
+  changed the immediates of SCPH-5501's `lui 0xBFC1; ori 0x8000` (and the length) in the binary:
+  four bytes.
+- `shell_check_disc_and_show_logo` (`src/shell/main.c`) and `disc_check_license`
+  (`src/shell/disccheck.c`) on DTL-H1100: the Japanese v2.2 shell's code with the license text
+  `strcmp`, its `return -1` arm and the whole license sector comparison loop overwritten by
+  `nop`s (29 words; the two `sw` that save `$s0`/`$s1` for the loop are left in the middle of the
+  nops). Compiled as for the Japanese v2.2 shell, the two functions differ from the ROM in
+  exactly those 29 words.

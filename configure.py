@@ -107,16 +107,41 @@ SHELLS = {
 # after its own (the DTL-H1100's is the Japanese v2.2 shell with the license checks patched out).
 SHELL_BASES = {"dtlh1100": "jp21"}
 ROM_SIZES = {"scph5903": 0x100000}    # BIOS images other than 512 KB (SCPH-5903's ROM is 1 MB)
-# Byte edits that an original ROM carries in compiled code, repeated on the built segment by
-# tools/binpatch.py: {bios: {segment: [(offset in the segment, compiled byte, ROM byte), ...]}}.
-# SCPH-5903 is SCPH-5501's v2.2 build with run_shell's memcpy immediates edited in the binary (see
-# the comment at run_shell in src/rom/main.c). The only post-processing in the build; keep it so.
-BIN_PATCHES = {"scph5903": {"rom": [
-    (0x6FFC, 0xC1, 0xC8),   # lui a1, 0xBFC1      -> lui a1, 0xBFC8      (the shell's ROM address)
-    (0x7000, 0x06, 0x04),   # lui a2, 6           -> lui a2, 4           (its length)
-    (0x7005, 0x7F, 0xDF),   # ori a2, a2, 0x7FF0  -> ori a2, a2, 0xDFF0
-    (0x7009, 0x80, 0x00),   # ori a1, a1, 0x8000  -> ori a1, a1, 0       (kept, though it does nothing)
-]}}
+# Edits that two original ROMs carry in compiled code (retail code changed in the binary), repeated
+# on the built segment by tools/binpatch.py:
+#   {bios: {segment: [(offset in the segment, compiled bytes, ROM bytes), ...]}}   (hex strings)
+# Each is documented at its function. The only post-processing in the build; keep it so.
+def _nops(offset, *words):
+    """the compiled instruction words (as disassembled) at offset, overwritten by nops"""
+    return (offset, b"".join(w.to_bytes(4, "little") for w in words).hex(), "00" * 4 * len(words))
+
+
+BIN_PATCHES = {
+    # SCPH-5903 is SCPH-5501's v2.2 build with run_shell's memcpy immediates edited (src/rom/main.c)
+    "scph5903": {"rom": [
+        (0x6FFC, "c1", "c8"),   # lui a1, 0xBFC1      -> lui a1, 0xBFC8      (the shell's ROM address)
+        (0x7000, "06", "04"),   # lui a2, 6           -> lui a2, 4           (its length)
+        (0x7005, "7f", "df"),   # ori a2, a2, 0x7FF0  -> ori a2, a2, 0xDFF0
+        (0x7009, "80", "00"),   # ori a1, a1, 0x8000  -> ori a1, a1, 0       (kept, though it does nothing)
+    ]},
+    # DTL-H1100 is the Japanese v2.2 shell with its license checks overwritten by nops
+    "dtlh1100": {"shell": [
+        # shell_check_disc_and_show_logo (src/shell/main.c):
+        #   strcmp(disc_license_text, shell_license_ref_text) and its test
+        _nops(0x694, 0x3C04800F, 0x3C058006, 0x24A59910, 0x0C016504, 0x2484FC98, 0x14400005),
+        #   the `return -1` arm: b <return>; li v0, -1
+        _nops(0x6C0, 0x10000021, 0x2402FFFF),
+        # disc_check_license (src/shell/disccheck.c): the comparison loop against disc_license_ref
+        #   lui/lw t6, shell_strict_license_check
+        _nops(0xD7D8, 0x3C0E8008, 0x8DCECBFC),
+        #   beqz t6, <after the loop>; move s2, zero        (the two sw of $s0/$s1 around here stay)
+        _nops(0xD7E4, 0x11C00016, 0x00009021),
+        #   the pointers, the byte compare, shell_set_post_code(7), SystemError(0x42, 0x38D), the count
+        _nops(0xD7F0, 0x3C108008, 0x3C118006, 0x8E10CCE0, 0x263199B0, 0x82220000, 0x82030000,
+              0x26310001, 0x10620006, 0x26100001, 0x0C00C1D6, 0x24040007, 0x24040042, 0x0C016594,
+              0x2405038D, 0x26520001, 0x24013278, 0x1641FFF3),
+    ]},
+}
 
 # Segments that are programs of their own (linked against their own libraries, e.g. the shell's
 # libapi stubs printf, malloc, ...): a name they define is theirs, and the ROM/kernel's is the BIOS's
@@ -707,7 +732,7 @@ def main():
         if patches:
             patched = f"{B}/{seg['name']}_patched.bin"
             w(f"build {patched}: binpatch {bin_} | tools/binpatch.py\n"
-              f"  patches = {' '.join(f'{o:x}:{old:x}:{new:x}' for o, old, new in patches)}\n\n")
+              f"  patches = {' '.join(f'{o:x}:{old}:{new}' for o, old, new in patches)}\n\n")
             bin_ = patched
         rom_parts.append(bin_)
         layout["segments"].append({"name": seg["name"], "vram": vram, "rom": start, "syms": syms,

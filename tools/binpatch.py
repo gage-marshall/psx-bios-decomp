@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Apply a byte patch that the original ROM itself carries (run by ninja).
+"""Apply byte patches that the original ROMs themselves carry (run by ninja).
 
-    tools/binpatch.py IN OUT OFFSET:OLD:NEW [OFFSET:OLD:NEW ...]     (all hex)
+    tools/binpatch.py IN OUT OFFSET:OLD:NEW [OFFSET:OLD:NEW ...]
+    (OFFSET in hex; OLD and NEW are hex byte strings of the same length)
 
-The one use is SCPH-5903's run_shell (src/rom/main.c): Sony made that ROM by editing bytes of
-SCPH-5501's built v2.2 code, which left an instruction pair no compiler or assembler emits for
-the new value. The build repeats the edit: each byte must hold OLD (what the compiler produced)
-and becomes NEW. Anything else is an error, so the patch cannot hide a difference.
+Two original images are retail code edited in the binary, leaving code no compiler or assembler
+produces: SCPH-5903's run_shell (src/rom/main.c: memcpy immediates) and DTL-H1100's license
+checks (src/shell/main.c, src/shell/disccheck.c: instructions overwritten by nops). The build
+repeats those edits: each range must hold OLD (what the compiler produced) and becomes NEW.
+Anything else is an error, so a patch cannot hide a difference.
 The table is configure.py's BIN_PATCHES. This is the only post-processing of compiler output in
 the build (README, Rules); do not add to it to make a function "match".
 """
@@ -17,10 +19,14 @@ def main():
     src, dst, patches = sys.argv[1], sys.argv[2], sys.argv[3:]
     data = bytearray(open(src, "rb").read())
     for p in patches:
-        off, old, new = (int(x, 16) for x in p.split(":"))
-        if data[off] != old:
-            sys.exit(f"binpatch: {src}+{off:#x} is {data[off]:#04x}, expected {old:#04x} (the compiled code changed?)")
-        data[off] = new
+        off, old, new = p.split(":")
+        off, old, new = int(off, 16), bytes.fromhex(old), bytes.fromhex(new)
+        if len(old) != len(new):
+            sys.exit(f"binpatch: {p}: old and new differ in length")
+        if data[off:off + len(old)] != old:
+            sys.exit(f"binpatch: {src}+{off:#x} is {data[off:off + len(old)].hex()}, expected {old.hex()} "
+                     "(the compiled code changed?)")
+        data[off:off + len(new)] = new
     open(dst, "wb").write(data)
 
 
