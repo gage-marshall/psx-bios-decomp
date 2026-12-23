@@ -1060,14 +1060,27 @@ int cdp_get_repeat_mode()
 }
 
 
-/* NON_MATCHING: the ROM keeps v in $v1 and saves it at 0xA8($sp) around each call (frame 0xB0, 0x810
-   bytes); ours gives it $s1 (0x7DC) */
+/*
+ * Debug messages that were compiled out of the release build. Nothing of them is in the ROM but
+ * their traces: cdp_handle_number_key's unused 0x78-byte `buf`, and conditionals whose bodies are
+ * empty. The compiler deletes an empty conditional's test, but its basic block still counts in
+ * uopt's cost of a callee-saved register: cdp_handle_number_key matches only with at least four
+ * more (empty) blocks than its live code has, and then keeps `v` in $v1, saved to its home around
+ * every call, where it would otherwise use $s1.
+ *
+ * WHICH conditionals carried messages is NOT recoverable (any four or more dead blocks anywhere
+ * in the function give the ROM's code): the four `else` branches below that hold nothing but
+ * CDP_DEBUG_PRINT stand in for unknown compiled-out code, on the error paths where a message is
+ * likeliest. (The empty `>= 0x15` branch in the program loop is real: the later shells keep the same shape.)
+ */
+#define CDP_DEBUG_PRINT(args)
+
 void cdp_handle_number_key(arg0)
     int arg0;
 {
     int i;
     int v;
-    char buf[0x78];             /* (unused) */
+    char buf[0x78];             /* (unused: the debug messages' buffer) */
 
     cdp_handle_pad_buttons(arg0);
     if (arg0 & 0xF000F0) {
@@ -1079,7 +1092,7 @@ void cdp_handle_number_key(arg0)
                 }
                 if (cdp_entry_tens != -1) {
                     cdp_entry_ones = v;
-                    v += cdp_entry_tens * 10;
+                    v = cdp_entry_tens * 10 + v;
                     if (v <= cdp_last_track) {
                         cdp_entry_tens = -1;
                     }
@@ -1110,12 +1123,16 @@ void cdp_handle_number_key(arg0)
                         if (cdp_program_count < 0x63) {
                             if (v < 0x15) {
                                 cdp_set_track_button_scale(v, TRACK_SCALE_ON);
+                            } else {
+                                CDP_DEBUG_PRINT((buf));
                             }
                             cdp_track_order[++cdp_program_count] = v;
                             if (cdp_play_state == 0x32) {
                                 cdp_add_track_to_program_time(v);
                             }
                             cdp_show_program_step(cdp_program_count);
+                        } else {
+                            CDP_DEBUG_PRINT((buf));
                         }
                     }
                 } else if (cdp_digit_entry_state != 0 && cdp_entry_tens == -1 && cdp_program_count < 0x63) {
@@ -1129,6 +1146,8 @@ void cdp_handle_number_key(arg0)
                     cdp_time_mode = cdp_saved_time_mode;
                     cdp_update_time_display();
                     cdp_show_program_step(cdp_program_count);
+                } else {
+                    CDP_DEBUG_PRINT((buf));
                 }
             } else if (cdp_shuffle_on == 0 && v >= cdp_first_track && v <= cdp_last_track) {
                 if (cdp_digit_entry_state == 0) {
@@ -1182,7 +1201,7 @@ void cdp_handle_number_key(arg0)
                 if (cdp_program_on != 0) {
                     for (i = cdp_play_index; i < cdp_program_count + 1; i++) {
                         if (cdp_track_order[i] >= 0x15) {
-                            ; /* compiled out */
+                            CDP_DEBUG_PRINT((buf));
                         } else {
                             cdp_set_track_button_scale(cdp_track_order[i], TRACK_SCALE_ON);
                         }
@@ -1191,6 +1210,8 @@ void cdp_handle_number_key(arg0)
                     for (i = cdp_play_index; i < cdp_last_track; i++) {
                         if (i < 0x15) {
                             cdp_set_track_button_scale(cdp_track_order[i], TRACK_SCALE_ON);
+                        } else {
+                            CDP_DEBUG_PRINT((buf));
                         }
                     }
                 }
