@@ -739,41 +739,25 @@ int obj_count_by_id_alt(id)
     return n;
 }
 
-/* NON_MATCHING: 7 edits, 7 register differences (SCPH-5501). A dead scalar between i and slot
- * aligns the shrink-wrapped saves and slot reload. The frame is still 8 bytes high and n's spill
- * 4 bytes high. Separate x/y load locals reproduce the loop tail's instruction order but grow
- * the frame further. */
-#ifdef SHELL_V1X
-/* NON_MATCHING: v1.1: the shrink-wrapped saves sit one word higher in the ROM (an extra frame
- * word no local layout tried reproduces without growing the frame) and the two move-state
- * stores are scheduled after both loads; 37/92 instructions differ, size 0x174 vs 0x170 */
-#endif
 int obj_duplicate_group(id, base)
     int id, base;
 {
-    int i;
-    int unused;
-    int slot;
-    OBJ *o;
-    int n;
+    int slot, i, src, n;
 
     n = obj_count_by_id_alt(id);
-    i = 0;
-    if (n > 0) {
-        do {
-            slot = obj_find_slot_by_id(0);
-            obj_copy_bytes(&obj_table[obj_find_nth_slot_by_id(id, i)], o = &obj_table[slot], sizeof(OBJ));
-            if (id < 0x3C) {
-                o->h.type = 4;
-                o->h.id = base + 0x3C;
-            } else {
-                o->h.type = 3;
-                o->h.id = base + 0x1E;
-            }
-            obj_move_state[slot].x = o->h.x;
-            obj_move_state[slot].y = o->h.y;
-            i++;
-        } while (i < n);
+    for (i = 0; i < n; i++) {
+        slot = obj_find_slot_by_id(0);
+        src = obj_find_nth_slot_by_id(id, i);
+        obj_copy_bytes(&obj_table[src], &obj_table[slot], sizeof(OBJ));
+        if (id < 0x3C) {
+            obj_table[slot].h.type = 4;
+            obj_table[slot].h.id = base + 0x3C;
+        } else {
+            obj_table[slot].h.type = 3;
+            obj_table[slot].h.id = base + 0x1E;
+        }
+        obj_move_state[slot].x = obj_table[slot].h.x;
+        obj_move_state[slot].y = obj_table[slot].h.y;
     }
     return obj_table[slot].h.id;
 }
