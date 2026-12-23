@@ -393,7 +393,7 @@ void obj_update_and_draw_all(layer)
                             first = 0;
                             idx = cur - 0x3C;
                         }
-#if defined(SHELL_US20) || defined(SHELL_V1X)
+#if defined(SHELL_V20) || defined(SHELL_V1X)
                         if (mc_copy_file_step(first, mc_dir_entries[which][idx + 1].name) != -1) {
 #else
                         if (mc_copy_file_step(first, mc_dir_entries[which][idx + 1].name,
