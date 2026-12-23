@@ -15,7 +15,7 @@ typedef struct {            /* unpacked face, 0x24 bytes */
     SVEC v0, v1, v2;
     SVEC n;
     unsigned char rgb[3];
-    unsigned char code;
+    char code;                  /* (signed: its 0x20 is not the case label's constant) */
 } FACE;
 
 typedef struct {            /* POLY_F3 (0x14 bytes) */
@@ -458,18 +458,18 @@ void intro_run_scene(flag)
 }
 #endif /* SHELL_V1X */
 
-/* NON_MATCHING: 46 edits, 130 register differences (SCPH-5501). The ROM's leaf saves $ra
- * and nine saved registers in a 0x68 frame, while the draft uses primarily caller-saved
- * registers. Indexing intro_faces at each use and joining coordinate stores into comma
- * expressions improved some scheduling but did not reproduce that prologue. */
+/*
+ * Unpacks a TMD's triangles (flat 0x20, gouraud 0x30) into intro_faces; returns their number.
+ * A vertex or normal is two words (x, y | z), so i0-i2 and j0-j2 index the word arrays. The
+ * gouraud face gets the mean of its three normals.
+ */
 int intro_unpack_model(base)
     u_long *base;
 {
     u_long *vert, *norm;
     int n, i;
     FACE *o;
-    u_long *p0, *p1, *p2, *q0, *q1, *q2;
-    u_long s2, s5, ra;
+    int i0, i1, i2, j0, j1, j2;
 
     base += 3;
     vert = base + (base[0] >> 2);
@@ -479,52 +479,49 @@ int intro_unpack_model(base)
     for (i = 0; i < n; i++) {
         switch (base[0] >> 24) {
         case 0x20:
-            s2 = base[2];
-            s5 = base[3];
+            i0 = (base[2] >> 16) * 2;
+            i1 = (base[3] & 0xFFFF) * 2;
+            i2 = (base[3] >> 16) * 2;
+            j0 = (base[2] & 0xFFFF) * 2;
             o = &intro_faces[i];
-            p0 = vert + (s2 >> 16) * 2;
-            o->v0.x = p0[0] & 0xFFFF;
-            o->v0.y = p0[0] >> 16;
-            o->v0.z = p0[1];
-            p1 = vert + (s5 & 0xFFFF) * 2;
-            o->v1.x = p1[0] & 0xFFFF;
-            o->v1.y = p1[0] >> 16;
-            o->v1.z = p1[1];
-            p2 = vert + (s5 >> 16) * 2;
-            o->v2.x = p2[0] & 0xFFFF;
-            o->v2.y = p2[0] >> 16;
-            o->v2.z = p2[1];
-            q0 = norm + (s2 & 0xFFFF) * 2;
+            o->v0.x = vert[i0] & 0xFFFF;
+            o->v0.y = vert[i0] >> 16;
+            o->v0.z = vert[i0 + 1];
+            o->v1.x = vert[i1] & 0xFFFF;
+            o->v1.y = vert[i1] >> 16;
+            o->v1.z = vert[i1 + 1];
+            o->v2.x = vert[i2] & 0xFFFF;
+            o->v2.y = vert[i2] >> 16;
+            if (i2) ;                   /* (a compiled-out check: the ROM's blocks end here) */
+            o->v2.z = vert[i2 + 1];
             base += 4;
-            o->n.x = q0[0] & 0xFFFF;
-            o->n.y = q0[0] >> 16;
-            o->n.z = q0[1];
+            o->n.x = norm[j0] & 0xFFFF;
+            o->n.y = norm[j0] >> 16;
+            o->n.z = norm[j0 + 1];
             *(u_long *)o->rgb = base[-3];
             break;
         case 0x30:
-            s2 = base[2];
-            s5 = base[3];
-            ra = base[4];
+            i0 = (base[2] >> 16) * 2;
+            i1 = (base[3] >> 16) * 2;
+            i2 = (base[4] >> 16) * 2;
+            j0 = (base[2] & 0xFFFF) * 2;
+            j1 = (base[3] & 0xFFFF) * 2;
+            j2 = (base[4] & 0xFFFF) * 2;
             o = &intro_faces[i];
-            p0 = vert + (s2 >> 16) * 2;
-            o->v0.x = p0[0] & 0xFFFF;
-            o->v0.y = p0[0] >> 16;
-            o->v0.z = p0[1];
-            p1 = vert + (s5 >> 16) * 2;
-            o->v1.x = p1[0] & 0xFFFF;
-            o->v1.y = p1[0] >> 16;
-            o->v1.z = p1[1];
-            p2 = vert + (ra >> 16) * 2;
-            o->v2.x = p2[0] & 0xFFFF;
-            o->v2.y = p2[0] >> 16;
-            o->v2.z = p2[1];
-            q0 = norm + (s5 & 0xFFFF) * 2;
-            q1 = norm + (s2 & 0xFFFF) * 2;
-            q2 = norm + (ra & 0xFFFF) * 2;
+            o->v0.x = vert[i0] & 0xFFFF;
+            o->v0.y = vert[i0] >> 16;
+            o->v0.z = vert[i0 + 1];
+            o->v1.x = vert[i1] & 0xFFFF;
+            o->v1.y = vert[i1] >> 16;
+            o->v1.z = vert[i1 + 1];
+            o->v2.x = vert[i2] & 0xFFFF;
+            o->v2.y = vert[i2] >> 16;
+            if (i2) ;                   /* (a compiled-out check: the ROM's blocks end here) */
+            o->v2.z = vert[i2 + 1];
             base += 5;
-            o->n.x = ((q1[0] & 0xFFFF) + (q0[0] & 0xFFFF) + (q2[0] & 0xFFFF)) / 3;
-            o->n.y = ((q1[0] >> 16) + (q0[0] >> 16) + (q2[0] >> 16)) / 3;
-            o->n.z = (q1[1] + q0[1] + q2[1]) / 3;
+            o->n.x = ((norm[j0] & 0xFFFF) + (norm[j1] & 0xFFFF) + (norm[j2] & 0xFFFF)) / 3;
+            o->n.y = ((norm[j0] >> 16) + (norm[j1] >> 16) + (norm[j2] >> 16)) / 3;
+            o->n.z = (norm[j0 + 1] + norm[j1 + 1] + norm[j2 + 1]) / 3;
             *(u_long *)o->rgb = base[-4];
             o->code = 0x20;
             break;
