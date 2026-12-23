@@ -272,7 +272,7 @@ void obj_update_and_draw_all(layer)
         if (obj_table[i].h.id == 0)
             continue;
         if (obj_table[i].h.update != NULL) {
-            obj_table[i].h.update(obj_selected_id == obj_table[i].h.id, &obj_table[i].spr[disp_buffer_index], OBJ_END);
+            obj_table[i].h.update(obj_selected_id == obj_table[i].h.id, &obj_table[i].spr[disp_buffer_index]);
             continue;
         }
         if (obj_selected_id == obj_table[i].h.id && !(obj_table[i].h.flags & 0xF0)) {
@@ -383,12 +383,12 @@ void obj_update_and_draw_all(layer)
                     if (mc_copy_group_id == -1) {
                         int idx, first, which;
 
-                        which = 1;
                         if (cur < 0x3C) {
                             which = 0;
                             first = 1;
                             idx = cur - 0x1E;
                         } else {
+                            which = 1;
                             first = 0;
                             idx = cur - 0x3C;
                         }
@@ -410,7 +410,7 @@ void obj_update_and_draw_all(layer)
                                 p++;
                             } while (p != OBJ_END);
                             for (j = idx + 1; j < 0x10; j++)
-                                util_clear_bytes(&mc_dir_entries[which][j], 0x5C, OBJ_END);
+                                util_clear_bytes(&mc_dir_entries[which][j], 0x5C);
                             mc_input_lock = 0;
                             mc_fly_slot = -1;
                             continue;
