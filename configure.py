@@ -107,6 +107,16 @@ SHELLS = {
 # after its own (the DTL-H1100's is the Japanese v2.2 shell with the license checks patched out).
 SHELL_BASES = {"dtlh1100": "jp21"}
 ROM_SIZES = {"scph5903": 0x100000}    # BIOS images other than 512 KB (SCPH-5903's ROM is 1 MB)
+# Byte edits that an original ROM carries in compiled code, repeated on the built segment by
+# tools/binpatch.py: {bios: {segment: [(offset in the segment, compiled byte, ROM byte), ...]}}.
+# SCPH-5903 is SCPH-5501's v2.2 build with run_shell's memcpy immediates edited in the binary (see
+# the comment at run_shell in src/rom/main.c). The only post-processing in the build; keep it so.
+BIN_PATCHES = {"scph5903": {"rom": [
+    (0x6FFC, 0xC1, 0xC8),   # lui a1, 0xBFC1      -> lui a1, 0xBFC8      (the shell's ROM address)
+    (0x7000, 0x06, 0x04),   # lui a2, 6           -> lui a2, 4           (its length)
+    (0x7005, 0x7F, 0xDF),   # ori a2, a2, 0x7FF0  -> ori a2, a2, 0xDFF0
+    (0x7009, 0x80, 0x00),   # ori a1, a1, 0x8000  -> ori a1, a1, 0       (kept, though it does nothing)
+]}}
 
 # Segments that are programs of their own (linked against their own libraries, e.g. the shell's
 # libapi stubs printf, malloc, ...): a name they define is theirs, and the ROM/kernel's is the BIOS's
@@ -466,6 +476,7 @@ def main():
       "  restat = 1\n\n")
     w(f"rule pas\n  command = {CC_CMD} -c -EL -G 0 {defs} -Iinclude -I{B} -o $out $in\n  description = AS $in\n\n")
     w("rule packrom\n  command = python3 tools/shell/packrom.py rom $in $size $out\n  description = PACKED $out\n\n")
+    w("rule binpatch\n  command = python3 tools/binpatch.py $in $out $patches\n  description = PATCH $out\n\n")
     w("rule cat\n  command = cat $in > $out\n  description = ROM $out\n\n")
     w("rule bssholder\n  command = printf '\\t.lcomm $sym, $size\\n' > $out\n  description = BSS $out\n\n")
     if a.non_matching:
@@ -692,6 +703,12 @@ def main():
             bin_ = f"{B}/{seg['name']}_packed.bin"
             w(f"build {bin_}: packrom {pobjs[0]} {lz} {pobjs[1]} | tools/shell/packrom.py tools/ecoff2bin.py\n"
               f"  size = {seg['packed'] - start:#x}\n\n")
+        patches = BIN_PATCHES.get(a.bios, {}).get(seg["name"])
+        if patches:
+            patched = f"{B}/{seg['name']}_patched.bin"
+            w(f"build {patched}: binpatch {bin_} | tools/binpatch.py\n"
+              f"  patches = {' '.join(f'{o:x}:{old:x}:{new:x}' for o, old, new in patches)}\n\n")
+            bin_ = patched
         rom_parts.append(bin_)
         layout["segments"].append({"name": seg["name"], "vram": vram, "rom": start, "syms": syms,
                                    "c_syms": c_syms, "program": PROGRAMS.get(seg["name"], "bios")})
