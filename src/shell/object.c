@@ -354,12 +354,12 @@ void obj_update_and_draw_all(layer)
                         tot++;
                         obj_move_state[slot].dx = (obj_move_state[slot].x < obj_move_state[slot].tx) ? 2 : -2;
 #else
+                        obj_move_state[slot].x = obj_table[slot].h.x;
+                        obj_move_state[slot].y = obj_table[slot].h.y;
                         obj_move_state[slot].tx = mc_icon_positions[kind][tot].x + 0x19;
                         obj_move_state[slot].ty = mc_icon_positions[kind][tot].y + 0x19;
-                        obj_move_state[slot].x = obj_table[slot].h.x;
                         tot++;
                         made = 1;
-                        obj_move_state[slot].y = obj_table[slot].h.y;
                         obj_move_state[slot].dx = (obj_table[slot].h.x < obj_move_state[slot].tx) ? 2 : -2;
 #endif
                         obj_move_state[slot].dy = (obj_move_state[slot].y < obj_move_state[slot].ty) ? 2 : -2;
