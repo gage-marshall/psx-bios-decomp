@@ -447,9 +447,6 @@ int scope_poll_pad(px, py, pdx, pdy, pkind)
 }
 
 /* record a button press (0x100: the end of the recording) */
-/* NON_MATCHING: 2 edits, 33 register differences (was 39/50): exact codegen across all v4.x
- * shells except $v0 and $v1 are swapped (ROM: scope_rec_index in $v1 and &scope_events[n] in
- * $v0, preventing `addu $v0,$zero,$zero` from filling the final lhu load-delay slot) */
 int scope_record_key(key, kind)
     unsigned long key;
     int kind;
@@ -493,9 +490,9 @@ int scope_record_key(key, kind)
             scope_rec_index = 0;
         }
         scope_stop();
-        return 0;
+    } else {
+        scope_events[n].pad |= key;
     }
-    scope_events[n].pad |= key;
     return 0;
 }
 
