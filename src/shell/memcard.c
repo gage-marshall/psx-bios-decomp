@@ -803,30 +803,6 @@ typedef struct {
 #define MC_LABEL_TIMS 0x80166000
 #endif
 
-#ifdef SHELL_EU
-/* NON_MATCHING: Europe (v2.0-v3.0) only; every other build matches.
- * Europe: the compiler's code is the ROM's instruction for instruction (same registers, same
- *   frame); only the assembler's scheduling of the corner bytes differs (40 edits, 15 register
- *   differences by the diff tool). Cause: uopt writes `UNAL 18 2` (ugen: `.noalias $18,$2`, the
- *   directory entry pointer against the sprite pointer) in front of the first corner load, and
- *   as1 then moves the entry loads above the sprite stores; with that one directive deleted
- *   from the -S output the object is the ROM's, 0/0. (Outside Europe the directive is there as
- *   well and changes nothing.) The directive's place in the block does not matter, so the ROM's
- *   uopt did not write it at all. uopt (base_in_reg/base_noalias in uoptemit) writes it at the
- *   first indirect load/store through a register when another register is known as a base and
- *   both addresses are built on the address of a (different) global; when one of the two is
- *   built on a pointer variable instead it records "may alias" and writes nothing. So one of
- *   the two addresses was not an expression on a global's address for uopt, although the code
- *   that computes it is the same.
- *   (The old draft, eight statements with locals, was 14 edits and 32 register differences
- *   here but not the ROM's registers or frame.)
- *   Tried, all with the directive still there: a pointer variable for the sprite or for the
- *   entry (uopt sees through it; other registers), locals for the entry fields, `(char *)`
- *   arithmetic for the sprite address (integer arithmetic makes every store kill the
- *   globals), sprite 2 first, `(*mc_dir_entries[slot]).f00`, `mc_dir_entries[0][slot * 16]`,
- *   `mc_sprites[disp_buffer_index] + mc_sprite_count - 2`, the tables defined in the file or
- *   static, mc_sprite_count static (as in v1.0). */
-#endif
 /* build the two title-line strings for card `slot` and fill its 16 save-icon entries (ent[0..15]; ent[k] is offset k*16 in y),
    then (first card only, outside Europe) put the two label sprites on the list with their texture corners */
 void mc_build_card_labels(slot)
@@ -882,8 +858,10 @@ void mc_build_card_labels(slot)
         mc_dir_entries[slot][i].f0C = TPL(1)->v0 + i * 16;
     }
 #ifdef SHELL_EU
-    /* (both cards have their labels here, each with its own pair of templates) */
-    {
+    /* (both cards have their labels here, each with its own pair of templates; the condition
+       is still a statement boundary for the compiler: without it the assembler orders the
+       corner bytes differently) */
+    if (1) {
         mc_sprite_count += 2;
         util_copy_bytes(TPL(slot * 2), SPR(mc_sprite_count - 2), 0x70);
         util_copy_bytes(TPL((slot << 1) + 1), SPR(mc_sprite_count - 1), 0x70);
