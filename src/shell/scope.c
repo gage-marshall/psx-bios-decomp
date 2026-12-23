@@ -341,14 +341,34 @@ void scope_update()
 }
 
 /* the pad (or the recording being played back) */
-/* NON_MATCHING: register allocation: the ROM keeps pad (an address-taken local) in $a3 between calls, this C reloads it */
+/* NON_MATCHING: 19 edits, 27 register differences on every v4.x shell (was 96/131).
+ * What moved it: no element pointer and no index local in the playback block. A named
+ * `e = &scope_events[i]` (any dereference of a pointer local) stops uopt keeping pad, whose
+ * address is taken, in a register; with the events indexed by the global directly, pad lives in
+ * $a3, reloaded after each call and stored back before the *pkind reads, as in the ROM. The tick
+ * is a local copy (lw $t9; move $a0) reloaded after scope_rewind under the struct's name: read
+ * as scope_tick again, uopt makes the copy the global itself and loads it afresh after the join.
+ * What is left, all in the playback block:
+ * - the ROM stores scope_play_index before the scope_rewind call and at the head of BOTH arms
+ *   of the `tick < time` test; this C stores it right after the increment. uopt stores a kept
+ *   global where its live range ends: an empty `if (scope_play_index) ;` after the inner if moves
+ *   the store there, and a use in the first arm puts it in both arms (but leaves a branch).
+ * - the ROM recomputes &scope_events[scope_play_index] (lui/addiu/sll/addu) at the join after
+ *   the inner if, on both paths; this C adds 8 to the old pointer on the path without the call.
+ *   An index local `i` (++i, scope_play_index = i in both arms, i = scope_play_index after the
+ *   call) gives the ROM's stores and the recompute (2 edits), but uopt then keeps the global and
+ *   i in two registers (addiu $a0,$a2,1 where the ROM has addiu $a2,$a2,1) and pad drops to $t0
+ *   (140+ register differences); with scope_play_index volatile the load and the increment are
+ *   in place but the +8 comes back. Types of i/t change nothing, nor does static.
+ * - $a0/$a1/$a2 are rotated (ROM: tick $a0, key $a1, play index $a2); one more use of
+ *   scope_play_index gives the ROM's order.
+ * - the temps of `*pkind == 0x10` after the block are $t9/$t3 in the ROM, $t3/$t9 here. */
 int scope_poll_pad(px, py, pdx, pdy, pkind)
     int *px, *py, *pdx, *pdy, *pkind;
 {
     int pad;
-    int u1, u2;
-    unsigned long i;
-    SCOPEEVENT *e;
+    int u1, u2, u3, u4;
+    unsigned long t;
     int key;
 
     *pkind = ptr_poll_input(px, py, &pad);
@@ -375,24 +395,18 @@ int scope_poll_pad(px, py, pdx, pdy, pkind)
         if (pad != menu_prev_pad && ((*pkind == 0x10 && pad == 0x1000100) || (*pkind != 0x10 && pad == 0x100))) {
             scope_stop();
         } else {
-            i = scope_play_index;
-            e = &scope_events[i];
-            if (scope_tick >= e->time) {
+            t = scope_tick;
+            if (t >= scope_events[scope_play_index].time) {
                 key = pad;
-                if (e->time + e->len < scope_tick) {
-                    if (++i >= scope_save.count) {
-                        scope_play_index = i;
+                if (scope_events[scope_play_index].time + scope_events[scope_play_index].len < t) {
+                    if (++scope_play_index >= scope_save.count) {
                         scope_rewind();
-                        i = scope_play_index;
+                        t = menu_btn_b_sprites.tick;
                     }
-                    e = &scope_events[i];
                 }
-                if (scope_tick < e->time) {
-                    scope_play_index = i;
-                } else {
-                    scope_play_index = i;
-                    if (e->time + e->len >= scope_tick)
-                        pad = e->pad;
+                if (t >= scope_events[scope_play_index].time) {
+                    if (scope_events[scope_play_index].time + scope_events[scope_play_index].len >= t)
+                        pad = scope_events[scope_play_index].pad;
                 }
                 if (key & 0x80F) {
                     pad = key;
