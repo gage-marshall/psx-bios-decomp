@@ -148,6 +148,8 @@ typedef struct {
     CVECTOR grid_color[15][15]; /* 0x93C */
     ANIM anim;                  /* 0xCC0 */
     SPRLIST btn_b;              /* 0xCD4 */
+    int btn_a_count;            /* 0x7CD8: menu_btn_a_count (the other files' name) */
+    SPRITE btn_a[2][0x40];      /* 0x7CDC: menu_btn_a_sprites */
 } MENUWORK;
 
 typedef struct {
@@ -189,8 +191,21 @@ void menu_init_cube_prims(buf, cube)
 #endif
 
 #ifdef SHELL_JP10
-/* NON_MATCHING: v1.0: the ROM keeps the sprite tables' addresses and 0x3FE out of registers
-   (lui/addu/lw at each use in the loop); ours hoists them into $s1-$s3 */
+/* NON_MATCHING: v1.0: the ROM keeps the sprite table's address and 0x3FE out of registers
+ * (lui/addu/lw at each use in the loop); ours hoists them into $s1-$s3.
+ * The v1.0 loop below (the A buttons read as members of menu_work, which gives the ROM's two
+ * different address forms, `lw sym+0x6C(idx)` and `la sym; addu`) IS the ROM's code, 0/0, as soon
+ * as the function has 23 to about 50 more basic blocks: e.g. 23 dead `if (0) ;` (or 12
+ * `while (0) ;`) statements anywhere before the loop, or with uopt's -no_const_in_reg. uopt
+ * charges a first use of a saved register movcost * (number of basic blocks) / 4, clamped to
+ * 4..60, and gives a constant or address a register only if its saving in the loop (about 9
+ * here) exceeds that: so the original function had 23 to about 50 more basic blocks than ours.
+ * The condition of a constant-false `if`/`while`/`for` leaves a block behind even though ccom
+ * drops its body (so the body's size does not count); a compiled-out debugging macro used
+ * throughout, or disabled calls of this file's unused grid/cube/line code, would do it, but
+ * nothing says what was there. (v1.1's copy hoists, and has 0x34 bytes of dead locals instead.)
+ * Not the cause: loop form (for/while/do/goto), i's type or scope, register, the comparison's
+ * form, volatile tables, the extern/defined/static tables, position in the file, -g/-O flags. */
 #endif
 void gfx_flip_display_buffer(cur, pbuf, arg2)
     char *cur;
@@ -244,6 +259,17 @@ void gfx_flip_display_buffer(cur, pbuf, arg2)
     ring_add_to_ot(*pbuf + 0x1088, *pbuf + 0x1064);
 #endif
 #endif
+#ifdef SHELL_JP10
+    if (menu_pending_screen == -1) {
+        for (i = 0; i < menu_work.btn_a_count; i++) {
+            if (menu_work.btn_a[disp_buffer_index][i].w[0x1B] != 0x3FE) {
+                spr_add_to_ot_by_depth(*pbuf, &menu_work.btn_a[disp_buffer_index][i]);
+            }
+        }
+        /* (no mouse pointer: the menu cursor is drawn here) */
+        menu_draw_pointer_sprite(*pbuf, &menu_btn_c_sprites[disp_buffer_index]);
+    }
+#else
     if (menu_pending_screen == -1) {
         for (i = 0; i < menu_btn_a_count; i++) {
             if (((SPRITE (*)[0x40])menu_btn_b_sprites)[disp_buffer_index][i].w[0x1C1D] != 0x3FE) {
@@ -255,6 +281,7 @@ void gfx_flip_display_buffer(cur, pbuf, arg2)
         menu_draw_pointer_sprite(*pbuf, &menu_btn_c_sprites[disp_buffer_index]);
 #endif
     }
+#endif
 }
 
 /* the 0x70-byte block is two by-value arguments: a word-aligned 0x5C-byte part (aligned
