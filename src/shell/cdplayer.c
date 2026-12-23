@@ -436,9 +436,12 @@ void menu_set_screen_id(arg0)
 }
 
 #ifdef SHELL_V4X
-/* NON_MATCHING: v4.0J (no heap: the TIM is built in a fixed buffer); same size and flow, but the
- * ROM computes src before the first call and spills it (ours spills spr and adds 0x40 after), so
- * the temporaries are numbered differently throughout */
+/* NON_MATCHING: v4.0J (no heap: the TIM is built in a fixed buffer). 5 edits, 31 registers (was
+ * 14/100). The run-length loop now matches: it indexes src[i] (i only advances when a run ends, so
+ * uopt walks a pointer and leaves the dead `i = 0`) and counts the output with a second variable j,
+ * incremented between the two halves. Left: the ROM keeps src (spr + 0x40) in $t2 from the entry on
+ * and drops spr after the first call (copy in $v1); uopt's copy propagation replaces our src by
+ * spr + 0x40 at every use, so spr stays live in $t2 and the 0x40 is added again in each arm. */
 int obj_init_from_packed_image(dst, spr, mode)
     char *dst;
     char *spr;
@@ -448,6 +451,7 @@ int obj_init_from_packed_image(dst, spr, mode)
     char *hdr;
     char *src;
     char *p;
+    int j;
     int n;
     int i;
     int run;
@@ -466,26 +470,27 @@ int obj_init_from_packed_image(dst, spr, mode)
             out[i * 2 + 1] = ((src[i] & 0xC) * 4) | (src[i] & 3);
         }
     } else {
-        p = src;
         run = *src & 0xF;
         if (run == 0) {
             run = 0x10;
         }
-        for (i = 0; i < n; i++) {
+        i = 0;
+        for (j = 0; j < n;) {
             run--;
-            out[i] = *p & 0xF0;
+            out[j] = src[i] & 0xF0;
             if (run <= 0) {
-                run = p[1] & 0xF;
-                p++;
+                run = src[i + 1] & 0xF;
+                i++;
                 if (run == 0) {
                     run = 0x10;
                 }
             }
             run--;
-            out[i] |= (*p & 0xF0) >> 4;
+            out[j] |= (src[i] & 0xF0) >> 4;
+            j++;
             if (run <= 0) {
-                run = p[1] & 0xF;
-                p++;
+                run = src[i + 1] & 0xF;
+                i++;
                 if (run == 0) {
                     run = 0x10;
                 }
@@ -531,23 +536,32 @@ int obj_init_from_packed_image(dst, spr, mode)
     free(hdr);
 }
 #else
-/* NON_MATCHING: spr stays in a1 until the first call and lives in its home slot (0x4C) afterwards in the ROM, with only src/n/out in
- * registers and hdr in memory; ours register-allocates spr (move t4,a1; frame 0x40 vs 0x48).
- * A volatile spr parameter adds loads. Computing src first and using it to read the packed
- * length leaves the first-call spill differences. Padding alone gives the ROM's frame size
- * with the same instruction edits. */
+/* NON_MATCHING: 11 edits, 54 registers (was 20/71). The frame (0x48), every stack slot and the
+ * run-length loop now match: the loop indexes src[i] and counts the output with j (see v4.0's
+ * note), and the locals are declared i, j, run, n, hdr, p, out, src (p is not used: its slot 0x30
+ * is never written in the ROM either). Left: the ROM computes src = spr + 0x40 once at the entry
+ * and keeps it in $t2 across the calls, with spr only in $a1 until the first call and read from
+ * its home slot (0x4C) for the header copy; ours has src copy-propagated away (uopt's "COPY
+ * PROPAGATION" then "REMOVAL OF REDUNDANT STORES"), so spr lives in $t4 and each arm adds 0x40.
+ * Tried, all still propagated: casts and other spellings of the sum, struct/array-member src,
+ * register, chained or repeated assignments, a dead `p = src`, an empty `if (src == NULL) { }`
+ * (0 code, 103 registers), reading the length or the 8x8 test through src. What does keep a
+ * register for the sum: a second real definition (src++ in the run-length arm: but then the
+ * walker is live from the entry in a second spilled register), a use of the value at the entry
+ * (`if ((src = spr + 0x40) == NULL)`: emits the test), &spr or volatile (reloads). */
 int obj_init_from_packed_image(dst, spr, mode)
     char *dst;
     char *spr;
     int mode;
 {
+    int i;
+    int j;
+    int run;
+    int n;
     char *hdr;
+    char *p;
     char *out;
     char *src;
-    char *p;
-    int n;
-    int i;
-    int run;
 
     if (*(short *)(spr + 0x10) == 8 && *(short *)(spr + 0x12) == 8) {
         return 1;
@@ -568,26 +582,27 @@ int obj_init_from_packed_image(dst, spr, mode)
             out[i * 2 + 1] = ((src[i] & 0xC) * 4) | (src[i] & 3);
         }
     } else {
-        p = src;
         run = *src & 0xF;
         if (run == 0) {
             run = 0x10;
         }
-        for (i = 0; i < n; i++) {
+        i = 0;
+        for (j = 0; j < n;) {
             run--;
-            out[i] = *p & 0xF0;
+            out[j] = src[i] & 0xF0;
             if (run <= 0) {
-                run = p[1] & 0xF;
-                p++;
+                run = src[i + 1] & 0xF;
+                i++;
                 if (run == 0) {
                     run = 0x10;
                 }
             }
             run--;
-            out[i] |= (*p & 0xF0) >> 4;
+            out[j] |= (src[i] & 0xF0) >> 4;
+            j++;
             if (run <= 0) {
-                run = p[1] & 0xF;
-                p++;
+                run = src[i + 1] & 0xF;
+                i++;
                 if (run == 0) {
                     run = 0x10;
                 }
