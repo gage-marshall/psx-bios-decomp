@@ -21,6 +21,8 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# the toolchain cannot write under the system temp directory on every host (as splicecc.py)
+TMP = os.path.join(ROOT, "build/tmp")
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
@@ -87,7 +89,8 @@ def marked_for_target(src, define, extra):
 def compile_source(src, define, extra, override_text=None):
     """Compile src (or override_text as a temp .c with -I<srcdir>) -> {func: [words]} or None."""
     base_flags = ["-c", "-EL", "-O2", "-G", "0", define, "-I" + os.path.join(ROOT, "include")] + list(extra)
-    with tempfile.TemporaryDirectory() as td:
+    os.makedirs(TMP, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=TMP) as td:
         o = os.path.join(td, "x.o")
         if override_text is not None:
             cpath = os.path.join(td, os.path.basename(src))

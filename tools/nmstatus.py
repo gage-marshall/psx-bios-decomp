@@ -27,6 +27,8 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# the toolchain cannot write under the system temp directory on every host (as splicecc.py)
+TMP = os.path.join(ROOT, "build/tmp")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import splicecc   # noqa: E402
 import ecoff2bin  # noqa: E402
@@ -80,7 +82,8 @@ def rom_words(path):
 
 def compile_funcs(src, extra):
     """{name: [words]} of every function in the compiled C file."""
-    with tempfile.TemporaryDirectory() as td:
+    os.makedirs(TMP, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=TMP) as td:
         o = os.path.join(td, "x.o")
         r = subprocess.run(CC + ["-c"] + BASE_FLAGS + extra + ["-o", o, src],
                            capture_output=True, text=True, cwd=ROOT)
