@@ -278,7 +278,7 @@ void obj_update_and_draw_all(layer)
         if (obj_selected_id == obj_table[i].h.id && !(obj_table[i].h.flags & 0xF0)) {
             if (obj_table[i].h.flags & 4) {
                 obj_table[i].tick++;
-                if (0x1E / obj_table[i].nframes < obj_table[i].tick) {
+                if (obj_table[i].tick > 0x1E / obj_table[i].nframes) {
                     obj_table[i].frame++;
                     if (obj_table[i].frame >= obj_table[i].nframes)
                         obj_table[i].frame = 0;
@@ -298,7 +298,7 @@ void obj_update_and_draw_all(layer)
         } else {
         if (obj_table[i].h.flags & 4) {
             obj_table[i].tick++;
-            if (0x1E / obj_table[i].nframes < obj_table[i].tick) {
+            if (obj_table[i].tick > 0x1E / obj_table[i].nframes) {
                 obj_table[i].frame++;
                 if (obj_table[i].frame >= obj_table[i].nframes)
                     obj_table[i].frame = 0;
