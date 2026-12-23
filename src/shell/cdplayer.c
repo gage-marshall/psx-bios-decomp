@@ -816,11 +816,11 @@ void menu_setup_screen(n)
     ptr_init_cursor_sprites();
 }
 #else
-#ifdef SHELL_JP11
-/* NON_MATCHING: v1.1J uses 0x34-byte items and clears the CD UI flag for screens 2 and 3.
- * The two equality tests become screen-pointer compares in the draft, and a range test
- * gets closer. Both the item loop and the stack layout now follow the ROM. */
-#endif
+/*
+ * v1.1J uses 0x34-byte items and clears the CD UI flag for screens 2 and 3. It tests the
+ * screen number just stored (not n: uopt turns `n == 3` into a compare of the screen's
+ * address), and its image chain ends in an empty else, which keeps n in its home slot.
+ */
 void menu_setup_screen(n)
     int n;
 {
@@ -864,6 +864,11 @@ void menu_setup_screen(n)
     } else if (n == 4) {
         obj_init_from_packed_image(&spr, menu_nodisc_image, 1);
     }
+#ifdef SHELL_JP11
+    else {
+        /* (an empty branch: with it n stays in its home slot and the tests below read it) */
+    }
+#endif
 #ifndef SHELL_JP
     scr = &menu_screens[n];
 #endif
@@ -911,7 +916,7 @@ void menu_setup_screen(n)
 #endif
     menu_current_screen = n;
 #if defined(SHELL_JP11)
-    if ((unsigned int)n - 2 <= 1) {
+    if (menu_current_screen == 3 || menu_current_screen == 2) {
 #elif defined(SHELL_JP)
     if (&menu_screens[3] == &CURRENT_SCREEN) {
 #else
