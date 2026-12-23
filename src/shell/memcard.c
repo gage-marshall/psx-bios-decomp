@@ -1468,9 +1468,8 @@ void mc_select_entry(sel)
 #endif
 
 #ifdef SHELL_JP10
-/* NON_MATCHING: v1.0: same size and shape; the ROM computes mc_copy_offset (0x80, offset + 0x80)
- * in $v0 and returns the header step's 0x80 from that register, ours uses $v1 and rematerialises
- * 0x80 (one extra store-order difference); `return mc_copy_offset = 0x80` is worse */
+/* (the header step ends in a bare `return;`: the 0x80 its caller gets is mc_copy_offset's value, left
+   in $v0 by the store; `return 0x80;` keeps the two apart in $v1/$v0) */
 /* (v1.0: no retries, so no retry counter) */
 int mc_copy_file_step(slot, name)
     int slot;
@@ -1530,7 +1529,7 @@ int mc_copy_file_step(slot, name)
         }
         mc_copy_phase = 0;
         mc_copy_offset = 0x80;
-        return 0x80;
+        return;     /* (no value) */
     }
     if (mc_src_fd != 0) {
         if (mc_copy_phase == 0) {
@@ -1576,16 +1575,11 @@ int mc_copy_file_step(slot, name)
     return 0;
 }
 #else
-/* NON_MATCHING: 337 vs 339 instructions; the code shape is the ROM's: the fds are the globals
- * themselves (no `fd` local: uopt keeps mc_src_fd/mc_dst_fd in $v1/$a3, hence the ROM's `move $v1,$0;
- * sw $v1`), B_write takes 3 arguments (the old 4th was just $a3 = mc_dst_fd), the retry loops are
- * goto loops (a `while (1) { if (f() != -1) break; ...}` rotates the first one), and the second half
- * is if/else with an `else return 0;` (the ROM's return-0 block between the slot test and the final
- * return). Left: uopt keeps `name` and then the -1 compare constant in $s1, where the ROM leaves name
- * in its home (lw 0xC4($sp) at each use) and loads -1 into $at at each compare, with no $s1; so our
- * temps are one register lower, mc_copy_offset lands in $v1 not $v0, and the frame is 0xB8 not 0xC0.
- * A parameter copy used by the first strcat cuts the register/offset differences to 48, without
- * changing the instruction count. A volatile name merely gives $s1 to another value. */
+/* The fds are the globals themselves (no `fd` local), the retry loops are goto loops, and the second
+ * half is if/else with an `else return 0;`. The read/write results go through an `unsigned n`: with
+ * the calls compared directly (or an `int n`) uopt shares the two loops' -1 in $s1, and gives $s1 to
+ * `name` before that; the ROM loads -1 at each compare and leaves name in its home. The header step
+ * ends in a bare `return;` (see the v1.0 variant above). */
 /* copy a file between the cards: name != NULL opens source and creates the destination and reads the first
    0x80-byte header; later calls (name == NULL) copy one 0x80-byte sector per call, alternating read and write */
 #if defined(SHELL_V20) || defined(SHELL_V1X)
@@ -1604,11 +1598,10 @@ int mc_copy_file_step(slot, name, nblk)
     char dst[0x40];
     char tmp[0x40];
     char path[8];
-    char *filename;
+    unsigned n;
     int retry;
 
     retry = 0;
-    filename = name;
     if (name != NULL) {
         if (slot == 0) {
             A_strcpy(path, mc_copy_src_card0);
@@ -1620,7 +1613,7 @@ int mc_copy_file_step(slot, name, nblk)
         A_strcpy(dst, path);
         A_strcpy(mc_copy_src_path, mc_copy_dst_prefix);
         A_strcpy(tmp, mc_copy_dst_prefix);
-        strcat(dst, filename);
+        strcat(dst, name);
         strcat(mc_copy_src_path, name);
         strcat(tmp, mc_tmp_name_create);
         A_strcpy(mc_copy_name, name);
@@ -1630,7 +1623,8 @@ int mc_copy_file_step(slot, name, nblk)
             return -1;
         }
     read_header:
-        if (B_read(mc_src_fd, mc_copy_header_buf, 0x80) == -1) {
+        n = B_read(mc_src_fd, mc_copy_header_buf, 0x80);
+        if (n == -1) {
             retry++;
             if (retry < 10)
                 goto read_header;
@@ -1658,7 +1652,8 @@ int mc_copy_file_step(slot, name, nblk)
             return -1;
         }
     write_header:
-        if (B_write(mc_dst_fd, mc_copy_header_buf, 0x80) == -1) {
+        n = B_write(mc_dst_fd, mc_copy_header_buf, 0x80);
+        if (n == -1) {
             retry++;
             if (retry < 10)
                 goto write_header;
@@ -1671,12 +1666,13 @@ int mc_copy_file_step(slot, name, nblk)
         }
         mc_copy_phase = 0;
         mc_copy_offset = 0x80;
-        return 0x80;
+        return;     /* (no value) */
     }
     if (mc_src_fd != 0) {
         if (mc_copy_phase == 0) {
         read_block:
-            if (B_read(mc_src_fd, mc_copy_block_buf, 0x80) != 0x80) {
+            n = B_read(mc_src_fd, mc_copy_block_buf, 0x80);
+            if (n != 0x80) {
                 retry++;
                 if (retry < 10)
                     goto read_block;
@@ -1692,7 +1688,8 @@ int mc_copy_file_step(slot, name, nblk)
             mc_copy_phase = 1;
         } else {
         write_block:
-            if (B_write(mc_dst_fd, mc_copy_block_buf, 0x80) != 0x80) {
+            n = B_write(mc_dst_fd, mc_copy_block_buf, 0x80);
+            if (n != 0x80) {
                 retry++;
                 if (retry < 10)
                     goto write_block;
