@@ -126,3 +126,35 @@ callee-saved registers the way the ROM does.
   save/restore sequences (`setjmp`) all mean hand-written assembly.
 - The 16-byte A0/B0/C0 call stubs (`li t2,0xB0; jr t2; li t1,N`) are each their own asm object.
 
+
+## Stand-in matches
+
+These functions match, but through a form that emits no code and only steers the compiler
+(an identity operation, an empty test, a constant-valued local, a debug macro that expands to
+nothing). The ROM shows that *something* stood there; what it was is a guess. Each is commented
+at the spot in the source. A natural form that still matches should replace any of them.
+
+| Function | File | Stand-in |
+|---|---|---|
+| `SsVabOpenHead` | `src/shell/libsnd/voice.c` | `((int)vab + 0x20) \| 0` |
+| `duart_set_baud` | `src/rom/duart.c` | `mr1 \| 0` (perhaps a zero-valued mode-bit macro) |
+| `notps_build_text_sprites` | `src/shell/notps.c` | `NOTPS_X(x)` with identical arms; a dead `if (!hires)` block (v1.x) |
+| `cdp_handle_number_key` (v1.0) | `src/scph1000/shell/cdplayer.c` | four empty `else { CDP_DEBUG_PRINT(...) }` branches (any four dead blocks match) |
+| `scope_poll_pad` | `src/shell/scope.c` | constant locals `step = 1`, `skip = 0`; placeholders `u1`, `u2` |
+| `scope_card_save` | `src/shell/scope.c` | empty `if (result == 6) ;` |
+| `intro_unpack_model` | `src/shell/intro.c` | empty `if (i2) ;` in both switch cases |
+| `kanji_render_string` | `src/shell/kanji.c` | empty `if (width[n]) ;` |
+| `ptr_hit_test_buttons` (European) | `src/shell/pointer.c` | empty `if (i == 0x60) { }` |
+| `ptr_poll_input` (European v2.0) | `src/shell/pointer.c` | empty `else if (ret == 0x10 \|\| ret == 0x20) { }` |
+| `ccs_poll` (DTL-H2000) | `src/dtlh2000/rom/fiload.c` | dead `char unused[16]` for the frame |
+| `obj_update_and_draw_all` (draft, still NON_MATCHING) | `src/shell/object.c` | three empty `if (...) ;` tests |
+
+## Hand-patched ROM code (cannot match from C)
+
+- `run_shell` on SCPH-5903: the ROM has `lui a1,0xBFC8; ori a1,a1,0`. Every C spelling of
+  0xBFC80000 reaches as1 as `li $5, 0xBFC80000`, which it assembles to the `lui` alone (checked
+  2026-12-23: the literal, `| 0`, base + offset, a shifted local; an extern symbol gives
+  `lui`/`addiu`). as1 emits `ori a1,a1,0` only when the assembly says so. Sony changed the
+  immediates of SCPH-5501's `lui 0xBFC1; ori 0x8000` in the binary.
+- `shell_check_disc_and_show_logo` and `disc_check_license` on DTL-H1100: compare-and-branch
+  instructions overwritten with `nop`s inside compiled code.
