@@ -625,11 +625,11 @@ extern int obj_create_from_tim();
  * sheet by its Rect table like the CD player's (its PAL sheet a taller one), the sound scope's
  * sprites built for the CD player and the scope reset when it is entered.
  */
-/* NON_MATCHING: as the European shells' (the decoded-image branch's registers) */
+/* (no scr variable either: see the European version below) */
 void menu_setup_screen(n)
     int n;
 {
-    Screen *scr;
+    Sprite *s;
     int i;
     Sprite spr;
     Item *it;
@@ -641,7 +641,6 @@ void menu_setup_screen(n)
         short i, j, k, l;
     } t;
     Rect6 *r;
-    Sprite *s;
 
     ptr_reset_bounds_full_screen();
     if (n == 3) {
@@ -658,14 +657,13 @@ void menu_setup_screen(n)
             obj_init_from_packed_image(&spr, menu_nodisc_image_psone, 1);
         }
     }
-    scr = &menu_screens[n];
     i = 0;
-    if (scr->items->id != 0) {
-        it = scr->items;
+    if (menu_screens[n].items->id != 0) {
+        it = menu_screens[n].items;
         do {
             if (n == 3 || n == 4) {
                 t.d = 0;
-                r = &scr->rects[i];
+                r = &menu_screens[n].rects[i];
                 t.e = r->a;
                 t.f = r->b;
                 t.g = r->c / 4;
@@ -679,31 +677,31 @@ void menu_setup_screen(n)
                 t.c = r->f;
                 obj_create_from_image(it, &t.d, &t);
             } else if (obj_init_from_packed_image(&spr, ((char **)it)[2], 0) != 0) {
-                obj_create_from_tim(&scr->items[i]);
+                obj_create_from_tim(&menu_screens[n].items[i]);
             } else {
                 t.d = 0;
                 t.e = spr.px;
                 t.f = spr.py;
+                t.g = spr.pw / 4;
                 t.h = spr.ph;
                 t.i = spr.c0;
                 t.j = spr.c1;
                 t.k = spr.c2;
                 t.l = spr.c3;
                 t.a = spr.f40;
-                t.g = spr.pw / 4;
                 t.b = spr.px % 64;
                 t.c = spr.py % 256;
-                obj_create_from_image(&scr->items[i], &t.d, &t);
+                obj_create_from_image(&menu_screens[n].items[i], &t.d, &t);
                 DrawSync(0);
             }
-            it = &scr->items[i];
+            it = &menu_screens[n].items[i];
             if (it->type == 0x64 || it->type >= 0x1F4) {
                 disp_buffer_index = disp_buffer_index == 0;
                 spr_set_depth(obj_get_sprite(it->id), 0x3FE);
                 disp_buffer_index = disp_buffer_index == 0;
-                spr_set_depth(obj_get_sprite(scr->items[i].id), 0x3FE);
+                spr_set_depth(obj_get_sprite(menu_screens[n].items[i].id), 0x3FE);
             }
-            it = &scr->items[i];
+            it = &menu_screens[n].items[i];
             i++;
             it++;
         } while (it->id != 0);
@@ -713,17 +711,17 @@ void menu_setup_screen(n)
         mc_init_screen(1);
         ptr_set_bounds_center_panel();
     }
-    obj_select(scr->arg);
+    obj_select(menu_screens[n].arg);
     s = obj_get_sprite(obj_get_selected_id());
     ptr_set_position(s->x - 0xC, s->y - 0xC);
     menu_current_screen = n;
-    if (scr == &menu_screens[3]) {
+    if (n == 3) {
         cdp_ui_ready = 0;
         scope_enable(0);
     }
-    menu_btn_a_count = menu_build_buttons(scr->btnA, menu_btn_a_sprites, menu_btn_a_sprites1);
-    menu_btn_b_sprites = menu_build_buttons(scr->btnB, menu_btn_b_sprite_buf0, menu_btn_b_sprite_buf1);
-    menu_build_buttons(scr->btnC, menu_btn_c_sprites, menu_btn_c_sprites1);
+    menu_btn_a_count = menu_build_buttons(menu_screens[n].btnA, menu_btn_a_sprites, menu_btn_a_sprites1);
+    menu_btn_b_sprites = menu_build_buttons(menu_screens[n].btnB, menu_btn_b_sprite_buf0, menu_btn_b_sprite_buf1);
+    menu_build_buttons(menu_screens[n].btnC, menu_btn_c_sprites, menu_btn_c_sprites1);
     spr_set_semi_trans(menu_btn_c_sprites, 1);
     spr_set_semi_trans(menu_btn_c_sprites1, 1);
     ptr_init_cursor_sprites();
@@ -734,12 +732,14 @@ void menu_setup_screen(n)
  * are decoded and placed where the image says, plain TIMs made into objects as they are; only
  * the CD player still cuts its items out of one 2bpp sheet by the screen's Rect table.
  */
-/* NON_MATCHING: frame, stack layout and the CD player branch match; in the decoded-image branch the
- * ROM keeps spr.px/spr.py in $v0/$v1 and loads spr.pw first (ours: $t0/$t1, spr.pw loaded last) */
+/* Matching note: there is no scr variable here (the screen is menu_screens[n] at every use, as
+ * in v1.0J, and s takes the first slot): with one, spr.px and spr.py (each used twice) are left
+ * in expression temporaries where the ROM has them in $v0/$v1. And the width is set third, where
+ * the image's fields come in order (its load and the quotient's register show it). */
 void menu_setup_screen(n)
     int n;
 {
-    Screen *scr;
+    Sprite *s;
     int i;
     Sprite spr;
     Item *it;
@@ -751,7 +751,6 @@ void menu_setup_screen(n)
         short i, j, k, l;
     } t;
     Rect6 *r;
-    Sprite *s;
 
     ptr_reset_bounds_full_screen();
     vram_init(menu_screens[n].f14, menu_screens[n].f1C);
@@ -759,14 +758,13 @@ void menu_setup_screen(n)
     if (n == 3) {
         obj_init_from_packed_image(&spr, menu_cdp_image_scph1002, 1);
     }
-    scr = &menu_screens[n];
     i = 0;
-    if (scr->items->id != 0) {
-        it = scr->items;
+    if (menu_screens[n].items->id != 0) {
+        it = menu_screens[n].items;
         do {
             if (n == 3) {
                 t.d = 0;
-                r = &scr->rects[i];
+                r = &menu_screens[n].rects[i];
                 t.e = r->a;
                 t.f = r->b;
                 t.g = r->c / 4;
@@ -780,30 +778,30 @@ void menu_setup_screen(n)
                 t.c = r->f;
                 obj_create_from_image(it, &t.d, &t);
             } else if (obj_init_from_packed_image(&spr, ((char **)it)[2], 0) != 0) {
-                obj_create_from_tim(&scr->items[i]);
+                obj_create_from_tim(&menu_screens[n].items[i]);
             } else {
                 t.d = 0;
                 t.e = spr.px;
                 t.f = spr.py;
+                t.g = spr.pw / 4;
                 t.h = spr.ph;
                 t.i = spr.c0;
                 t.j = spr.c1;
                 t.k = spr.c2;
                 t.l = spr.c3;
                 t.a = spr.f40;
-                t.g = spr.pw / 4;
                 t.b = spr.px % 64;
                 t.c = spr.py % 256;
-                obj_create_from_image(&scr->items[i], &t.d, &t);
+                obj_create_from_image(&menu_screens[n].items[i], &t.d, &t);
             }
-            it = &scr->items[i];
+            it = &menu_screens[n].items[i];
             if (it->type == 0x64 || it->type >= 0x1F4) {
                 disp_buffer_index = disp_buffer_index == 0;
                 spr_set_depth(obj_get_sprite(it->id), 0x3FE);
                 disp_buffer_index = disp_buffer_index == 0;
-                spr_set_depth(obj_get_sprite(scr->items[i].id), 0x3FE);
+                spr_set_depth(obj_get_sprite(menu_screens[n].items[i].id), 0x3FE);
             }
-            it = &scr->items[i];
+            it = &menu_screens[n].items[i];
             i++;
             it++;
         } while (it->id != 0);
@@ -813,16 +811,16 @@ void menu_setup_screen(n)
         mc_init_screen(1);
         ptr_set_bounds_center_panel();
     }
-    obj_select(scr->arg);
+    obj_select(menu_screens[n].arg);
     s = obj_get_sprite(obj_get_selected_id());
     ptr_set_position(s->x - 0xC, s->y - 0xC);
     menu_current_screen = n;
-    if (scr == &menu_screens[3]) {
+    if (n == 3) {
         cdp_ui_ready = 0;
     }
-    menu_btn_a_count = menu_build_buttons(scr->btnA, menu_btn_a_sprites, menu_btn_a_sprites1);
-    menu_btn_b_sprites = menu_build_buttons(scr->btnB, menu_btn_b_sprite_buf0, menu_btn_b_sprite_buf1);
-    menu_build_buttons(scr->btnC, menu_btn_c_sprites, menu_btn_c_sprites1);
+    menu_btn_a_count = menu_build_buttons(menu_screens[n].btnA, menu_btn_a_sprites, menu_btn_a_sprites1);
+    menu_btn_b_sprites = menu_build_buttons(menu_screens[n].btnB, menu_btn_b_sprite_buf0, menu_btn_b_sprite_buf1);
+    menu_build_buttons(menu_screens[n].btnC, menu_btn_c_sprites, menu_btn_c_sprites1);
     spr_set_semi_trans(menu_btn_c_sprites, 1);
     spr_set_semi_trans(menu_btn_c_sprites1, 1);
     ptr_init_cursor_sprites();
