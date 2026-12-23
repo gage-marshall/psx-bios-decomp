@@ -214,27 +214,20 @@ int SpuMalloc(size)
     return spu_malloc_tbl[idx].addr;
 }
 
-/* NON_MATCHING: 0 edits, 98 register differences (SCPH-5501): every instruction and the
- * 0x30 frame are the ROM's, and only uopt's register numbering differs. The ROM has the
- * table in $t0 and the entry's address word in $a3 (ours $a3/$t0), the masked base in $a0
- * and the reserve in $t3 (ours $t3/$a0), the gap in $t2 and the end flag in $t4 (ours
- * $t4/$t2), and spu_malloc_next in $t1 (ours $a0).
- * What the code shows: the table is indexed at each use (the dead `addiu $a3,8` after each
- * spu_malloc_next++ is uopt stepping its own &tbl[next]); entries are copied field by field
- * with no locals; the word at 0($sp) is not a variable but uopt's spilled `sz - gap`
- * (thirteen values meet in one block, twelve registers); and the last arm reads the
- * entry's address again, which uopt takes from the first load (hence the `$v1 = $a3` copy).
- * A `volatile left` gives the same stack traffic but kills that reuse. */
+/* The dead `gap` assignment before the reserve is what orders uopt's registers: it enters
+ * `a & BLK_MASK` and the subtraction in uopt's expression table ahead of `reserve`, so they take
+ * $a0 and $t2. Both arms assign gap again, so no code is generated for it. */
 int spu_mem_carve(idx, start, size)
     int idx;
-    unsigned long start;
+    long start;
     long size;
 {
-    unsigned long a, base;
+    long a, base;
     long sz, gap, usable, reserve;
 
     a = spu_malloc_tbl[idx].addr;
     sz = spu_malloc_tbl[idx].size;
+    gap = start - (a & BLK_MASK);
     if (spu_reverb_reserve == 0)
         reserve = 0;
     else
@@ -269,7 +262,7 @@ int spu_mem_carve(idx, start, size)
         spu_malloc_tbl[spu_malloc_next + 1].addr = (base + gap + size) | BLK_END;
         spu_malloc_tbl[spu_malloc_next + 1].size = sz - gap - size;
         spu_malloc_next++;
-    } else     if (gap > 0) {
+    } else if (gap > 0) {
         if (usable == size) {
             if (spu_malloc_next > spu_malloc_max - 2)
                 return -1;
@@ -290,36 +283,27 @@ int spu_mem_carve(idx, start, size)
             spu_malloc_next++;
         }
     } else {
-    if (size < usable) {
-        if (spu_malloc_next >= spu_malloc_max)
-            return -1;
-    }
-    spu_malloc_tbl[idx].addr &= BLK_MASK;
-    spu_malloc_tbl[idx].size = size;
-    if (size < usable) {
-        spu_malloc_tbl[spu_malloc_next + 1].addr = spu_malloc_tbl[spu_malloc_next].addr;
-        spu_malloc_tbl[spu_malloc_next + 1].size = spu_malloc_tbl[spu_malloc_next].size;
-        spu_malloc_tbl[spu_malloc_next].addr = (base + size) | BLK_FREE;
-        spu_malloc_tbl[spu_malloc_next].size = usable - size;
-        spu_malloc_next++;
-    }
+        if (size < usable) {
+            if (spu_malloc_next >= spu_malloc_max)
+                return -1;
+        }
+        spu_malloc_tbl[idx].addr &= BLK_MASK;
+        spu_malloc_tbl[idx].size = size;
+        if (size < usable) {
+            spu_malloc_tbl[spu_malloc_next + 1].addr = spu_malloc_tbl[spu_malloc_next].addr;
+            spu_malloc_tbl[spu_malloc_next + 1].size = spu_malloc_tbl[spu_malloc_next].size;
+            spu_malloc_tbl[spu_malloc_next].addr = (base + size) | BLK_FREE;
+            spu_malloc_tbl[spu_malloc_next].size = usable - size;
+            spu_malloc_next++;
+        }
     }
     return start;
 }
 
-/* NON_MATCHING: 2 edits, 36 register differences (SCPH-5501; was 4/68), exact 206 words and
- * 0x38 frame. Two things moved it:
- * - The search loop indexes spu_malloc_tbl[i] under `while (1)`, with no entry pointer. uopt
- *   makes the pointer itself, and the ROM's b in $v0 / block address in $v1 follow. The same
- *   loop under `for (;;)` or `do ... while (1)` keeps them swapped.
- * - In the first-block branch the stores are written tbl[1], tbl[0], tbl[2]; the ROM's
- *   temporaries show 0x80001000 and start - 0x1000 evaluated before end | BLK_END.
- * What is left is one rotation: the ROM has start in $a1 (so the first spu_mem_carve call
- * needs no move), the masked block address in $a3 and i in $t0; ours has the masked address
- * in $a1, i in $a3 and start in $t0. Signedness of every local and parameter, named locals
- * for the address, masked address and size, assigning the masked address to start before
- * the second and third calls, and a dozen statement forms leave it there. `unused` holds the
- * frame slot the entry pointer had. */
+/* The search loop indexes spu_malloc_tbl[i] under `while (1)` with no entry pointer, and the
+ * first-block branch stores tbl[1], tbl[0], tbl[2]. The (long) casts on the masked address
+ * passed to spu_mem_carve matter: without them uopt precolours the masked address to $a1 (the
+ * argument register) and start loses $a1. `unused` holds a frame slot. */
 int SpuMallocWithStartAddr(a0, a1)
     long a0, a1;
 {
@@ -397,7 +381,7 @@ int SpuMallocWithStartAddr(a0, a1)
                 i++;
                 continue;
             }
-            ret = spu_mem_carve(i, spu_malloc_tbl[i].addr & BLK_MASK, a1);
+            ret = spu_mem_carve(i, (long)(spu_malloc_tbl[i].addr & BLK_MASK), a1);
             break;
         }
         if (!(spu_malloc_tbl[i].addr & BLK_END)) {
@@ -407,7 +391,7 @@ int SpuMallocWithStartAddr(a0, a1)
         avail = spu_malloc_tbl[i].size - reserve;
         if (avail < a1)
             return -1;
-        ret = spu_mem_carve(i, spu_malloc_tbl[i].addr & BLK_MASK, a1);
+        ret = spu_mem_carve(i, (long)(spu_malloc_tbl[i].addr & BLK_MASK), a1);
         break;
     }
     return ret;
