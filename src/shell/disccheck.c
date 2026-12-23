@@ -264,10 +264,18 @@ int disc_check_license()
     char *src, *ref;
     int i;
 #else
-#ifdef SHELL_DTLH1100
-/* NON_MATCHING: DTL-H1100 retains the strict-comparison loop with patched-out
-   instructions. Omitting the loop changes its frame and register allocation. */
-#endif
+/*
+ * DTL-H1100 (the debugging station) is NOT built from different source here. Its shell is the
+ * Japanese v2.2 shell with instructions overwritten by nops in the binary, so that it boots
+ * discs without a valid license sector. In this function the whole comparison loop below
+ * (`if (shell_strict_license_check != 0) { ... SystemError(0x42, 0x38D) ... }`) is nops in its
+ * ROM, all but the two `sw` that save $s0/$s1 for the loop's pointers (left so that the
+ * epilogue's restores still read what was saved). No source compiles to that. So the build does
+ * what was done to the ROM: it compiles this function for DTL-H1100 as for the Japanese v2.2
+ * shell, and tools/binpatch.py then writes the nops into the built shell (configure.py's
+ * BIN_PATCHES; every word is checked to be the compiled one first). The same was done to
+ * shell_check_disc_and_show_logo (main.c). See docs/matching.md, "Hand-patched ROM code".
+ */
 int disc_check_license(arg0)
     int arg0;
 {
@@ -299,7 +307,7 @@ int disc_check_license(arg0)
     if (disc_read_sector(7, 5, disc_sector_buffer) <= 0)
         return -1;
     i = 0;
-#if !defined(SHELL_DTLH1100) && !defined(SHELL_V20)  /* (the debugging station: the comparison overwritten by nops in its ROM; v2.0: no strict check yet) */
+#ifndef SHELL_V20   /* (v2.0: no strict check yet; DTL-H1100: nops in its ROM, see above) */
     if (shell_strict_license_check != 0) {
         src = disc_sector_buffer;
         ref = disc_license_ref;

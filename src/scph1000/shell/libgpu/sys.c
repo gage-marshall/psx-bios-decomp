@@ -374,11 +374,12 @@ DRAWENV *GetDrawEnv(env)
     return env;
 }
 
-/* NON_MATCHING: the ROM's frame is 0x40 (ours 0x30) and it keeps the screen width clamp
-   (0x100 - x against w, its result unused), which our build drops as dead code */
+/* The screen rectangle's corners are computed, but only the vertical range is sent: the
+   horizontal range is a constant (x0/x1 are dead, and keep the width clamp alive). */
 DISPENV *PutDispEnv(env)
     DISPENV *env;
 {
+    int x0, y0, x1, y1;
     int mode;
     int sx, sy, sw, sh;
 
@@ -397,6 +398,10 @@ DISPENV *PutDispEnv(env)
     sy = sy < -0x10 ? -0x10 : (sy > 0xEF ? 0xEF : sy);
     sw = sw <= 0 ? 1 : (0x100 - sx < sw ? 0x100 - sx : sw);
     sh = sh <= 0 ? 1 : (0xF0 - sy < sh ? 0xF0 - sy : sh);
+    x0 = sx;
+    x1 = sx + sw;
+    y0 = sy;
+    y1 = sy + sh;
     if (env->disp.w < 0x119) {
         mode |= 0;
     } else if (env->disp.w < 0x161) {
@@ -418,7 +423,7 @@ DISPENV *PutDispEnv(env)
     else
         _ctl(((env->disp.y & 0x1FF) << 10) | 0x05000000 | (env->disp.x & 0x3FF));
     _ctl(0x06C60260);
-    _ctl((((sy + sh + 0x10) & 0x3FF) << 10) | 0x07000000 | ((sy + 0x10) & 0x3FF));
+    _ctl((((y1 + 0x10) & 0x3FF) << 10) | 0x07000000 | ((y0 + 0x10) & 0x3FF));
     A_memcpy(&gpu_dispenv_save, env, 0x14);
     return env;
 }
@@ -482,55 +487,44 @@ void SetDrawMode(p, dfe, dtd, tpage, tw)
         p[2] = gpu_cmd_texwindow(tw);
 }
 
-/* NON_MATCHING: as the later library's SetDrawEnv: the ROM keeps env/len/dr in $s0/$s1/$s2 and p in
-   $v1 (spilled round each call at 0x2C) with a 0x48 frame; ours spills dr and len */
 void SetDrawEnv(dr, env)
     unsigned long *dr;
     DRAWENV *env;
 {
     unsigned long *p;
     int len;
-    RECT r;
 
-    dr[1] = gpu_cmd_drawarea_tl(env->clip.x, env->clip.y);
-    len = 2;
-    p = dr + len;
-    *p++ = gpu_cmd_drawarea_br(env->clip.w + env->clip.x - 1, env->clip.y + env->clip.h - 1);
-    len++;
-    *p++ = gpu_cmd_drawoffset(env->ofs[0], env->ofs[1]);
-    len++;
-    *p++ = gpu_cmd_drawmode(env->dfe, env->dtd, env->tpage);
-    len++;
-    *p++ = gpu_cmd_texwindow(&env->tw);
-    len++;
+    p = dr;
+    len = 1;
+    p[len++] = gpu_cmd_drawarea_tl(env->clip.x, env->clip.y);
+    p[len++] = gpu_cmd_drawarea_br(env->clip.w + env->clip.x - 1, env->clip.y + env->clip.h - 1);
+    p[len++] = gpu_cmd_drawoffset(env->ofs[0], env->ofs[1]);
+    p[len++] = gpu_cmd_drawmode(env->dfe, env->dtd, env->tpage);
+    p[len++] = gpu_cmd_texwindow(&env->tw);
     if (env->isbg) {
+        RECT r;
+
         r.x = env->clip.x;
         r.y = env->clip.y;
         r.w = env->clip.w;
         r.h = env->clip.h;
-        r.w = r.w <= 0 ? 1 : (r.w > 0x3FF ? 0x3FF : r.w);
+        r.w = r.w <= 0 ? 1 : (r.w > 0x3FF ? 0x3FF : r.w),
         r.h = r.h <= 0 ? 1 : (r.h > 0x1FF ? 0x1FF : r.h);
         if ((r.x & 0x3F) != 0 || (r.w & 0x3F) != 0) {
             r.x -= env->ofs[0];
             r.y -= env->ofs[1];
-            *p++ = (env->b0 << 16) | 0x60000000 | (env->g0 << 8) | env->r0;
-            len++;
-            *p++ = *(unsigned long *)&r.x;
-            len++;
-            *p++ = *(unsigned long *)&r.w;
-            len++;
+            p[len++] = (env->b0 << 16) | 0x60000000 | (env->g0 << 8) | env->r0;
+            p[len++] = *(unsigned long *)&r.x;
+            p[len++] = *(unsigned long *)&r.w;
             r.x += env->ofs[0];
             r.y += env->ofs[1];
         } else {
-            *p++ = (env->b0 << 16) | 0x02000000 | (env->g0 << 8) | env->r0;
-            len++;
-            *p++ = *(unsigned long *)&r.x;
-            len++;
-            *p++ = *(unsigned long *)&r.w;
-            len++;
+            p[len++] = (env->b0 << 16) | 0x02000000 | (env->g0 << 8) | env->r0;
+            p[len++] = *(unsigned long *)&r.x;
+            p[len++] = *(unsigned long *)&r.w;
         }
     }
-    ((P_TAG *)dr)->len = len - 1;
+    ((P_TAG *)dr)->len = (unsigned char)len - 1;
 }
 
 int gpu_cmd_drawmode(dfe, dtd, tpage)

@@ -1277,24 +1277,25 @@ void cd_toc_end_result()
     *cd_reg1_b = 0x13;
 }
 
-/* NON_MATCHING: 62/70: ROM keeps the BCD value in $v1 (andi at the assignment, no re-narrowing, v=$3 b=$4 w=$5 st=$6 in definition order) with 4 stack words; ours puts v in $4 and re-narrows it for the +1; size 0x108 vs 0x118 */
 void cd_toc_gettn_result()
 {
-    unsigned char a, b, v;
+    unsigned char a, b, st;
     unsigned char bcd;
 
     a = *cd_reg1_b;
-    v = ((a >> 4) * 10 & 0xFF) + (a & 0xF);
-    cd_toc_first_track = v;
+    cd_toc_cur_track = (a >> 4) * 10;
+    cd_toc_cur_track += a & 0xF;
+    cd_toc_first_track = cd_toc_cur_track;
     b = *cd_reg1_b;
-    cd_toc_last_track = ((b >> 4) * 10 & 0xFF) + (b & 0xF);
-    if ((*cd_reg0_b & 8) != 8) {
-        cd_toc_cur_track = v;
+    cd_toc_last_track = (b >> 4) * 10;
+    cd_toc_last_track += b & 0xF;
+    st = *cd_reg0_b;
+    if ((st & 8) != 8) {
         cdlib_nop();
         return;
     }
-    cd_toc_cur_track = v + 1;
-    bcd = (unsigned char)(v / 10 << 4) + v % 10;
+    bcd = (unsigned char)(cd_toc_cur_track / 10 << 4) + cd_toc_cur_track % 10;
+    cd_toc_cur_track++;
     *cd_reg0_b = 0;
     *cd_reg2_b = bcd;
     cd_cmd = 0x14;

@@ -726,26 +726,20 @@ void cdp_start_command(arg0)
  * CD-ROM / event poller, run once per frame: handles the five libcd events (command complete,
  * data ready, end of track, error, ...), updates the position and track state, pops the
  * command queue cdp_cmd_queue and refreshes the display.
- * NON_MATCHING: 5/1219 words. The frame now matches (st/fl are declared in the `B_TestEvent(cdp_event_error)`
- * block, which puts them below the function-scope slots as in the ROM). What is left: the ROM has
- * `li v0,0x3A` in the delay slot of the cdp_reset_ui_for_no_disc() call that ends the `st & 0x10` branch (a
- * dead write before the call; `return 0x3A` with an int return type puts it after the call, in the
- * delay slot of the branch to the epilogue, and a dead `a = 0x3A` is removed by uopt). `a`, `save`
- * and `unused[2]` are dead/spill locals that only fix the frame; `j` is a separate block-scope
- * variable for each queue loop so it gets a temp register instead of s1; cdp_queue_len/cdp_next_cmd are
- * static (promoted in the tail, loop unrolled with the `<`-test) and cdp_cmd_state is extern.
+ * The stack layout follows the order in which ccom hands out slots: the function-level locals
+ * (`unused[4]` is dead and only sizes the frame), then block variables and call-result
+ * temporaries as they appear (`found` and `save` are block variables; the report test nests its
+ * second call so only one temporary precedes `found`).
+ * The error event still has the tests of the retry code that later shells fill in, with empty
+ * bodies. They generate no code of their own, but uopt keeps cdp_cmd_state in its register up to
+ * each of them, which is what places its stores (one in each arm of the 0x3A/0x3B test, one in
+ * the else of the 0x80 flag test) and keeps the three reads of cdp_play_state.
  */
-/* NON_MATCHING: 5/1219: one `li $v0,0x3A` in a jal delay slot (probably an as1 difference, docs/toolchain.md) */
-/* NON_MATCHING: the ROM keeps the empty if/else chain on the error event's 0x80 flag (play_state
- * reloaded for each test; uopt deletes ours) and has an 8 bytes bigger frame; the rest is the
- * ROM's code */
 void cdp_poll_events()
 {
-    int found;
-    int unused[2];
-    int a;
-    int save;
     int i;
+    int unused[4];
+    int j;
     int n;
 
     if (B_TestEvent(cdp_event_complete) == 1) {
@@ -796,8 +790,6 @@ void cdp_poll_events()
             break;
         }
         if (cdp_queue_len != 0) {
-            int j;
-
             cdp_cmd_busy = 1;
             cdp_start_command(cdp_cmd_queue[0]);
             for (j = 0; j < cdp_queue_len; j++) {
@@ -832,13 +824,15 @@ void cdp_poll_events()
         if (cdp_cur_track != cdp_last_report_track) {
             if (cdp_get_program_flag() != 0) {
                 cdp_show_program_step(cdp_play_index);
-            } else if (cdp_get_shuffle_flag() == 0 && cdp_get_repeat_mode() != 1) {
-                cdp_play_index = cdp_cur_track;
-                if (cdp_get_digit_entry_state() == 0) {
-                    if (cdp_last_report_track < cdp_cur_track) {
-                        cdp_set_track_button_scale(cdp_last_report_track, TRACK_SCALE_OFF);
-                    } else if (cdp_cur_track < cdp_last_report_track) {
-                        cdp_set_track_button_scale(cdp_cur_track, TRACK_SCALE_ON);
+            } else if (cdp_get_shuffle_flag() == 0) {
+                if (cdp_get_repeat_mode() != 1) {
+                    cdp_play_index = cdp_cur_track;
+                    if (cdp_get_digit_entry_state() == 0) {
+                        if (cdp_last_report_track < cdp_cur_track) {
+                            cdp_set_track_button_scale(cdp_last_report_track, TRACK_SCALE_OFF);
+                        } else if (cdp_cur_track < cdp_last_report_track) {
+                            cdp_set_track_button_scale(cdp_cur_track, TRACK_SCALE_ON);
+                        }
                     }
                 }
             }
@@ -854,6 +848,8 @@ void cdp_poll_events()
         }
     }
     if (B_TestEvent(cdp_event_data_end) == 1) {
+        int found;
+
         if (cdp_get_repeat_mode() == 1) {
             if (cdp_requested_state == 0x34) {
                 cdp_queue_play_current(1);
@@ -896,6 +892,8 @@ void cdp_poll_events()
             if (cdp_get_repeat_mode() == 2) {
                 if (cdp_get_shuffle_flag() != 0) {
                     if (cdp_scan_dir != 2) {
+                        int save;
+
                         save = cdp_play_state;
                         cdp_shuffle_tracks();
                         cdp_play_index = cdp_first_track;
@@ -944,7 +942,7 @@ void cdp_poll_events()
                     if (cdp_get_digit_entry_state() == 0 && cdp_play_index != cdp_get_program_count()) {
                         for (i = cdp_play_index + 1; i <= cdp_get_program_count(); i++) {
                             found = 0;
-                            if (cdp_track_order[cdp_play_index] == cdp_track_order[i]) {
+                            if (cdp_track_order[i] == cdp_track_order[cdp_play_index]) {
                                 found = 1;
                                 break;
                             }
@@ -1014,8 +1012,8 @@ void cdp_poll_events()
             if (cdp_cmd_state == 0x33) {
                 cdp_play_state = 0x32;
             }
-            if (cdp_cmd_state == 0x3A) {
-                return;
+            if (cdp_cmd_state == 0x3A) {            /* (nothing done for a scan yet) */
+            } else if (cdp_cmd_state == 0x3B) {
             }
             return;
         }
@@ -1046,7 +1044,8 @@ void cdp_poll_events()
                 cdp_queue_len = 0;
                 if (cdp_cmd_state == 0x16) {
                     cdp_cmd_state = 0x38;
-                } else if (cdp_cmd_state == 0xF) {
+                }
+                if (cdp_cmd_state == 0xF) {
                     cdp_cmd_state = 0x37;
                 } else if (cdp_play_state != 0x32) {
                     cdp_reset_ui_for_no_disc();
@@ -1058,17 +1057,14 @@ void cdp_poll_events()
         if (st & 1) {
             cdp_cmd_busy = 0;
             if (fl & 0x80) {
+                /* (no retries yet: every body is empty) */
                 if (cdp_cmd_state == 0x16) {
-                    ;
                 } else if (cdp_cmd_state == 0xF) {
-                    ;
                 } else if (cdp_play_state == 0x33) {
-                    ;
                 } else if (cdp_play_state == 0x3A) {
-                    ;
                 } else if (cdp_play_state == 0x3B) {
-                    ;
                 }
+            } else if (cdp_cmd_state == 0x33) {
             }
         }
     }
@@ -1286,11 +1282,12 @@ void cdp_stop()
     cdp_next_cmd = 0xB;
 }
 
-/* NON_MATCHING: cdp_play_state and cdp_play_index swap $a0/$v1 throughout and one instruction more
- * (uopt's ranking); loop, declaration and type variants tried */
+/* `v` is dead and only places s0's save slot; the button loop and its `if` have no braces (with
+ * them s0 is saved just around the loop, not for the whole 0x32 branch as in the ROM) */
 void cdp_play_track(arg0)
     unsigned int arg0;
 {
+    int v;
     int i;
 
     if (arg0 != 0) {
@@ -1323,14 +1320,12 @@ void cdp_play_track(arg0)
         } else if (cdp_play_state == 0x32) {
             cdp_play_track_bcd = cdp_track_order[cdp_play_index];
             if (cdp_play_index == 0) {
-                cdp_play_track_bcd = cdp_track_order[cdp_first_track];
                 cdp_play_index = cdp_first_track;
+                cdp_play_track_bcd = cdp_track_order[cdp_play_index];
             }
-            if (cdp_get_digit_entry_state() == 0) {
-                for (i = cdp_first_track; i < cdp_play_index; i++) {
+            if (cdp_get_digit_entry_state() == 0)
+                for (i = cdp_first_track; i < cdp_play_index; i++)
                     cdp_set_track_button_scale(i, TRACK_SCALE_OFF);
-                }
-            }
         } else if (cdp_play_state == 0x34 && cdp_skip_dir != 0) {
             cdp_play_track_bcd = cdp_track_order[cdp_play_index];
         }

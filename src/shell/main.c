@@ -721,11 +721,15 @@ void shell_run_frame_loop()
 }
 #endif /* SHELL_V1X */
 
-#ifdef SHELL_DTLH1100
-/* NON_MATCHING: the debugging station's ROM is the Japanese v2.2 code with the license text
- * comparison (and its failure return) overwritten by nops, a patch of the binary that no source
- * compiles to; the C says what it does */
-#endif
+/*
+ * DTL-H1100 (the debugging station) is NOT built from different source here: its ROM has the
+ * Japanese v2.2 code of this function with the license text comparison (the strcmp call and its
+ * test) and the `return -1` arm overwritten by nops in the binary, so a disc with any license
+ * text shows the logo. No source compiles to that; the build compiles the function as for the
+ * Japanese v2.2 shell and tools/binpatch.py writes the nops into the built shell (configure.py's
+ * BIN_PATCHES; every word is checked to be the compiled one first). See also disc_check_license
+ * (disccheck.c) and docs/matching.md, "Hand-patched ROM code".
+ */
 int shell_check_disc_and_show_logo(arg0)
     int arg0;
 {
@@ -749,9 +753,7 @@ int shell_check_disc_and_show_logo(arg0)
         return -1;
     }
     if (shell_strict_license_check != 0) {
-#if defined(SHELL_DTLH1100)
-        notps_build_text_sprites(1);
-#elif defined(SHELL_PSONE)
+#if defined(SHELL_PSONE)
         if (shell_is_pal == 1) {        /* a European disc: either of SCEE's texts */
             if (strcmp(disc_license_text, shell_license_ref_text_eu) == 0 ||
                 strcmp(disc_license_text, shell_license_ref_text_eu2) == 0) {

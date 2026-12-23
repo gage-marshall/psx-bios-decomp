@@ -135,26 +135,17 @@ void ccs_loop(void)
 }
 
 /* read and execute one command packet */
-/* NON_MATCHING: the ROM re-reads the command byte from the stack at each node of the switch, and its frame is 16 bytes bigger (packet at sp+0x44). 2026-11-30: declaring the packet first plus a dead int[4] gives the ROM's frame and packet slot
-   (17 edits/35 registers), but a switch on a byte of the packet is loaded once whatever its form
-   (union, unsigned char/short arrays, volatile casts; probes: a volatile local, a struct field,
-   an address-taken local all load once), so the per-node re-reads are not a plain switch.
-   2026-12-14: the first switch and everything before the second already match; the tree is
-   ccom's own for these eleven cases. ccom always copies a switch operand to a 4-byte temporary
-   (every operand kind probed) and uopt keeps that in $v0; rewriting ccom's u-code by hand so the
-   tree nodes load pkt.b[0] directly gives the ROM's per-node `lbu`s, so the ROM's uopt saw (or
-   made) that form. Not the cause: -O1, -O0, -Olimit, the -std modes, -varargs, -float, the operand's
-   expression (& 0xFF, % 256, casts, the word's low byte), a separate or unmarked temporary. */
 void ccs_poll(void)
 {
-    struct ccsport *port;
-    unsigned char stat;
-    int len, n;
-    unsigned short *p;
     union {
         unsigned short w[6];
         unsigned char b[12];
     } pkt;
+    struct ccsport *port;
+    unsigned char stat;
+    int len, n;
+    unsigned short *p;
+    char unused[16];            /* dead local (frame gap) */
 
     port = ccs_port;
     if (!((stat = port->stat) & 1)) {
@@ -163,7 +154,8 @@ void ccs_poll(void)
         ccs_run_line();
         return;
     }
-    pkt.w[0] = port->data;
+    p = pkt.w;
+    *p = port->data;
     switch (pkt.b[0] >> 5) {
     case 0:
         len = 6;

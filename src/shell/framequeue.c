@@ -260,38 +260,39 @@ struct Tag {
 };
 
 #ifdef SHELL_V4X
-/* NON_MATCHING: v4.0J: the word copy written in place, the end tag keeps its length; 65/72
- * instructions: the ROM keeps 0xFFFFFF in $s0 and one more pointer live in the loop (the copy's
- * count goes through three registers, ours two) */
+/* v4.0J: the word copy written in place (its arguments set up right to left), and the end tag
+ * keeps its length */
 void gfx_copy_packet_chain(src, dst)
     struct Tag *src;
     struct Tag *dst;
 {
     unsigned n;
+    struct Tag *s;
     struct Tag *p;
-    int *d, *s;
+    int *d, *q;
     int k;
 
     n = 0;
+    s = src;
     p = dst;
     for (;;) {
-        if (n + src->len >= 0x4000)
+        if (n + s->len >= 0x4000)
             break;
         p = &dst[n];
-        p->len = src->len;
         n++;
-        if (src->len != 0) {
+        p->len = s->len;
+        if (s->len != 0) {
+            k = (int)s->len;
+            q = (int *)(s + 1);
             d = (int *)&dst[n];
-            s = (int *)(src + 1);
-            k = src->len;
             while (k--)
-                *d++ = *s++;
-            n += src->len;
+                *d++ = *q++;
+            n += (int)s->len;
         }
-        if (src->addr == 0xFFFFFF)
+        if (s->addr == 0xFFFFFF)
             break;
         p->addr = (unsigned)&dst[n];
-        src = (struct Tag *)src->addr;
+        s = (struct Tag *)s->addr;
     }
     p->addr = 0xFFFFFF;
 }
@@ -327,33 +328,31 @@ void gfx_set_capture_buf(buf)
     gfx_capture_buf = buf;
 }
 #else
-/* NON_MATCHING: 7 edits, 16 register differences (SCPH-5501). The ROM extracts the packet
- * length into $v1 and copies it to $a2 in the call's delay slot. This draft puts it in $a2
- * directly. Length locals and a separate tag word did not recover that copy. Passing p + 1
- * as the destination moved one instruction into place but made four more register differences. */
 void gfx_copy_packet_chain(src, dst)
     struct Tag *src;
     struct Tag *dst;
 {
     unsigned n;
+    struct Tag *s;
     struct Tag *p;
 
     n = 0;
+    s = src;
     p = dst;
     for (;;) {
-        if (n + src->len >= 0x4000)
+        if (n + s->len >= 0x4000)
             break;
         p = &dst[n];
-        p->len = src->len;
         n++;
-        if (src->len != 0) {
-            gfx_copy_words(&dst[n], src + 1, src->len);
-            n += src->len;
+        p->len = s->len;
+        if (s->len != 0) {
+            gfx_copy_words(&dst[n], s + 1, (int)s->len);
+            n += s->len;
         }
-        if (src->addr == 0xFFFFFF)
+        if (s->addr == 0xFFFFFF)
             break;
         p->addr = (unsigned)&dst[n];
-        src = (struct Tag *)src->addr;
+        s = (struct Tag *)s->addr;
     }
     p->len = 0;
     p->addr = 0xFFFFFF;
@@ -363,20 +362,13 @@ void gfx_copy_packet_chain(src, dst)
 extern void FntPrint();
 
 /* (v1.x) debug: print the length and link of each packet in the queued buffer */
-/* NON_MATCHING: 3 edits, 30 register differences (v1.1J). The ROM computes the packet's
- * address in $v0, loads the tag once into $v1 for both arguments, and copies the address to
- * $s0 for the test after the call; this keeps the tag in $s0 as well (one more saved
- * register). A volatile cast on one argument's read (1 edit, 4 differences, but two loads) and
- * a word local with the fields shifted out by hand (1 edit, 6) both fix the saved registers;
- * neither gives the `$s0 = $v0` copy. Writing the address twice reloads gfx_queue_index,
- * which is volatile here. */
 void gfx_dump_queued_packets()
 {
     int i;
     struct Tag *p;
 
     for (i = 0;; i += p->len + 1) {
-        p = (struct Tag *)gfx_packet_buffer[gfx_queue_index] + i;
+        p = (struct Tag *)gfx_packet_buffer[(short)gfx_queue_index] + i;
         FntPrint("NUM=%d, PTR=%x\n", p->len, p->addr);
         if (p->addr == 0xFFFFFF)
             break;

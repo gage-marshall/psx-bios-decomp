@@ -6,8 +6,7 @@
  * unsigned char gives lbu where the ROM has lb).
  * notps_build_text_sprites: the ROM divides constants at run time (li $v1,1; li $t7,0x122; div): the
  * divisor is a resolution scale `(hires ? 1 : 2)` with hires a constant local (text_284c0 has
- * the same scale with a real flag); uopt substitutes the constant but keeps the divide. The
- * divides now match; the remaining difference is register allocation.
+ * the same scale with a real flag); uopt substitutes the constant but keeps the divide.
  * notps_fade_in: sets up the two draw/display environments and fades the screen in.
  */
 #include "version.h"
@@ -97,10 +96,11 @@ void notps_fade_in()
     }
 }
 
-/* NON_MATCHING: v1.x: register allocation: uopt hoists the TIM, text and sprite row addresses
- * into $s3-$fp and keeps disp_buffer_index in $s2 between calls, where the ROM hoists only the
- * first three sprite rows and reloads everything else at each use (as in the later version);
- * 296/285 instructions differ */
+/*
+ * The same scale as later (hires). The dead lo-res block is a reconstruction: whatever stood
+ * there left no code, but uopt's register allocation needs its branches (without them it keeps
+ * the TIM, text and sprite 3-6 addresses in registers as well as sprites 0-2)
+ */
 void notps_build_text_sprites(show)
     int show;
 {
@@ -115,6 +115,18 @@ void notps_build_text_sprites(show)
         spr_set_size(shell_sprite_pool[disp_buffer_index][0], 0xC8, 0x26 / (hires ? 1 : 2));
         spr_set_position(shell_sprite_pool[disp_buffer_index][1], 0x168, 0x193 / (hires ? 1 : 2));
         spr_set_size(shell_sprite_pool[disp_buffer_index][1], 0x14, 8 / (hires ? 1 : 2));
+        if (!hires) {           /* (lo-res: end the lines; dead, see above) */
+            if (disc_license_text[16] != '\0')
+                disc_license_text[16] = '\0';
+            if (disc_license_text[32] != '\0')
+                disc_license_text[32] = '\0';
+            if (disc_license_text[48] != '\0')
+                disc_license_text[48] = '\0';
+            if (disc_license_text[64] != '\0')
+                disc_license_text[64] = '\0';
+            if (disc_license_text[80] != '\0')
+                disc_license_text[80] = '\0';
+        }
         if (show) {
             disc_license_text[64] = '\0';
             notps_draw_text(shell_sprite_pool[disp_buffer_index][6], &disc_license_text[48], 0x1D6, 0x168, 0x10);
@@ -268,16 +280,19 @@ void notps_fade_in()
     }
 }
 
-/* NON_MATCHING: 105 edits, 91 register differences (SCPH-5501). Skipping directly to the
- * next buffer after drawing the default label improves the branch layout. The ROM keeps
- * three induction pointers for sprites 0–2, then computes the other sprite addresses from k.
- * Indexing every use instead of retaining row grows the draft beyond the ROM's word count. */
+/*
+ * v2.0 to v4.0: the same text as in v4.1 (above), into a set of sprites per buffer. hires only
+ * changes the vertical resolution, so the two arms of NOTPS_X are the same; the branches it
+ * leaves in the flow graph are what keeps sprites 0-2 in registers and sprites 3-5 spilled
+ */
+#define NOTPS_X(x) (hires ? (x) : (x))  /* a text column, hi-res or not */
+
 void notps_build_text_sprites(int show)
 {
-    int unused[16];             /* (dead: 64 bytes above the copy, as in the v2.0 version) */
+    int unused[16];             /* (dead: 64 bytes above the copy, as in the v4.1 version) */
+    int i;
     char str[80];
-    int i, n, k;
-    char (*row)[0x70];          /* this buffer's sprites */
+    int n, k;
     int hires = 1;              /* resolution scale flag: always hi-res here (cf. text_284c0's arg0 ? 1 : 2) */
 
     for (k = 0; k < 2; k++) {
@@ -292,29 +307,27 @@ void notps_build_text_sprites(int show)
         for (i = 0; i < strlen(disc_license_text); i++)
             str[i] = disc_license_text[i];
         str[i] = '\0';
-        if (!show) {
-            notps_draw_text(shell_sprite_pool[k][2], notps_label_text, 0x140, 0x190, 4);
-            continue;
-        }
-        row = shell_sprite_pool[k];
-        n = 0x16;
-        if (strlen(&str[64]) == 3) {
-            n = -4;
-            notps_draw_text(row[7], &str[64], 0x214, 0x168, 0x10);
-        } else if (strlen(&str[64]) == 6) {
-            n = -0xE;
-            notps_draw_text(row[7], &str[64], 0x212, 0x168, 0x10);
+        if (show) {
+            n = 0x16;
+            if (strlen(&str[64]) == 3) {
+                n = -4;
+                notps_draw_text(shell_sprite_pool[k][7], &str[64], NOTPS_X(0x214), 0x168, 0x10);
+            } else if (strlen(&str[64]) == 6) {
+                n = -0xE;
+                notps_draw_text(shell_sprite_pool[k][7], &str[64], NOTPS_X(0x212), 0x168, 0x10);
+            } else
+                notps_draw_text(shell_sprite_pool[k][7], notps_blank_text, NOTPS_X(0x240), 0x168, 0x10);
+            str[64] = '\0';
+            notps_draw_text(shell_sprite_pool[k][6], &str[48], NOTPS_X(n + 0x1C0), 0x168, 0x10);
+            str[48] = '\0';
+            notps_draw_text(shell_sprite_pool[k][5], &str[32], NOTPS_X(n + 0x104), 0x168, 0x10);
+            str[32] = '\0';
+            notps_draw_text(shell_sprite_pool[k][4], &str[16], NOTPS_X(0x1CD), 0x154, 0x10);
+            str[16] = '\0';
+            notps_draw_text(shell_sprite_pool[k][3], &str[0], NOTPS_X(0x15D), 0x154, 0x10);
+            notps_draw_text(shell_sprite_pool[k][2], disc_region_id, NOTPS_X(0x140), 0x190, 4);
         } else
-            notps_draw_text(row[7], notps_blank_text, 0x240, 0x168, 0x10);
-        str[64] = '\0';
-        notps_draw_text(row[6], &str[48], n + 0x1C0, 0x168, 0x10);
-        str[48] = '\0';
-        notps_draw_text(row[5], &str[32], n + 0x104, 0x168, 0x10);
-        str[32] = '\0';
-        notps_draw_text(row[4], &str[16], 0x1CD, 0x154, 0x10);
-        str[16] = '\0';
-        notps_draw_text(row[3], &str[0], 0x15D, 0x154, 0x10);
-        notps_draw_text(shell_sprite_pool[k][2], disc_region_id, 0x140, 0x190, 4);
+            notps_draw_text(shell_sprite_pool[k][2], notps_label_text, NOTPS_X(0x140), 0x190, 4);
     }
 }
 #endif /* SHELL_V1X */

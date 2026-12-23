@@ -561,24 +561,24 @@ short SsVabOpen(vab, unused)
 }
 
 /* open a VAB header: claim a slot, check the id and sizes, compute the SPU addresses */
-/* NON_MATCHING: 6 edits, 100 register/frame differences (was 12/98), 317 words as in
- * the ROM. The unsigned program count local is used for the size check and VAG size
- * table address, while the program loop rereads the global. The header count and table
- * address still get different registers, and the slot spill is above the ROM's 0x440.
- * Dead copies of slot and swapping the slot/ntones declarations did not fix its home. */
+/* (one scratch local `v` serves as the magic, the header's program count, the program
+   table address and each VAG size: the frame has room for eight scalars around sizes[].
+   The `| 0` is a stand-in for whatever no-op the original had on the program table
+   address: without it uopt sees v as vab + 0x20 and folds the constant into the tone
+   table address (vab + n * 16 + 0x20) instead of adding n * 16 to v as the ROM does.) */
 short SsVabOpenHead(vab, id)
     char *vab;
     short id;
 {
+    int i;
     short slot;
-    unsigned char ntones;
-    int sizes[0x100];
-    int total, i, acc;
-    char *prog;
     unsigned short *vagsz;
+    unsigned char ntones;
     int body;
-    int magic;
-    unsigned int nprogs, vag_size;
+    unsigned int nprogs;
+    int sizes[0x100];
+    int v;
+    int total;
 
     if (spu_transfer_pending() == 1)
         return -1;
@@ -613,46 +613,46 @@ short SsVabOpenHead(vab, id)
     }
     snd_vab_hdr_tbl[slot] = (int)vab;
     snd_cur_vab_hdr = (int)vab;
-    magic = *(int *)vab;
-    if (magic != 0x56414220 && magic != 0x56414270) {
+    v = *(int *)vab;
+    if (v != 0x56414220 && v != 0x56414270) {
         snd_vab_state[id] = 0;
         spu_set_transfer_pending(0);
         snd_vab_count--;
         return -1;
     }
-    if (magic == 0x56414220 || *(int *)(vab + 4) < 5)
+    if (v == 0x56414220 || *(int *)(vab + 4) < 5)
         snd_progs_per_vab = 0x40;
     else
         snd_progs_per_vab = 0x80;
     nprogs = snd_progs_per_vab;
-    if (nprogs < *(unsigned short *)(vab + 0x12)) {
+    if ((v = *(unsigned short *)(vab + 0x12)) > nprogs) {
         snd_vab_state[id] = 0;
         spu_set_transfer_pending(0);
         snd_vab_count--;
         return -1;
     }
-    prog = vab + 0x20;
-    snd_vab_prog_tbl[slot] = (int)prog;
-    snd_cur_prog_tbl = (ProgAtr *)prog;
+    v = ((int)vab + 0x20) | 0;
+    snd_vab_prog_tbl[slot] = v;
+    snd_cur_prog_tbl = (ProgAtr *)v;
     vagsz = (unsigned short *)&snd_cur_prog_tbl[nprogs];
-    acc = 0;
+    total = 0;
     for (i = 0; i < snd_progs_per_vab; i++) {
-        snd_cur_prog_tbl[i].first = acc;
+        snd_cur_prog_tbl[i].first = total;
         if (snd_cur_prog_tbl[i].tones != 0)
-            acc++;
+            total++;
     }
     snd_vab_tone_tbl[slot] = (int)vagsz;
     snd_cur_tone_tbl = (VagAtr *)vagsz;
-    ntones = *(unsigned char *)(snd_cur_vab_hdr + 0x16);
     vagsz = (unsigned short *)((int)vagsz + (*(unsigned short *)(snd_cur_vab_hdr + 0x12) << 9));
+    ntones = *(unsigned char *)(snd_cur_vab_hdr + 0x16);
     total = 0;
     for (i = 0; i < 0x100; i++, vagsz++) {
         if (ntones >= i) {
-            vag_size = *vagsz;
+            v = *vagsz;
             if (*(int *)(snd_cur_vab_hdr + 4) < 5)
-                sizes[i] = vag_size * 4;
+                sizes[i] = v << 2;
             else
-                sizes[i] = vag_size * 8;
+                sizes[i] = v << 3;
             total += sizes[i];
         }
     }
@@ -671,17 +671,17 @@ short SsVabOpenHead(vab, id)
         return -1;
     }
     snd_vab_spu_addr[slot] = body;
-    acc = 0;
+    total = 0;
     i = 0;
     do {
-        acc += sizes[i];
+        total += sizes[i];
         if (i % 2 == 0)
-            snd_cur_prog_tbl[i / 2].vagend_a = (unsigned)(body + acc) >> 3;
+            snd_cur_prog_tbl[i / 2].vagend_a = (unsigned)(body + total) >> 3;
         else
-            snd_cur_prog_tbl[i / 2].vagend_b = (unsigned)(body + acc) >> 3;
+            snd_cur_prog_tbl[i / 2].vagend_b = (unsigned)(body + total) >> 3;
         i++;
     } while (ntones >= i);
-    snd_vab_body_size[slot] = acc;
+    snd_vab_body_size[slot] = total;
     snd_vab_state[slot] = 2;
     return slot;
 }

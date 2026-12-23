@@ -90,10 +90,12 @@ typedef struct {
     CVECTOR grid_color[15][15]; /* 0x93C */
     ANIM anim;                  /* 0xCC0 */
     SPRLIST btn_b;              /* 0xCD4 */
+    char f7CD8[0x3814];         /* 0x7CD8: menu_btn_a_count .. menu_button_count (other files' names) */
+    int frame_count;            /* 0xB4EC: menu_frame_count; see menu_bg_step */
 } MENUWORK;
 
 extern MENUWORK menu_work;
-extern int menu_frame_count, menu_cube_shown;
+extern int menu_cube_shown;
 extern void SetGraphDebug(), jingle_set_flag(), cdp_handle_pad_buttons();
 extern void cdp_show_message(), cdp_clear_flags();
 void cdp_track_button_pad();
@@ -114,17 +116,22 @@ extern long rsin();
 extern void RotMatrix(), TransMatrix();
 
 /* (unused) one step of the background grid's motion: -1 once it has settled */
-/* NON_MATCHING: the ROM loads menu_frame_count for the test before the `sra` (scheduling only) */
+/*
+ * (the frame count is read as a member of menu_work, not as the separate menu_frame_count the
+ * other files use: only then does as1 see its load and the store to trans.vy as possibly
+ * overlapping and keep the ROM's order)
+ */
 int menu_bg_step()
 {
-    menu_work.trans.vy = (rsin(menu_frame_count) * -500 >> 12) + 0xF0; if (menu_frame_count <= 0x400 && menu_work.trans.vy >= 0) {
+    menu_work.trans.vy = (rsin(menu_work.frame_count) * -500 >> 12) + 0xF0;
+    if (menu_work.frame_count <= 0x400 && menu_work.trans.vy >= 0) {
         return -1;
     }
-    if (menu_frame_count >= 0) {
+    if (menu_work.frame_count >= 0) {
         menu_work.angle.vx += 0x20;
         menu_work.angle.vy += 0x20;
         menu_work.angle.vz += 0x20;
-        menu_frame_count -= 0x18;
+        menu_work.frame_count -= 0x18;
     }
     RotMatrix(&menu_work.angle, &menu_work.rot);
     TransMatrix(&menu_work.rot, &menu_work.trans);
@@ -482,12 +489,14 @@ void obj_init_from_packed_image(dst, spr, mode)
     free(hdr);
 }
 
-/* NON_MATCHING: v1.0 (Items of 0x34 bytes): the ROM's frame is 0xD0 with t at 0x38 and spr at 0x5C
-   (the later shells' layout, ours 0xD8), and it stores t's fields in another order */
+/* v1.0 (Items of 0x34 bytes): no pointer to the screen's entry (the compiler makes $s2 of
+   menu_screens[n] itself, and the stack frame has no slot for one) */
 void menu_setup_screen(n)
     int n;
 {
+    int i;
     Sprite spr;
+    Rect6 *r;
     struct {
         short a, b, c, pad;
         int d;
@@ -495,11 +504,7 @@ void menu_setup_screen(n)
         int pad2;
         short i, j, k, l;
     } t;
-    Screen *scr;
     Item *it;
-    Rect6 *r;
-    Sprite *s;
-    int i;
 
     vram_init(menu_screens[n].f14, menu_screens[n].f1C);
     obj_reset_all();
@@ -512,32 +517,31 @@ void menu_setup_screen(n)
     } else if (n == 4) {
         obj_init_from_packed_image(&spr, menu_nodisc_image, 1);
     }
-    scr = &menu_screens[n];
     i = 0;
-    if (scr->items->id != 0) {
-        it = scr->items;
+    if (menu_screens[n].items->id != 0) {
+        it = menu_screens[n].items;
         do {
             t.d = 0;
-            r = &scr->rects[i];
+            r = &menu_screens[n].rects[i];
             t.e = r->a;
             t.f = r->b;
             t.g = r->c / 4;
+            t.h = r->d;
             t.i = spr.c0;
             t.j = spr.c1;
             t.k = spr.c2;
             t.l = spr.c3;
             t.a = spr.f40;
-            t.h = r->d;
             t.b = r->e * 4;
             t.c = r->f;
             obj_create_from_image(it, &t.d, &t);
-            it = &scr->items[i];
+            it = &menu_screens[n].items[i];
             if (it->type == 0x64) {
                 disp_buffer_index = disp_buffer_index == 0;
                 spr_set_depth(obj_get_sprite(it->id), 0x3FE);
                 disp_buffer_index = disp_buffer_index == 0;
-                spr_set_depth(obj_get_sprite(scr->items[i].id), 0x3FE);
-                it = &scr->items[i];
+                spr_set_depth(obj_get_sprite(menu_screens[n].items[i].id), 0x3FE);
+                it = &menu_screens[n].items[i];
             }
             i++;
             it++;
@@ -547,15 +551,15 @@ void menu_setup_screen(n)
         mc_init_screen(0);
         mc_init_screen(1);
     }
-    obj_select(scr->arg);
+    obj_select(menu_screens[n].arg);
     menu_selected_id = obj_get_selected_id();
     menu_current_screen = n;
-    if (n == 3 || n == 2) {
+    if (menu_current_screen == 3 || menu_current_screen == 2) {
         cdp_ui_ready = 0;
     }
-    menu_btn_a_count = menu_build_buttons(scr->btnA, menu_btn_a_sprites, menu_btn_a_save);
-    menu_work.btn_b.count = menu_build_buttons(scr->btnB, menu_work.btn_b.spr, menu_btn_b_save);
-    menu_build_buttons(scr->btnC, menu_btn_c_sprites, menu_btn_c_save);
+    menu_btn_a_count = menu_build_buttons(menu_screens[n].btnA, menu_btn_a_sprites, menu_btn_a_save);
+    menu_work.btn_b.count = menu_build_buttons(menu_screens[n].btnB, menu_work.btn_b.spr, menu_btn_b_save);
+    menu_build_buttons(menu_screens[n].btnC, menu_btn_c_sprites, menu_btn_c_save);
     spr_set_semi_trans(menu_btn_c_sprites, 1);
     spr_set_semi_trans(menu_btn_c_save, 1);
 }
@@ -1053,14 +1057,27 @@ int cdp_get_repeat_mode()
 }
 
 
-/* NON_MATCHING: the ROM keeps v in $v1 and saves it at 0xA8($sp) around each call (frame 0xB0, 0x810
-   bytes); ours gives it $s1 (0x7DC) */
+/*
+ * Debug messages that were compiled out of the release build. Nothing of them is in the ROM but
+ * their traces: cdp_handle_number_key's unused 0x78-byte `buf`, and conditionals whose bodies are
+ * empty. The compiler deletes an empty conditional's test, but its basic block still counts in
+ * uopt's cost of a callee-saved register: cdp_handle_number_key matches only with at least four
+ * more (empty) blocks than its live code has, and then keeps `v` in $v1, saved to its home around
+ * every call, where it would otherwise use $s1.
+ *
+ * WHICH conditionals carried messages is NOT recoverable (any four or more dead blocks anywhere
+ * in the function give the ROM's code): the four `else` branches below that hold nothing but
+ * CDP_DEBUG_PRINT stand in for unknown compiled-out code, on the error paths where a message is
+ * likeliest. (The empty `>= 0x15` branch in the program loop is real: the later shells keep the same shape.)
+ */
+#define CDP_DEBUG_PRINT(args)
+
 void cdp_handle_number_key(arg0)
     int arg0;
 {
     int i;
     int v;
-    char buf[0x78];             /* (unused) */
+    char buf[0x78];             /* (unused: the debug messages' buffer) */
 
     cdp_handle_pad_buttons(arg0);
     if (arg0 & 0xF000F0) {
@@ -1072,7 +1089,7 @@ void cdp_handle_number_key(arg0)
                 }
                 if (cdp_entry_tens != -1) {
                     cdp_entry_ones = v;
-                    v += cdp_entry_tens * 10;
+                    v = cdp_entry_tens * 10 + v;
                     if (v <= cdp_last_track) {
                         cdp_entry_tens = -1;
                     }
@@ -1103,12 +1120,16 @@ void cdp_handle_number_key(arg0)
                         if (cdp_program_count < 0x63) {
                             if (v < 0x15) {
                                 cdp_set_track_button_scale(v, TRACK_SCALE_ON);
+                            } else {
+                                CDP_DEBUG_PRINT((buf));
                             }
                             cdp_track_order[++cdp_program_count] = v;
                             if (cdp_play_state == 0x32) {
                                 cdp_add_track_to_program_time(v);
                             }
                             cdp_show_program_step(cdp_program_count);
+                        } else {
+                            CDP_DEBUG_PRINT((buf));
                         }
                     }
                 } else if (cdp_digit_entry_state != 0 && cdp_entry_tens == -1 && cdp_program_count < 0x63) {
@@ -1122,6 +1143,8 @@ void cdp_handle_number_key(arg0)
                     cdp_time_mode = cdp_saved_time_mode;
                     cdp_update_time_display();
                     cdp_show_program_step(cdp_program_count);
+                } else {
+                    CDP_DEBUG_PRINT((buf));
                 }
             } else if (cdp_shuffle_on == 0 && v >= cdp_first_track && v <= cdp_last_track) {
                 if (cdp_digit_entry_state == 0) {
@@ -1175,7 +1198,7 @@ void cdp_handle_number_key(arg0)
                 if (cdp_program_on != 0) {
                     for (i = cdp_play_index; i < cdp_program_count + 1; i++) {
                         if (cdp_track_order[i] >= 0x15) {
-                            ; /* compiled out */
+                            CDP_DEBUG_PRINT((buf));
                         } else {
                             cdp_set_track_button_scale(cdp_track_order[i], TRACK_SCALE_ON);
                         }
@@ -1184,6 +1207,8 @@ void cdp_handle_number_key(arg0)
                     for (i = cdp_play_index; i < cdp_last_track; i++) {
                         if (i < 0x15) {
                             cdp_set_track_button_scale(cdp_track_order[i], TRACK_SCALE_ON);
+                        } else {
+                            CDP_DEBUG_PRINT((buf));
                         }
                     }
                 }

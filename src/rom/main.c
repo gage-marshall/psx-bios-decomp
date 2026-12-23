@@ -540,18 +540,23 @@ void set_tty_flag(int flag)
 
 #ifndef BIOS_DTLH2000   /* no shell or expansion ROM on the DTL-H2000 */
 /* copy the shell from ROM to RAM and run it */
-#ifdef BIOS_SCPH5903
-/* NON_MATCHING: SCPH-5903's ROM is SCPH-5501's v2.2 build patched by hand (5 bytes: the ROM size in
-   reset and this memcpy's immediates), leaving `lui a1, 0xBFC8; ori a1, a1, 0`, which the compiler
-   never emits for 0xBFC80000. */
-#endif
+/*
+ * SCPH-5903 (the 1 MB Video CD model) is NOT built from different source here: its ROM is
+ * SCPH-5501's v2.2 build with this function's memcpy immediates edited in the binary, so that it
+ * copies the shell from the second half of the ROM:
+ *
+ *     memcpy((void *)0x80030000, (void *)0xBFC80000, 0x4DFF0);
+ *
+ * The edit left `lui a1, 0xBFC8; ori a1, a1, 0`. No C gives that pair: every spelling of
+ * 0xBFC80000 reaches as1 as `li`, which it assembles to the `lui` alone (docs/matching.md).
+ * So the build does what Sony did: it compiles the statement below for SCPH-5903 too, and
+ * tools/binpatch.py then changes four bytes of the built ROM segment (configure.py's
+ * BIN_PATCHES; each byte is checked to be the compiled one first). This is the one place where
+ * the build post-processes compiler output.
+ */
 void run_shell(int arg)
 {
-#ifdef BIOS_SCPH5903
-    memcpy((void *)0x80030000, (void *)0xBFC80000, 0x4DFF0);   /* the second half of the 1 MB ROM */
-#else
     memcpy((void *)0x80030000, (void *)0xBFC18000, 0x67FF0);
-#endif
     FlushCache();
     ((void (*)(int))0x80030000)(arg);
 }

@@ -112,7 +112,7 @@ static int obj_selected_slot = 0, obj_selected_id = 0;
 int obj_blink_level = 0x80, obj_blink_max = 0xC0, obj_blink_min = 0x40, obj_blink_step = 0;
 int obj_select_scale = 0x1000, obj_select_scale_big = 0x1400, obj_unused_scale = 0x1000, obj_unused_84 = 8;
 static int obj_selection_depth = 0;
-int obj_explode_scale = 0x1000;
+static int obj_explode_scale = 0x1000;
 extern int disp_buffer_index;
 extern int shell_is_pal;
 #ifdef SHELL_V41
@@ -247,38 +247,51 @@ typedef struct {
 } SaveEnt;
 extern SaveEnt mc_dir_entries[2][16];
 
+#ifdef SHELL_PSONE                      /* (PS one: the other icons aren't dimmed) */
+#define DIM(level)      (level)
+#else
+#define DIM(level)      ((level) / 2)
+#endif
+
 /*
- * NON_MATCHING: 54 edits, 520 register differences (SCPH-5501), frame 176 as in the ROM.
- * uopt promotes disp_buffer_index into $s4, where the ROM uses $s5. A partial local copy moved
- * the register assignments further away, and changing the scope of done barely affected them.
+ * NON_MATCHING: 5 edits (every shell build; SCPH-5501 69 register differences, mostly branch
+ * offsets), frame 176 as in the ROM. Left: one addu/slti pair scheduled the other way in the
+ * explode block, and uopt reloads disp_buffer_index at the top of fly-in A's arrival block (the
+ * ROM doesn't, and keeps a nop after the reload that follows mc_select_entry).
+ * The three empty tests stand in for unknown compiled-out checks: they make the ROM's order for
+ * the selected slot's address, keep the loop bound from being reloaded, and give fly-in A's
+ * temporaries their numbers (261 -> 69 register differences).
+ * Levers that got it here (from 54/520): mc_copy_slot's `else continue`; the source index
+ * stored after the if; obj_explode_scale static; the explode block's own counter n, reused for
+ * the count; lim at function scope; the card's x, y read before its target; the card list
+ * cleared by index; util_clear_bytes with two arguments; `tick > 0x1E / nframes`.
+ * No effect: a local for the selected object, declaration order inside the explode block,
+ * `[2][15]` or a row pointer for the icon positions, rewriting `&= ~0x20`. A flat
+ * `[0][tot + kind * 15]` index removed edits before the x/y order was found but shifted every
+ * later temporary.
  * Flag bits in OBJ.h.flags: 1 pulse+scale, 2 blink, 4 animate, 8 colour select (0x80 = alt),
  * 0x10 fade-out/explode into child icons, 0x20 fly-in A (drives mc_fly_slot/F10/F14, loads a
  * sub-menu), 0x40 fly-in B, 0x80 colour alt.
  */
-#ifdef SHELL_V1X
-/* NON_MATCHING: v1.1: register allocation and a few shapes in the card manager's copy/fly
- * block: the ROM walks obj_move_state[i] and obj_move_done[i] through two pointers set where
- * the fly starts (this draft keeps the later version's single `done` pointer); 992/1203
- * instructions differ (same size) */
-#endif
 void obj_update_and_draw_all(layer)
     int layer;
 {
     int i, k, cur, d;
     int j;
     char *done;
+    int lim;
 
     for (i = 0; i < NOBJ; i++) {
         if (obj_table[i].h.id == 0)
             continue;
         if (obj_table[i].h.update != NULL) {
-            obj_table[i].h.update(obj_selected_id == obj_table[i].h.id, &obj_table[i].spr[disp_buffer_index], OBJ_END);
+            obj_table[i].h.update(obj_selected_id == obj_table[i].h.id, &obj_table[i].spr[disp_buffer_index]);
             continue;
         }
         if (obj_selected_id == obj_table[i].h.id && !(obj_table[i].h.flags & 0xF0)) {
             if (obj_table[i].h.flags & 4) {
                 obj_table[i].tick++;
-                if (0x1E / obj_table[i].nframes < obj_table[i].tick) {
+                if (obj_table[i].tick > 0x1E / obj_table[i].nframes) {
                     obj_table[i].frame++;
                     if (obj_table[i].frame >= obj_table[i].nframes)
                         obj_table[i].frame = 0;
@@ -298,27 +311,28 @@ void obj_update_and_draw_all(layer)
         } else {
         if (obj_table[i].h.flags & 4) {
             obj_table[i].tick++;
-            if (0x1E / obj_table[i].nframes < obj_table[i].tick) {
+            if (obj_table[i].tick > 0x1E / obj_table[i].nframes) {
                 obj_table[i].frame++;
                 if (obj_table[i].frame >= obj_table[i].nframes)
                     obj_table[i].frame = 0;
                 obj_table[i].spr[disp_buffer_index] = obj_table[i].anim[disp_buffer_index][obj_table[i].frame];
                 obj_table[i].tick = 0;
             }
-            spr_set_color(&obj_table[i].spr[disp_buffer_index], obj_table[i].level / 2, obj_table[i].level / 2, obj_table[i].level / 2);
+            spr_set_color(&obj_table[i].spr[disp_buffer_index], DIM(obj_table[i].level), DIM(obj_table[i].level), DIM(obj_table[i].level));
         }
         if (obj_table[i].h.flags & 0x10) {
             /* explode into the child icons of this entry, one frame at a time */
-            int cnt, made, base, slot, nth, tot, lim, kind;
+            int n, made, base, slot, nth, tot, kind;
 
-            made = 0;
             tot = 0;
-            cnt = obj_count_by_id_alt(obj_table[i].h.id);
-            if (cnt > 0)
-                obj_explode_scale -= 0x20 / cnt;
+            made = 0;
+            n = obj_count_by_id_alt(obj_table[i].h.id);
+            if (n > 0)
+                obj_explode_scale -= 0x20 / n;
             if (obj_explode_scale < 0) {
-                obj_explode_scale = 0x1000;
                 cur = obj_table[i].h.id;
+                if (obj_table[obj_selected_slot].h.id) ;   /* (compiled-out check) */
+                obj_explode_scale = 0x1000;
                 if (cur < 0x3C) {
                     lim = 0x2D;
                     base = 0x1E;
@@ -328,17 +342,17 @@ void obj_update_and_draw_all(layer)
                     base = 0x3C;
                     kind = 1;
                 }
-                for (j = base; j < cur; j++)
-                    tot += obj_count_by_id_alt(j);
+                for (n = base; n < cur; n++)
+                    tot += obj_count_by_id_alt(n);
                 obj_remove_by_id(obj_table[i].h.id);
-                for (j = cur + 1; j < lim; j++) {
-                    int want = obj_count_by_id_alt(j);
+                for (n = cur + 1; n < lim; n++) {
+                    int want = obj_count_by_id_alt(n);
 
                     for (nth = 0; nth < want; nth++) {
-                        slot = obj_find_slot_by_id(j);
+                        slot = obj_find_slot_by_id(n);
                         if (slot == -1)
                             break;
-                        obj_table[slot].h.id = j - 1;
+                        obj_table[slot].h.id = n - 1;
 #ifdef SHELL_V41ON
                         obj_move_state[slot].x = obj_table[slot].h.x;
                         obj_move_state[slot].y = obj_table[slot].h.y;
@@ -353,12 +367,12 @@ void obj_update_and_draw_all(layer)
                         tot++;
                         obj_move_state[slot].dx = (obj_move_state[slot].x < obj_move_state[slot].tx) ? 2 : -2;
 #else
+                        obj_move_state[slot].x = obj_table[slot].h.x;
+                        obj_move_state[slot].y = obj_table[slot].h.y;
                         obj_move_state[slot].tx = mc_icon_positions[kind][tot].x + 0x19;
                         obj_move_state[slot].ty = mc_icon_positions[kind][tot].y + 0x19;
-                        obj_move_state[slot].x = obj_table[slot].h.x;
                         tot++;
                         made = 1;
-                        obj_move_state[slot].y = obj_table[slot].h.y;
                         obj_move_state[slot].dx = (obj_table[slot].h.x < obj_move_state[slot].tx) ? 2 : -2;
 #endif
                         obj_move_state[slot].dy = (obj_move_state[slot].y < obj_move_state[slot].ty) ? 2 : -2;
@@ -376,23 +390,24 @@ void obj_update_and_draw_all(layer)
         } else {
             done = &obj_move_done[i];
             if (obj_table[i].h.flags & 0x20) {
-                spr_set_color(&obj_table[i].spr[disp_buffer_index], obj_table[i].level / 2, obj_table[i].level / 2, obj_table[i].level / 2);
+                spr_set_color(&obj_table[i].spr[disp_buffer_index], DIM(obj_table[i].level), DIM(obj_table[i].level), DIM(obj_table[i].level));
                 cur = obj_table[i].h.id;
                 if (mc_fly_slot == -1 && (mc_copy_group_id == -1 || mc_copy_group_id == cur)) {
                     mc_input_lock = 1;
                     if (mc_copy_group_id == -1) {
                         int idx, first, which;
 
-                        which = 1;
+                        if (done) ;                 /* (compiled-out check) */
                         if (cur < 0x3C) {
                             which = 0;
                             first = 1;
                             idx = cur - 0x1E;
                         } else {
+                            which = 1;
                             first = 0;
                             idx = cur - 0x3C;
                         }
-#if defined(SHELL_US20) || defined(SHELL_V1X)
+#if defined(SHELL_V20) || defined(SHELL_V1X)
                         if (mc_copy_file_step(first, mc_dir_entries[which][idx + 1].name) != -1) {
 #else
                         if (mc_copy_file_step(first, mc_dir_entries[which][idx + 1].name,
@@ -401,30 +416,28 @@ void obj_update_and_draw_all(layer)
                             mc_copy_group_id = cur;
                             obj_select(mc_last_button);
                             mc_select_entry(1);
-                            obj_copy_src_slot = i;
                         } else {
-                            OBJ *p = obj_table;
-
-                            do {
-                                if (p->h.flags & 0x20)
-                                    p->h.id = 0;
-                                p++;
-                            } while (p != OBJ_END);
+                            for (j = 0; j < NOBJ; j++)
+                                if (obj_table[j].h.flags & 0x20)
+                                    obj_table[j].h.id = 0;
                             for (j = idx + 1; j < 0x10; j++)
-                                util_clear_bytes(&mc_dir_entries[which][j], 0x5C, OBJ_END);
+                                util_clear_bytes(&mc_dir_entries[which][j], 0x5C);
                             mc_input_lock = 0;
                             mc_fly_slot = -1;
                             continue;
                         }
+                        obj_copy_src_slot = i;
                     }
-                    if (mc_copy_slot != -1)
+                    if (mc_copy_slot == -1) {
+                        mc_fly_slot = i;
+                        mc_copy_slot = i;
+                    } else
                         continue;
-                    mc_fly_slot = i;
-                    mc_copy_slot = i;
                 } else if (mc_fly_slot != i)
                     continue;
                 obj_table[i].spr[disp_buffer_index].f.depth = 1;
                 if (*done == 0) {
+                    if (obj_table[i].spr[disp_buffer_index].f.depth) ;   /* (compiled-out check) */
                     d = obj_move_state[i].dx;
                     obj_table[i].h.x += d;
                     if ((d >= 0 && obj_table[i].h.x >= obj_move_state[i].tx) || (d < 0 && obj_table[i].h.x < obj_move_state[i].tx)) {
@@ -485,7 +498,7 @@ void obj_update_and_draw_all(layer)
         }
         }
         if (obj_table[obj_selected_slot].h.type != obj_table[i].h.type && obj_table[i].h.type != 0 && obj_table[i].h.type != 0x64)
-            spr_set_color(&obj_table[i].spr[disp_buffer_index], obj_table[i].level / 2, obj_table[i].level / 2, obj_table[i].level / 2);
+            spr_set_color(&obj_table[i].spr[disp_buffer_index], DIM(obj_table[i].level), DIM(obj_table[i].level), DIM(obj_table[i].level));
         for (k = 0; k < obj_selection_depth; k++) {
             if (obj_selection_stack[k] == obj_table[i].h.id)
                 spr_set_color(&obj_table[i].spr[disp_buffer_index], obj_blink_max, obj_blink_max, obj_blink_max);
@@ -739,41 +752,25 @@ int obj_count_by_id_alt(id)
     return n;
 }
 
-/* NON_MATCHING: 7 edits, 7 register differences (SCPH-5501). A dead scalar between i and slot
- * aligns the shrink-wrapped saves and slot reload. The frame is still 8 bytes high and n's spill
- * 4 bytes high. Separate x/y load locals reproduce the loop tail's instruction order but grow
- * the frame further. */
-#ifdef SHELL_V1X
-/* NON_MATCHING: v1.1: the shrink-wrapped saves sit one word higher in the ROM (an extra frame
- * word no local layout tried reproduces without growing the frame) and the two move-state
- * stores are scheduled after both loads; 37/92 instructions differ, size 0x174 vs 0x170 */
-#endif
 int obj_duplicate_group(id, base)
     int id, base;
 {
-    int i;
-    int unused;
-    int slot;
-    OBJ *o;
-    int n;
+    int slot, i, src, n;
 
     n = obj_count_by_id_alt(id);
-    i = 0;
-    if (n > 0) {
-        do {
-            slot = obj_find_slot_by_id(0);
-            obj_copy_bytes(&obj_table[obj_find_nth_slot_by_id(id, i)], o = &obj_table[slot], sizeof(OBJ));
-            if (id < 0x3C) {
-                o->h.type = 4;
-                o->h.id = base + 0x3C;
-            } else {
-                o->h.type = 3;
-                o->h.id = base + 0x1E;
-            }
-            obj_move_state[slot].x = o->h.x;
-            obj_move_state[slot].y = o->h.y;
-            i++;
-        } while (i < n);
+    for (i = 0; i < n; i++) {
+        slot = obj_find_slot_by_id(0);
+        src = obj_find_nth_slot_by_id(id, i);
+        obj_copy_bytes(&obj_table[src], &obj_table[slot], sizeof(OBJ));
+        if (id < 0x3C) {
+            obj_table[slot].h.type = 4;
+            obj_table[slot].h.id = base + 0x3C;
+        } else {
+            obj_table[slot].h.type = 3;
+            obj_table[slot].h.id = base + 0x1E;
+        }
+        obj_move_state[slot].x = obj_table[slot].h.x;
+        obj_move_state[slot].y = obj_table[slot].h.y;
     }
     return obj_table[slot].h.id;
 }

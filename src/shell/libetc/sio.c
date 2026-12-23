@@ -6,12 +6,14 @@
  */
 #include "common.h"
 
+/* (ctrl and baud are volatile: v1.x's sio_init_port keeps the two stores' order against the
+ * port comparison only then; the later shells' code is the same either way) */
 struct Port {
     unsigned short stat;
     short pad2;
-    short ctrl;     /* value written to the control register */
+    volatile short ctrl;    /* value written to the control register */
     short pad6;
-    short baud;
+    volatile short baud;
     char pad[6];
 };
 
@@ -41,9 +43,6 @@ int pad_unused_words[4] = { 0x40, 1, 0, 0 };   /* two words nothing in the BIOS 
 #define SIO_PORT2       2
 #endif
 
-#ifdef SHELL_V1X
-/* NON_MATCHING: (v1.x) the ROM computes port * 16 before the first comparison's xor and the sltiu after the first store; ours the other way round (tried joining the statements onto one line) */
-#endif
 int sio_init_port(port, baud, flags)
     unsigned short port;
     unsigned short baud;

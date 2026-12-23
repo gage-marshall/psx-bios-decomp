@@ -13,7 +13,6 @@ typedef struct {
 } FONTADJ;
 
 #define SWAP16(x) ((((x) & 0xFF) << 8) | (((x) >> 8) & 0xFF))
-#define BIT(v, n) (((v) >> (n)) & 1)
 
 extern int font_sjis_to_glyph_index();         /* Shift-JIS code -> glyph index */
 extern int font_ascii_to_sjis();         /* ASCII char -> Shift-JIS code */
@@ -43,35 +42,32 @@ FONTADJ font_width_adjust[62] = {            /* adjust for glyph indices 0x93..0
 FONTADJ font_width_adjust_default = { 5, 4 };     /* shift and width for codes outside the table */
 char kanji_bad_sjis_fmt[] = "bad sjis code 0x%x\n";
 
-/* one byte of a bold glyph row: two halfwords; each macro use is its own block */
-#define BOLD_BYTE2(k, t, n) \
-    do { \
-        tex[pos + (k)] = BIT(v, t) | BIT(v, n) | BIT(v, (t) - 1) << 4 | BIT(v, t) << 4 \
-            | BIT(v, (t) - 2) << 8 | BIT(v, (t) - 1) << 8 | BIT(v, (t) - 3) << 12 | BIT(v, (t) - 2) << 12; \
-        tex[pos + (k) + 1] = BIT(v, (t) - 4) | BIT(v, (t) - 3) | BIT(v, (t) - 5) << 4 | BIT(v, (t) - 4) << 4 \
-            | BIT(v, (t) - 6) << 8 | BIT(v, (t) - 5) << 8 | BIT(v, (t) - 7) << 12 | BIT(v, (t) - 6) << 12; \
-    } while (0)
 
-/* NON_MATCHING: 72 edits, 436 register differences (SCPH-5501). The ROM has the same 0x121D0
- * frame, with saves 8 bytes higher. It spills n and blk and hoists 10, 0xBFC66000 and 15 in the
- * string loop. Volatile counters forced memory accesses with a different schedule. Counter scope,
- * dead-local sizing and equivalent texture-size and header expressions did not improve the draft. */
+/* pixel n of row `row` of glyph g */
+#define PIX(n) ((glyph[g][row] >> (n)) & 1)
+/* four bold pixels, t downwards: each ORed with its left neighbour (n for the first) */
+#define BOLD(t, n) \
+    (PIX(t) | PIX(n) | PIX((t) - 1) << 4 | PIX(t) << 4 \
+        | PIX((t) - 2) << 8 | PIX((t) - 1) << 8 | PIX((t) - 3) << 12 | PIX((t) - 2) << 12)
+
+/*
+ * Render str into a TIM at out. (a2, a3) is the image position in VRAM, (x, y) the CLUT
+ * position, c1/c0 the two CLUT colours. With bold set every pixel is ORed with its neighbour.
+ * Returns 0, or -1 on an invalid character.
+ */
 int kanji_render_string(str, out, a2, a3, x, y, c1, c0, bold)
     unsigned char *str;
     unsigned long *out;
     int a2, a3, x, y, c1, c0, bold;
 {
+    int words;
     unsigned short code, v;
-    int idx;
-    unsigned short glyph[0x1000];   /* raw 16x15 1bpp glyphs, 32 bytes each */
+    unsigned short glyph[0x100][16];   /* raw 16x15 1bpp glyphs, 32 bytes each */
     unsigned short tex[0x8000];     /* expanded 4bpp texture, 64 shorts per row of 16 glyphs */
-    int n;
-    int unused[2];
-    int k, row, col, g, pad, pos, size, last;
+    int n;                          /* number of glyphs */
+    int idx, row, col, g, pad, pos, page, blk;
     unsigned char width[0x100];     /* advance of each glyph, in pixels */
-    int rows, words;
-    unsigned char *font, *dst;
-    int blk;
+    unsigned char *font, *dst, *src;
 
     n = 0;
     pos = 0;
@@ -80,6 +76,7 @@ int kanji_render_string(str, out, a2, a3, x, y, c1, c0, bold)
     if (*str != 0) {
         do {
             if (*str == '\n') {
+                if (width[n]) ;    /* (generates no code; needed to match) */
                 n = (n / 16) * 16 + 16;
                 str++;
             } else {
@@ -93,59 +90,58 @@ int kanji_render_string(str, out, a2, a3, x, y, c1, c0, bold)
                     }
                     str++;
                 }
-                if (code >= 0x8140 && code < 0x84BF) {
-                    dst = (unsigned char *)glyph + n * 32;
-                    font = (unsigned char *)0xBFC66000;
-                } else if (code >= 0x889F && code < 0x9873) {
-                    dst = (unsigned char *)glyph + n * 32;
-                    font = (unsigned char *)0xBFC69D68;
-                } else {
+                if (code >= 0x8140 && code < 0x84BF) { dst = (unsigned char *)glyph[n]; font = (unsigned char *)0xBFC66000; }
+                else if (code >= 0x889F && code < 0x9873) { dst = (unsigned char *)glyph[n]; font = (unsigned char *)0xBFC69D68; }
+                else {
                     printf(kanji_bad_sjis_fmt, code);
                     return -1;
                 }
                 idx = font_sjis_to_glyph_index(code);
+                src = font + idx * 0x1E;
                 if (font == (unsigned char *)0xBFC66000 && idx >= 0x93 && idx < 0xD1) {
                     width[n] = font_width_adjust[idx - 0x93].width;
-                    util_copy_bytes(font + idx * 0x1E, dst, 0x1E);
-                    for (k = 0; k < 15; k++) {
-                        v = SWAP16(glyph[n * 16 + k]);
+                    util_copy_bytes(src, dst, 0x1E);
+                    for (row = 0; row < 15; row++) {
+                        v = SWAP16(glyph[n][row]);
                         v = (v << font_width_adjust[idx - 0x93].shift) & 0xFFFF;
-                        glyph[n * 16 + k] = SWAP16(v);
+                        glyph[n][row] = SWAP16(v);
                     }
                 } else if (font == (unsigned char *)0xBFC66000 && idx == 0) {
                     width[n] = font_width_adjust_default.width;
-                    util_copy_bytes(font + idx * 0x1E, dst, 0x1E);
-                    for (k = 0; k < 15; k++) {
-                        v = SWAP16(glyph[n * 16 + k]);
+                    util_copy_bytes(src, dst, 0x1E);
+                    for (row = 0; row < 15; row++) {
+                        v = SWAP16(glyph[n][row]);
                         v = (v << font_width_adjust_default.shift) & 0xFFFF;
-                        glyph[n * 16 + k] = SWAP16(v);
+                        glyph[n][row] = SWAP16(v);
                     }
                 } else {
                     width[n] = 0x10;
-                    util_copy_bytes(font + idx * 0x1E, dst, 0x1E);
+                    util_copy_bytes(src, dst, 0x1E);
                 }
                 n++;
             }
         } while (*str != 0 && n < 0x100);
     }
+    /* expand 16 glyphs (one 256 pixel wide strip) at a time */
     blk = 0;
     do {
         for (row = 0; row < 16; row++) {
             pad = 0;
             for (col = 0; col < 16; col++) {
-                g = blk + col;
+                g = blk * 16 + col;
                 if (g >= n) {
                     pos += 4;
                 } else {
-                    v = glyph[g * 16 + row];
                     if (bold) {
-                        BOLD_BYTE2(0, 7, 8);
-                        BOLD_BYTE2(2, 15, 0);
+                        tex[pos] = BOLD(7, 8);
+                        tex[pos + 1] = BOLD(3, 4);
+                        tex[pos + 2] = BOLD(15, 0);
+                        tex[pos + 3] = BOLD(11, 12);
                     } else {
-                        tex[pos] = BIT(v, 7) | BIT(v, 6) << 4 | BIT(v, 5) << 8 | BIT(v, 4) << 12;
-                        tex[pos + 1] = BIT(v, 3) | BIT(v, 2) << 4 | BIT(v, 1) << 8 | BIT(v, 0) << 12;
-                        tex[pos + 2] = BIT(v, 15) | BIT(v, 14) << 4 | BIT(v, 13) << 8 | BIT(v, 12) << 12;
-                        tex[pos + 3] = BIT(v, 11) | BIT(v, 10) << 4 | BIT(v, 9) << 8 | BIT(v, 8) << 12;
+                        tex[pos] = PIX(7) | PIX(6) << 4 | PIX(5) << 8 | PIX(4) << 12;
+                        tex[pos + 1] = PIX(3) | PIX(2) << 4 | PIX(1) << 8 | PIX(0) << 12;
+                        tex[pos + 2] = PIX(15) | PIX(14) << 4 | PIX(13) << 8 | PIX(12) << 12;
+                        tex[pos + 3] = PIX(11) | PIX(10) << 4 | PIX(9) << 8 | PIX(8) << 12;
                     }
                     pad += 4 - (width[g] >> 2);
                     pos += width[g] >> 2;
@@ -153,37 +149,35 @@ int kanji_render_string(str, out, a2, a3, x, y, c1, c0, bold)
             }
             pos += pad;
         }
-    } while (g < n && (blk += 16) < 0x100);
+    } while (g < n && ++blk < 16);
 
-    last = n - 1;
+    row = n - 1;    /* the last glyph */
     if (n < 0x10) {
         words = n << 5;
-        rows = last / 16;
     } else {
-        rows = last / 16;
-        words = rows * 0x200 + 0x200;
+        words = (row / 16) * 0x200 + 0x200;
     }
-    size = words * 4;
-    util_clear_bytes(out, size + 0x40);
-    out[1] = 8;
+    util_clear_bytes(out, words * 4 + 0x40);
     out[0] = 0x10;
+    out[1] = 8;
     out[2] = 0x2C;
     out[3] = (y << 16) | x;
     out[4] = 0x10010;
     out[5] = (c1 << 16) | c0;
-    out[13] = size + 0xC;
+    out[13] = words * 4 + 0xC;
     out[14] = (a3 << 16) | a2;
-    out[15] = ((rows * 16 + 0x10) << 16) | (n > 0x10 ? 0x40 : (last % 16) * 4 + 4);
+    out[15] = (((row / 16) * 16 + 0x10) << 16) | (n > 0x10 ? 0x40 : (row % 16) * 4 + 4);
     if (n < 0x10) {
-        col = 0;
-        idx = 0;
-        for (row = 0; row < words; row++) {
-            if (col % 64 >= n * 4) {
-                idx++;
-                col = idx << 6;
+        row = 0;
+        g = 0;
+        page = 0;
+        for (; row < words; row++) {
+            if (g % 64 >= n * 4) {
+                page++;
+                g = page << 6;
             }
-            out[16 + row] = tex[col] | (tex[col + 1] << 16);
-            col += 2;
+            out[16 + row] = tex[g] | (tex[g + 1] << 16);
+            g += 2;
         }
     } else {
         for (row = 0; row < words * 2; row += 2) {

@@ -1,8 +1,11 @@
+#line 2 "memcard.c"
 /*
  * shell: memory card manager screen. Reads the directory of both cards ("bu00:" / "bu10:"),
  * builds the file list with icons and names, handles the pad (select / copy / delete),
  * and loads save-file headers from the cards.
  */
+/* (the compiler tells statements apart by line number only in the file it takes to be the main
+ * one, and mc_select_entry needs that: so this file and mcselect.c give the same #line name) */
 #include "common.h"
 
 /* one directory entry of the on-screen file list (0x5C bytes; 15 per card) */
@@ -217,7 +220,14 @@ extern Spr mc_sprites[][99];
 #define TPL(n) ((Spr *)(mc_template_sprites + disp_buffer_index * 0x1C0 + (n) * 0x70))
 /* sprite of the current display buffer (0x2B50 bytes per buffer, 0x70 per sprite) */
 #define SPR(n) (&mc_sprites[disp_buffer_index][n])
+#ifdef SHELL_JP10
+/* v1.0: a file static (mc_build_card_labels keeps it in a register across calls), the third
+   word of the file's .bss; nothing uses the two words in front of it */
+static int mc_bss_unused[2];
+static int mc_sprite_count;
+#else
 extern int mc_sprite_count;
+#endif
 extern int mc_card_file_count[];
 extern char mc_header_buf[];
 extern int mc_cursor_entry_id, mc_event_ioe;
@@ -514,13 +524,25 @@ void mc_read_directory(slot)
     mc_card_file_count[slot] = n;
 }
 
-#ifndef SHELL_V41ON
-/* NON_MATCHING: SCPH-5501 is 11 edits and 71 register differences away.
- * Taking the first icon index before the sprite loop keeps it across the TIM
- * calls. In v1.x the block count comes from the header itself. The v3.0E
- * shell uploads additional frames individually with LoadImage. Both paths
- * are present in the draft. The header and sprite pointers still differ. */
+/* a block header with its icon: the CLUT and up to three 16x16 frames (0x200 bytes) */
+typedef struct {
+    u8 id[2];
+    s8 nblk;    /* 0x02: 0x10 + number of icon frames */
+    s8 icons;   /* 0x03: number of blocks in the file */
+    u8 pad[0x5C];
+    char data[0x20];
+    char frames[3][0x80];
+} CardIconBlock;
+/* block header `n` of card `slot`, the buffer indexed as two rows of 15 */
+#define ICONHDR(slot, n) (&((CardIconBlock (*)[15])mc_header_buf)[slot][n])
+/* where the TIM of one icon frame is built (v4.0J: a buffer of its own) */
+#ifdef SHELL_V40
+extern char mc_icon_tim_work[];
+#define MC_TIM_WORK mc_icon_tim_work
+#else
+#define MC_TIM_WORK 0x80020000
 #endif
+
 /* per-frame handler while loading the file headers of card `slot` */
 int mc_load_file_headers_step(slot)
     int slot;
@@ -529,22 +551,10 @@ int mc_load_file_headers_step(slot)
     char path[0x10];
     int period;
     int last;
-    int i;
     int nspr;
+    int i;
 #ifndef SHELL_V41ON
     int first;
-#endif
-#ifdef SHELL_EU30
-    Spr *spr;
-    struct { short tpage, u, v; } info;
-    struct {
-        int mode;
-        struct { short x, y; unsigned short w, h; } pixels;
-        unsigned int *paddr;
-        struct { short x, y; unsigned short w, h; } clut;
-        unsigned int *caddr;
-    } img;
-    SRect r;
 #endif
 
     if (mc_state == 0)
@@ -565,6 +575,17 @@ int mc_load_file_headers_step(slot)
     if (mc_card_state[slot].f10 == -1)
         return;
     if (mc_card_file_count[slot] >= mc_card_state[slot].f10) {
+#ifdef SHELL_EU30
+        struct { short tpage, u, v; } info;
+        struct {
+            int mode;
+            struct { short x, y; unsigned short w, h; } pixels;
+            unsigned int *paddr;
+            struct { short x, y; unsigned short w, h; } clut;
+            unsigned int *caddr;
+        } img;
+        SRect r;
+#endif
         if (slot == 0) {
             A_strcpy(path, mc_card0_path_prefix);
             period = 0x1E;
@@ -574,14 +595,14 @@ int mc_load_file_headers_step(slot)
         }
         last = mc_card_state[slot].f04 - 1;
         strcat(path, mc_dir_entries[slot][mc_card_state[slot].f10].name);
-        if (mc_read_file_header(path, HDR(slot, last)) != 0) {
+        if (mc_read_file_header(path, ICONHDR(slot, last)) != 0) {
             for (i = mc_card_state[slot].f10; i < mc_card_file_count[slot]; i++)
                 A_strcpy(mc_dir_entries[slot][i].name, mc_dir_entries[slot][i + 1].name);
             A_strcpy(mc_dir_entries[slot][i].name, mc_empty_name_read_error);
             mc_card_file_count[slot] -= 1;
             return;
         }
-        if (HDR(slot, last)->nblk < 0x11 || HDR(slot, last)->nblk >= 0x14) {
+        if (ICONHDR(slot, last)->nblk < 0x11 || ICONHDR(slot, last)->nblk >= 0x14) {
             for (i = mc_card_state[slot].f10; i < mc_card_file_count[slot]; i++)
                 A_strcpy(mc_dir_entries[slot][i].name, mc_dir_entries[slot][i + 1].name);
             A_strcpy(mc_dir_entries[slot][i].name, mc_empty_name_bad_blocks);
@@ -589,44 +610,45 @@ int mc_load_file_headers_step(slot)
             return;
         }
 #ifndef SHELL_V1X
-        HDR(slot, last)->icons = mc_dir_entries[slot][mc_card_state[slot].f10].blocks;
+        ICONHDR(slot, last)->icons = mc_dir_entries[slot][mc_card_state[slot].f10].blocks;
 #endif
-        if (HDR(slot, last)->icons <= 0 || HDR(slot, last)->icons >= 0x10) {
+        if (ICONHDR(slot, last)->icons <= 0 || ICONHDR(slot, last)->icons >= 0x10) {
             for (i = mc_card_state[slot].f10; i < mc_card_file_count[slot]; i++)
                 A_strcpy(mc_dir_entries[slot][i].name, mc_dir_entries[slot][i + 1].name);
             A_strcpy(mc_dir_entries[slot][i].name, mc_empty_name_bad_icons);
             mc_card_file_count[slot] -= 1;
             return;
         }
-        mc_dir_entries[slot][mc_card_state[slot].f10].blocks = HDR(slot, last)->icons;
-        mc_card_blocks_used[slot] += HDR(slot, last)->icons;
-        nspr = HDR(slot, last)->nblk - 0x10;
+        mc_dir_entries[slot][mc_card_state[slot].f10].blocks = ICONHDR(slot, last)->icons;
+        mc_card_blocks_used[slot] += ICONHDR(slot, last)->icons;
+        nspr = ICONHDR(slot, last)->nblk - 0x10;
 #ifdef SHELL_V41ON
         mc_upload_icons(slot, last, nspr, mc_card_state[slot].f08);
 #else
         first = mc_card_state[slot].f08;
 #ifdef SHELL_EU30
         /* The first TIM reserves VRAM. The following frames share its CLUT
-         * and occupy adjacent four-word strips on the texture page. */
-        tim_build_image_packet(0x80020000, 4, 0x10, 0, (char *)HDR(slot, last) + 0x80, HDR(slot, last)->data);
-        spr = &mc_icon_sprites[slot][first];
-        spr_init_from_tim(spr, 0x80020000, 1);
-        spr_set_size(spr, 0x20, 0x20);
-        spr_set_depth(spr, 0x203);
+         * and occupy adjacent four-word strips on the texture page. (No sprite
+         * pointer local: the table is indexed at each use, as in the other builds.) */
+        tim_build_image_packet(MC_TIM_WORK, 4, 0x10, 0, ICONHDR(slot, last)->frames[0], ICONHDR(slot, last)->data);
+        spr_init_from_tim(&mc_icon_sprites[slot][first], MC_TIM_WORK, 1);
+        spr_set_size(&mc_icon_sprites[slot][first], 0x20, 0x20);
+        spr_set_depth(&mc_icon_sprites[slot][first], 0x203);
         img.mode = 0;
-        img.pixels.x = spr->r1.x;
-        img.pixels.y = spr->r1.y;
-        img.pixels.w = spr->r1.w / 4;
-        img.pixels.h = spr->r1.h;
+        img.pixels.x = mc_icon_sprites[slot][first].r1.x;
+        img.pixels.y = mc_icon_sprites[slot][first].r1.y;
+        img.pixels.w = mc_icon_sprites[slot][first].r1.w / 4;
+        img.pixels.h = mc_icon_sprites[slot][first].r1.h;
         img.paddr = 0;
-        img.clut.x = spr->r0.x;
-        img.clut.y = spr->r0.y;
-        img.clut.w = spr->r0.w;
-        img.clut.h = spr->r0.h;
+        img.clut.x = mc_icon_sprites[slot][first].r0.x;
+        img.clut.y = mc_icon_sprites[slot][first].r0.y;
+        img.clut.w = mc_icon_sprites[slot][first].r0.w;
+        img.clut.h = mc_icon_sprites[slot][first].r0.h;
         img.caddr = 0;
-        info.tpage = spr->tpage;
-        info.u = spr->u0;
-        info.v = spr->v0;
+        info.tpage = mc_icon_sprites[slot][first].tpage;
+        info.u = mc_icon_sprites[slot][first].u0;
+        info.v = mc_icon_sprites[slot][first].v0;
+        first++;
         for (i = 1; i < nspr; i++) {
             img.pixels.x += 4;
             info.u += 16;
@@ -634,18 +656,19 @@ int mc_load_file_headers_step(slot)
             r.y = img.pixels.y;
             r.w = img.pixels.w;
             r.h = img.pixels.h;
-            LoadImage(&r, (char *)HDR(slot, last) + 0x80 + i * 0x80);
-            spr = &mc_icon_sprites[slot][first + i];
-            spr_init_from_image(spr, &img, &info, 1);
-            spr_set_size(spr, 0x20, 0x20);
-            spr_set_depth(spr, 0x203);
+            LoadImage(&r, ICONHDR(slot, last)->frames[i]);
+            spr_init_from_image(&mc_icon_sprites[slot][first], &img, &info, 1);
+            spr_set_size(&mc_icon_sprites[slot][first], 0x20, 0x20);
+            spr_set_depth(&mc_icon_sprites[slot][first], 0x203);
+            first++;
         }
 #else
         for (i = 0; i < nspr; i++) {
-            tim_build_image_packet(0x80020000, 4, 0x10, 0, (char *)HDR(slot, last) + 0x80 + i * 0x80, HDR(slot, last)->data);
-            spr_init_from_tim(&mc_icon_sprites[slot][first + i], 0x80020000, 1);
-            spr_set_size(&mc_icon_sprites[slot][first + i], 0x20, 0x20);
-            spr_set_depth(&mc_icon_sprites[slot][first + i], 0x203);
+            tim_build_image_packet(MC_TIM_WORK, 4, 0x10, 0, ICONHDR(slot, last)->frames[i], ICONHDR(slot, last)->data);
+            spr_init_from_tim(&mc_icon_sprites[slot][first], MC_TIM_WORK, 1);
+            spr_set_size(&mc_icon_sprites[slot][first], 0x20, 0x20);
+            spr_set_depth(&mc_icon_sprites[slot][first], 0x203);
+            first++;
         }
 #endif
 #endif
@@ -696,20 +719,17 @@ typedef struct {
 extern int GetTPage(), GetClut(), gfx_get_hires_flag();
 extern void LoadImage(), SetPolyFT4(), spr_set_color();
 
-/* NON_MATCHING: 225/227 instructions, the same statements and stores (the setXYWH/setUVWH macros give
-   the ROM's sign-extended and masked copies); register allocation differs: the ROM keeps px and py
-   in their frame slots and strength-reduces the source pointer into $s2, where uopt here gives px
-   $s4 and keeps the source base in a stack temp; the ROM's frame is 16 bytes bigger (0xF8) */
 /* upload the n icon frames of block header `blk` of card `slot` (16x16, 4 bits per pixel, one
    CLUT) side by side to VRAM, and make them sprites mc_icon_sprites[slot][first..] (v4.1 on:
    instead of building a TIM for each frame) */
 void mc_upload_icons(slot, blk, n, first)
     int slot, blk, n, first;
 {
+    IconSpr *spr;
+    int tpage, hires;
     int px, py, cx, cy;
     RECT prect, crect, r;
-    IconSpr *spr;
-    int i;
+    int i, u, v;
 
     if (vram_alloc_rects(n * 4, 16, 16, 1, &prect, &crect) == 0)
         return;
@@ -719,15 +739,20 @@ void mc_upload_icons(slot, blk, n, first)
     vram_mark_clut_rect(&crect);
     cx = crect.x;
     cy = crect.y;
-    GetTPage(0, 0, px, py);
-    gfx_get_hires_flag();
+    tpage = GetTPage(0, 0, px, py);
+    hires = gfx_get_hires_flag();
+    if (hires) {    /* (both arms are empty in this build) */
+    } else {
+    }
     r.x = px;
     r.y = py;
     r.w = 4;
     r.h = 16;
     for (i = 0; i < n; i++) {
+        u = px % 64;    /* (u, v and tpage are never read; the macro below spells them out again) */
+        v = py % 256;
+        LoadImage(&r, ICONHDR(slot, blk)->frames[i]);
         spr = (IconSpr *)&mc_icon_sprites[slot][first + i];
-        LoadImage(&r, (char *)HDR(slot, blk) + 0x80 + (i << 7));
         spr->type = 1;
         SetPolyFT4(&spr->poly);
         spr->x = 0;
@@ -739,13 +764,13 @@ void mc_upload_icons(slot, blk, n, first)
         setUVWH(&spr->poly, px % 64 + i * 16, py % 256, 16, 16);
         spr->poly.clut = GetClut(cx, cy);
         spr->ix = px;
+        spr->iy = py;
         spr->iw = 4;
         spr->ih = 16;
-        spr->iy = py;
         spr->cx = cx;
+        spr->cy = cy;
         spr->cw = 16;
         spr->ch = 1;
-        spr->cy = cy;
         spr_set_color(spr, 0x80, 0x80, 0x80);
         spr_set_depth(spr, 0x203);
         r.x += 4;
@@ -754,132 +779,100 @@ void mc_upload_icons(slot, blk, n, first)
     r.y = cy;
     r.w = 16;
     r.h = 1;
-    LoadImage(&r, HDR(slot, blk)->data);
+    LoadImage(&r, ICONHDR(slot, blk)->data);
 }
 #endif
 
-/* NON_MATCHING: 329 vs 347 instructions on SCPH-5501. Copying slot at entry and indexing the
- * card state and save entries directly brings the order closer. The ROM still recomputes the
- * header address and schedules the rectangle stores differently. Reusing one corner pair
- * for both sprites moves the frame and registers farther from the ROM's. */
-/* build the two title-line strings for card `slot` and fill its 16 save-icon entries (ent[0..15]; ent[k] is offset k*16 in y).
-   The ROM loop writes 15 entries unrolled by hand 3x (the compiler's own 4x unroll gives a different shape). */
+/* a block header seen as text: the save title starts at byte 4 */
+typedef struct {
+    char magic[4];
+    char title[0x1FC];
+} CardHdrText;
+#define TITLE(slot, n) (((CardHdrText (*)[15])mc_header_buf)[slot][n].title)
+
+#ifndef setUVWH
+#define setUVWH(p, _u0, _v0, _w, _h) ((p)->u0 = (_u0), (p)->v0 = (_v0), (p)->u1 = (_u0) + (_w) - 1, (p)->v1 = (_v0), (p)->u2 = (_u0), (p)->v2 = (_v0) + (_h) - 1, (p)->u3 = (_u0) + (_w) - 1, (p)->v3 = (_v0) + (_h) - 1)
+#endif
+
+/* the label images (TIMs) rendered from the titles: two per card, 0x8040 bytes each */
+#if defined(SHELL_V1X)
+#define MC_LABEL_TIMS 0x80186000
+#elif defined(SHELL_V4X)
+#define MC_LABEL_TIMS 0x80167000
+#else
+#define MC_LABEL_TIMS 0x80166000
+#endif
+
+/* build the two title-line strings for card `slot` and fill its 16 save-icon entries (ent[0..15]; ent[k] is offset k*16 in y),
+   then (first card only, outside Europe) put the two label sprites on the list with their texture corners */
 void mc_build_card_labels(slot)
     int slot;
 {
     char line1[0x201];
     char line2[0x201];
-    char *p;
+    char *q;
     int i, len;
-    int card;
+    int a;
 
-    card = slot;
     util_clear_bytes(line1, 0x201);
     util_clear_bytes(line2, 0x201);
-    if (card == 0) {
+    if (slot == 0) {
         A_strcpy(line1, mc_card0_blank_line1);
         A_strcpy(line2, mc_card0_blank_line2);
     } else {
         A_strcpy(line1, mc_card1_blank_line1);
         A_strcpy(line2, mc_card1_blank_line2);
     }
-    i = 0;
-    if (mc_card_state[card].f04 - 1 > 0) {
-        p = mc_header_buf + card * 0x1E00 + 4;
-        do {
-            len = strlen(p);
-            if (len < 0x20) {
-                strncat(line1, p, len);
-                strcat(line1, mc_label_nl_a);
-                strcat(line2, mc_label_nl_b);
-            } else {
-                strncat(line1, p, 0x20);
-                strncat(line2, mc_header_buf + card * 0x1E00 + (i << 9) + 0x24, len >= 0x41 ? 0x20 : len - 0x20);
-                if (len < 0x40)
-                    strcat(line2, mc_label_nl_c);
-            }
-            i++;
-            p += 0x200;
-        } while (i < mc_card_state[card].f04 - 1);
+    for (i = 0; i < mc_card_state[slot].f04 - 1; i++) {
+        len = strlen(TITLE(slot, i));
+        if (len < 0x20) {
+            strncat(line1, TITLE(slot, i), len);
+            strcat(line1, mc_label_nl_a);
+            strcat(line2, mc_label_nl_b);
+        } else {
+            q = &mc_header_buf[slot * 0x1E00 + i * 0x200 + 0x24];
+            strncat(line1, TITLE(slot, i), 0x20);
+#ifdef SHELL_JP10
+            strncat(line2, q, len - 0x20);
+            if (len - 0x20 != 0x20)
+                strcat(line2, mc_label_nl_c);
+#else
+            strncat(line2, q, len >= 0x41 ? 0x20 : len - 0x20);
+            if (len < 0x40)
+                strcat(line2, mc_label_nl_c);
+#endif
+        }
     }
-    while (i < 0xF) {
+    for (; i < 0xF; i++) {
         strcat(line1, mc_label_nl_d);
         strcat(line2, mc_label_nl_e);
-        i++;
     }
-    {
-        int a, t, k, id;
-        int f00, f04, f08, f0C;
-        Spr *spr;
-        int x0, y0, x1, y1;   /* rectangle corners read from the entry */
-
-        a = mc_render_label_sprite(((card << 9) + card) * 0x80 + 0x80166000, line1, 6);
-        t = (a << 8) | mc_render_label_sprite(((card << 9) + card) * 0x80 + 0x8016E040, line2, 7);
-        id = a * 0x8040 + 0x80166000;
-        mc_dir_entries[card][0].id = id;
-        spr = TPL(0);
-        mc_dir_entries[card][0].f10 = t;
-        f00 = spr[0].u0;
-        mc_dir_entries[card][0].f00 = f00;
-        f04 = spr[1].u0;
-        mc_dir_entries[card][0].f04 = f04;
-        f08 = spr[0].v0;
-        mc_dir_entries[card][0].f08 = f08;
-        f0C = spr[1].v0;
-        mc_dir_entries[card][0].f0C = f0C;
-        for (k = 1; k < 16; k += 3) {
-            mc_dir_entries[card][k].f10 = t;
-            mc_dir_entries[card][k].id = id;
-            mc_dir_entries[card][k].f00 = f00;
-            mc_dir_entries[card][k].f04 = f04;
-            mc_dir_entries[card][k].f08 = f08 + (k << 4);
-            mc_dir_entries[card][k].f0C = f0C + (k << 4);
-            mc_dir_entries[card][k + 1].f10 = t;
-            mc_dir_entries[card][k + 1].id = id;
-            mc_dir_entries[card][k + 1].f00 = f00;
-            mc_dir_entries[card][k + 1].f04 = f04;
-            mc_dir_entries[card][k + 1].f08 = f08 + ((k + 1) << 4);
-            mc_dir_entries[card][k + 1].f0C = f0C + ((k + 1) << 4);
-            mc_dir_entries[card][k + 2].f10 = t;
-            mc_dir_entries[card][k + 2].id = id;
-            mc_dir_entries[card][k + 2].f00 = f00;
-            mc_dir_entries[card][k + 2].f04 = f04;
-            mc_dir_entries[card][k + 2].f08 = f08 + ((k + 2) << 4);
-            mc_dir_entries[card][k + 2].f0C = f0C + ((k + 2) << 4);
-        }
+    a = mc_render_label_sprite((char *)MC_LABEL_TIMS + slot * 0x10080, line1, 6);
+    len = mc_render_label_sprite(slot * 0x10080 + (MC_LABEL_TIMS + 0x8040), line2, 7);
+    for (i = 0; i < 16; i++) {
+        mc_dir_entries[slot][i].f10 = (a << 8) | len;
+        mc_dir_entries[slot][i].id = a * 0x8040 + MC_LABEL_TIMS;
+        mc_dir_entries[slot][i].f00 = TPL(0)->u0;
+        mc_dir_entries[slot][i].f04 = TPL(1)->u0;
+        mc_dir_entries[slot][i].f08 = TPL(0)->v0 + i * 16;
+        mc_dir_entries[slot][i].f0C = TPL(1)->v0 + i * 16;
+    }
 #ifdef SHELL_EU
-        /* (both cards have their labels here, each with its own pair of templates) */
-        {
-            mc_sprite_count += 2;
-            util_copy_bytes(&spr[card * 2], mc_sprites_minus2 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
-            util_copy_bytes(mc_template_sprite1 + disp_buffer_index * 0x1C0 + card * 0xE0, mc_sprites_minus1 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
+    /* (both cards have their labels here, each with its own pair of templates; the condition
+       is still a statement boundary for the compiler: without it the assembler orders the
+       corner bytes differently) */
+    if (1) {
+        mc_sprite_count += 2;
+        util_copy_bytes(TPL(slot * 2), SPR(mc_sprite_count - 2), 0x70);
+        util_copy_bytes(TPL((slot << 1) + 1), SPR(mc_sprite_count - 1), 0x70);
 #else
-        if (card == 0) {
-            mc_sprite_count += 2;
-            util_copy_bytes(spr, mc_sprites_minus2 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
-            util_copy_bytes(mc_template_sprite1 + disp_buffer_index * 0x1C0, mc_sprites_minus1 + disp_buffer_index * 0x2B50 + mc_sprite_count * 0x70, 0x70);
+    if (slot == 0) {
+        mc_sprite_count += 2;
+        util_copy_bytes(TPL(0), SPR(mc_sprite_count - 2), 0x70);
+        util_copy_bytes(TPL(1), SPR(mc_sprite_count - 1), 0x70);
 #endif
-            x0 = mc_dir_entries[card][0].f00;
-            SPR(mc_sprite_count - 2)->u0 = x0;
-            y0 = mc_dir_entries[card][0].f08;
-            SPR(mc_sprite_count - 2)->v3 = (y0 + 0xF) & 0xFF;
-            SPR(mc_sprite_count - 2)->u3 = (x0 - 1) & 0xFF;
-            SPR(mc_sprite_count - 2)->v1 = y0 & 0xFF;
-            SPR(mc_sprite_count - 2)->v0 = y0 & 0xFF;
-            SPR(mc_sprite_count - 2)->u1 = (x0 - 1) & 0xFF;
-            SPR(mc_sprite_count - 2)->u2 = x0 & 0xFF;
-            SPR(mc_sprite_count - 2)->v2 = (y0 + 0xF) & 0xFF;
-            x1 = mc_dir_entries[card][0].f04;
-            SPR(mc_sprite_count - 1)->u0 = x1;
-            y1 = mc_dir_entries[card][0].f0C;
-            SPR(mc_sprite_count - 1)->v3 = (y1 + 0xF) & 0xFF;
-            SPR(mc_sprite_count - 1)->u3 = (x1 - 1) & 0xFF;
-            SPR(mc_sprite_count - 1)->v1 = y1 & 0xFF;
-            SPR(mc_sprite_count - 1)->v0 = y1 & 0xFF;
-            SPR(mc_sprite_count - 1)->u1 = (x1 - 1) & 0xFF;
-            SPR(mc_sprite_count - 1)->u2 = x1 & 0xFF;
-            SPR(mc_sprite_count - 1)->v2 = (y1 + 0xF) & 0xFF;
-        }
+        setUVWH(SPR(mc_sprite_count - 2), mc_dir_entries[slot][0].f00, mc_dir_entries[slot][0].f08, 0x100, 0x10);
+        setUVWH(SPR(mc_sprite_count - 1), mc_dir_entries[slot][0].f04, mc_dir_entries[slot][0].f0C, 0x100, 0x10);
     }
     mc_input_lock = 0;
 }
@@ -1451,12 +1444,12 @@ void mc_select_entry(sel)
 }
 #elif !defined(SHELL_V4X)
 #include "mcselect.c"
+#line 1471 "memcard.c"
 #endif
 
 #ifdef SHELL_JP10
-/* NON_MATCHING: v1.0: same size and shape; the ROM computes mc_copy_offset (0x80, offset + 0x80)
- * in $v0 and returns the header step's 0x80 from that register, ours uses $v1 and rematerialises
- * 0x80 (one extra store-order difference); `return mc_copy_offset = 0x80` is worse */
+/* (the header step ends in a bare `return;`: the 0x80 its caller gets is mc_copy_offset's value, left
+   in $v0 by the store; `return 0x80;` keeps the two apart in $v1/$v0) */
 /* (v1.0: no retries, so no retry counter) */
 int mc_copy_file_step(slot, name)
     int slot;
@@ -1516,7 +1509,7 @@ int mc_copy_file_step(slot, name)
         }
         mc_copy_phase = 0;
         mc_copy_offset = 0x80;
-        return 0x80;
+        return;     /* (no value) */
     }
     if (mc_src_fd != 0) {
         if (mc_copy_phase == 0) {
@@ -1562,16 +1555,11 @@ int mc_copy_file_step(slot, name)
     return 0;
 }
 #else
-/* NON_MATCHING: 337 vs 339 instructions; the code shape is the ROM's: the fds are the globals
- * themselves (no `fd` local: uopt keeps mc_src_fd/mc_dst_fd in $v1/$a3, hence the ROM's `move $v1,$0;
- * sw $v1`), B_write takes 3 arguments (the old 4th was just $a3 = mc_dst_fd), the retry loops are
- * goto loops (a `while (1) { if (f() != -1) break; ...}` rotates the first one), and the second half
- * is if/else with an `else return 0;` (the ROM's return-0 block between the slot test and the final
- * return). Left: uopt keeps `name` and then the -1 compare constant in $s1, where the ROM leaves name
- * in its home (lw 0xC4($sp) at each use) and loads -1 into $at at each compare, with no $s1; so our
- * temps are one register lower, mc_copy_offset lands in $v1 not $v0, and the frame is 0xB8 not 0xC0.
- * A parameter copy used by the first strcat cuts the register/offset differences to 48, without
- * changing the instruction count. A volatile name merely gives $s1 to another value. */
+/* The fds are the globals themselves (no `fd` local), the retry loops are goto loops, and the second
+ * half is if/else with an `else return 0;`. The read/write results go through an `unsigned n`: with
+ * the calls compared directly (or an `int n`) uopt shares the two loops' -1 in $s1, and gives $s1 to
+ * `name` before that; the ROM loads -1 at each compare and leaves name in its home. The header step
+ * ends in a bare `return;` (see the v1.0 variant above). */
 /* copy a file between the cards: name != NULL opens source and creates the destination and reads the first
    0x80-byte header; later calls (name == NULL) copy one 0x80-byte sector per call, alternating read and write */
 #if defined(SHELL_V20) || defined(SHELL_V1X)
@@ -1590,11 +1578,10 @@ int mc_copy_file_step(slot, name, nblk)
     char dst[0x40];
     char tmp[0x40];
     char path[8];
-    char *filename;
+    unsigned n;
     int retry;
 
     retry = 0;
-    filename = name;
     if (name != NULL) {
         if (slot == 0) {
             A_strcpy(path, mc_copy_src_card0);
@@ -1606,7 +1593,7 @@ int mc_copy_file_step(slot, name, nblk)
         A_strcpy(dst, path);
         A_strcpy(mc_copy_src_path, mc_copy_dst_prefix);
         A_strcpy(tmp, mc_copy_dst_prefix);
-        strcat(dst, filename);
+        strcat(dst, name);
         strcat(mc_copy_src_path, name);
         strcat(tmp, mc_tmp_name_create);
         A_strcpy(mc_copy_name, name);
@@ -1616,7 +1603,8 @@ int mc_copy_file_step(slot, name, nblk)
             return -1;
         }
     read_header:
-        if (B_read(mc_src_fd, mc_copy_header_buf, 0x80) == -1) {
+        n = B_read(mc_src_fd, mc_copy_header_buf, 0x80);
+        if (n == -1) {
             retry++;
             if (retry < 10)
                 goto read_header;
@@ -1644,7 +1632,8 @@ int mc_copy_file_step(slot, name, nblk)
             return -1;
         }
     write_header:
-        if (B_write(mc_dst_fd, mc_copy_header_buf, 0x80) == -1) {
+        n = B_write(mc_dst_fd, mc_copy_header_buf, 0x80);
+        if (n == -1) {
             retry++;
             if (retry < 10)
                 goto write_header;
@@ -1657,12 +1646,13 @@ int mc_copy_file_step(slot, name, nblk)
         }
         mc_copy_phase = 0;
         mc_copy_offset = 0x80;
-        return 0x80;
+        return;     /* (no value) */
     }
     if (mc_src_fd != 0) {
         if (mc_copy_phase == 0) {
         read_block:
-            if (B_read(mc_src_fd, mc_copy_block_buf, 0x80) != 0x80) {
+            n = B_read(mc_src_fd, mc_copy_block_buf, 0x80);
+            if (n != 0x80) {
                 retry++;
                 if (retry < 10)
                     goto read_block;
@@ -1678,7 +1668,8 @@ int mc_copy_file_step(slot, name, nblk)
             mc_copy_phase = 1;
         } else {
         write_block:
-            if (B_write(mc_dst_fd, mc_copy_block_buf, 0x80) != 0x80) {
+            n = B_write(mc_dst_fd, mc_copy_block_buf, 0x80);
+            if (n != 0x80) {
                 retry++;
                 if (retry < 10)
                     goto write_block;

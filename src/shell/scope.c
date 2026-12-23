@@ -52,7 +52,7 @@ typedef struct {                /* a recorded pad state */
 
 typedef struct {                /* the memory card file (0x1E80 bytes): its header */
     char magic[2];              /* "SC" */
-    char type;                  /* 0x11 (0x13 with the strict license check) */
+    char type;                  /* 0x11 or 0x13 (see scope_card_save) */
     char blocks;
     char title[0x5C];           /* Shift-JIS */
     char clut[0x20];            /* the icon */
@@ -341,16 +341,25 @@ void scope_update()
 }
 
 /* the pad (or the recording being played back) */
-/* NON_MATCHING: register allocation: the ROM keeps pad (an address-taken local) in $a3 between calls, this C reloads it */
+/* step and skip only ever hold 1 and 0, and what the original's variables were is not known:
+ * the frame has four unused words (u1 and u2 are the other two), and the ROM's code needs these
+ * three values to reach the optimiser as variables, not literals. With `++scope_play_index` it
+ * adds 8 to the event's address instead of working it out again after the inner if; without a
+ * store of scope_play_index in the "not yet" arm it writes the index back once, right after
+ * the increment, instead of before the call and in both arms; and a plain second read of
+ * scope_tick is merged with the first. The events are indexed by the global itself: any
+ * dereference of a pointer local stops uopt keeping pad, whose address is taken, in a register. */
 int scope_poll_pad(px, py, pdx, pdy, pkind)
     int *px, *py, *pdx, *pdy, *pkind;
 {
     int pad;
+    int step, skip;
     int u1, u2;
-    unsigned long i;
-    SCOPEEVENT *e;
+    unsigned long t;
     int key;
 
+    step = 1;
+    skip = 0;
     *pkind = ptr_poll_input(px, py, &pad);
     ptr_get_motion(pdx, pdy);
     if (*pkind == -1) {
@@ -375,24 +384,20 @@ int scope_poll_pad(px, py, pdx, pdy, pkind)
         if (pad != menu_prev_pad && ((*pkind == 0x10 && pad == 0x1000100) || (*pkind != 0x10 && pad == 0x100))) {
             scope_stop();
         } else {
-            i = scope_play_index;
-            e = &scope_events[i];
-            if (scope_tick >= e->time) {
+            t = scope_tick;
+            if (t >= scope_events[scope_play_index].time) {
                 key = pad;
-                if (e->time + e->len < scope_tick) {
-                    if (++i >= scope_save.count) {
-                        scope_play_index = i;
+                if (t > scope_events[scope_play_index].time + scope_events[scope_play_index].len) {
+                    scope_play_index += step;
+                    if (scope_play_index >= scope_save.count) {
                         scope_rewind();
-                        i = scope_play_index;
+                        t = scope_tick + skip;
                     }
-                    e = &scope_events[i];
                 }
-                if (scope_tick < e->time) {
-                    scope_play_index = i;
-                } else {
-                    scope_play_index = i;
-                    if (e->time + e->len >= scope_tick)
-                        pad = e->pad;
+                if (t < scope_events[scope_play_index].time) {
+                    scope_play_index += skip;
+                } else if (scope_events[scope_play_index].time + scope_events[scope_play_index].len >= t) {
+                    pad = scope_events[scope_play_index].pad;
                 }
                 if (key & 0x80F) {
                     pad = key;
@@ -447,9 +452,6 @@ int scope_poll_pad(px, py, pdx, pdy, pkind)
 }
 
 /* record a button press (0x100: the end of the recording) */
-/* NON_MATCHING: 2 edits, 33 register differences (was 39/50): exact codegen across all v4.x
- * shells except $v0 and $v1 are swapped (ROM: scope_rec_index in $v1 and &scope_events[n] in
- * $v0, preventing `addu $v0,$zero,$zero` from filling the final lhu load-delay slot) */
 int scope_record_key(key, kind)
     unsigned long key;
     int kind;
@@ -493,9 +495,9 @@ int scope_record_key(key, kind)
             scope_rec_index = 0;
         }
         scope_stop();
-        return 0;
+    } else {
+        scope_events[n].pad |= key;
     }
-    scope_events[n].pad |= key;
     return 0;
 }
 
@@ -563,7 +565,6 @@ void scope_card_access(op)
     }
 }
 
-/* NON_MATCHING: the ROM keeps the 6 of result == 6 in $v1 (2 words) */
 int scope_card_save(port)
     int port;
 {
@@ -588,17 +589,22 @@ int scope_card_save(port)
     if (result != 0 && result != 3)
         return result;
     result = MemCardCreateFile(port, "BPLAYSTATION", 1);
+    if (result == 6)                /* (the file exists: a compiled-out message?) */
+        ;
     if (result == 0 || result == 6) {
         scope_save.magic[0] = 'S';
         scope_save.magic[1] = 'C';
 #ifdef SHELL_V41ON
-        if (shell_is_pal != 0)          /* (v4.1 on: the PAL shells' file type) */
+        if (shell_is_pal != 0)          /* (v4.1 on: by the video mode) */
+            scope_save.type = 0x11;
+        else
+            scope_save.type = 0x13;
 #else
         if (shell_strict_license_check != 0)
-#endif
             scope_save.type = 0x13;
         else
             scope_save.type = 0x11;
+#endif
         scope_save.blocks = 1;
         A_strcpy(scope_save.title, "\202\162\202\217\202\225\202\216\202\204\202\162\202\203\202\217\202\220\202\205");
         A_memcpy(scope_save.clut, (char *)scope_icon_tim_0 + 0x14, 0x20);

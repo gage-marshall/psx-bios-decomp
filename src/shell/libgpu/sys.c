@@ -414,65 +414,42 @@ void SetDrawMode(p, dfe, dtd, tpage, tw)
     p[2] = gpu_cmd_texwindow(tw);
 }
 
-/* NON_MATCHING: 11 edits, 128 register/frame differences (was 71/112).
- * Separate bottom-right coordinates and its command temporary bring the call and
- * packet writes closer. The unaligned fill comes first and the tag count goes through
- * the 8-bit field. The ROM keeps dr in $s2 and uses a 0x50 frame. Dummy locals,
- * pointer assignment inside the store, and declaring len short still differ. */
 void SetDrawEnv(dr, env)
     unsigned long *dr;
     DRAWENV *env;
 {
     unsigned long *p;
     int len;
-    unsigned long cmd;
-    RECT r;
-    short x, y, w, h;
 
+    p = dr;
     len = 1;
-    dr[len] = gpu_cmd_drawarea_tl(env->clip.x, env->clip.y);
-    len++;
-    h = env->clip.h;
-    y = env->clip.y;
-    x = env->clip.x;
-    w = env->clip.w;
-    cmd = gpu_cmd_drawarea_br(w + x - 1, y + h - 1);
-    p = dr + len;
-    *p++ = cmd;
-    len++;
-    *p++ = gpu_cmd_drawoffset(env->ofs[0], env->ofs[1]);
-    len++;
-    *p++ = gpu_cmd_drawmode(env->dfe, env->dtd, env->tpage);
-    len++;
-    *p++ = gpu_cmd_texwindow(&env->tw);
-    len++;
-    *p++ = 0xE6000000;
-    len++;
+    p[len++] = gpu_cmd_drawarea_tl(env->clip.x, env->clip.y);
+    p[len++] = gpu_cmd_drawarea_br(env->clip.w + env->clip.x - 1, env->clip.y + env->clip.h - 1);
+    p[len++] = gpu_cmd_drawoffset(env->ofs[0], env->ofs[1]);
+    p[len++] = gpu_cmd_drawmode(env->dfe, env->dtd, env->tpage);
+    p[len++] = gpu_cmd_texwindow(&env->tw);
+    p[len++] = 0xE6000000;
     if (env->isbg) {
+        RECT r;
+
         r.x = env->clip.x;
         r.y = env->clip.y;
         r.w = env->clip.w;
         r.h = env->clip.h;
-        r.w = r.w < 0 ? 0 : (r.w > 0x3FF ? 0x3FF : r.w);
+        r.w = r.w < 0 ? 0 : (r.w > 0x3FF ? 0x3FF : r.w),
         r.h = r.h < 0 ? 0 : ((gpu_type ? 0x3FF : 0x1FF) < r.h ? (gpu_type ? 0x3FF : 0x1FF) : r.h);
         if ((r.x & 0x3F) != 0 || (r.w & 0x3F) != 0) {
             r.x -= env->ofs[0];
             r.y -= env->ofs[1];
-            *p++ = (env->b0 << 16) | 0x60000000 | (env->g0 << 8) | env->r0;
-            len++;
-            *p++ = *(unsigned long *)&r.x;
-            len++;
-            *p++ = *(unsigned long *)&r.w;
-            len++;
+            p[len++] = (env->b0 << 16) | 0x60000000 | (env->g0 << 8) | env->r0;
+            p[len++] = *(unsigned long *)&r.x;
+            p[len++] = *(unsigned long *)&r.w;
             r.x += env->ofs[0];
             r.y += env->ofs[1];
         } else {
-            *p++ = (env->b0 << 16) | 0x02000000 | (env->g0 << 8) | env->r0;
-            len++;
-            *p++ = *(unsigned long *)&r.x;
-            len++;
-            *p++ = *(unsigned long *)&r.w;
-            len++;
+            p[len++] = (env->b0 << 16) | 0x02000000 | (env->g0 << 8) | env->r0;
+            p[len++] = *(unsigned long *)&r.x;
+            p[len++] = *(unsigned long *)&r.w;
         }
     }
     ((P_TAG *)dr)->len = (unsigned char)len - 1;
@@ -788,29 +765,21 @@ int _addque2(fn, a1, a2, a3)
     _addque(fn, gpu_drawq[gpu_que_wr].saved, a3);
 }
 
-/* NON_MATCHING: 11 edits, 14 register/frame differences, 81 words as in the ROM.
- * The ROM has a 0x20 frame and reloads fn in the initial branch delay slot.
- * Changing next's type or scope, adding a function-pointer copy, rotating the wait
- * loop, and grouping the queue writes on one line did not fix the frame or scheduling. */
+/* The parameters are volatile: the ROM reads each one from its home with a volatile load
+ * and keeps none in a register. (2.11's ccom rejects a volatile function pointer
+ * parameter, so fn is an int here.) */
 int _addque(fn, a1, a2)
-    int (*fn)();
-    int a1, a2;
+    volatile int fn;
+    volatile int a1, a2;
 {
     int next;
 
     next = (gpu_que_wr + 1) & 0x3F;
     gpu_timeout_arm();
-    if (next == gpu_que_rd) {
-        while (1) {
-            if (gpu_timeout_check()) {
-                return -1;
-            }
-            if (next != gpu_que_rd) {
-                break;
-            }
-        }
-    }
-    gpu_drawq[gpu_que_wr].fn = fn;
+    while (next == gpu_que_rd)
+        if (gpu_timeout_check())
+            return -1;
+    gpu_drawq[gpu_que_wr].fn = (int (*)())fn;
     gpu_drawq[gpu_que_wr].a1 = a1;
     gpu_drawq[gpu_que_wr].a2 = a2;
     gpu_que_wr = next;

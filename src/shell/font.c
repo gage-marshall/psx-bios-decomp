@@ -81,41 +81,30 @@ int font_get_tim_size(u8 *str)
     return v * 4 + 0x40;
 }
 
-#define BIT(v, n) (((v) >> (n)) & 1)
-
-/* one byte of a bold glyph row: two halfwords; each macro use is its own block */
-#define BOLD_BYTE(k, t, n) \
-    do { \
-        buf[j + (k)] = BIT(v, t) | BIT(v, n) | BIT(v, (t) - 1) << 4 | BIT(v, t) << 4 \
-            | BIT(v, (t) - 2) << 8 | BIT(v, (t) - 1) << 8 | BIT(v, (t) - 3) << 12 | BIT(v, (t) - 2) << 12; \
-        buf[j + (k) + 1] = BIT(v, (t) - 4) | BIT(v, (t) - 3) | BIT(v, (t) - 5) << 4 | BIT(v, (t) - 4) << 4 \
-            | BIT(v, (t) - 6) << 8 | BIT(v, (t) - 5) << 8 | BIT(v, (t) - 7) << 12 | BIT(v, (t) - 6) << 12; \
-    } while (0)
+/* pixel n (bit n) of the glyph row */
+#define PIX(n) ((raw[idx][row] >> (n)) & 1)
+/* four bold pixels, t downwards: each ORed with its left neighbour (n for the first) */
+#define BOLD(t, n) \
+    (PIX(t) | PIX(n) | PIX((t) - 1) << 4 | PIX(t) << 4 \
+        | PIX((t) - 2) << 8 | PIX((t) - 1) << 8 | PIX((t) - 3) << 12 | PIX((t) - 2) << 12)
 
 /*
  * Render str into a TIM at out. (x, y) is the image position in VRAM, (cx, cy) the CLUT
  * position, c1/c0 the two CLUT colours. With bold set every pixel is ORed with its
  * neighbour. Returns 0, or -1 on an invalid character.
  */
-/* NON_MATCHING: 49 edits, 145 register differences (SCPH-5501). Computing size after the
- * two word-count cases and testing the full-width case first bring the TIM header tail closer.
- * The ROM spills y and has saves 8 bytes higher within the same 0x120B8 frame. The raster loop
- * also keeps an extra copy of the glyph index. */
 int font_render_string(str, out, x, y, cx, cy, c1, c0, bold)
     u8 *str;
     u32 *out;
     int x, y, cx, cy, c1, c0, bold;
 {
-    int unused[3];
-    u16 raw[0x1000];
+    int words, size, page;
+    u16 raw[0x100][16];
     u16 buf[0x8000];
     u8 *rom;
     u8 *dst;
     int n, j, blk, row, col, idx;
-    int nblk, words, size;
     u16 code;
-    u16 v;
-
 
     n = 0;
     j = 0;
@@ -136,13 +125,9 @@ int font_render_string(str, out, x, y, cx, cy, c1, c0, bold)
                         return -1;
                     str++;
                 }
-                if (code >= 0x8140 && code < 0x84BF) {
-                    dst = (u8 *)raw + n * 32;
-                    rom = (u8 *)0xBFC66000;
-                } else if (code >= 0x889F && code < 0x9873) {
-                    dst = (u8 *)raw + n * 32;
-                    rom = (u8 *)0xBFC69D68;
-                } else {
+                if (code >= 0x8140 && code < 0x84BF) { rom = (u8 *)0xBFC66000; dst = (u8 *)raw[n]; }
+                else if (code >= 0x889F && code < 0x9873) { rom = (u8 *)0xBFC69D68; dst = (u8 *)raw[n]; }
+                else {
                     printf(font_bad_sjis_fmt, code);
                     return -1;
                 }
@@ -152,60 +137,62 @@ int font_render_string(str, out, x, y, cx, cy, c1, c0, bold)
         } while (*str != 0 && n < 0x100);
     }
 
+    /* expand 16 glyphs (one 256 pixel wide strip) at a time */
     blk = 0;
     do {
         for (row = 0; row < 16; row++) {
             for (col = 0; col < 16; col++, j += 4) {
-                if (blk + col < n) {
-                    v = raw[(blk + col) * 16 + row];
+                idx = blk * 16 + col;
+                if (idx < n) {
                     if (bold) {
-                        BOLD_BYTE(0, 7, 8);
-                        BOLD_BYTE(2, 15, 0);
-
+                        buf[j] = BOLD(7, 8);
+                        buf[j + 1] = BOLD(3, 4);
+                        buf[j + 2] = BOLD(15, 0);
+                        buf[j + 3] = BOLD(11, 12);
                     } else {
-                        buf[j] = BIT(v, 7) | BIT(v, 6) << 4 | BIT(v, 5) << 8 | BIT(v, 4) << 12;
-                        buf[j + 1] = BIT(v, 3) | BIT(v, 2) << 4 | BIT(v, 1) << 8 | BIT(v, 0) << 12;
-                        buf[j + 2] = BIT(v, 15) | BIT(v, 14) << 4 | BIT(v, 13) << 8 | BIT(v, 12) << 12;
-                        buf[j + 3] = BIT(v, 11) | BIT(v, 10) << 4 | BIT(v, 9) << 8 | BIT(v, 8) << 12;
+                        buf[j] = PIX(7) | PIX(6) << 4 | PIX(5) << 8 | PIX(4) << 12;
+                        buf[j + 1] = PIX(3) | PIX(2) << 4 | PIX(1) << 8 | PIX(0) << 12;
+                        buf[j + 2] = PIX(15) | PIX(14) << 4 | PIX(13) << 8 | PIX(12) << 12;
+                        buf[j + 3] = PIX(11) | PIX(10) << 4 | PIX(9) << 8 | PIX(8) << 12;
                     }
                 }
             }
         }
-    } while (blk + 15 < n && (blk += 16) < 0x100);
+    } while (idx < n && ++blk < 16);
 
-    row = n - 1;
+    row = n - 1;    /* the last glyph */
     if (n < 16) {
         words = n << 5;
-        nblk = row / 16;
     } else {
-        nblk = row / 16;
-        words = nblk * 0x200 + 0x200;
+        words = (row / 16) * 0x200 + 0x200;
     }
     size = words * 4;
     util_clear_bytes(out, size + 0x40);
-    out[1] = 8;
     out[0] = 0x10;
+    out[1] = 8;
     out[2] = 0x2C;
     out[3] = (cy << 16) | cx;
     out[4] = 0x10010;
     out[5] = (c1 << 16) | c0;
     out[0xD] = size + 0xC;
     out[0xE] = (y << 16) | x;
-    out[0xF] = (((nblk * 16) + 0x10) << 16) | (n >= 0x11 ? 0x40 : (row % 16) * 4 + 4);
+    out[0xF] = ((((row / 16) * 16) + 0x10) << 16) | (n >= 0x11 ? 0x40 : (row % 16) * 4 + 4);
     if (n < 16) {
-        col = 0;
+        row = 0;
         idx = 0;
-        for (row = 0; row < words; row++) {
-            if (col % 64 >= n * 4) {
-                idx++;
-                col = idx << 6;
+        page = 0;
+        for (; row < words; row++) {
+            if (idx % 64 >= n * 4) {
+                page++;
+                idx = page << 6;
             }
-            out[0x10 + row] = buf[col] | (buf[col + 1] << 16);
-            col += 2;
+            out[0x10 + row] = buf[idx] | (buf[idx + 1] << 16);
+            idx += 2;
         }
     } else {
-        for (row = 0; row < words * 2; row += 2)
+        for (row = 0; row < words * 2; row += 2) {
             out[0x10 + row / 2] = buf[row] | (buf[row + 1] << 16);
+        }
     }
     return 0;
 }
