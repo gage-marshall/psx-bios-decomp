@@ -52,7 +52,7 @@ typedef struct {                /* a recorded pad state */
 
 typedef struct {                /* the memory card file (0x1E80 bytes): its header */
     char magic[2];              /* "SC" */
-    char type;                  /* 0x11 (0x13 with the strict license check) */
+    char type;                  /* 0x11 or 0x13 (see scope_card_save) */
     char blocks;
     char title[0x5C];           /* Shift-JIS */
     char clut[0x20];            /* the icon */
@@ -563,7 +563,6 @@ void scope_card_access(op)
     }
 }
 
-/* NON_MATCHING: the ROM keeps the 6 of result == 6 in $v1 (2 words) */
 int scope_card_save(port)
     int port;
 {
@@ -588,17 +587,22 @@ int scope_card_save(port)
     if (result != 0 && result != 3)
         return result;
     result = MemCardCreateFile(port, "BPLAYSTATION", 1);
+    if (result == 6)                /* (the file exists: a compiled-out message?) */
+        ;
     if (result == 0 || result == 6) {
         scope_save.magic[0] = 'S';
         scope_save.magic[1] = 'C';
 #ifdef SHELL_V41ON
-        if (shell_is_pal != 0)          /* (v4.1 on: the PAL shells' file type) */
+        if (shell_is_pal != 0)          /* (v4.1 on: by the video mode) */
+            scope_save.type = 0x11;
+        else
+            scope_save.type = 0x13;
 #else
         if (shell_strict_license_check != 0)
-#endif
             scope_save.type = 0x13;
         else
             scope_save.type = 0x11;
+#endif
         scope_save.blocks = 1;
         A_strcpy(scope_save.title, "\202\162\202\217\202\225\202\216\202\204\202\162\202\203\202\217\202\220\202\205");
         A_memcpy(scope_save.clut, (char *)scope_icon_tim_0 + 0x14, 0x20);
