@@ -1,8 +1,11 @@
+#line 2 "memcard.c"
 /*
  * shell: memory card manager screen. Reads the directory of both cards ("bu00:" / "bu10:"),
  * builds the file list with icons and names, handles the pad (select / copy / delete),
  * and loads save-file headers from the cards.
  */
+/* (the compiler tells statements apart by line number only in the file it takes to be the main
+ * one, and mc_select_entry needs that: so this file and mcselect.c give the same #line name) */
 #include "common.h"
 
 /* one directory entry of the on-screen file list (0x5C bytes; 15 per card) */
@@ -1463,6 +1466,7 @@ void mc_select_entry(sel)
 }
 #elif !defined(SHELL_V4X)
 #include "mcselect.c"
+#line 1471 "memcard.c"
 #endif
 
 #ifdef SHELL_JP10
