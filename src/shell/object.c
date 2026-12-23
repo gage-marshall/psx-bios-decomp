@@ -254,7 +254,7 @@ extern SaveEnt mc_dir_entries[2][16];
 #endif
 
 /*
- * NON_MATCHING: 5 edits (every shell build; SCPH-5501 71 register differences, mostly branch
+ * NON_MATCHING: 5 edits (every shell build; SCPH-5501 69 register differences, mostly branch
  * offsets), frame 176 as in the ROM. Left: one addu/slti pair scheduled the other way in the
  * explode block, and uopt reloads disp_buffer_index at the top of fly-in A's arrival block (the
  * ROM doesn't, and keeps a nop after the reload that follows mc_select_entry).
@@ -324,8 +324,8 @@ void obj_update_and_draw_all(layer)
             /* explode into the child icons of this entry, one frame at a time */
             int n, made, base, slot, nth, tot, kind;
 
-            made = 0;
             tot = 0;
+            made = 0;
             n = obj_count_by_id_alt(obj_table[i].h.id);
             if (n > 0)
                 obj_explode_scale -= 0x20 / n;
