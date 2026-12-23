@@ -436,32 +436,26 @@ void menu_set_screen_id(arg0)
 }
 
 #ifdef SHELL_V4X
-/* NON_MATCHING: v4.0J (no heap: the TIM is built in a fixed buffer). Every instruction is the
- * ROM's; 11 register fields differ (was 14 edits, 100 registers): the frame is 0x48 where the ROM
- * has 0x40, and the run-length loop's two pointer copies (`move $a3,$t2; move $v1,$a1`) come in
- * the other order. See the note on the heap version below: the same three levers, the same
- * residue (src lives in a uopt temporary with a slot of its own instead of in the variable). */
+/* v4.0J on (no heap: the TIM is built in a fixed buffer); see the notes on the heap version below */
 int obj_init_from_packed_image(dst, spr, mode)
     char *dst;
     char *spr;
     int mode;
 {
-    char *out;
-    char *hdr;
-    char *src;
-    char *p;
-    int j;
-    int n;
     int i;
+    int j;
     int run;
+    int n;
+    char *hdr;
+    char *p;
+    char *out;
+    char *src;
 
+    src = spr;
     if (*(short *)(spr + 0x10) == 8 && *(short *)(spr + 0x12) == 8) {
         return 1;
     }
-    src = spr + 0x40;
-    if (src == NULL) {
-        /* (a compiled-out check: see the note above) */
-    }
+    src += 0x40;
     n = *(int *)(spr + 0x34) & 0xFFF3;
     hdr = PACKED_TIM;
     util_copy_bytes(spr, hdr, 0x44);
@@ -538,31 +532,19 @@ int obj_init_from_packed_image(dst, spr, mode)
     free(hdr);
 }
 #else
-/* NON_MATCHING: every instruction is the ROM's; 34 register fields differ (was 20 edits, 71
- * registers), all but two of them stack offsets: the frame is 0x50 where the ROM has 0x48.
- * What got here:
+/*
+ * Decodes a packed image (2bpp when mode is set, run-length coded 4bpp otherwise) into a TIM and
+ * makes the sprite from it; an 8x8 image is a placeholder, left to the caller (returns 1).
+ * Matching notes:
+ * - src is set to the header before the 8x8 test and advanced past it (+= 0x40) after: with the
+ *   single assignment `src = spr + 0x40` uopt's copy propagation replaces src by the sum at every
+ *   use (spr kept in a register across the calls, or the sum in a temporary with its own slot);
+ *   the self-referencing second assignment is not a copy, so src stays a variable in its slot;
  * - the run-length loop indexes src[i] (i only advances when a run ends, so uopt walks a pointer
  *   and leaves the dead `i = 0`) and counts the output with a second variable j, incremented
  *   between the two halves;
- * - an empty test of src between its assignment and the length (it emits nothing): without a
- *   use of the value at the entry uopt's copy propagation replaces src by spr + 0x40 at every
- *   use, which keeps spr in a register across the calls and adds 0x40 again in each arm; with
- *   it the sum is computed once into $t2, and spr stays in $a1 until the first call and is read
- *   from its home slot (0x4C) for the header copy, as in the ROM. The order matters: after the
- *   length, or after the first malloc, the test gives other code;
- * - the locals declared i, j, run, n, hdr, p, out, src: the ROM's slots (n 0x38, hdr 0x34,
- *   out 0x2C, src 0x28; p's 0x30 is never written there either).
- * Left: in the ROM the sum is spilled to src's own slot (0x28: eight locals, no temporaries);
- * ours is a uopt temporary with two more slots below the locals (frame +8), so src is a real
- * variable there and something else keeps it from being propagated. And the loop's pointer
- * copies are `move $a3,$t2; move $v1,$t3` in the ROM, the other order in ours.
- * Tried for that, all still propagated or worse: casts and other spellings of the sum, an int
- * or unsigned spr, struct/array-member src, register, chained or repeated assignments, a dead
- * `p = src`, `src = src`, the length or the 8x8 test read through src, other empty tests
- * (`src == spr`, `n == 0`, `spr == NULL`), seven locals in any order (frame stays 0x50).
- * What does keep the variable: a second real definition (src++ in the run-length arm: then the
- * walker is live from the entry in a second spilled register), `if ((src = spr + 0x40) ==
- * NULL)` with a body (emits the test), &spr or volatile (reloads). */
+ * - the locals' order gives the slots (p is never used, its slot never written).
+ */
 int obj_init_from_packed_image(dst, spr, mode)
     char *dst;
     char *spr;
@@ -577,13 +559,11 @@ int obj_init_from_packed_image(dst, spr, mode)
     char *out;
     char *src;
 
+    src = spr;
     if (*(short *)(spr + 0x10) == 8 && *(short *)(spr + 0x12) == 8) {
         return 1;
     }
-    src = spr + 0x40;
-    if (src == NULL) {
-        /* (a compiled-out check: see the note above) */
-    }
+    src += 0x40;
     n = *(int *)(spr + 0x34) & 0xFFF3;
     hdr = malloc(0x44);
     if (hdr == NULL) {
