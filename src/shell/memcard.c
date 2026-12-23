@@ -514,12 +514,33 @@ void mc_read_directory(slot)
     mc_card_file_count[slot] = n;
 }
 
-#ifndef SHELL_V41ON
-/* NON_MATCHING: SCPH-5501 is 11 edits and 71 register differences away.
- * Taking the first icon index before the sprite loop keeps it across the TIM
- * calls. In v1.x the block count comes from the header itself. The v3.0E
- * shell uploads additional frames individually with LoadImage. Both paths
- * are present in the draft. The header and sprite pointers still differ. */
+/* a block header with its icon: the CLUT and up to three 16x16 frames (0x200 bytes) */
+typedef struct {
+    u8 id[2];
+    s8 nblk;    /* 0x02: 0x10 + number of icon frames */
+    s8 icons;   /* 0x03: number of blocks in the file */
+    u8 pad[0x5C];
+    char data[0x20];
+    char frames[3][0x80];
+} CardIconBlock;
+/* block header `n` of card `slot`, the buffer indexed as two rows of 15 */
+#define ICONHDR(slot, n) (&((CardIconBlock (*)[15])mc_header_buf)[slot][n])
+/* where the TIM of one icon frame is built (v4.0J: a buffer of its own) */
+#ifdef SHELL_V40
+extern char mc_icon_tim_work[];
+#define MC_TIM_WORK mc_icon_tim_work
+#else
+#define MC_TIM_WORK 0x80020000
+#endif
+
+#ifdef SHELL_EU30
+/* NON_MATCHING: the v3.0E shell (SCPH-5502/5552) is 52 edits and 103 register differences away;
+ * every other build matches. v3.0E builds one TIM, then uploads the additional frames
+ * individually with LoadImage. The ROM keeps the first sprite pointer in $s0 and steps it
+ * (ours spills it and recomputes the element), and it holds img.pixels.x/y/w/h and info.u in
+ * $v0/$v1/$a2/$a3/$t0 from the copies before the loop up to the first call, storing them on
+ * both arms of the loop test and reloading x and u on the back edge; ours stores each field at
+ * once and reloads it in the loop. The ROM's frame is 8 bytes smaller (0xF0). */
 #endif
 /* per-frame handler while loading the file headers of card `slot` */
 int mc_load_file_headers_step(slot)
@@ -529,8 +550,8 @@ int mc_load_file_headers_step(slot)
     char path[0x10];
     int period;
     int last;
-    int i;
     int nspr;
+    int i;
 #ifndef SHELL_V41ON
     int first;
 #endif
@@ -574,14 +595,14 @@ int mc_load_file_headers_step(slot)
         }
         last = mc_card_state[slot].f04 - 1;
         strcat(path, mc_dir_entries[slot][mc_card_state[slot].f10].name);
-        if (mc_read_file_header(path, HDR(slot, last)) != 0) {
+        if (mc_read_file_header(path, ICONHDR(slot, last)) != 0) {
             for (i = mc_card_state[slot].f10; i < mc_card_file_count[slot]; i++)
                 A_strcpy(mc_dir_entries[slot][i].name, mc_dir_entries[slot][i + 1].name);
             A_strcpy(mc_dir_entries[slot][i].name, mc_empty_name_read_error);
             mc_card_file_count[slot] -= 1;
             return;
         }
-        if (HDR(slot, last)->nblk < 0x11 || HDR(slot, last)->nblk >= 0x14) {
+        if (ICONHDR(slot, last)->nblk < 0x11 || ICONHDR(slot, last)->nblk >= 0x14) {
             for (i = mc_card_state[slot].f10; i < mc_card_file_count[slot]; i++)
                 A_strcpy(mc_dir_entries[slot][i].name, mc_dir_entries[slot][i + 1].name);
             A_strcpy(mc_dir_entries[slot][i].name, mc_empty_name_bad_blocks);
@@ -589,18 +610,18 @@ int mc_load_file_headers_step(slot)
             return;
         }
 #ifndef SHELL_V1X
-        HDR(slot, last)->icons = mc_dir_entries[slot][mc_card_state[slot].f10].blocks;
+        ICONHDR(slot, last)->icons = mc_dir_entries[slot][mc_card_state[slot].f10].blocks;
 #endif
-        if (HDR(slot, last)->icons <= 0 || HDR(slot, last)->icons >= 0x10) {
+        if (ICONHDR(slot, last)->icons <= 0 || ICONHDR(slot, last)->icons >= 0x10) {
             for (i = mc_card_state[slot].f10; i < mc_card_file_count[slot]; i++)
                 A_strcpy(mc_dir_entries[slot][i].name, mc_dir_entries[slot][i + 1].name);
             A_strcpy(mc_dir_entries[slot][i].name, mc_empty_name_bad_icons);
             mc_card_file_count[slot] -= 1;
             return;
         }
-        mc_dir_entries[slot][mc_card_state[slot].f10].blocks = HDR(slot, last)->icons;
-        mc_card_blocks_used[slot] += HDR(slot, last)->icons;
-        nspr = HDR(slot, last)->nblk - 0x10;
+        mc_dir_entries[slot][mc_card_state[slot].f10].blocks = ICONHDR(slot, last)->icons;
+        mc_card_blocks_used[slot] += ICONHDR(slot, last)->icons;
+        nspr = ICONHDR(slot, last)->nblk - 0x10;
 #ifdef SHELL_V41ON
         mc_upload_icons(slot, last, nspr, mc_card_state[slot].f08);
 #else
@@ -608,9 +629,9 @@ int mc_load_file_headers_step(slot)
 #ifdef SHELL_EU30
         /* The first TIM reserves VRAM. The following frames share its CLUT
          * and occupy adjacent four-word strips on the texture page. */
-        tim_build_image_packet(0x80020000, 4, 0x10, 0, (char *)HDR(slot, last) + 0x80, HDR(slot, last)->data);
+        tim_build_image_packet(MC_TIM_WORK, 4, 0x10, 0, ICONHDR(slot, last)->frames[0], ICONHDR(slot, last)->data);
         spr = &mc_icon_sprites[slot][first];
-        spr_init_from_tim(spr, 0x80020000, 1);
+        spr_init_from_tim(spr, MC_TIM_WORK, 1);
         spr_set_size(spr, 0x20, 0x20);
         spr_set_depth(spr, 0x203);
         img.mode = 0;
@@ -634,7 +655,7 @@ int mc_load_file_headers_step(slot)
             r.y = img.pixels.y;
             r.w = img.pixels.w;
             r.h = img.pixels.h;
-            LoadImage(&r, (char *)HDR(slot, last) + 0x80 + i * 0x80);
+            LoadImage(&r, ICONHDR(slot, last)->frames[i]);
             spr = &mc_icon_sprites[slot][first + i];
             spr_init_from_image(spr, &img, &info, 1);
             spr_set_size(spr, 0x20, 0x20);
@@ -642,10 +663,11 @@ int mc_load_file_headers_step(slot)
         }
 #else
         for (i = 0; i < nspr; i++) {
-            tim_build_image_packet(0x80020000, 4, 0x10, 0, (char *)HDR(slot, last) + 0x80 + i * 0x80, HDR(slot, last)->data);
-            spr_init_from_tim(&mc_icon_sprites[slot][first + i], 0x80020000, 1);
-            spr_set_size(&mc_icon_sprites[slot][first + i], 0x20, 0x20);
-            spr_set_depth(&mc_icon_sprites[slot][first + i], 0x203);
+            tim_build_image_packet(MC_TIM_WORK, 4, 0x10, 0, ICONHDR(slot, last)->frames[i], ICONHDR(slot, last)->data);
+            spr_init_from_tim(&mc_icon_sprites[slot][first], MC_TIM_WORK, 1);
+            spr_set_size(&mc_icon_sprites[slot][first], 0x20, 0x20);
+            spr_set_depth(&mc_icon_sprites[slot][first], 0x203);
+            first++;
         }
 #endif
 #endif
