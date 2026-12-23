@@ -2,7 +2,7 @@
  * DTL-H SCN2681 DUART tty; needs -signed; owns its .data
  * (DUART base, baud table {110..19200} at 0xE54C, strings, DCB, GetSystemInfo short table)
  * and the GetSystemInfo jump table in .rdata.
- * 8/11 match. Open: CD80, D11C, D34C.
+ * 9/11 match. Open: D11C, D34C.
  */
 #include "common.h"
 
@@ -210,42 +210,16 @@ int dev_tty_ioctl(struct FCB *fcb, int cmd, int arg)
 }
 
 /* program the baud rate of channel ch */
-/* NON_MATCHING: every instruction and register is the ROM's, and every frame slot is the ROM's
- * relative to the top of the frame; only the frame is 8 bytes smaller (0x50 vs 0x58), so all
- * $sp offsets are 8 low. This is the POPS BIOS's tty_set_baud (github.com/shoui520/psp2,
- * duart_tty.c): `code |= code << 4` with no separate sr, duart_baud[ch] indexed at both uses,
- * the drain loop on an `sr` byte, both delays block-scoped volatiles (POPS: a DELAY macro).
- * What the 8 bytes are (2026-12-14, u-code edits; docs/codegen-patterns.md, "Frame bigger below
- * the saved registers"): ugen adds 4 bytes per memory location uopt marks with a VREG line, and
- * the ROM needs three. `ch` is one; mr2 non-volatile (as here; same code as volatile) is the
- * second. The third has to be the saved &duart_baud[ch] at sp+0x30: replacing uopt's
- * `RSTR A M -40 .. 12` before the call with `VREG A M -40; LOD A R 12; STR A M -40` (a store to
- * a variable's home, keeping the RLOD after the call) gives the ROM byte for byte. No C found
- * that makes uopt emit that: a pointer local for the entry is always merged with the CSE'd
- * address and spilled by RSTR (any type, position or `register`; assigned before, in or after
- * the call's argument; one pointer reused for the tty buffer or for cnt; `bp = base; bp += ch`).
- * It stays a variable only when the index can change across the call (a global index: store
- * at the definition, VREG, frame 0x58) and then it is not reloaded into $v1 after the call.
- * Also without effect: mr1 non-volatile in any form (folds to the constant), dead locals,
- * struct or volatile parameter, a struct argument, static/void/int-parameter definitions,
- * dead K&R parameters, a double local, unreachable five- to eight-argument calls.
- * 2026-12-23: ugen's area below the saved registers is 20 + 4 * (distinct locations with a VREG
- * in uopt's output); the draft has two (ch, mr2), the ROM needs a third, and any extra VREG line
- * put into the u-code by hand gives frame 0x58. uopt only emits VREG at a real LOD/STR of a
- * register candidate or of a spilled CSE temporary, never for RSTR/RLOD or volatile accesses.
- * A pointer copy survives copy propagation only when its source is reassigned in or after the
- * using block (`q = bp; ... bp = 0; ... *q`), and then as a register move with bp still spilled
- * by RSTR/RLOD. Also without effect (about 600 compiles): the pointer in nine types at five
- * assignment and three declaration positions, two- and three-pointer chains, the tty buffer
- * pointer reused, compiler flags (-g3, -Olimit, -float, -varargs, -std), register volatile,
- * mr2 volatile or by ?:, unused labels, do/while(0), switch(0), goto, the call in the test. */
+/* mr1 is a plain local that the ROM stores and reloads: the `| 0` (a mode bit whose value is
+ * zero, e.g. "no parity") keeps uopt from folding it to the constant, and that real variable is
+ * the third stack-homed value the frame size (0x58) needs. */
 int duart_set_baud(unsigned int ch)
 {
     int code;
     volatile struct duart *u;
     int cnt;
     unsigned char sr;
-    volatile unsigned char mr1;
+    unsigned char mr1;
     unsigned char mr2;
 
     code = duart_baud_code(duart_baud[ch]);
@@ -262,7 +236,7 @@ int duart_set_baud(unsigned int ch)
     delay4_rom();
     u->cr = 0x10;
     delay4_rom();
-    u->mr = mr1;
+    u->mr = mr1 | 0;
     delay4_rom();
     u->mr = mr2;
     delay4_rom();
