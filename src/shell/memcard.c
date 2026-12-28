@@ -1342,33 +1342,56 @@ void mc_refresh_cursor(mode)
  * What the ROM's end shows, and what gives it:
  * - mc_sprite_count is a file static in Europe: a store through a pointer makes the compiler
  *   read disp_buffer_index again but never the count.
- * - a label address comes in two forms. Through a pointer variable assigned in an earlier
- *   basic block it is a value (`mc_sprites - 0x1C0` as the base, the corner bytes at their own
- *   offsets 0x24..0x3D), and a store through it is one the compiler cannot place, so it reads
- *   disp_buffer_index again afterwards. Written as LABEL(n), or through a pointer assigned in
- *   the same block, the -4 is folded into every offset (-0x19C..-0x183 from `mc_sprites`).
- *   The four rectangle groups of the loop are of the first kind: GETL() below.
- * - the ROM's sixteen stores: label 1's first three corners through `lab + first` (a value;
- *   `lab` stays in $t5 to the end); its fourth corner folded; label 2's v0, u1, v1, v2
- *   folded, then u2 and u0 through that folded address less 0x1C0 (computed in place), its
- *   fourth corner through `lab + second`. Both folded addresses share `mc_sprites +
- *   disp_buffer_index * 0x2B50` only, as two LABEL() expressions do.
+ * - a label address comes in three forms. (1) As a value that is the only label address of its
+ *   basic block (a call argument, or a pointer variable used in a later block) the -4 goes
+ *   into the symbol: `mc_sprites - 0x1C0` as the base, the corner bytes at their own offsets
+ *   0x24..0x3D; a store through such a variable is one the compiler cannot place, so it reads
+ *   disp_buffer_index again afterwards. (2) Two such values assigned in one block share
+ *   `mc_sprites + disp_buffer_index * 0x2B50` and each ends in its own `addiu -0x1C0`, which
+ *   the ASSEMBLER then folds into the offsets of the stores that follow (below). (3) Written
+ *   as LABEL(n) in a store, or through a pointer assigned in the same block, uopt itself folds
+ *   the -4 into every offset (-0x19C..-0x183 from `mc_sprites`).
+ *   The loop's four rectangle groups are form (1); GETL() below gives it, and so does the plain
+ *   `spr = &(mc_sprites[disp_buffer_index] - 4)[mc_sprite_count + slot * 2];` with no stand-in
+ *   (the head stays the ROM's). That spelling is not used here only because the end as drafted
+ *   then scores 18/41 at best (624 instructions) instead of 17/38: `spr` no longer lives in
+ *   the loop and the end's registers move.
+ * - the ROM's sixteen stores, in the order the source made them (the assembler keeps the order
+ *   of stores through different base registers): label 1's first three corners through
+ *   `lab + first` (form 1; `lab` stays in $t5 to the end); its fourth corner through $a0;
+ *   label 2's first three corners through $v0; its fourth corner through `lab + second`.
+ *   $a0 and $v0 are form (2), sharing $v1.
+ * - label 2's odd mix (v0, u1, v1, v2 at folded offsets, then `addiu $v0, $v0, -0x1C0`, then
+ *   u2 and u0 at their own offsets) is the assembler's doing and needs no source for itself:
+ *   as1 sinks an `addiu r, r, K` below the stores through r, rewriting their offsets. When r
+ *   is never set again it sinks to the end of the block (the dead `addiu $a0, $a0, -0x1C0`
+ *   after the epilogue's loads); when r is set again (here $v0 becomes `lab + second`) it
+ *   stops part of the way. So the source is one pointer for label 2 whose register is reused
+ *   for the next address, and the open question is only the register allocation.
+ * - the registers say the end is at least four basic blocks: `lab`'s assignment; the six
+ *   stores through `lab + first`; the two form (2) pointers with label 2's positions; the last
+ *   two stores. ($v0 holds three addresses, $v1 vpos1 and then the shared base, $a0 upos1 and
+ *   then label 1's pointer, $a1 two masks: uopt's interference is per block, so these never
+ *   share one.) uopt ends a block at a call, at a label, and after the statement in which its
+ *   count of variable loads (LOD; a local assigned earlier in the block is not counted)
+ *   reaches thirty. Nothing in the drafted end has thirty loads, so what cut the original is
+ *   unknown: empty do/while (0) statements in such places give the ROM's shape but not its
+ *   registers (19/29 at best with three of them, 20/45 with four; loop spelled plainly).
  * - every byte but u0/u2 is stored from a masked register and the fourth corners take the
  *   registers of u1 and v2: members of comma expressions with int positions (setUVWH() gives
  *   exactly these masks; chained assignments would too, but their outer store follows the
- *   inner one at once, and the ROM has all six value stores before the folded ones). The
- *   frame has room for seven such temporaries at most.
- * - a dead `addiu $a0, $a0, -0x1C0` follows label 1's fourth corner: a pointer variable
- *   assigned LABEL(first) whose uses were all folded. Here both pointers end that way.
- * Still open: label 2's u0/u2 through the pointer's value (seen only with one pointer for
- *   both labels and an `if (1)` in front, which loses the dead addiu), the registers (the ROM
- *   has `first` in $s1 and `second` in $ra, loaded where label 2 begins), the order of the
- *   last two stores, and above all one natural spelling for the mix of the two forms.
+ *   inner one at once, and the ROM has all six value stores before the others). The frame
+ *   has room for seven such temporaries at most; with none it is 0xC0, not 0xD8, so those
+ *   words may as well be dead locals.
+ * Still open: the registers (the ROM has `first` in $s1 and `second` in $ra, loaded where
+ *   label 2 begins; label 2's pointer in $v0), and with them what ends the blocks.
  * Tried for the end: setUVWH() on LABEL(n), on pointers assigned in place, behind `if (1)`
  * or by GETL(), on `&lab[n]`, with int and unsigned long positions, with and without the four
- * locals; the chained pairs of the other shells' version; `(&LABEL(0))[n]` written out (the
- * compiler folds it like LABEL(n)). uopt cuts a long block after about thirty statements and
- * a pointer assigned in place is a value from there on, never the other way round. */
+ * locals; the chained pairs of the other shells' version; `(&LABEL(0))[n]` and eight more
+ * spellings of the address written out (in a store the compiler folds them all like LABEL(n));
+ * one pointer variable for all three roles of $v0; a nested block with its own pointer (no
+ * block boundary); a version macro with equal arms in the stored values; every order of the
+ * drafted statements with every choice of the `0,` members. */
 #define LABEL(n) (&mc_sprites[disp_buffer_index][mc_sprite_count - 4 + (n)])
 #define TPLS(n) (&((Spr (*)[4])mc_template_sprites)[disp_buffer_index][n])
 #define CUR (mc_dir_entries[cardi][idx])
