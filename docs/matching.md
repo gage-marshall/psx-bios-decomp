@@ -26,7 +26,7 @@ spliced (the image isn't byte-exact then, but it runs, which tests the C's behav
 
 ## Flags
 
-Everything is `cc2.11 -c -EL -O2 -G 0`, plus `-signed` or `-unsigned` per file (`cflags.yaml`:
+Everything is `cc2.11 -c -EL -O2 -G 0` (except the v1.x shells' libsnd, `cc2.0`: `docs/toolchain.md`), plus `-signed` or `-unsigned` per file (`cflags.yaml`:
 2.11's `char` is signed by default; files written for unsigned chars need `-unsigned`). `-O1` is
 far off; `-O3` is the same as `-O2` here. 2.11's uopt already shrink-wraps the saves of
 callee-saved registers the way the ROM does.
@@ -136,7 +136,7 @@ at the spot in the source. A natural form that still matches should replace any 
 
 | Function | File | Stand-in |
 |---|---|---|
-| `SsVabOpenHead` | `src/shell/libsnd/voice.c` | `((int)vab + 0x20) \| 0` |
+| `SsVabOpenHead` | `src/shell/libsnd/voice.c`, `src/scph1000/shell/libsnd/voice.c` | `((int)vab + 0x20) \| 0` |
 | `duart_set_baud` | `src/rom/duart.c` | `mr1 \| 0` (perhaps a zero-valued mode-bit macro) |
 | `notps_build_text_sprites` | `src/shell/notps.c` | `NOTPS_X(x)` with identical arms; a dead `if (!hires)` block (v1.x) |
 | `cdp_handle_number_key` (v1.0) | `src/scph1000/shell/cdplayer.c` | four empty `else { CDP_DEBUG_PRINT(...) }` branches (any four dead blocks match) |

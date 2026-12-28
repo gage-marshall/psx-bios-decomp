@@ -647,7 +647,7 @@ short SsVabOpenHead(vab, id)
     ntones = *(unsigned char *)(snd_cur_vab_hdr + 0x16);
     total = 0;
     for (i = 0; i < 0x100; i++, vagsz++) {
-        if (ntones >= i) {
+        if (i <= ntones) {
             v = *vagsz;
             if (*(int *)(snd_cur_vab_hdr + 4) < 5)
                 sizes[i] = v << 2;
@@ -672,15 +672,13 @@ short SsVabOpenHead(vab, id)
     }
     snd_vab_spu_addr[slot] = body;
     total = 0;
-    i = 0;
-    do {
+    for (i = 0; i <= ntones; i++) {
         total += sizes[i];
         if (i % 2 == 0)
             snd_cur_prog_tbl[i / 2].vagend_a = (unsigned)(body + total) >> 3;
         else
             snd_cur_prog_tbl[i / 2].vagend_b = (unsigned)(body + total) >> 3;
-        i++;
-    } while (ntones >= i);
+    }
     snd_vab_body_size[slot] = total;
     snd_vab_state[slot] = 2;
     return slot;

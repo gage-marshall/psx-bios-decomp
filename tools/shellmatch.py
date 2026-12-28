@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Multi-BIOS shell matching, diffing, batch checking, promotion, and micro-sweeping.
 
-    tools/shellmatch.py status [--all] [--ready] [--skip-cc20]
+    tools/shellmatch.py status [--all] [--ready]
     tools/shellmatch.py diff FUNC [--bios TARGET | --all]
     tools/shellmatch.py check [FILE_OR_FUNC ...]
     tools/shellmatch.py promote FUNC [FUNC ...] [--apply]
     tools/shellmatch.py sweep FUNC [--bios TARGET | --all] [--ops join,decl,cmp] [--write]
 
 Deduplicates the 24 shell-bearing BIOS targets into their distinct shell builds and compiles
-in parallel with cc2.11 using each target's exact build.ninja flags.
+in parallel with each file's compiler (cflags.yaml: cc 2.11 or 2.0) using each target's exact build.ninja flags.
 """
 import argparse
 import collections
@@ -19,6 +19,8 @@ import struct
 import subprocess
 import sys
 import tempfile
+
+import yaml
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # the toolchain cannot write under the system temp directory on every host (as splicecc.py)
@@ -32,8 +34,15 @@ import nmstatus    # noqa: E402
 import splicecc    # noqa: E402
 
 CC = ["env", "NEWSCC_TIME=0", os.path.join(ROOT, "build/newscc/usr/bin/cc2.11")]
+CFLAGS = yaml.safe_load(open(os.path.join(ROOT, "cflags.yaml"))) or {}
 NM = ["env", "NEWSCC_TIME=0", os.path.join(ROOT, "build/newscc/usr/bin/nm2.11"), "-B"]
 MAX_WORKERS = min(12, os.cpu_count() or 4)
+
+
+def cc_for(src):
+    """The compiler command of a C file (src/...c): cc 2.11, or 2.0 where cflags.yaml says so."""
+    cc, _ = configure.file_compiler(CFLAGS.get(re.sub(r"^src/|\.c$", "", src)))
+    return CC[:-1] + [os.path.join(os.path.dirname(CC[-1]), cc)]
 
 
 def shell_groups():
@@ -78,7 +87,7 @@ def marked_for_target(src, define, extra):
     cppflags = [define, "-I" + os.path.join(ROOT, "include")] + [
         x for x in extra if x.startswith(("-I", "-D", "-U"))
     ]
-    r = subprocess.run(CC + ["-E", "-C"] + cppflags + [os.path.join(ROOT, src)],
+    r = subprocess.run(cc_for(src) + ["-E", "-C"] + cppflags + [os.path.join(ROOT, src)],
                        capture_output=True, text=True, cwd=ROOT)
     if r.returncode != 0:
         return []
@@ -96,9 +105,9 @@ def compile_source(src, define, extra, override_text=None):
             cpath = os.path.join(td, os.path.basename(src))
             open(cpath, "w").write(override_text)
             inc = ["-I" + os.path.dirname(os.path.join(ROOT, src))]
-            cmd = CC + base_flags + inc + ["-o", o, cpath]
+            cmd = cc_for(src) + base_flags + inc + ["-o", o, cpath]
         else:
-            cmd = CC + base_flags + ["-o", o, os.path.join(ROOT, src)]
+            cmd = cc_for(src) + base_flags + ["-o", o, os.path.join(ROOT, src)]
         r = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT)
         if r.returncode != 0:
             return None
@@ -117,19 +126,6 @@ def compile_source(src, define, extra, override_text=None):
         b = next(s for s in starts if s > a)
         out[n] = list(struct.unpack_from(f"<{(b - a) // 4}I", tx, a))
     return out
-
-
-def is_cc20_locked(src, func):
-    """Heuristic: check whether the NON_MATCHING comment notes cc 2.0 compiler lock."""
-    path = os.path.join(ROOT, src)
-    if not os.path.exists(path):
-        return False
-    txt = open(path).read()
-    m = re.search(rf"(?m)^(?!/\*)[A-Za-z][^\n;=]*?\b{re.escape(func)}\(", txt)
-    if not m:
-        return False
-    head = txt[max(0, m.start() - 600):m.start()]
-    return "cc 2.0" in head or "CC.200" in head
 
 
 def norm(w):
@@ -235,9 +231,6 @@ def cmd_status(args):
 
     rows = []
     for (src, fn), items in by_fn.items():
-        cc20 = is_cc20_locked(src, fn)
-        if args.skip_cc20 and cc20:
-            continue
         bios_count = sum(len(x["bioses"]) for x in items)
         ready = sum(1 for x in items if x["err"] is None and x["edits"] == 0 and x["regs"] == 0)
         if args.ready and ready == 0:
@@ -248,22 +241,20 @@ def cmd_status(args):
             src=src, func=fn, shells=len(items), bioses=bios_count, ready=ready,
             best_e=best["edits"], best_r=best["regs"], best_s=best["shell"],
             worst_e=worst["edits"], worst_r=worst["regs"], worst_s=worst["shell"],
-            rom=best["rom"], cc20=cc20, items=items
+            rom=best["rom"], items=items
         ))
 
-    rows.sort(key=lambda r: (r["cc20"], r["best_e"], r["best_r"], -r["bioses"]))
+    rows.sort(key=lambda r: (r["best_e"], r["best_r"], -r["bioses"]))
     print(f"{'file':34s} {'function':32s} {'sh':>2s} {'img':>3s} {'ok':>2s} {'rom':>4s} {'best(e/r)':>11s} {'worst(e/r)':>11s}  note")
     for r in rows:
         bstr = f"{r['best_e']}/{r['best_r']}" if r["best_e"] < 999999 else "ERR"
         wstr = f"{r['worst_e']}/{r['worst_r']}" if r["worst_e"] < 999999 else "ERR"
-        note = "cc2.0" if r["cc20"] else (f"best:{r['best_s']}" if r["shells"] > 1 else r["best_s"])
+        note = f"best:{r['best_s']}" if r["shells"] > 1 else r["best_s"]
         print(f"{r['src']:34s} {r['func']:32s} {r['shells']:2d} {r['bioses']:3d} {r['ready']:2d} "
               f"{r['rom']:4d} {bstr:>11s} {wstr:>11s}  {note}")
-    actionable = [r for r in rows if not r["cc20"]]
     total_imgs = sum(r["bioses"] for r in rows)
     ready_imgs = sum(sum(len(x["bioses"]) for x in r["items"] if x["edits"] == 0 and x["regs"] == 0) for r in rows)
-    print(f"\n{len(rows)} unique shell functions ({len(actionable)} cc2.11-actionable, "
-          f"{len(rows) - len(actionable)} cc2.0-locked), {total_imgs} BIOS instances "
+    print(f"\n{len(rows)} unique shell functions, {total_imgs} BIOS instances "
           f"({ready_imgs} ready at 0/0)")
 
 
@@ -522,8 +513,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd")
 
     p_st = sub.add_parser("status", help="rank all shell NON_MATCHING functions across all shells")
-    p_st.add_argument("--all", action="store_true", help="include cc 2.0-locked functions (default)")
-    p_st.add_argument("--skip-cc20", action="store_true", help="hide cc 2.0-locked functions")
+    p_st.add_argument("--all", action="store_true", help="all shells (the default)")
     p_st.add_argument("--ready", action="store_true", help="only show functions with >=1 shell at 0/0")
 
     p_df = sub.add_parser("diff", help="side-by-side diff of any shell function on any BIOS")
@@ -549,7 +539,6 @@ def main():
     args = ap.parse_args()
     if args.cmd in (None, "status"):
         if args.cmd is None:
-            args.skip_cc20 = False
             args.ready = False
         cmd_status(args)
     elif args.cmd == "diff":

@@ -1,4 +1,5 @@
-# Extra compiler flags for individual C files (added to -O2 -G 0).
+# Extra compiler flags for individual C files (added to -O2 -G 0). `cc2.0` selects MIPS cc 2.0
+# instead of 2.11.
 # The original BIOS mixed settings, visible in the code: e.g. the string library uses
 # signed chars (`lb` throughout), while mem*/bstring use unsigned chars.
 rom/string: -signed
@@ -53,7 +54,7 @@ scph1000/shell/libgpu/sys: -signed
 scph1000/shell/libgpu/ext: -signed
 scph1000/shell/libgpu/prim: -signed
 scph1000/shell/libgpu/font: -signed
-scph1000/shell/libsnd/voice: -signed
+scph1000/shell/libsnd/voice: cc2.0 -signed    # (a library object built with the older compiler: docs/toolchain.md)
 shell/libetc/intr: -signed
 scph1000/shell/libetc/intr: -signed
 shell/libetc/intr_vb: -signed

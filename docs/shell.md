@@ -479,9 +479,8 @@ the C. **The v1.x libsnd voice object was compiled with MIPS cc 2.0 (NEWS-OS CC.
 frames of functions with a homed parameter are 8 bytes smaller (no reserved slot), and with
 MIPS 2.0 (CC.200) the later library's voice.c plus two changes (SsUtSetReverbDepth sets the reverb
 depth through SpuSetReverbModeParam; snd_vm_set_voice_regs keeps the register offset in
-snd_vm_cur.regofs) compiles 20 of its 24 functions to the ROM's code; 2.11 matches 11. The build
-has no cc 2.0, so the other 13 are NON_MATCHING with that note (a per-file cc 2.0 would turn 9 of
-them into matches; cc 2.0's cpp has no #elif). libgpu and the shells' own code are 2.11 code.
+snd_vm_cur.regofs) compiles to the ROM's code; the build uses cc 2.0 for this one file
+(cflags.yaml; docs/toolchain.md). libgpu and the shells' own code are 2.11 code.
 v1.0's disc check (disc_check_license with debugging printfs and POST codes 4-8,
 disc_poll_status/disc_read_sector that examine the CD error status) is C under SHELL_JP10 in
 src/shell/disccheck.c (v1.0's "framequeue" piece: v1.0 has no frame queue object there).
