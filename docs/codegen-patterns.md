@@ -1842,3 +1842,71 @@ How uopt colours (matches the IDO 7.1 uopt decompilation's `globalcolor`):
 - All struct locals 4 bytes off with the frame equal: ccom's call-result temp (`if (f(x) == -2)`) is
   allocated when first met, right below the function-scope locals; aggregates declared at the top of
   a later inner block go below it. Declare the structs in the block that uses them.
+
+## Session notes, 2026-12-28 (not yet merged into the sections above)
+
+Found while matching `obj_update_and_draw_all`, `mc_select_entry` (PS one; European still open),
+and v1.0's `gfx_flip_display_buffer`; and while failing to match v1.0's `spr_init_from_image`.
+
+### uopt
+
+- **A ternary on a runtime variable whose arms fold to one constant emits no code but still
+  changes allocation.** `v ? K * 1 : K` (e.g. `PAL_Y(y)` with a scale of 1 on PS one): no load, no
+  branch, but the function gets the blocks of the conditional. Symptom: the ROM uses fewer s
+  registers than the draft (values spilled to the stack instead) at the same instruction count,
+  and dead `while (0) ;` near a call "fix" it. `0 ? K : K` does not do it. Look for version
+  macros that degenerate to identical arms.
+- **`*p` through a pointer local kills promoted globals in that block.** The indirect load puts
+  every altered global in the block's `indiracc` set, so a promoted global is loaded into a
+  temporary there and its `$sN` reload lands in a later block. Symptom: a global in `$tN` where
+  the ROM has `lui/lw $sN`, plus an extra reload further down. Index the array directly
+  (`arr[i] == 0`, not `p = &arr[i]; *p == 0`).
+- **A store through a pointer reloads one global but not another**: the one not reloaded is a
+  file `static` (`mc_sprite_count` in the European shells).
+- **A store to a non-promoted static is hoisted to the top of its region**, placed after the
+  expressions uopt hoists there when the statement is written at the END of the block sequence,
+  before them when written at the top. Symptom: `li; sw G` and a hoisted address with their `$t`
+  numbers in the other order.
+- **First-use cost of a saved register is movcost * (basic blocks) / 4, clamped to 4..60**
+  (`-Wo,-zmovc:N` scales movcost, for experiments only). A loop constant or address gets a
+  register only if the loop saves more. Symptom: the ROM re-materialises a constant or address at
+  each use in a loop where the draft hoists it into `$sN`: the original had more basic blocks,
+  i.e. statements that compiled to nothing (a switched-off debugging macro). A constant-false
+  `if`/`while` leaves its condition's block behind even though ccom drops the body.
+- **Address as a value vs folded.** `la X-K` kept in a register with small field offsets = a
+  pointer variable assigned in a different basic block from its uses; `la X` with negative
+  offsets = the expression written directly or a pointer assigned in the same block. uopt cuts a
+  long block after about 30 statements: a pointer assigned in place is folded before the cut and
+  materialised (`addiu r,r,-K` in place) after it. A dead `addiu rX,rX,-K` at the end of a
+  function = a pointer assigned `&arr[i - c]` whose uses were all folded.
+- **Equal-priority constants take registers lowest bit number first**; constant bits are numbered
+  in block order of first use, so `&&` versus `if (..) continue; if (..)` changes which is first.
+- **The split of a caller-saved constant's live range depends on the number of interfering ranges
+  per block**: one more appearance of an unrelated expression in a block moves a reload far away.
+- **Declaration order of locals changes caller-saved colouring** even at the same frame size.
+
+### ugen and as1
+
+- **Temporaries are a strict FIFO queue** (`$t6 $t7 $t8 $t9 $t0..$t5`) with use counts; a
+  register is requeued when its count reaches 0.
+- **Struct copies of 16 bytes or less always free dst, then src, then take and free the scratch**;
+  no C or ucode changes that order (checked in the code generator itself). v1.0's
+  `spr_init_from_image` has the other order: probably another ugen build.
+- **Byte stores from `andi`-masked registers**: members of a comma expression after the first,
+  and chained assignments, go through a temporary, masked if the value is int and not if
+  unsigned; such temporaries take frame slots. Plain statements and `(unsigned char)` casts do
+  not mask.
+- **as1's scheduling depends on where the `.loc` lines fall**, i.e. on which source line each
+  statement is attributed to. Symptom: an `addu`/`slti` pair swapped before a branch with no
+  register differences, which no statement permutation fixes.
+- **as1 reorders independent stores off the same base**, so store order within one base is weak
+  evidence of source order.
+
+### Tools
+
+- `shellmatch.py`/`nmstatus.py` at 0/0 do not check where a file's static data lands: US v2.0's
+  `bss.yaml` had `object.c` at the wrong address and only the real build showed it.
+- ugen can be run alone: `cc -K -S`, `btou2.11 x.O x.u`, edit, `utob2.11`, then
+  `ugen2.11 -G 0 -EL -g0 -O2 y.O -o y.G -l y.s -t x.T -temp dir`.
+- A compiled-out print macro must drop its arguments: `if (0) printf args` keeps the format
+  strings in .data.
