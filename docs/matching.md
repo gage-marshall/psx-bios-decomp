@@ -147,7 +147,7 @@ at the spot in the source. A natural form that still matches should replace any 
 | `ptr_hit_test_buttons` (European) | `src/shell/pointer.c` | empty `if (i == 0x60) { }` |
 | `ptr_poll_input` (European v2.0) | `src/shell/pointer.c` | empty `else if (ret == 0x10 \|\| ret == 0x20) { }` |
 | `ccs_poll` (DTL-H2000) | `src/dtlh2000/rom/fiload.c` | dead `char unused[16]` for the frame |
-| `obj_update_and_draw_all` (draft, still NON_MATCHING) | `src/shell/object.c` | three empty `if (...) ;` tests |
+| `obj_update_and_draw_all` | `src/shell/object.c` | one empty test, `if (obj_move_done[i]) ;` (keeps uopt from reloading the table's end address); the unused local `char *done` is the ROM's frame word |
 
 ## Hand-patched ROM code (cannot match from C)
 
