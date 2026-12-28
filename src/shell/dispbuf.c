@@ -191,29 +191,21 @@ void menu_init_cube_prims(buf, cube)
 #endif
 
 #ifdef SHELL_JP10
-/* NON_MATCHING: v1.0: the ROM keeps the sprite table's address and 0x3FE out of registers
- * (lui/addu/lw at each use in the loop); ours hoists them into $s1-$s3.
- * The v1.0 loop below (the A buttons read as members of menu_work, which gives the ROM's two
- * different address forms, `lw sym+0x6C(idx)` and `la sym; addu`) IS the ROM's code, 0/0, as soon
- * as the function has 23 to about 50 more basic blocks: e.g. 23 dead `if (0) ;` (or 12
- * `while (0) ;`) statements anywhere before the loop, or with uopt's -no_const_in_reg. uopt
- * charges a first use of a saved register movcost * (number of basic blocks) / 4, clamped to
- * 4..60, and gives a constant or address a register only if its saving in the loop (about 9
- * here) exceeds that: so the original function had 23 to about 50 more basic blocks than ours.
- * The condition of a constant-false `if`/`while`/`for` leaves a block behind even though ccom
- * drops its body (so the body's size does not count); a compiled-out debugging macro used
- * throughout, or disabled calls of this file's unused grid/cube/line code, would do it, but
- * nothing says what was there. (v1.1's copy hoists, and has 0x34 bytes of dead locals instead.)
- * Not the cause: loop form (for/while/do/goto), i's type or scope, register, the comparison's
- * form, volatile tables, the extern/defined/static tables, position in the file, -g/-O flags.
- * The same shown with the cost itself: unchanged, this source is 0/0 with -Wo,-zmovc:3 (three
- * times the first-use cost; :2 changes nothing, :4 and :8 overshoot to 14/56). That is not how
- * v1.0 was built: 371 other functions of the image change with it. Fewest dead statements that
- * give 0/0 before the loop: 23 `if (0) ;` or `do ; while (0);`, 12 `while (0) ;`, `for (;0;) ;`
- * or `if (0) ; else ;`, 8 `if (1) ; else ;`; inside a never-run `for (i = 0; i < 0; i++)`: 20
- * calls, 10 `if`s, 7 `?:`, a switch of 17 cases with a statement each. Not it: one never-run
- * loop of any body size below those, a switch on a constant or on arg2 (other code), an empty
- * counting loop (it is kept: 25/33). */
+/* v1.0: STAND-IN. The ROM keeps the sprite table's address and 0x3FE out of registers in the loop
+ * below (lui/addu/lw at each use) where this source alone hoists them into $s1-$s3. uopt charges
+ * a first use of a saved register movcost * (number of basic blocks) / 4 and hoists only if the
+ * loop saves more: so the original function had more basic blocks than its code shows, i.e.
+ * statements that compiled to nothing. A debugging print macro switched off, used a dozen times
+ * (a dump of registers or of the buffer's words, say), is the likeliest such thing and gives the
+ * ROM's code exactly; any count from 12 to at least 24 does, before or after the loop, and v1.1's
+ * copy has a dead 12-word local array here instead. What was printed is not known: the macro's
+ * arguments below are empty on purpose, and DBUF_DEBUG_PRINT itself is this project's invention
+ * (like CDP_DEBUG_PRINT in the v1.0 CD player). The macro must drop its arguments: with
+ * `if (0) printf args` the format strings stay in .data, and the ROM has no such strings. Also 0/0, less plausibly: 23 `if (0) ;`,
+ * 8 `if (1) ; else ;`, or uopt's -Wo,-zmovc:3 (which changes 371 other functions).
+ * Not the cause: loop form, i's type or scope, register, the comparison's form, volatile or
+ * static tables, position in the file, -g/-O flags. */
+#define DBUF_DEBUG_PRINT(args)  do { if (0) ; } while (0)
 #endif
 void gfx_flip_display_buffer(cur, pbuf, arg2)
     char *cur;
@@ -268,6 +260,18 @@ void gfx_flip_display_buffer(cur, pbuf, arg2)
 #endif
 #endif
 #ifdef SHELL_JP10
+    DBUF_DEBUG_PRINT((""));     /* (stand-in: see above) */
+    DBUF_DEBUG_PRINT((""));     /* (stand-in: see above) */
+    DBUF_DEBUG_PRINT((""));     /* (stand-in: see above) */
+    DBUF_DEBUG_PRINT((""));     /* (stand-in: see above) */
+    DBUF_DEBUG_PRINT((""));     /* (stand-in: see above) */
+    DBUF_DEBUG_PRINT((""));     /* (stand-in: see above) */
+    DBUF_DEBUG_PRINT((""));     /* (stand-in: see above) */
+    DBUF_DEBUG_PRINT((""));     /* (stand-in: see above) */
+    DBUF_DEBUG_PRINT((""));     /* (stand-in: see above) */
+    DBUF_DEBUG_PRINT((""));     /* (stand-in: see above) */
+    DBUF_DEBUG_PRINT((""));     /* (stand-in: see above) */
+    DBUF_DEBUG_PRINT((""));     /* (stand-in: see above) */
     if (menu_pending_screen == -1) {
         for (i = 0; i < menu_work.btn_a_count; i++) {
             if (menu_work.btn_a[disp_buffer_index][i].w[0x1B] != 0x3FE) {
