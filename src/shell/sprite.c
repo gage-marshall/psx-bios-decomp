@@ -130,28 +130,41 @@ void spr_init_from_tim(spr, tim, mode)
 }
 
 #ifdef SHELL_JP10
-/* NON_MATCHING: (v1.0 only) the same code with $t9 and $t0 exchanged from the tpage stores on.
- * ugen hands out its temporaries from a queue ($t6 $t7 $t8 $t9 $t0 ...; a freed one goes to
- * the tail). `info = *info_in` takes two: $t9 for &info and an unused scratch $t0. Ours frees
- * $t9 then $t0; the ROM's later order ($t0 before $t9) says it freed the scratch first, and
- * nothing else touches the two before the tpage stores. Every form of the copy tried frees the
- * destination first: *&info, info_in[0], casts, a pointer local on either side, the copy in a
- * comma expression, an if/for/do/block, as the value of an outer expression, a chained
- * `info2 = info = *info_in`, the two copies swapped (changes the code), fields copied one by
- * one (other code); also casts on the stores before it, the tpage stores chained or joined,
- * dead blocks (`if (0) ;` ...) at every position, and uopt's -W options.
- * Also not it: info as a union or an int array, a volatile, global, indexed or conditional
- * source, other sizes (4..16 bytes all free the destination first; above 16 the copy is a loop).
- * Why (ugen 2.11's block move, read from its code and traced with gdb): for a copy of up to 16
- * bytes it evaluates the destination, then the source, releases both, and only then takes and
- * releases the scratch; a temporary is requeued when its use count reaches 0, so the ROM's order
- * needs &info to have a second use still pending after the copy. ugen shares an address within
- * one statement only (the copy empties its table of shared expressions, and a statement must
- * leave the expression stack empty), and every use before the copy is released before it.
- * Edited ucode (alignments, swapped operands, a second copy, &info stored or loaded through
- * first) gives the same order too, so no ucode, hence no C, was found that makes this ugen emit
- * the ROM's order. This is the only copy of 16 bytes or less in the v1.0 image's own code, so
- * no other function shows whether v1.0's ugen behaved differently here. */
+/* NON_MATCHING: (v1.0 only) the same code with $t9 and $t0 exchanged from the tpage stores on
+ * (0 edits, 23 register differences).
+ * Where it comes from. ugen hands out its temporaries from a queue ($t6 $t7 $t8 $t9 $t0 ...
+ * $t5; a register goes to the tail when its use count reaches 0). Followed through the ROM from
+ * the entry: the `img` copy takes $t6-$t8 and requeues $t7 $t8 $t6; then exactly three more are
+ * taken before the first branch: $t9 (&info), $t0 (no instruction uses it) and $t1 (img.mode),
+ * and the ROM requeues them $t0, $t9, $t1 where ours gives $t9, $t0, $t1. Nothing else can sit
+ * in that window (one more temporary would move img.mode to $t2), and nothing after it takes a
+ * temporary out of turn, so the whole difference is the order in which `info = *info_in`
+ * releases &info and its scratch. The swap does not start earlier or later than this copy.
+ * Why ours is the other way round (ugen 2.11's block move, read from its code; the routine is
+ * eval_mov in the IDO 5.3 source): for 16 bytes or less it evaluates the destination and the
+ * source, releases both, and only then takes and at once releases a scratch register that it
+ * never uses (the data goes through $at). The ROM's order needs &info to keep a second use
+ * until after that. ugen does share an address or a stored value with an EARLIER statement
+ * (its table of common expressions lives until the next copy, call or label), but never with a
+ * later one: the copy empties the table once its operands are translated, a value left on the
+ * expression stack across a copy is an internal error, and an earlier statement sharing &info
+ * has used its share up before the copy. Checked on edited ucode as well: &info stored or
+ * popped before/after the copy, DUP across it, alignments, swapped operands, a second copy.
+ * Other ugen builds, run on our ucode: MIPS 2.10's and IDO 4.0.1's order is ours. MIPS 2.0's
+ * is the ROM's (it holds the scratch during the copy and releases it first), and with it every
+ * register agrees, but 2.0 moves the last halfword through the scratch (`lhu $t0`) where the
+ * ROM and 2.11 use $at, so no ugen at hand produces the ROM's words (2.0 for the whole file:
+ * 30 edits, and four other functions break).
+ * C tried, all with our order or other code: the copy as *&info, info_in[0], with casts, a
+ * pointer local on either side, in a comma expression, an if/for/do/switch/block, behind a
+ * label or goto, as the value of an outer expression, `(info = *info_in).tpage`, a conditional
+ * source, chained `info2 = info = *info_in`; the two copies swapped or joined; fields copied one
+ * by one; info as a union, an int array, volatile or global; sizes 4..16 (above 16 the copy is
+ * a loop); the mode tests as else-if, `!img.mode`, `0 == img.mode`, braced or on one line;
+ * every declaration order with and without dead locals; dead statements (`;`, `if (0) ;`,
+ * `while (0) ;`, `info;`, `&info;` ...) at every position; uopt's and ugen's options. A random
+ * search over some 3,000 combinations of these found none with the ROM's order at the ROM's length.
+ * This is the only copy of 16 bytes or less in the v1.0 image's own code. */
 #endif
 void spr_init_from_image(spr, img_in, info_in, type)
     struct Sprite *spr;
