@@ -139,7 +139,19 @@ void spr_init_from_tim(spr, tim, mode)
  * comma expression, an if/for/do/block, as the value of an outer expression, a chained
  * `info2 = info = *info_in`, the two copies swapped (changes the code), fields copied one by
  * one (other code); also casts on the stores before it, the tpage stores chained or joined,
- * dead blocks (`if (0) ;` ...) at every position, and uopt's -W options. */
+ * dead blocks (`if (0) ;` ...) at every position, and uopt's -W options.
+ * Also not it: info as a union or an int array, a volatile, global, indexed or conditional
+ * source, other sizes (4..16 bytes all free the destination first; above 16 the copy is a loop).
+ * Why (ugen 2.11's block move, read from its code and traced with gdb): for a copy of up to 16
+ * bytes it evaluates the destination, then the source, releases both, and only then takes and
+ * releases the scratch; a temporary is requeued when its use count reaches 0, so the ROM's order
+ * needs &info to have a second use still pending after the copy. ugen shares an address within
+ * one statement only (the copy empties its table of shared expressions, and a statement must
+ * leave the expression stack empty), and every use before the copy is released before it.
+ * Edited ucode (alignments, swapped operands, a second copy, &info stored or loaded through
+ * first) gives the same order too, so no ucode, hence no C, was found that makes this ugen emit
+ * the ROM's order. This is the only copy of 16 bytes or less in the v1.0 image's own code, so
+ * no other function shows whether v1.0's ugen behaved differently here. */
 #endif
 void spr_init_from_image(spr, img_in, info_in, type)
     struct Sprite *spr;

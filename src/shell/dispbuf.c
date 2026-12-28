@@ -205,7 +205,15 @@ void menu_init_cube_prims(buf, cube)
  * throughout, or disabled calls of this file's unused grid/cube/line code, would do it, but
  * nothing says what was there. (v1.1's copy hoists, and has 0x34 bytes of dead locals instead.)
  * Not the cause: loop form (for/while/do/goto), i's type or scope, register, the comparison's
- * form, volatile tables, the extern/defined/static tables, position in the file, -g/-O flags. */
+ * form, volatile tables, the extern/defined/static tables, position in the file, -g/-O flags.
+ * The same shown with the cost itself: unchanged, this source is 0/0 with -Wo,-zmovc:3 (three
+ * times the first-use cost; :2 changes nothing, :4 and :8 overshoot to 14/56). That is not how
+ * v1.0 was built: 371 other functions of the image change with it. Fewest dead statements that
+ * give 0/0 before the loop: 23 `if (0) ;` or `do ; while (0);`, 12 `while (0) ;`, `for (;0;) ;`
+ * or `if (0) ; else ;`, 8 `if (1) ; else ;`; inside a never-run `for (i = 0; i < 0; i++)`: 20
+ * calls, 10 `if`s, 7 `?:`, a switch of 17 cases with a statement each. Not it: one never-run
+ * loop of any body size below those, a switch on a constant or on arg2 (other code), an empty
+ * counting loop (it is kept: 25/33). */
 #endif
 void gfx_flip_display_buffer(cur, pbuf, arg2)
     char *cur;
