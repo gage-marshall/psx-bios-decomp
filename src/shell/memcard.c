@@ -343,7 +343,13 @@ extern int printf();
 extern void mc_upload_icons();
 extern int shell_is_pal;
 /* v4.1 on: positions stretched to the PAL screen's 512 lines (from NTSC's 440 visible) */
+#ifdef SHELL_PSONE
+/* (the PS one shells: the scale is 1, as in cdplayer.c. The compiler folds the choice away, but
+   mc_select_entry's register allocation still shows it was there) */
+#define PAL_Y(y)        (shell_is_pal ? (y) * 1 : (y))
+#else
 #define PAL_Y(y)        (shell_is_pal ? (y) * 512 / 440 - 28 : (y))
+#endif
 extern Pt mc_icon_positions_pal[2][15];
 #endif
 #ifdef SHELL_EU
