@@ -4,6 +4,7 @@ shell:
   owners:
     - [0x800775F0, 0x50, shell/cdplayer]
     - [0x80077640, 0x170, shell/cdctrl]
+    - [0x8007D580, 0x4, shell/memcard]   # mc_sprite_count, a file static
     - [0x800813D0, 0x30, shell/pointer]
     - [0x80087540, 0x10, shell/object]
     - [0x80087580, 0x10030, shell/vram]
