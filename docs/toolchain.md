@@ -8,7 +8,8 @@ all three linked segments.
 ## Evidence
 - Source: the NEWS-OS 4.2.1R distribution disc (volume set `RELEASE_421A_RD`, mastered
   1993-06-30 by Sony's workstation division). Package `CC.211` holds the MIPS compilers 2.11
-  (`/usr/lib/cmplrs/cc2.11`, binaries dated February 1993); `CC.200` holds 2.00.
+  (`/usr/lib/cmplrs/cc2.11`, binaries dated February 1993); `CC.200` holds 2.00. (Two objects
+  come from other compilers on Sony's own media: see the cc 2.0 and 1991 sections below.)
 - `-O2 -G 0`, plus `-unsigned` for the files built with unsigned chars (NEWS ccom defaults to
   signed chars).
 - Before this disc turned up, the project reconstructed the compiler's behaviour from IRIX's
@@ -74,6 +75,34 @@ dispbuf.c, whose hard functions (spr_init_from_image, gfx_flip_display_buffer) 2
 either, while it breaks 5 and 9 of their files' other functions.
 
 2.0's cpp has no `#elif`, so a file built with it can't use one.
+
+## The 1991 build of 2.11 in the v1.0 shell
+
+Sony shipped MIPS compilers 2.11 more than once. The NEWS-OS 4.1R install kit NWF-672R (July 1991)
+has packages `cc` (2.0) and `cc211` (2.11) whose passes all differ from the 4.2.1R disc's; both
+code generators print the same banner, "MIPS RISCompiler 2.11 (from NEWS-OS 4.0R)", with build
+dates of 29 June 1991 and 3 February 1993.
+
+v1.0's sprite.o is the 1991 build's code, and the build compiles src/shell/sprite.c with it for
+SCPH-1000 (`shell/sprite@scph1000: cc2.11-1991` in cflags.yaml). The evidence is one statement:
+in spr_init_from_image, `info = *info_in` copies 6 bytes, and after such a copy (16 bytes or less)
+the 1991 code generator releases its scratch register before the destination's, the 1993 one
+after. From there on two temporaries change places (23 register differences, no other change).
+No source form or edited ucode makes the 1993 build emit the other order; the 1991 build emits it
+from the same source that v1.1 and later compile with the 1993 build.
+
+How far it goes, measured by compiling every C file of an image with both builds:
+- v1.0 (SCPH-1000) and v1.1 (SCPH-3000), about 920 functions each: the two builds differ in that
+  one function only. It is the only small struct copy in the shells' own code.
+- SCPH-1000 and DTL-H2000 build byte-exact entirely with the 1991 compilers; SCPH-3000, v2.0 and
+  SCPH-5501 do not (v1.1's sprite.o has the 1993 order).
+
+So the 1993 compilers came into use between v1.0 (1994) and v1.1 (dated 22 January 1995), and
+nothing but this object shows which build compiled the rest of v1.0 or the DTL-H2000 ROM: the
+code is the same either way, and the build uses the 1993 compilers for it. The 1991 cc 2.0 gives
+the same libsnd code as the 1993 one.
+
+Not explained by it: v1.0's gfx_flip_display_buffer needs its stand-in under either build.
 
 ## Names don't affect code generation
 

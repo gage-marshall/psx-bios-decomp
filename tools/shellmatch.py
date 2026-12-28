@@ -39,10 +39,11 @@ NM = ["env", "NEWSCC_TIME=0", os.path.join(ROOT, "build/newscc/usr/bin/nm2.11"),
 MAX_WORKERS = min(12, os.cpu_count() or 4)
 
 
-def cc_for(src):
-    """The compiler command of a C file (src/...c): cc 2.11, or 2.0 where cflags.yaml says so."""
-    cc, _ = configure.file_compiler(CFLAGS.get(re.sub(r"^src/|\.c$", "", src)))
-    return CC[:-1] + [os.path.join(os.path.dirname(CC[-1]), cc)]
+def cc_for(src, define):
+    """The compiler command of a C file (src/...c) for an image (-DBIOS_<ID>), as cflags.yaml
+    has it: cc 2.11, 2.0, or the 1991 build of 2.11."""
+    _, path, _ = configure.file_compiler(CFLAGS, re.sub(r"^src/|\.c$", "", src), define[len("-DBIOS_"):].lower())
+    return CC[:-1] + [os.path.join(ROOT, "build/newscc", path)]
 
 
 def shell_groups():
@@ -87,7 +88,7 @@ def marked_for_target(src, define, extra):
     cppflags = [define, "-I" + os.path.join(ROOT, "include")] + [
         x for x in extra if x.startswith(("-I", "-D", "-U"))
     ]
-    r = subprocess.run(cc_for(src) + ["-E", "-C"] + cppflags + [os.path.join(ROOT, src)],
+    r = subprocess.run(cc_for(src, define) + ["-E", "-C"] + cppflags + [os.path.join(ROOT, src)],
                        capture_output=True, text=True, cwd=ROOT)
     if r.returncode != 0:
         return []
@@ -105,9 +106,9 @@ def compile_source(src, define, extra, override_text=None):
             cpath = os.path.join(td, os.path.basename(src))
             open(cpath, "w").write(override_text)
             inc = ["-I" + os.path.dirname(os.path.join(ROOT, src))]
-            cmd = cc_for(src) + base_flags + inc + ["-o", o, cpath]
+            cmd = cc_for(src, define) + base_flags + inc + ["-o", o, cpath]
         else:
-            cmd = cc_for(src) + base_flags + ["-o", o, os.path.join(ROOT, src)]
+            cmd = cc_for(src, define) + base_flags + ["-o", o, os.path.join(ROOT, src)]
         r = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT)
         if r.returncode != 0:
             return None

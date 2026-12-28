@@ -1,5 +1,6 @@
-# Extra compiler flags for individual C files (added to -O2 -G 0). `cc2.0` selects MIPS cc 2.0
-# instead of 2.11.
+# Extra compiler flags for individual C files (added to -O2 -G 0). A leading `cc2.0` selects MIPS
+# cc 2.0 instead of 2.11, `cc2.11-1991` the 1991 build of 2.11 (docs/toolchain.md). An entry
+# `<file>@<bios>` applies to that image only.
 # The original BIOS mixed settings, visible in the code: e.g. the string library uses
 # signed chars (`lb` throughout), while mem*/bstring use unsigned chars.
 rom/string: -signed
@@ -37,6 +38,7 @@ shell/libspu/write: -signed
 shell/libgpu/env: -signed
 shell/libgpu/prim: -signed
 shell/sprite: -signed
+shell/sprite@scph1000: cc2.11-1991 -signed     # (v1.0's object predates the 1993 compilers)
 shell/main: -signed
 scph1000/shell/main: -signed
 shell/swdraw: -signed

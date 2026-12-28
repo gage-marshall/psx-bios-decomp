@@ -26,7 +26,7 @@ spliced (the image isn't byte-exact then, but it runs, which tests the C's behav
 
 ## Flags
 
-Everything is `cc2.11 -c -EL -O2 -G 0` (except the v1.x shells' libsnd, `cc2.0`: `docs/toolchain.md`), plus `-signed` or `-unsigned` per file (`cflags.yaml`:
+Everything is `cc2.11 -c -EL -O2 -G 0` (except the v1.x shells' libsnd, `cc2.0`, and v1.0's sprite.c, `cc2.11-1991`: `docs/toolchain.md`), plus `-signed` or `-unsigned` per file (`cflags.yaml`:
 2.11's `char` is signed by default; files written for unsigned chars need `-unsigned`). `-O1` is
 far off; `-O3` is the same as `-O2` here. 2.11's uopt already shrink-wraps the saves of
 callee-saved registers the way the ROM does.
