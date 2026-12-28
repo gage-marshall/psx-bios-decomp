@@ -46,7 +46,7 @@ has no `newscc-bin/`) it builds the toolchain with newscc, a submodule in `newsc
 (`git clone --recursive`, or `git submodule update --init`), from the NEWS-OS disc's `CC.200`,
 `CC.211` and `MAN` packages placed in `ref/newsos/`; or point `--newscc` at a prefix unzipped from
 [newscc's releases](https://github.com/gage-marshall/newscc/releases)
-(the v1.x images need one that includes cc 2.0).
+(0.3.0 or later: the v1.x images need cc 2.0).
 
 ## The BIOSes
 
