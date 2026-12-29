@@ -1336,7 +1336,7 @@ void mc_refresh_cursor(mode)
 #ifdef SHELL_EU
 /* NON_MATCHING: the European mc_select_entry (both cards' label pairs are rebuilt, once after
  * mc_refresh_flag is set, and the entries' label rectangles moved without the cursor check).
- * 625 instructions against the ROM's 624; 17 edits, 38 register differences. Everything up to
+ * 624 instructions as in the ROM; 18 edits, 41 register differences. Everything up to
  * the second util_copy_bytes_b() is the ROM's, frame included; the end (the texture corners
  * of the two labels) has the ROM's shape with other registers.
  * What the ROM's end shows, and what gives it:
@@ -1351,11 +1351,10 @@ void mc_refresh_cursor(mode)
  *   the ASSEMBLER then folds into the offsets of the stores that follow (below). (3) Written
  *   as LABEL(n) in a store, or through a pointer assigned in the same block, uopt itself folds
  *   the -4 into every offset (-0x19C..-0x183 from `mc_sprites`).
- *   The loop's four rectangle groups are form (1); GETL() below gives it, and so does the plain
- *   `spr = &(mc_sprites[disp_buffer_index] - 4)[mc_sprite_count + slot * 2];` with no stand-in
- *   (the head stays the ROM's). That spelling is not used here only because the end as drafted
- *   then scores 18/41 at best (624 instructions) instead of 17/38: `spr` no longer lives in
- *   the loop and the end's registers move.
+ *   The loop's four rectangle groups are form (1), and there it is simply the -4 written on
+ *   the row pointer: LABELP() below. (With GETL() in the loop instead, four more stand-ins,
+ *   the end as drafted came to 17/38 in 625 instructions: `spr` then lives in the loop and
+ *   the end's registers move. That was chance, not the ROM's source.)
  * - the ROM's sixteen stores, in the order the source made them (the assembler keeps the order
  *   of stores through different base registers): label 1's first three corners through
  *   `lab + first` (form 1; `lab` stays in $t5 to the end); its fourth corner through $a0;
@@ -1395,9 +1394,12 @@ void mc_refresh_cursor(mode)
 #define LABEL(n) (&mc_sprites[disp_buffer_index][mc_sprite_count - 4 + (n)])
 #define TPLS(n) (&((Spr (*)[4])mc_template_sprites)[disp_buffer_index][n])
 #define CUR (mc_dir_entries[cardi][idx])
-/* STAND-IN: the do/while (0) emits nothing. It puts the assignment in a basic block of its own,
-   and only then does the compiler keep the pointer as a value (`mc_sprites - 0x1C0` as the base,
-   the fields at their own offsets) instead of folding the -4 into every load and store */
+/* (the same address with the -4 on the row pointer: assigned to a pointer, the compiler then keeps
+   `mc_sprites - 0x1C0` as the base and the fields at their own offsets, as the ROM's loop has
+   them, instead of folding the -4 into every load) */
+#define LABELP(n) (&(mc_sprites[disp_buffer_index] - 4)[mc_sprite_count + (n)])
+/* STAND-IN (the end's `lab` only): the do/while (0) emits nothing. It puts the assignment in a
+   basic block of its own, so that the stores through `lab` are ones the compiler cannot place */
 #define GETL(p, n) do { (p) = LABEL(n); } while (0)
 /* libgpu's setUV3(): the first three texture corners */
 #define setUV3(p, _u0, _v0, _u1, _v1, _u2, _v2) \
@@ -1451,13 +1453,13 @@ void mc_select_entry(sel)
     if (mc_refresh_flag != 0) {
         mc_refresh_flag = 0;
         for (slot = 0; slot < 2; slot++) {
-            GETL(spr, slot * 2);
+            spr = LABELP(slot * 2);
             rect[0] = spr->r1.x;
             rect[1] = spr->r1.y;
             rect[2] = spr->r1.w;
             rect[3] = spr->r1.h;
             vram_free_pixel_rect(rect);
-            GETL(spr, slot * 2);
+            spr = LABELP(slot * 2);
             rect[0] = spr->r0.x;
             rect[1] = spr->r0.y;
             rect[2] = spr->r0.w;
@@ -1467,13 +1469,13 @@ void mc_select_entry(sel)
             spr_set_position(TPLS(slot * 2), 0xC2, 0x196);
             spr_set_size(TPLS(slot * 2), 0x100, 0x20);
             spr_set_shade_tex(TPLS(slot * 2), 1);
-            GETL(spr, slot * 2);
+            spr = LABELP(slot * 2);
             rect[0] = spr[1].r1.x;
             rect[1] = spr[1].r1.y;
             rect[2] = spr[1].r1.w;
             rect[3] = spr[1].r1.h;
             vram_free_pixel_rect(rect);
-            GETL(spr, slot * 2);
+            spr = LABELP(slot * 2);
             rect[0] = spr[1].r0.x;
             rect[1] = spr[1].r0.y;
             rect[2] = spr[1].r0.w;
@@ -1510,12 +1512,12 @@ void mc_select_entry(sel)
     upos1 = CUR.f00;
     vpos1 = CUR.f08;
     setUV3(&lab[first], upos1, vpos1, upos1 + 0x100 - 1, vpos1, upos1, vpos1 + 0x10 - 1);
-    q = LABEL(first);
     upos2 = CUR.f04;
     vpos2 = CUR.f0C;
     spr = LABEL(second);
+    q = LABEL(first);
     (0, q->u3 = upos1 + 0x100 - 1, q->v3 = vpos1 + 0x10 - 1);
-    (0, spr->v0 = vpos2, spr->u1 = upos2 + 0x100 - 1, spr->v1 = vpos2, spr->v2 = vpos2 + 0x10 - 1);
+    (spr->v0 = vpos2, spr->u1 = upos2 + 0x100 - 1, spr->v1 = vpos2, spr->v2 = vpos2 + 0x10 - 1);
     spr->u2 = spr->u0 = upos2;
     (0, lab[second].u3 = upos2 + 0x100 - 1, lab[second].v3 = vpos2 + 0x10 - 1);
     mc_cursor_entry_id = CUR.id;
@@ -1524,6 +1526,7 @@ void mc_select_entry(sel)
 #undef TPLS
 #undef setUV3
 #undef GETL
+#undef LABELP
 #undef LABEL
 #elif !defined(SHELL_V4X)
 #include "mcselect.c"
