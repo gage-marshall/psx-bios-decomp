@@ -147,7 +147,7 @@ at the spot in the source. A natural form that still matches should replace any 
 | `ptr_hit_test_buttons` (European) | `src/shell/pointer.c` | empty `if (i == 0x60) { }` |
 | `ptr_poll_input` (European v2.0) | `src/shell/pointer.c` | empty `else if (ret == 0x10 \|\| ret == 0x20) { }` |
 | `ccs_poll` (DTL-H2000) | `src/dtlh2000/rom/fiload.c` | dead `char unused[16]` for the frame |
-| `mc_select_entry` (European draft, still NON_MATCHING) | `src/shell/memcard.c` | `GETL(p, n)` = `do { (p) = LABEL(n); } while (0)` (puts the assignment in its own block), and a leading `0,` in three comma expressions |
+| `mc_select_entry` (European draft, still NON_MATCHING) | `src/shell/memcard.c` | `GETL(lab, 0)` = `do { (lab) = LABEL(0); } while (0)` once in the tail (puts the assignment in its own block), and a leading `0,` in two comma expressions |
 | `gfx_flip_display_buffer` (v1.0) | `src/shell/dispbuf.c` | 12 uses of an empty `DBUF_DEBUG_PRINT((""))` macro (`do { if (0) ; } while (0)`): the function needs about 23 more basic blocks than its code shows for uopt not to hoist two loop constants; a switched-off debug print is the guess, the contents unknown |
 | `obj_update_and_draw_all` | `src/shell/object.c` | one empty test, `if (obj_move_done[i]) ;` (keeps uopt from reloading the table's end address); the unused local `char *done` is the ROM's frame word |
 
