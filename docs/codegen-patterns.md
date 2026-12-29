@@ -1936,6 +1936,48 @@ and v1.0's `gfx_flip_display_buffer`; and while failing to match v1.0's `spr_ini
   a compressed block count, so a variable assigned several blocks before its uses loses to one
   assigned in the block that uses it.)
 
+### Where `.noalias` comes from (2026-12-29)
+
+Traced for the European mc_select_entry, whose last 8 edits are one missing `.noalias $2,$12`.
+Measured on cc 2.11 unless marked (7.1), which is read from the public decompilation of IDO 7.1's
+uopt (`uoptemit.c`: `base_in_reg`, `base_noalias`; `uoptkill.c`: `findbaseaddr`, `slkilled`).
+
+- **uopt decides, not ugen.** uopt writes `UNAL r1 r2 1` (open) and `UNAL r1 r2 0` (close) into
+  its output u-code (`cc -K -S`, `btou2.11 x.O`); ugen turns them into `.noalias` / `.alias`.
+- **as1 uses the state at the END of its block.** A `.noalias $2,$12` anywhere in the block,
+  even after the last instruction it affects, gives the ROM's scheduling; a later `.alias` of
+  the same pair in the block cancels it. as1's block here is the whole run from the last `jal`
+  to the return, so it spans several of uopt's blocks.
+- **Only registers uopt allocates take part,** and only when the address in them is rooted at a
+  named global (an `LDA`): two such registers with different globals are unaliased. A pointer
+  parameter, or a pointer variable the optimizer does not substitute, never is.
+- **A pointer variable is "substituted"** when it is assigned and used in the same block with
+  nothing between that changes an operand of its value: the store then goes through the
+  expression, its constant part is folded into the store offsets, and the register counts as
+  rooted. Assigned in an earlier block, or with an operand changed in between (`first =
+  second`), it is a real variable: the constant stays an explicit `addiu`, it is never
+  unaliased, and a store through it makes the compiler forget every extern global and every
+  address computed from one (it reloads `disp_buffer_index`; the file static is kept).
+  `(q = expr)->field = x` is substituted like `q = expr; q->field = x`.
+- **Closing.** At the start of each of its blocks uopt closes the pairs of every register that
+  now holds a different variable or expression than the one recorded. Nothing closes them at
+  the end of the function, so a pair opened in the last block stays open.
+- (7.1) A register that already has a recorded rooted address keeps it when the same variable
+  or expression is used again with an untraceable base: the pair is not re-examined. A pair
+  once found aliased is not re-examined either, until the register is reset at a block start.
+- **What this says about mc_select_entry.** The ROM needs the pair of $v0 and the entry
+  pointer open at the end, and the pair of $a0 (label 1's fourth corner) not open. The two
+  middle pointers are real variables (explicit `addiu -0x1C0`), so their stores kill every
+  address computed from `disp_buffer_index`; the last address (`$t5 + second * 112`) is
+  therefore built on a variable, and a variable base is never unaliased. So the open pair was
+  not opened by the last stores themselves. What is left: the register's recorded address
+  survived from an earlier rooted use of the same variable or expression in $v0 with no reset
+  between (the three uses of $v0 being one variable, the first of them substituted), or 2.11
+  differs from 7.1 here. Tried without success: one variable for all three uses (2,112 forms,
+  best 11 edits); expression forms for the first and last groups with real variables in the
+  middle (the last address is recomputed, 60+ edits); pointers assigned one block early
+  (37+).
+
 ### Tools
 
 - `shellmatch.py`/`nmstatus.py` at 0/0 do not check where a file's static data lands: US v2.0's
