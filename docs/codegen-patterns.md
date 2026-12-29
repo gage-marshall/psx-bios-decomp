@@ -1909,6 +1909,32 @@ and v1.0's `gfx_flip_display_buffer`; and while failing to match v1.0's `spr_ini
   even in the same block as the stores. With the last corner on the same macro line as
   the preceding stores, as1 folds four of the six offsets through spr before the register
   is reused. The draft still differs in register allocation and scheduling.
+- **mc_select_entry (European), where the 8/16 residue comes from.** Three causes, each
+  checked by editing the draft's compiler output by hand (experiments only):
+  - 13 register differences are one colouring permutation: the ROM has the label base in $t5,
+    `second` in $ra and `first` in $s1; the draft colours the pieces of `second` and `first`
+    before `lab`.
+  - All 8 edits are five CUR loads that as1 schedules a few instructions early. With one
+    `.noalias $2,$12` in the compiler's output they fall into place (0 edits); a later
+    `.alias $2,$12` loses it again. uopt emits that directive only when the address stored
+    through $v0 is still an expression rooted at mc_sprites, not a variable.
+  - 3 register differences are the order `upos2 + 0xFF` and `vpos2 + 0xF` are computed in.
+  The ROM seems to need the label base as a variable (it survives the stores that kill
+  disp_buffer_index) and as a propagated expression (for the .noalias) at once.
+- **Explicit `addiu -0x1C0` on a pointer** needs no trick: assign the pointer in the block
+  before the one that stores through it.
+- **A global is reloaded after a store through a pointer** when the pointer is a local assigned
+  somewhere in the function. Through a parameter or local never assigned (also `(p - 4)->b`) it
+  is not; a parameter that is reassigned, address-taken, `register`, or indexed by a variable
+  does cause the reload.
+- **`count * 112` computed twice in one block:** the index was written as one sum
+  (`count - 4 + first`); the multiply is distributed at code generation, after CSE.
+- **The 30-load block cut** counts only loads that are not copy-propagated.
+- **A local assigned from a memory load is loaded at its first use,** so the order of two such
+  loads follows use, not assignment.
+- (From the IDO 7.1 uopt source, not measured on 2.11: colouring priority is savings divided by
+  a compressed block count, so a variable assigned several blocks before its uses loses to one
+  assigned in the block that uses it.)
 
 ### Tools
 
