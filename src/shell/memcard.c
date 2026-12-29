@@ -1390,7 +1390,25 @@ void mc_refresh_cursor(mode)
  * spellings of the address written out (in a store the compiler folds them all like LABEL(n));
  * one pointer variable for all three roles of $v0; a nested block with its own pointer (no
  * block boundary); a version macro with equal arms in the stored values; every order of the
- * drafted statements with every choice of the `0,` members. */
+ * drafted statements with every choice of the `0,` members.
+ * Where the 8 edits and 16 register differences come from (each checked by editing this
+ * draft's compiler output by hand, as an experiment):
+ * - 13 register differences are one colouring permutation: the draft colours `second` and
+ *   `first` before `lab`, the ROM `lab` first ($t5), then `second` ($ra) and `first` ($s1).
+ * - all 8 edits are five CUR loads that the assembler schedules a few instructions early.
+ *   One `.noalias $2,$12` in the compiler's output puts them in place. uopt writes that
+ *   directive only while the address stored through $v0 is still an expression rooted at
+ *   mc_sprites, not a variable.
+ * - 3 register differences are the order of `upos2 + 0xFF` and `vpos2 + 0xF`.
+ * The next thing to find is the source form that gives that .noalias: the label base has to
+ * survive the stores that make the compiler reload disp_buffer_index (a variable does) and
+ * still reach the last stores as an expression the optimizer can see through (a variable
+ * does not). Also tried: both pointers assigned one block before their stores (no
+ * `first = second` needed, 17 edits and 40 register differences); a form with the ROM's
+ * colouring (13 and 3, the middle offsets folded); 64,762 combinations of statement forms
+ * and block cuts, none at 8 edits or fewer.
+ * Stand-ins in this draft, all in SET_LABEL_UVS(): the empty range check, the inner
+ * do/while (0), and `first = second` (docs/matching.md lists them). */
 #define LABEL(n) (&mc_sprites[disp_buffer_index][mc_sprite_count - 4 + (n)])
 #define TPLS(n) (&((Spr (*)[4])mc_template_sprites)[disp_buffer_index][n])
 #define CUR (mc_dir_entries[cardi][idx])

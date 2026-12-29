@@ -115,6 +115,9 @@ for nearly every release. One codebase covers them all: the differences are `#if
 | `scph102_v45` | 1,384 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
 <!-- /progress -->
 
+One function is still open: `mc_select_entry` in the three European shells (four images). Its draft is 8 instructions
+from the ROM's 624; the comment above it in `src/shell/memcard.c` says what is left.
+
 ## Layout
 
 | Path | What |
