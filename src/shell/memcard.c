@@ -1336,9 +1336,11 @@ void mc_refresh_cursor(mode)
 #ifdef SHELL_EU
 /* NON_MATCHING: the European mc_select_entry (both cards' label pairs are rebuilt, once after
  * mc_refresh_flag is set, and the entries' label rectangles moved without the cursor check).
- * 624 instructions as in the ROM; 18 edits, 41 register differences. Everything up to
- * the second util_copy_bytes_b() is the ROM's, frame included; the end (the texture corners
- * of the two labels) has the ROM's shape with other registers.
+ * 624 instructions as in the ROM, 8 edits and 16 register differences in eu20/eu21/eu30.
+ * The first 529 instructions match. At the end the two pairs of position loads and the
+ * reload of the entry pointer are early. The ROM has lab/first/second in $t5/$s1/$ra,
+ * the draft in $s1/$ra/$t5. The second label's right and bottom masks also trade places
+ * (check the store offsets too, which shellmatch normalises).
  * What the ROM's end shows, and what gives it:
  * - mc_sprite_count is a file static in Europe: a store through a pointer makes the compiler
  *   read disp_buffer_index again but never the count.
@@ -1349,12 +1351,13 @@ void mc_refresh_cursor(mode)
  *   disp_buffer_index again afterwards. (2) Two such values assigned in one block share
  *   `mc_sprites + disp_buffer_index * 0x2B50` and each ends in its own `addiu -0x1C0`, which
  *   the ASSEMBLER then folds into the offsets of the stores that follow (below). (3) Written
- *   as LABEL(n) in a store, or through a pointer assigned in the same block, uopt itself folds
+ *   as LABEL(n) in a store, or via a pointer it can substitute, uopt folds
  *   the -4 into every offset (-0x19C..-0x183 from `mc_sprites`).
- *   The loop's four rectangle groups are form (1), and there it is simply the -4 written on
- *   the row pointer: LABELP() below. (With GETL() in the loop instead, four more stand-ins,
- *   the end as drafted came to 17/38 in 625 instructions: `spr` then lives in the loop and
- *   the end's registers move. That was chance, not the ROM's source.)
+ *   The loop's four rectangle groups are form (1), with the -4 on the row pointer.
+ *   In the tail the two form (2) pointers can also be assigned in the SAME block as the
+ *   stores. Name the row first, take q from it, then advance the index by assigning
+ *   first = second before taking spr. Changing first stops uopt substituting q's address
+ *   into its first store. Using second directly instead loses both addiu instructions.
  * - the ROM's sixteen stores, in the order the source made them (the assembler keeps the order
  *   of stores through different base registers): label 1's first three corners through
  *   `lab + first` (form 1; `lab` stays in $t5 to the end); its fourth corner through $a0;
@@ -1373,20 +1376,17 @@ void mc_refresh_cursor(mode)
  *   then label 1's pointer, $a1 two masks: uopt's interference is per block, so these never
  *   share one.) uopt ends a block at a call, at a label, and after the statement in which its
  *   count of variable loads (LOD; a local assigned earlier in the block is not counted)
- *   reaches thirty. Nothing in the drafted end has thirty loads, so what cut the original is
- *   unknown: empty do/while (0) statements in such places give the ROM's shape but not its
- *   registers (19/29 at best with three of them, 20/45 with four; loop spelled plainly).
- * - every byte but u0/u2 is stored from a masked register and the fourth corners take the
- *   registers of u1 and v2: members of comma expressions with int positions (setUVWH() gives
- *   exactly these masks; chained assignments would too, but their outer store follows the
- *   inner one at once, and the ROM has all six value stores before the others). The frame
- *   has room for seven such temporaries at most; with none it is 0xC0, not 0xD8, so those
- *   words may as well be dead locals.
- * Still open: the registers (the ROM has `first` in $s1 and `second` in $ra, loaded where
- *   label 2 begins; label 2's pointer in $v0), and with them what ends the blocks.
+ *   reaches thirty. Dead assignments to force those cuts after the copy did not fix
+ *   the registers. A cut between the two pointer assignments and their stores leaves
+ *   too few simultaneous live values. Keep the two loads for label 2 BEFORE the block
+ *   that forms q and spr, so upos2 and vpos2 live across the cut ($a2 and $t0).
+ * - the comma expressions give the masks on all but u0 and u2, and the fourth corners
+ *   reuse u1 and v2. The split after v1 of label 1 leaves room for row after rect.
+ *   With this draft, splitting the second group and last corner onto separate source
+ *   lines puts the addiu before all six stores instead of after four.
  * Tried for the end: setUVWH() on LABEL(n), on pointers assigned in place, behind `if (1)`
- * or by GETL(), on `&lab[n]`, with int and unsigned long positions, with and without the four
- * locals; the chained pairs of the other shells' version; `(&LABEL(0))[n]` and eight more
+ * or by a do/while macro, on `&lab[n]`, with int and unsigned long positions, with and without
+ * the four locals; the chained pairs of the other shells' version; `(&LABEL(0))[n]` and eight more
  * spellings of the address written out (in a store the compiler folds them all like LABEL(n));
  * one pointer variable for all three roles of $v0; a nested block with its own pointer (no
  * block boundary); a version macro with equal arms in the stored values; every order of the
@@ -1398,12 +1398,33 @@ void mc_refresh_cursor(mode)
    `mc_sprites - 0x1C0` as the base and the fields at their own offsets, as the ROM's loop has
    them, instead of folding the -4 into every load) */
 #define LABELP(n) (&(mc_sprites[disp_buffer_index] - 4)[mc_sprite_count + (n)])
-/* STAND-IN (the end's `lab` only): the do/while (0) emits nothing. It puts the assignment in a
-   basic block of its own, so that the stores through `lab` are ones the compiler cannot place */
-#define GETL(p, n) do { (p) = LABEL(n); } while (0)
-/* libgpu's setUV3(): the first three texture corners */
-#define setUV3(p, _u0, _v0, _u1, _v1, _u2, _v2) \
-    ((p)->u0 = (_u0), (p)->v0 = (_v0), (p)->u1 = (_u1), (p)->v1 = (_v1), (p)->u2 = (_u2), (p)->v2 = (_v2))
+/* Keep the stores on one source line for as1. The two STAND-INS are the empty range
+   check (enough blocks for the ROM's saved registers) and the inner do/while (keeps the
+   two addresses in spr in separate blocks so both get $v0). The check is a guess. */
+#define SET_LABEL_UVS() \
+    do { \
+        lab = LABEL(0); \
+        if (first >= 4 || second >= 4) {} \
+        upos1 = CUR.f00; \
+        vpos1 = CUR.f08; \
+        (lab[first].u0 = upos1, lab[first].v0 = vpos1, \
+         lab[first].u1 = upos1 + 0xFF, lab[first].v1 = vpos1); \
+        (lab[first].u2 = upos1, lab[first].v2 = vpos1 + 0xF); \
+        upos2 = CUR.f04; \
+        vpos2 = CUR.f0C; \
+        do { \
+            row = mc_sprites[disp_buffer_index]; \
+            q = &row[mc_sprite_count - 4 + first]; \
+            first = second; \
+            (spr = &row[mc_sprite_count - 4 + first], \
+             q->u3 = upos1 + 0xFF, q->v3 = vpos1 + 0xF); \
+            (spr->u0 = upos2, spr->v2 = vpos2 + 0xF, spr->v0 = vpos2, \
+             spr->u1 = upos2 + 0xFF, spr->v1 = vpos2); \
+            spr->u2 = upos2; \
+        } while (0); \
+        (spr = &lab[first], spr->v3 = vpos2 + 0xF, spr->u3 = upos2 + 0xFF); \
+    } while (0)
+
 void mc_select_entry(sel)
     int sel;
 {
@@ -1419,7 +1440,7 @@ void mc_select_entry(sel)
     int slot;
     int base1, base2;
     int vpos1, vpos2;
-
+    Spr *row;
 
     if (sel == 0) {
         card = 1;
@@ -1505,27 +1526,12 @@ void mc_select_entry(sel)
     }
     util_copy_bytes_b(TPLS(first), LABEL(first), 0x70);
     util_copy_bytes_b(TPLS(second), LABEL(second), 0x70);
-    /* (draft of the end, see the NON_MATCHING note. The comma expressions are what stores every
-       corner byte from a masked temporary as the ROM does; each leading `0,` is a STAND-IN that
-       gives the first member such a temporary too) */
-    GETL(lab, 0);
-    upos1 = CUR.f00;
-    vpos1 = CUR.f08;
-    setUV3(&lab[first], upos1, vpos1, upos1 + 0x100 - 1, vpos1, upos1, vpos1 + 0x10 - 1);
-    upos2 = CUR.f04;
-    vpos2 = CUR.f0C;
-    spr = LABEL(second);
-    q = LABEL(first);
-    (0, q->u3 = upos1 + 0x100 - 1, q->v3 = vpos1 + 0x10 - 1);
-    (spr->v0 = vpos2, spr->u1 = upos2 + 0x100 - 1, spr->v1 = vpos2, spr->v2 = vpos2 + 0x10 - 1);
-    spr->u2 = spr->u0 = upos2;
-    (0, lab[second].u3 = upos2 + 0x100 - 1, lab[second].v3 = vpos2 + 0x10 - 1);
+    SET_LABEL_UVS();
     mc_cursor_entry_id = CUR.id;
 }
 #undef CUR
 #undef TPLS
-#undef setUV3
-#undef GETL
+#undef SET_LABEL_UVS
 #undef LABELP
 #undef LABEL
 #elif !defined(SHELL_V4X)

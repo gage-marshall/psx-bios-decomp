@@ -1902,6 +1902,14 @@ and v1.0's `gfx_flip_display_buffer`; and while failing to match v1.0's `spr_ini
 - **as1 reorders independent stores off the same base**, so store order within one base is weak
   evidence of source order.
 
+- **Both pointer adjustments disappear into byte-store offsets.** In the European
+  `mc_select_entry` draft, `q = &row[count - 4 + first]; spr = &row[count - 4 + second];`
+  loses both `addiu -448` instructions. Reuse the index after taking q
+  (`first = second; spr = &row[count - 4 + first];`). This prevents substitution of q
+  even in the same block as the stores. With the last corner on the same macro line as
+  the preceding stores, as1 folds four of the six offsets through spr before the register
+  is reused. The draft still differs in register allocation and scheduling.
+
 ### Tools
 
 - `shellmatch.py`/`nmstatus.py` at 0/0 do not check where a file's static data lands: US v2.0's
