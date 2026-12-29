@@ -2016,9 +2016,18 @@ cc 2.11 itself. Where this disagrees with a "(7.1)" line above, this is the meas
   `disp_buffer_index` load, 23 edits / 40 registers, no marker.
 - **Load order is not a substitute for the directive:** moving the four entry-field loads in the
   compiler's output to any later point, with no `.noalias`, never gives 0 edits (8 to 29).
-- **Still unexplained:** the ROM needs the last address to come from a value that survives real
-  pointer stores (so a variable) and the marker open at the end (so a rooted address in $v0 in
-  the last block). No form found has both.
+- **Resolved: the source was two `setUVWH()` calls on a label macro that counts back from the
+  end,** `#define LABEL(n) SPR(mc_sprite_count - (4 - (n)))`, with
+  `setUVWH(LABEL(first), upos1, vpos1, 0x100, 0x10); setUVWH(LABEL(second), upos2, vpos2, 0x100, 0x10);`
+  and no pointer locals, no label-base variable and no stand-ins. (The mechanism in the rest
+  of this entry is a reading of the result, not traced.) Written as `count - (4 - n)` the
+  `-4` stays a separate term, so the explicit `addiu -448` appears on an address that is still a
+  rooted expression: the stores do not make the compiler rebuild anything, the label base is
+  reused in $t5, and uopt opens `.noalias $2,$12` again for the last corner. Every earlier form
+  wrote the index as `count - 4 + n` or `count + n` on a pre-adjusted base, where the constant
+  folds away unless the pointer is forced into a real variable. Symptom to remember: an explicit
+  constant adjust on a pointer that the alias markers still treat as rooted -> look for the
+  constant inside a parenthesised index term.
 
 ### Tools
 

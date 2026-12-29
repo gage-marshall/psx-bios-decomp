@@ -78,13 +78,13 @@ for nearly every release. One codebase covers them all: the differences are `#if
 ## Progress
 
 <!-- progress: tools/progress.py --readme -->
-**99.9% of functions match** across all 25 BIOS images (32,080 of 32,084; the rest are C drafts whose code the build still splices in).
+**100.0% of functions match** across all 25 BIOS images (32,084 of 32,084; the rest are C drafts whose code the build still splices in).
 
 | Segment | Functions (all images) | NON_MATCHING | Matching |
 |---|---|---|---|
 | rom | 8,195 | 0 | 100.0% |
 | kernel | 4,723 | 0 | 100.0% |
-| shell | 19,166 | 4 | 99.9% |
+| shell | 19,166 | 0 | 100.0% |
 
 | Image | Functions | NON_MATCHING | Matching | ROM | Kernel | Shell |
 |---|---|---|---|---|---|---|
@@ -93,16 +93,16 @@ for nearly every release. One codebase covers them all: the differences are `#if
 | `scph1000` | 1,243 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
 | `scph3000` | 1,223 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
 | `scph1001_v20` | 1,274 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
-| `scph1002_v20` | 1,262 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
+| `scph1002_v20` | 1,262 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
 | `scph1001_v21` | 1,294 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
-| `scph1002_v21` | 1,282 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
+| `scph1002_v21` | 1,282 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
 | `scph3500` | 1,251 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
 | `scph1001_v22` | 1,294 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
 | `dtlh1100` | 1,251 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
-| `scph1002_v22` | 1,282 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
+| `scph1002_v22` | 1,282 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
 | `scph5000` | 1,251 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
 | `scph5903` | 1,296 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
-| `scph5502` | 1,282 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
+| `scph5502` | 1,282 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
 | `scph5500` | 1,251 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
 | `scph7000` | 1,382 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
 | `scph7001` | 1,382 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
@@ -114,9 +114,6 @@ for nearly every release. One codebase covers them all: the differences are `#if
 | `scph101_v45` | 1,384 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
 | `scph102_v45` | 1,384 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
 <!-- /progress -->
-
-One function is still open: `mc_select_entry` in the three European shells (four images). Its draft is 8 instructions
-from the ROM's 624; the comment above it in `src/shell/memcard.c` says what is left.
 
 ## Layout
 
