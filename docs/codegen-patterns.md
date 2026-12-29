@@ -1978,6 +1978,39 @@ uopt (`uoptemit.c`: `base_in_reg`, `base_noalias`; `uoptkill.c`: `findbaseaddr`,
   middle (the last address is recomputed, 60+ edits); pointers assigned one block early
   (37+).
 
+### `.noalias` and block cuts, measured on 2.11 only (2026-12-29, later)
+
+Follow-up to the section above, using small test functions and the European mc_select_entry on
+cc 2.11 itself. Where this disagrees with a "(7.1)" line above, this is the measurement.
+
+- **The block cut counts `LOD`s in the front end's output:** one per read of a variable (local,
+  parameter or global), none for constants or for stores to a named global. A straight-line block
+  is cut after every 30. `p[k] = q[k]` costs 2, `p[k] = 0` costs 1, `ga[k] = 0` costs 0. IDO 7.1's
+  uopt has no such cut at all. The mc_select_entry tail has about 72, so it always holds at least
+  two cuts, wherever they fall.
+- **A marker is closed (`.alias`) at the start of the next uopt block in which its register holds
+  something else.** If the register is never reused it stays open to the end of the function.
+- **The macro's outer `do { } while (0)` is a block boundary too.** With it, every marker opened
+  in the tail is closed before `mc_cursor_entry_id = CUR.id`. All searches before this note had it.
+- **A pointer assigned in the block that stores through it is rooted even if it is a variable.**
+  `lab = LABELP(0); lab[first].u0 = ...` in one block gives `.noalias` for the store register, and
+  the store still makes the compiler reload `disp_buffer_index` afterwards.
+- **A cut that lands inside a run of stores through such a pointer** gives folded offsets before
+  the cut, an explicit `addiu -448`, and plain offsets after it, with the marker closed at the cut.
+- **After a store through a real pointer variable only variables survive.** Every address
+  expression is rebuilt, including ones made only of locals and the file static.
+- **Closest forms found, neither better than the 8/16 draft:**
+  - label base as a variable assigned in the first group's block: marker opened at the first
+    group, both explicit `addiu`s, 11 edits / 21 registers, one extra `move`, marker closed at the
+    next cut;
+  - `i = disp_buffer_index;` with the first and last groups written on `mc_sprites[i]` and no
+    outer `do/while`: `.noalias $2,$12` open at the end in the ROM's registers, 8 edits / 74
+    registers at 622 instructions, but only while the middle pointers are folded (no explicit
+    `addiu`); making them real variables rebuilds the last address.
+- **Still unexplained:** the ROM needs the last address to come from a value that survives real
+  pointer stores (so a variable) and the marker open at the end (so a rooted address in $v0 in
+  the last block). No form found has both.
+
 ### Tools
 
 - `shellmatch.py`/`nmstatus.py` at 0/0 do not check where a file's static data lands: US v2.0's
