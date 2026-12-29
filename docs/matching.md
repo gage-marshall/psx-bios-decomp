@@ -5,9 +5,12 @@ verified source levers is `docs/codegen-patterns.md`.
 
 ## Workflow
 
-Every function is either matching C, hand-written assembly, or a NON_MATCHING C draft whose
-original words the build splices in (`src/<dir>/nonmatching/<file>/<func>.s`). Matching work is
-improving a draft until the compiler produces those words:
+As of 1.0.0 every function is matching C or hand-written assembly; none is NON_MATCHING. The
+workflow below is how they got there, and applies again to a new image or to a function put back
+to a draft (for instance to replace a stand-in, see "Stand-in matches", with natural source). A
+NON_MATCHING C draft has its original words spliced in by the build
+(`src/<dir>/nonmatching/<file>/<func>.s`), and matching work is improving the draft until the
+compiler produces those words:
 
 1. `tools/nmstatus.py` ranks the NON_MATCHING functions of SCPH-5501's build by how close they
    are (instructions inserted/deleted/replaced, and register differences).

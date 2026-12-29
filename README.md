@@ -78,7 +78,7 @@ for nearly every release. One codebase covers them all: the differences are `#if
 ## Progress
 
 <!-- progress: tools/progress.py --readme -->
-**100.0% of functions match** across all 25 BIOS images (32,084 of 32,084; the rest are C drafts whose code the build still splices in).
+**100.0% of functions match** across all 25 BIOS images (32,084 of 32,084): every function is compiled from C or assembled from its hand-written source.
 
 | Segment | Functions (all images) | NON_MATCHING | Matching |
 |---|---|---|---|
@@ -121,7 +121,6 @@ for nearly every release. One codebase covers them all: the differences are `#if
 |---|---|
 | `src/rom`, `src/kernel`, `src/shell`, `src/font` | the source, SCPH-5501's and shared |
 | `src/<bios>/` | code only one BIOS family has |
-| `src/**/nonmatching/` | the words of functions whose C doesn't match yet (see below) |
 | `src/shell/assets/` | the shell's images and sounds, as C initializers |
 | `scph5501.yaml`, `bios/<bios>/`, `bios/shell/<id>/` | each image's layout (splat format), symbols and .bss |
 | `include/` | headers, `version.h` |
@@ -135,10 +134,11 @@ for nearly every release. One codebase covers them all: the differences are `#if
   edited in the binary (SCPH-5903's `run_shell`: four bytes of SCPH-5501's code; DTL-H1100's
   license checks: 29 instructions of the Japanese v2.2 shell overwritten by `nop`s), and the build
   makes the same edits to the compiled code (`tools/binpatch.py`, `configure.py`'s `BIN_PATCHES`,
-  documented at each function). A function that doesn't match yet keeps its C draft in the source, marked
-  `/* NON_MATCHING: <why> */`, and the build puts the original's words in its place from
-  `src/<dir>/nonmatching/<file>/<func>.s` (`<func>.<build>.s` where a build's words differ).
-  Each is a self-contained task: improve the C until it compiles to those words.
+  documented at each function). As of 1.0.0 no function written in C has its code taken from the
+  original: each compiles to the ROM's words. (The mechanism for it remains: a C draft marked
+  `/* NON_MATCHING: <why> */` has the original's words put in its place from
+  `src/<dir>/nonmatching/<file>/<func>.s`.) Some functions match only through a form that emits no
+  code and steers the compiler; each is commented in the source and listed in `docs/matching.md`.
 - **Data as code is source; ROM images are not.** Tables, strings, images and the code nobody
   compiled with this toolchain are committed as source. That covers the PsyQ-built sound scope
   graphics of the v4.x shells and the Video CD module of SCPH-5903 (`src/shell/sgfx/`,
@@ -147,8 +147,9 @@ for nearly every release. One codebase covers them all: the differences are `#if
 
 ## Matching
 
-`tools/nmstatus.py` lists the NON_MATCHING functions, ranked by how close their C is, and
-`tools/nmstatus.py -d <func>` shows a function's words and its C's code side by side.
+Every function matches, so `tools/nmstatus.py` and `tools/shellmatch.py status` list nothing;
+they remain for work on a new image or on replacing a stand-in with natural source
+(`-d <func>` shows a function's words and its C's code side by side).
 `docs/codegen-patterns.md` collects what moves 2.11's code generation (it is surprisingly
 sensitive: `?:` temporaries are shared between statements, statements on one line are scheduled
 together, a global counted in place stays in a register...), and `docs/matching.md` describes the
