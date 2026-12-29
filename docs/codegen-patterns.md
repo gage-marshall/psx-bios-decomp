@@ -2007,6 +2007,15 @@ cc 2.11 itself. Where this disagrees with a "(7.1)" line above, this is the meas
     outer `do/while`: `.noalias $2,$12` open at the end in the ROM's registers, 8 edits / 74
     registers at 622 instructions, but only while the middle pointers are folded (no explicit
     `addiu`); making them real variables rebuilds the last address.
+- **One pointer for all three uses of $v0, without the outer `do/while`:** 24,192 forms, none
+  keeps the marker open together with the two explicit `addiu`s. Each reassignment is a new
+  expression to uopt, so the register's occupant still changes at every block.
+- **No stand-in is needed for the explicit `addiu`s:** with nothing but the optimizer's own
+  30-read cuts (`lab = LABELP(0)` cut off from the first group, `q` and `spr` assigned before the
+  next cut) the tail comes out at 624 instructions with both `addiu`s and the second
+  `disp_buffer_index` load, 23 edits / 40 registers, no marker.
+- **Load order is not a substitute for the directive:** moving the four entry-field loads in the
+  compiler's output to any later point, with no `.noalias`, never gives 0 edits (8 to 29).
 - **Still unexplained:** the ROM needs the last address to come from a value that survives real
   pointer stores (so a variable) and the marker open at the end (so a rooted address in $v0 in
   the last block). No form found has both.
