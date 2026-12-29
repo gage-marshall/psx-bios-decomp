@@ -84,7 +84,8 @@ def tables():
     n = sum(v[0] for v in total.values())
     nm = sum(v[1] for v in total.values())
     out = [f"**{pct(n, nm)} of functions match** across all {len(rows)} BIOS images "
-           f"({n - nm:,} of {n:,}; the rest are C drafts whose code the build still splices in).", "",
+           f"({n - nm:,} of {n:,}" + ("; the rest are C drafts whose code the build still splices in)." if nm else
+                                       "): every function is compiled from C or assembled from its hand-written source."), "",
            "| Segment | Functions (all images) | NON_MATCHING | Matching |", "|---|---|---|---|"]
     for s in SEGMENTS:
         out.append(f"| {s} | {total[s][0]:,} | {total[s][1]} | {pct(*total[s])} |")

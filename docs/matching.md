@@ -5,9 +5,12 @@ verified source levers is `docs/codegen-patterns.md`.
 
 ## Workflow
 
-Every function is either matching C, hand-written assembly, or a NON_MATCHING C draft whose
-original words the build splices in (`src/<dir>/nonmatching/<file>/<func>.s`). Matching work is
-improving a draft until the compiler produces those words:
+As of 1.0.0 every function is matching C or hand-written assembly; none is NON_MATCHING. The
+workflow below is how they got there, and applies again to a new image or to a function put back
+to a draft (for instance to replace a stand-in, see "Stand-in matches", with natural source). A
+NON_MATCHING C draft has its original words spliced in by the build
+(`src/<dir>/nonmatching/<file>/<func>.s`), and matching work is improving the draft until the
+compiler produces those words:
 
 1. `tools/nmstatus.py` ranks the NON_MATCHING functions of SCPH-5501's build by how close they
    are (instructions inserted/deleted/replaced, and register differences).
@@ -147,7 +150,6 @@ at the spot in the source. A natural form that still matches should replace any 
 | `ptr_hit_test_buttons` (European) | `src/shell/pointer.c` | empty `if (i == 0x60) { }` |
 | `ptr_poll_input` (European v2.0) | `src/shell/pointer.c` | empty `else if (ret == 0x10 \|\| ret == 0x20) { }` |
 | `ccs_poll` (DTL-H2000) | `src/dtlh2000/rom/fiload.c` | dead `char unused[16]` for the frame |
-| `mc_select_entry` (European draft, still NON_MATCHING) | `src/shell/memcard.c` | in `SET_LABEL_UVS()`, the empty `if (first >= 4 \|\| second >= 4) {}` the inner `do { ... } while (0)`, and `first = second` after the first label's pointer is formed (it only changes which index the second pointer is taken from, to keep both `addiu -0x1C0`), all for register allocation |
 | `gfx_flip_display_buffer` (v1.0) | `src/shell/dispbuf.c` | 12 uses of an empty `DBUF_DEBUG_PRINT((""))` macro (`do { if (0) ; } while (0)`): the function needs about 23 more basic blocks than its code shows for uopt not to hoist two loop constants; a switched-off debug print is the guess, the contents unknown |
 | `obj_update_and_draw_all` | `src/shell/object.c` | one empty test, `if (obj_move_done[i]) ;` (keeps uopt from reloading the table's end address); the unused local `char *done` is the ROM's frame word |
 
