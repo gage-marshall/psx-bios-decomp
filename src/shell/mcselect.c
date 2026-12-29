@@ -9,11 +9,9 @@
  * in this order, with `unsigned` u positions; the unused locals give the ROM's frame. The `#line`
  * gives this included file line numbers the compiler counts (see the top of memcard.c): as1
  * schedules by them, so the two statements sharing the last line matter too. */
-#ifdef SHELL_PSONE
-/* NON_MATCHING: PS one builds (v4.3 to v4.5): 521 instructions as the ROM, 113 edits and 291
- * register differences. The ROM keeps only three values in s registers there (ours five): neither
- * disp_buffer_index nor &mc_dir_entries[cardi][idx] gets one. The other builds match. */
-#endif
+/* The PS one builds (v4.3 to v4.5) keep the PAL_Y() around the y positions, with their scale of 1:
+ * the choice folds to the constant and emits nothing, but uopt allocates registers with its
+ * blocks still there (three s registers instead of five). */
 /* the template sprites of entry icon `n`, typed as the array they are */
 #define TPLS(n) (&((Spr (*)[4])mc_template_sprites)[disp_buffer_index][n])
 /* where the entry icons' TIMs were loaded */
@@ -88,7 +86,7 @@ void mc_select_entry(sel)
         vram_free_clut_rect(rect);
         spr_init_from_tim(TPLS(first), first * 0x8040 + ICON_TIMS, 1);
 #if defined(SHELL_PSONE)
-        spr_set_position(TPLS(first), 0xC0 + 2, 0x196);
+        spr_set_position(TPLS(first), 0xC0 + 2, PAL_Y(0x196));
 #elif defined(SHELL_V41ON)
         spr_set_position(TPLS(first), 0xC0, PAL_Y(0x19B));
 #else
@@ -108,7 +106,7 @@ void mc_select_entry(sel)
         vram_free_clut_rect(rect);
         spr_init_from_tim(TPLS(second), second * 0x8040 + ICON_TIMS, 1);
 #if defined(SHELL_PSONE)
-        spr_set_position(TPLS(second), 0x1C0 + 2, 0x196);
+        spr_set_position(TPLS(second), 0x1C0 + 2, PAL_Y(0x196));
 #elif defined(SHELL_V41ON)
         spr_set_position(TPLS(second), 0x1C0, PAL_Y(0x19B));
 #else

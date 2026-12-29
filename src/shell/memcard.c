@@ -220,11 +220,15 @@ extern Spr mc_sprites[][99];
 #define TPL(n) ((Spr *)(mc_template_sprites + disp_buffer_index * 0x1C0 + (n) * 0x70))
 /* sprite of the current display buffer (0x2B50 bytes per buffer, 0x70 per sprite) */
 #define SPR(n) (&mc_sprites[disp_buffer_index][n])
-#ifdef SHELL_JP10
+#if defined(SHELL_JP10) || defined(SHELL_EU21) || defined(SHELL_EU30)
 /* v1.0: a file static (mc_build_card_labels keeps it in a register across calls), the third
-   word of the file's .bss; nothing uses the two words in front of it */
+   word of the file's .bss; nothing uses the two words in front of it.
+   Europe: a file static again (in mc_select_entry a store through a sprite pointer makes the
+   compiler read disp_buffer_index again, but not this) */
 static int mc_bss_unused[2];
 static int mc_sprite_count;
+#elif defined(SHELL_EU20)
+static int mc_sprite_count;     /* (European v2.0: the first word of the file's .bss) */
 #else
 extern int mc_sprite_count;
 #endif
@@ -343,7 +347,13 @@ extern int printf();
 extern void mc_upload_icons();
 extern int shell_is_pal;
 /* v4.1 on: positions stretched to the PAL screen's 512 lines (from NTSC's 440 visible) */
+#ifdef SHELL_PSONE
+/* (the PS one shells: the scale is 1, as in cdplayer.c. The compiler folds the choice away, but
+   mc_select_entry's register allocation still shows it was there) */
+#define PAL_Y(y)        (shell_is_pal ? (y) * 1 : (y))
+#else
 #define PAL_Y(y)        (shell_is_pal ? (y) * 512 / 440 - 28 : (y))
+#endif
 extern Pt mc_icon_positions_pal[2][15];
 #endif
 #ifdef SHELL_EU
@@ -1324,60 +1334,156 @@ void mc_refresh_cursor(mode)
 
 
 #ifdef SHELL_EU
-/* the label sprites at the end of the list: line 1 and 2 of card 0, then of card 1 */
+/* NON_MATCHING: the European mc_select_entry (both cards' label pairs are rebuilt, once after
+ * mc_refresh_flag is set, and the entries' label rectangles moved without the cursor check).
+ * 624 instructions as in the ROM, 8 edits and 16 register differences in eu20/eu21/eu30.
+ * The first 529 instructions match. At the end the two pairs of position loads and the
+ * reload of the entry pointer are early. The ROM has lab/first/second in $t5/$s1/$ra,
+ * the draft in $s1/$ra/$t5. The second label's right and bottom masks also trade places
+ * (check the store offsets too, which shellmatch normalises).
+ * What the ROM's end shows, and what gives it:
+ * - mc_sprite_count is a file static in Europe: a store through a pointer makes the compiler
+ *   read disp_buffer_index again but never the count.
+ * - a label address comes in three forms. (1) As a value that is the only label address of its
+ *   basic block (a call argument, or a pointer variable used in a later block) the -4 goes
+ *   into the symbol: `mc_sprites - 0x1C0` as the base, the corner bytes at their own offsets
+ *   0x24..0x3D; a store through such a variable is one the compiler cannot place, so it reads
+ *   disp_buffer_index again afterwards. (2) Two such values assigned in one block share
+ *   `mc_sprites + disp_buffer_index * 0x2B50` and each ends in its own `addiu -0x1C0`, which
+ *   the ASSEMBLER then folds into the offsets of the stores that follow (below). (3) Written
+ *   as LABEL(n) in a store, or via a pointer it can substitute, uopt folds
+ *   the -4 into every offset (-0x19C..-0x183 from `mc_sprites`).
+ *   The loop's four rectangle groups are form (1), with the -4 on the row pointer.
+ *   In the tail the two form (2) pointers can also be assigned in the SAME block as the
+ *   stores. Name the row first, take q from it, then advance the index by assigning
+ *   first = second before taking spr. Changing first stops uopt substituting q's address
+ *   into its first store. Using second directly instead loses both addiu instructions.
+ * - the ROM's sixteen stores, in the order the source made them (the assembler keeps the order
+ *   of stores through different base registers): label 1's first three corners through
+ *   `lab + first` (form 1; `lab` stays in $t5 to the end); its fourth corner through $a0;
+ *   label 2's first three corners through $v0; its fourth corner through `lab + second`.
+ *   $a0 and $v0 are form (2), sharing $v1.
+ * - label 2's odd mix (v0, u1, v1, v2 at folded offsets, then `addiu $v0, $v0, -0x1C0`, then
+ *   u2 and u0 at their own offsets) is the assembler's doing and needs no source for itself:
+ *   as1 sinks an `addiu r, r, K` below the stores through r, rewriting their offsets. When r
+ *   is never set again it sinks to the end of the block (the dead `addiu $a0, $a0, -0x1C0`
+ *   after the epilogue's loads); when r is set again (here $v0 becomes `lab + second`) it
+ *   stops part of the way. So the source is one pointer for label 2 whose register is reused
+ *   for the next address, and the open question is only the register allocation.
+ * - the registers say the end is at least four basic blocks: `lab`'s assignment; the six
+ *   stores through `lab + first`; the two form (2) pointers with label 2's positions; the last
+ *   two stores. ($v0 holds three addresses, $v1 vpos1 and then the shared base, $a0 upos1 and
+ *   then label 1's pointer, $a1 two masks: uopt's interference is per block, so these never
+ *   share one.) uopt ends a block at a call, at a label, and after the statement in which its
+ *   count of variable loads (LOD; a local assigned earlier in the block is not counted)
+ *   reaches thirty. Dead assignments to force those cuts after the copy did not fix
+ *   the registers. A cut between the two pointer assignments and their stores leaves
+ *   too few simultaneous live values. Keep the two loads for label 2 BEFORE the block
+ *   that forms q and spr, so upos2 and vpos2 live across the cut ($a2 and $t0).
+ * - the comma expressions give the masks on all but u0 and u2, and the fourth corners
+ *   reuse u1 and v2. The split after v1 of label 1 leaves room for row after rect.
+ *   With this draft, splitting the second group and last corner onto separate source
+ *   lines puts the addiu before all six stores instead of after four.
+ * Tried for the end: setUVWH() on LABEL(n), on pointers assigned in place, behind `if (1)`
+ * or by a do/while macro, on `&lab[n]`, with int and unsigned long positions, with and without
+ * the four locals; the chained pairs of the other shells' version; `(&LABEL(0))[n]` and eight more
+ * spellings of the address written out (in a store the compiler folds them all like LABEL(n));
+ * one pointer variable for all three roles of $v0; a nested block with its own pointer (no
+ * block boundary); a version macro with equal arms in the stored values; every order of the
+ * drafted statements with every choice of the `0,` members.
+ * Where the 8 edits and 16 register differences come from (each checked by editing this
+ * draft's compiler output by hand, as an experiment):
+ * - 13 register differences are one colouring permutation: the draft colours `second` and
+ *   `first` before `lab`, the ROM `lab` first ($t5), then `second` ($ra) and `first` ($s1).
+ * - all 8 edits are five CUR loads that the assembler schedules a few instructions early.
+ *   One `.noalias $2,$12` in the compiler's output puts them in place. uopt writes that
+ *   directive only while the address stored through $v0 is still an expression rooted at
+ *   mc_sprites, not a variable.
+ * - 3 register differences are the order of `upos2 + 0xFF` and `vpos2 + 0xF`.
+ * The next thing to find is the source form that gives that .noalias: the label base has to
+ * survive the stores that make the compiler reload disp_buffer_index (a variable does) and
+ * still reach the last stores as an expression the optimizer can see through (a variable
+ * does not). Also tried: both pointers assigned one block before their stores (no
+ * `first = second` needed, 17 edits and 40 register differences); a form with the ROM's
+ * colouring (13 and 3, the middle offsets folded); 64,762 combinations of statement forms
+ * and block cuts, none at 8 edits or fewer.
+ * Stand-ins in this draft, all in SET_LABEL_UVS(): the empty range check, the inner
+ * do/while (0), and `first = second` (docs/matching.md lists them). */
 #define LABEL(n) (&mc_sprites[disp_buffer_index][mc_sprite_count - 4 + (n)])
-/* NON_MATCHING: a draft of the European version (both cards' label pairs are rebuilt, once after
- * mc_refresh_flag is set, and the entries' label rectangles moved without the cursor check);
- * not yet matched (0x9C0 bytes). The loop writes
- * mc_dir_entries[cardi][i], not list[i]: a store to an indexed global leaves the template sprite
- * loads loop-invariant (the ROM loads them once, in the peeled first iteration); through `list`
- * every store killed them and the draft was 80 instructions too big (now 598 vs 624).
- * The shared non-European version below still differs widely in scheduling and first/second
- * register allocation. Putting its body in this file for a probe and indexing a typed array
- * of template sprites retains those two indices in registers, but grows the draft by 12 words. */
+#define TPLS(n) (&((Spr (*)[4])mc_template_sprites)[disp_buffer_index][n])
+#define CUR (mc_dir_entries[cardi][idx])
+/* (the same address with the -4 on the row pointer: assigned to a pointer, the compiler then keeps
+   `mc_sprites - 0x1C0` as the base and the fields at their own offsets, as the ROM's loop has
+   them, instead of folding the -4 into every load) */
+#define LABELP(n) (&(mc_sprites[disp_buffer_index] - 4)[mc_sprite_count + (n)])
+/* Keep the stores on one source line for as1. The two STAND-INS are the empty range
+   check (enough blocks for the ROM's saved registers) and the inner do/while (keeps the
+   two addresses in spr in separate blocks so both get $v0). The check is a guess. */
+#define SET_LABEL_UVS() \
+    do { \
+        lab = LABEL(0); \
+        if (first >= 4 || second >= 4) {} \
+        upos1 = CUR.f00; \
+        vpos1 = CUR.f08; \
+        (lab[first].u0 = upos1, lab[first].v0 = vpos1, \
+         lab[first].u1 = upos1 + 0xFF, lab[first].v1 = vpos1); \
+        (lab[first].u2 = upos1, lab[first].v2 = vpos1 + 0xF); \
+        upos2 = CUR.f04; \
+        vpos2 = CUR.f0C; \
+        do { \
+            row = mc_sprites[disp_buffer_index]; \
+            q = &row[mc_sprite_count - 4 + first]; \
+            first = second; \
+            (spr = &row[mc_sprite_count - 4 + first], \
+             q->u3 = upos1 + 0xFF, q->v3 = vpos1 + 0xF); \
+            (spr->u0 = upos2, spr->v2 = vpos2 + 0xF, spr->v0 = vpos2, \
+             spr->u1 = upos2 + 0xFF, spr->v1 = vpos2); \
+            spr->u2 = upos2; \
+        } while (0); \
+        (spr = &lab[first], spr->v3 = vpos2 + 0xF, spr->u3 = upos2 + 0xFF); \
+    } while (0)
+
 void mc_select_entry(sel)
     int sel;
 {
-    short rect[4];
-    int card, cardi;
+    int cardi;
+    int card;
+    int i;
     int first, second;
+    Spr *lab;                   /* the first of the four label sprites */
+    Spr *q, *spr;
+    int upos1, upos2;
+    short rect[4];
     int idx;
-    SaveEnt *list, *cur;
-    int i, slot;
-    int v;
-    int x, y;
+    int slot;
+    int base1, base2;
+    int vpos1, vpos2;
+    Spr *row;
 
     if (sel == 0) {
-        first = 0;
         card = 1;
-        second = 1;
         cardi = 0;
         idx = 0;
-        list = mc_dir_entries[0];
-        cur = mc_dir_entries[0];
+        first = 0;
+        second = 1;
     } else if (sel == 1) {
         card = 0;
-        first = 2;
-        second = 3;
         cardi = 1;
         idx = 0;
-        list = mc_dir_entries[1];
-        cur = mc_dir_entries[1];
+        first = 2;
+        second = 3;
     } else {
-        cardi = 1;
         if (sel < 0x3C) {
-            card = 1;
             cardi = 0;
+            card = 1;
             idx = sel - 0x1D;
         } else {
+            cardi = 1;
             card = 0;
             idx = sel - 0x3B;
         }
-        list = mc_dir_entries[cardi];
-        cur = &list[idx];
-        v = cur->f10;
-        first = (v >> 8) & 0xFF;
-        second = v & 0xFF;
+        first = (CUR.f10 >> 8) & 0xFF;
+        second = CUR.f10 & 0xFF;
         if (first == 0 && second == 0) {
             first = 0;
             second = 1;
@@ -1386,62 +1492,66 @@ void mc_select_entry(sel)
     if (mc_refresh_flag != 0) {
         mc_refresh_flag = 0;
         for (slot = 0; slot < 2; slot++) {
-            rect[0] = LABEL(slot * 2)->r1.x;
-            rect[1] = LABEL(slot * 2)->r1.y;
-            rect[2] = LABEL(slot * 2)->r1.w;
-            rect[3] = LABEL(slot * 2)->r1.h;
+            spr = LABELP(slot * 2);
+            rect[0] = spr->r1.x;
+            rect[1] = spr->r1.y;
+            rect[2] = spr->r1.w;
+            rect[3] = spr->r1.h;
             vram_free_pixel_rect(rect);
-            rect[0] = LABEL(slot * 2)->r0.x;
-            rect[1] = LABEL(slot * 2)->r0.y;
-            rect[2] = LABEL(slot * 2)->r0.w;
-            rect[3] = LABEL(slot * 2)->r0.h;
+            spr = LABELP(slot * 2);
+            rect[0] = spr->r0.x;
+            rect[1] = spr->r0.y;
+            rect[2] = spr->r0.w;
+            rect[3] = spr->r0.h;
             vram_free_clut_rect(rect);
-            spr_init_from_tim(TPL(slot * 2), slot * 0x10080 + 0x80166000, 1);
-            spr_set_position(TPL(slot * 2), 0xC2, 0x196);
-            spr_set_size(TPL(slot * 2), 0x100, 0x20);
-            spr_set_shade_tex(TPL(slot * 2), 1);
-            rect[0] = LABEL(slot * 2 + 1)->r1.x;
-            rect[1] = LABEL(slot * 2 + 1)->r1.y;
-            rect[2] = LABEL(slot * 2 + 1)->r1.w;
-            rect[3] = LABEL(slot * 2 + 1)->r1.h;
+            spr_init_from_tim(TPLS(slot * 2), slot * 0x10080 + 0x80166000, 1);
+            spr_set_position(TPLS(slot * 2), 0xC2, 0x196);
+            spr_set_size(TPLS(slot * 2), 0x100, 0x20);
+            spr_set_shade_tex(TPLS(slot * 2), 1);
+            spr = LABELP(slot * 2);
+            rect[0] = spr[1].r1.x;
+            rect[1] = spr[1].r1.y;
+            rect[2] = spr[1].r1.w;
+            rect[3] = spr[1].r1.h;
             vram_free_pixel_rect(rect);
-            rect[0] = LABEL(slot * 2 + 1)->r0.x;
-            rect[1] = LABEL(slot * 2 + 1)->r0.y;
-            rect[2] = LABEL(slot * 2 + 1)->r0.w;
-            rect[3] = LABEL(slot * 2 + 1)->r0.h;
+            spr = LABELP(slot * 2);
+            rect[0] = spr[1].r0.x;
+            rect[1] = spr[1].r0.y;
+            rect[2] = spr[1].r0.w;
+            rect[3] = spr[1].r0.h;
             vram_free_clut_rect(rect);
-            spr_init_from_tim(TPL(slot * 2 + 1), slot * 0x10080 + 0x8016E040, 1);
-            spr_set_position(TPL(slot * 2 + 1), 0x1C2, 0x196);
-            spr_set_size(TPL(slot * 2 + 1), 0x100, 0x20);
-            spr_set_shade_tex(TPL(slot * 2 + 1), 1);
-            if (mc_cursor_entry_id == list->id) {
-                x = list->f08;
-                y = list->f0C;
+            spr_init_from_tim(TPLS(slot * 2 + 1), slot * 0x10080 + 0x8016E040, 1);
+            spr_set_position(TPLS(slot * 2 + 1), 0x1C2, 0x196);
+            spr_set_size(TPLS(slot * 2 + 1), 0x100, 0x20);
+            spr_set_shade_tex(TPLS(slot * 2 + 1), 1);
+            if (mc_cursor_entry_id == mc_dir_entries[cardi][0].id) {
+                base1 = mc_dir_entries[cardi][0].f08;
+                base2 = mc_dir_entries[cardi][0].f0C;
             } else {
-                x = mc_dir_entries[card][0].f08;
-                y = mc_dir_entries[card][0].f0C;
+                base1 = mc_dir_entries[card][0].f08;
+                base2 = mc_dir_entries[card][0].f0C;
             }
             for (i = 0; i < 16; i++) {
-                mc_dir_entries[cardi][i].f00 = TPL(slot * 2)->u0;
-                mc_dir_entries[cardi][i].f04 = TPL(slot * 2 + 1)->u0;
-                mc_dir_entries[cardi][i].f08 = TPL(slot * 2)->v0 + (mc_dir_entries[cardi][i].f08 - x);
-                mc_dir_entries[cardi][i].f0C = TPL(slot * 2 + 1)->v0 + (mc_dir_entries[cardi][i].f0C - y);
+                vpos1 = mc_dir_entries[cardi][i].f08 - base1;
+                vpos2 = mc_dir_entries[cardi][i].f0C - base2;
+                mc_dir_entries[cardi][i].f00 = TPLS(slot * 2)->u0;
+                mc_dir_entries[cardi][i].f04 = TPLS(slot * 2 + 1)->u0;
+                mc_dir_entries[cardi][i].f08 = TPLS(slot * 2)->v0 + vpos1;
+                mc_dir_entries[cardi][i].f0C = TPLS(slot * 2 + 1)->v0 + vpos2;
             }
         }
-        mc_cursor_entry_id = cur->id;
+        mc_cursor_entry_id = CUR.id;
     }
-    util_copy_bytes_b(TPL(first), LABEL(first), 0x70);
-    util_copy_bytes_b(TPL(second), LABEL(second), 0x70);
-    LABEL(first)->u0 = LABEL(first)->u2 = cur->f00;
-    LABEL(first)->u1 = LABEL(first)->u3 = cur->f00 + 0xFF;
-    LABEL(first)->v0 = LABEL(first)->v1 = cur->f08;
-    LABEL(first)->v2 = LABEL(first)->v3 = cur->f08 + 0xF;
-    LABEL(second)->u0 = LABEL(second)->u2 = cur->f04;
-    LABEL(second)->u1 = LABEL(second)->u3 = cur->f04 + 0xFF;
-    LABEL(second)->v0 = LABEL(second)->v1 = cur->f0C;
-    LABEL(second)->v2 = LABEL(second)->v3 = cur->f0C + 0xF;
-    mc_cursor_entry_id = cur->id;
+    util_copy_bytes_b(TPLS(first), LABEL(first), 0x70);
+    util_copy_bytes_b(TPLS(second), LABEL(second), 0x70);
+    SET_LABEL_UVS();
+    mc_cursor_entry_id = CUR.id;
 }
+#undef CUR
+#undef TPLS
+#undef SET_LABEL_UVS
+#undef LABELP
+#undef LABEL
 #elif !defined(SHELL_V4X)
 #include "mcselect.c"
 #line 1471 "memcard.c"

@@ -1,10 +1,8 @@
 /*
  * shell/libsnd: the voice code of the v1.x shells (SCPH-1000/3000): an older build of the library
- * than src/shell/libsnd/voice.c, compiled with MIPS cc 2.0 (NEWS-OS CC.200) rather than 2.11, and
- * with SsUtSetReverbDepth setting the reverb depth (SpuSetReverbModeParam) instead of writing the
- * SPU's main volume. Same data and .bss layout. With tools/news/cc200 all but SpuVmKeyOnNow,
- * snd_vm_note_pitch, SsVabOpenHead and SpuVmKeyOn compile to the ROM's code; the default build's
- * 2.11 matches 11 of the 24 functions.
+ * than src/shell/libsnd/voice.c, compiled with MIPS cc 2.0 (NEWS-OS CC.200) rather than 2.11
+ * (cflags.yaml; docs/toolchain.md), and with SsUtSetReverbDepth setting the reverb depth
+ * (SpuSetReverbModeParam) instead of writing the SPU's main volume. Same data and .bss layout.
  */
 #include "common.h"
 
@@ -166,7 +164,6 @@ extern unsigned short snd_vm_note_pitch();
 extern unsigned short snd_vm_note2pitch();
 extern void SpuVmFlush();
 
-/* NON_MATCHING: compiler: this libsnd was built with MIPS cc 2.0 (NEWS-OS CC.200), which compiles this function to the ROM's code (tools/news/cc200); 2.11 schedules/allocates differently */
 void SpuVmInit(n)
     char n;
 {
@@ -271,10 +268,9 @@ int SpuVmAlloc()
     return best2;
 }
 
-/* NON_MATCHING: register allocation (cc 2.0 too: pitch narrowed in place in $a1 in the ROM, into a temporary here); 2.11 differs more */
 void SpuVmKeyOnNow(nvoices, pitch)
     int nvoices;
-    unsigned short pitch;
+    int pitch;
 {
     unsigned l, r, lv, rv;
     unsigned short lo, hi;
@@ -282,6 +278,7 @@ void SpuVmKeyOnNow(nvoices, pitch)
     int voice;
     VOICE *v;
 
+    pitch &= 0xFFFF;
     lv = snd_channels[snd_vm_cur.ch].b * 0x3FFF * snd_vm_cur.vol / 16129;
     rv = snd_channels[snd_vm_cur.ch].c * 0x3FFF * snd_vm_cur.vol / 16129;
     lv = lv * snd_vm_cur.pvol / 127;
@@ -359,8 +356,6 @@ void SpuVmKeyOffNow(unused)
 }
 
 /* pitch table lookup for the current note */
-/* NON_MATCHING: compiler: the later library's matching source (the remainder local m puts n/oct in the
-   ROM's $a2/$a3); what is left is MIPS cc 2.0's scheduling, as in the rest of this file */
 unsigned short snd_vm_note_pitch()
 {
     short n, oct;
@@ -384,7 +379,6 @@ unsigned short snd_vm_note_pitch()
 }
 
 /* collect the tones of the current program that cover the current note */
-/* NON_MATCHING: compiler: this libsnd was built with MIPS cc 2.0 (NEWS-OS CC.200), which compiles this function to the ROM's code (tools/news/cc200); 2.11 schedules/allocates differently */
 int snd_vm_collect_tones(prog, tones)
     char *prog;
     char *tones;
@@ -403,7 +397,6 @@ int snd_vm_collect_tones(prog, tones)
 }
 
 /* program the SPU voice registers (start address, ADSR) for the current tone */
-/* NON_MATCHING: compiler: this libsnd was built with MIPS cc 2.0 (NEWS-OS CC.200), which compiles this function to the ROM's code (tools/news/cc200); 2.11 schedules/allocates differently */
 void snd_vm_set_voice_regs()
 {
     int tone, vag;
@@ -421,7 +414,6 @@ void snd_vm_set_voice_regs()
 }
 
 /* select VAB vab / program prog as the current one; -1 if not available */
-/* NON_MATCHING: compiler: this libsnd was built with MIPS cc 2.0 (NEWS-OS CC.200), which compiles this function to the ROM's code (tools/news/cc200); 2.11 schedules/allocates differently */
 int SpuVmVSetUp(vab, prog)
     short vab;
     short prog;
@@ -441,7 +433,6 @@ int SpuVmVSetUp(vab, prog)
 #define TONE(f) (snd_cur_tone_tbl[(snd_vm_cur.base * 0x10 + snd_vm_cur.tone) & 0xFFFF].f)
 #define PROG(f) (snd_cur_prog_tbl[prog].f)
 
-/* NON_MATCHING: compiler: this libsnd was built with MIPS cc 2.0 (NEWS-OS CC.200), which compiles this function to the ROM's code (tools/news/cc200); 2.11 schedules/allocates differently */
 int SpuVmSeKeyOn(ch, vab, prog, note, vol, pan)
     short ch, vab, prog;
     unsigned short note;
@@ -520,7 +511,6 @@ int SpuVmSeKeyOff(ch, vab, prog, note)
 }
 
 /* latch the SPU key-on/key-off state accumulated by the functions above */
-/* NON_MATCHING: compiler: this libsnd was built with MIPS cc 2.0 (NEWS-OS CC.200), which compiles this function to the ROM's code (tools/news/cc200); 2.11 schedules/allocates differently */
 void SpuVmFlush()
 {
     unsigned char i;
@@ -571,21 +561,22 @@ short SsVabOpen(vab, unused)
 }
 
 /* open a VAB header: claim a slot, check the id and sizes, compute the SPU addresses */
-/* NON_MATCHING: register allocation and frame, as in the later library (cc 2.0 closer than 2.11) */
+/* (the later library's source, where the `| 0` stand-in is explained: src/shell/libsnd/voice.c) */
 short SsVabOpenHead(vab, id)
     char *vab;
     short id;
 {
+    int i;
     short slot;
-    unsigned char ntones;
-    int sizes[0x100];
-    int total, i, acc;
-    char *prog;
     unsigned short *vagsz;
+    unsigned char ntones;
     int body;
-    int magic;
+    unsigned int nprogs;
+    int sizes[0x100];
+    int v;
+    int total;
 
-    if (spu_transfer_pending(vab) == 1)
+    if (spu_transfer_pending() == 1)
         return -1;
     spu_set_transfer_pending(1);
     if (id > 0) {
@@ -596,8 +587,8 @@ short SsVabOpenHead(vab, id)
         for (i = 0; i < 1; i++) {
             if (snd_vab_state[i] == 0) {
                 snd_vab_state[i] = 1;
-                snd_vab_count++;
                 slot = i;
+                snd_vab_count++;
                 break;
             }
         }
@@ -618,49 +609,51 @@ short SsVabOpenHead(vab, id)
     }
     snd_vab_hdr_tbl[slot] = (int)vab;
     snd_cur_vab_hdr = (int)vab;
-    magic = *(int *)vab;
-    if (magic != 0x56414220 && magic != 0x56414270) {
+    v = *(int *)vab;
+    if (v != 0x56414220 && v != 0x56414270) {
         snd_vab_state[id] = 0;
         spu_set_transfer_pending(0);
         snd_vab_count--;
         return -1;
     }
-    if (magic == 0x56414220 || *(int *)(vab + 4) < 5)
+    if (v == 0x56414220 || *(int *)(vab + 4) < 5)
         snd_progs_per_vab = 0x40;
     else
         snd_progs_per_vab = 0x80;
-    if ((unsigned)snd_progs_per_vab < *(unsigned short *)(vab + 0x12)) {
+    nprogs = snd_progs_per_vab;
+    if ((v = *(unsigned short *)(vab + 0x12)) > nprogs) {
         snd_vab_state[id] = 0;
         spu_set_transfer_pending(0);
         snd_vab_count--;
         return -1;
     }
-    prog = vab + 0x20;
-    snd_vab_prog_tbl[slot] = (int)prog;
-    snd_cur_prog_tbl = (ProgAtr *)prog;
-    vagsz = (unsigned short *)&snd_cur_prog_tbl[snd_progs_per_vab];
-    acc = 0;
+    v = ((int)vab + 0x20) | 0;
+    snd_vab_prog_tbl[slot] = v;
+    snd_cur_prog_tbl = (ProgAtr *)v;
+    vagsz = (unsigned short *)&snd_cur_prog_tbl[nprogs];
+    total = 0;
     for (i = 0; i < snd_progs_per_vab; i++) {
-        snd_cur_prog_tbl[i].first = acc;
+        snd_cur_prog_tbl[i].first = total;
         if (snd_cur_prog_tbl[i].tones != 0)
-            acc++;
+            total++;
     }
     snd_vab_tone_tbl[slot] = (int)vagsz;
     snd_cur_tone_tbl = (VagAtr *)vagsz;
-    ntones = *(unsigned char *)(snd_cur_vab_hdr + 0x16);
     vagsz = (unsigned short *)((int)vagsz + (*(unsigned short *)(snd_cur_vab_hdr + 0x12) << 9));
+    ntones = *(unsigned char *)(snd_cur_vab_hdr + 0x16);
     total = 0;
     for (i = 0; i < 0x100; i++, vagsz++) {
-        if (ntones >= i) {
+        if (i <= ntones) {
+            v = *vagsz;
             if (*(int *)(snd_cur_vab_hdr + 4) < 5)
-                sizes[i] = *vagsz * 4;
+                sizes[i] = v << 2;
             else
-                sizes[i] = *vagsz * 8;
+                sizes[i] = v << 3;
             total += sizes[i];
         }
     }
     snd_vab_body_src[slot] = (int)vagsz;
-    body = SpuMalloc(total, total, vagsz, 0x100);
+    body = SpuMalloc(total);
     if (body == -1) {
         snd_vab_state[id] = 0;
         spu_set_transfer_pending(0);
@@ -674,23 +667,20 @@ short SsVabOpenHead(vab, id)
         return -1;
     }
     snd_vab_spu_addr[slot] = body;
-    acc = 0;
-    i = 0;
-    do {
-        acc += sizes[i];
+    total = 0;
+    for (i = 0; i <= ntones; i++) {
+        total += sizes[i];
         if (i % 2 == 0)
-            snd_cur_prog_tbl[i / 2].vagend_a = (unsigned)(body + acc) >> 3;
+            snd_cur_prog_tbl[i / 2].vagend_a = (unsigned)(body + total) >> 3;
         else
-            snd_cur_prog_tbl[i / 2].vagend_b = (unsigned)(body + acc) >> 3;
-        i++;
-    } while (ntones >= i);
-    snd_vab_body_size[slot] = acc;
+            snd_cur_prog_tbl[i / 2].vagend_b = (unsigned)(body + total) >> 3;
+    }
+    snd_vab_body_size[slot] = total;
     snd_vab_state[slot] = 2;
     return slot;
 }
 
 /* transfer the VAB body to SPU RAM */
-/* NON_MATCHING: compiler: this libsnd was built with MIPS cc 2.0 (NEWS-OS CC.200), which compiles this function to the ROM's code (tools/news/cc200); 2.11 schedules/allocates differently */
 short SsVabTransBody(body, id)
     int body;
     short id;
@@ -717,7 +707,6 @@ short SsVabTransCompleted(a)
 }
 
 /* pitch table lookup for note n with fine shift f of the current tone */
-/* NON_MATCHING: compiler: this libsnd was built with MIPS cc 2.0 (NEWS-OS CC.200), which compiles this function to the ROM's code (tools/news/cc200); 2.11 schedules/allocates differently */
 unsigned short snd_vm_note2pitch(n, f)
     unsigned short n;
     unsigned short f;
@@ -744,8 +733,6 @@ unsigned short snd_vm_note2pitch(n, f)
 }
 
 /* simple key on: vab, prog, tone, note, fine, volume left/right */
-/* NON_MATCHING: compiler: the tone lookup and the sample number passed to SpuVmAlloc are the later
-   library's matching source; the rest is MIPS cc 2.0's scheduling (not re-checked with cc 2.0) */
 short SpuVmKeyOn(vab, prog, tone, note, fine, voll, volr)
     short vab, prog, tone, note, fine, voll, volr;
 {
@@ -778,18 +765,17 @@ short SpuVmKeyOn(vab, prog, tone, note, fine, voll, volr)
     snd_voices[v].f12 = vab;
     snd_voices[v].f0C = snd_vm_cur.base;
     snd_voices[v].f0E = prog;
-    snd_voices[v].f10 = (tone << 24) >> 24;
     snd_voices[v].f00 = snd_vm_cur.vag;
+    snd_voices[v].f10 = (tone << 24) >> 24;
+    snd_voices[v].f08 = note;
     snd_voices[v].state = 1;
     snd_voices[v].age = 0;
-    snd_voices[v].f08 = note;
     snd_vm_set_voice_regs();
     SpuVmKeyOnNow(1, snd_vm_note2pitch((unsigned short)note, (unsigned short)fine));
     return v;
 }
 
 /* key off a voice if it still matches */
-/* NON_MATCHING: compiler: this libsnd was built with MIPS cc 2.0 (NEWS-OS CC.200), which compiles this function to the ROM's code (tools/news/cc200); 2.11 schedules/allocates differently */
 int SpuVmKeyOff(v, vab, prog, tone, note)
     short v, vab, prog, tone, note;
 {

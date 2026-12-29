@@ -129,18 +129,11 @@ void spr_init_from_tim(spr, tim, mode)
 #endif
 }
 
-#ifdef SHELL_JP10
-/* NON_MATCHING: (v1.0 only) the same code with $t9 and $t0 exchanged from the tpage stores on.
- * ugen hands out its temporaries from a queue ($t6 $t7 $t8 $t9 $t0 ...; a freed one goes to
- * the tail). `info = *info_in` takes two: $t9 for &info and an unused scratch $t0. Ours frees
- * $t9 then $t0; the ROM's later order ($t0 before $t9) says it freed the scratch first, and
- * nothing else touches the two before the tpage stores. Every form of the copy tried frees the
- * destination first: *&info, info_in[0], casts, a pointer local on either side, the copy in a
- * comma expression, an if/for/do/block, as the value of an outer expression, a chained
- * `info2 = info = *info_in`, the two copies swapped (changes the code), fields copied one by
- * one (other code); also casts on the stores before it, the tpage stores chained or joined,
- * dead blocks (`if (0) ;` ...) at every position, and uopt's -W options. */
-#endif
+/* (v1.0's object was compiled with the June 1991 build of cc 2.11, v1.1's and later with the
+   1993 one: cflags.yaml. `info = *info_in` shows it, the only place in the code of either image
+   where the two differ: the 1991 code generator releases the copy's scratch register before
+   its destination's, 1993's after, so from the tpage stores on $t9 and $t0 change places.
+   docs/toolchain.md) */
 void spr_init_from_image(spr, img_in, info_in, type)
     struct Sprite *spr;
     struct TimImage *img_in;

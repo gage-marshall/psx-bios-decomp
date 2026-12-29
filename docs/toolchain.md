@@ -8,7 +8,8 @@ all three linked segments.
 ## Evidence
 - Source: the NEWS-OS 4.2.1R distribution disc (volume set `RELEASE_421A_RD`, mastered
   1993-06-30 by Sony's workstation division). Package `CC.211` holds the MIPS compilers 2.11
-  (`/usr/lib/cmplrs/cc2.11`, binaries dated February 1993); `CC.200` holds 2.00.
+  (`/usr/lib/cmplrs/cc2.11`, binaries dated February 1993); `CC.200` holds 2.00. (Two objects
+  come from other compilers on Sony's own media: see the cc 2.0 and 1991 sections below.)
 - `-O2 -G 0`, plus `-unsigned` for the files built with unsigned chars (NEWS ccom defaults to
   signed chars).
 - Before this disc turned up, the project reconstructed the compiler's behaviour from IRIX's
@@ -54,37 +55,54 @@ ROM + kernel images below 0x18000; shells unpacked for v4.x):
 
 ## MIPS cc 2.0 in the v1.x shells' libsnd
 
-The voice object of the v1.0/v1.1 shells (libsnd, linked from an older prebuilt library) is MIPS
-compilers 2.0 code (NEWS-OS 4.2.1R package CC.200): its functions
-that home a parameter have the minimal frame (0x18 for $ra only, the parameter at frame+0) where
-2.11 reserves 8 more bytes, and 2.0 compiles 20 of the 24 functions of
-src/scph1000/shell/libsnd/voice.c to the ROM's code (2.11: 11). Everything else checked in those
-shells (libgpu 1.15/1.16, libetc, libspu, the shell's own code) is 2.11 code, and the later
-shells' libsnd is not 2.0 code either (2.0 is no closer on SCPH-5501's NON_MATCHING voice
-functions). Note 2.0's cpp has no `#elif`.
+The voice object of the v1.0/v1.1 shells (src/scph1000/shell/libsnd/voice.c: libsnd, linked from an
+older prebuilt library) is MIPS compilers 2.0 code (package CC.200, on the same NEWS-OS 4.2.1R disc
+as CC.211), and the build compiles that one file with cc 2.0: `cc2.0` in its cflags.yaml entry. All
+24 functions match under it; 2.11 matches 11 of them. The clearest sign in the code: functions that
+home a parameter have the minimal frame (0x18 for $ra only, the parameter at frame+0) where 2.11
+reserves 8 more bytes.
 
-Checked again independently (each function of src/scph1000/shell/libsnd/voice.c compiled and
-compared with SCPH-3000's ROM at its symbol address, relocations masked):
+It fits a prebuilt library: the shell uses libsnd only through jingle.c (the boot jingle and menu
+sounds) and linked Sony's libsnd.a, evidently built with the previous NEWS-OS compiler release and
+rebuilt with 2.11 for the v2.0 and later shells. SsVabOpenHead shows it best: one source gives the
+v1.x ROMs' code with 2.0 and the later ROMs' with 2.11.
 
-| | MIPS 2.11 | MIPS 2.0 |
-|---|---|---|
-| functions matching exactly | 11 of 24 | 20 of 24 |
-| functions closer under 2.11 | - | none |
-| the 4 matching under neither | 44-317 instructions differ | fewer differ in each (SpuVmKeyOn 125 -> 50, snd_vm_note_pitch 44 -> 17) |
+This is the one place outside the out-of-scope foreign code (PsyQ, the SCPH-5903 Video CD module)
+where an object of the BIOS images isn't 2.11's: everything Sony's shell and BIOS teams compiled is.
+Checked, so that 2.0 isn't reached for elsewhere: the rest of the v1.x shells' libraries (libgpu
+1.15/1.16, libetc, libspu) is 2.11 code; the later shells' libsnd is; and so are v1.0's sprite.c and
+dispbuf.c, whose hard functions (spr_init_from_image, gfx_flip_display_buffer) 2.0 doesn't match
+either, while it breaks 5 and 9 of their files' other functions.
 
-Every function 2.11 matches, 2.0 matches; the 9 that only 2.0 matches (SpuVmInit, SpuVmFlush,
-SpuVmKeyOff, SpuVmSeKeyOn, SpuVmVSetUp, SsVabTransBody, snd_vm_collect_tones, snd_vm_note2pitch,
-snd_vm_set_voice_regs) come from the same source. It fits a prebuilt library: the shell uses libsnd
-only through jingle.c (the boot jingle and menu sounds) and linked Sony's libsnd.a; the sound
-library was evidently built with the previous NEWS-OS compiler release, then rebuilt with 2.11 for
-the v2.0 and later shells. This is the one place outside the out-of-scope foreign code (PsyQ, the
-SCPH-5903 Video CD module) where an object of the BIOS images isn't 2.11's: everything Sony's shell
-and BIOS teams compiled is.
+2.0's cpp has no `#elif`, so a file built with it can't use one.
 
-Decision (project owner): the build stays on 2.11 alone. The 2.0-only functions are NON_MATCHING
-(their words committed, each marked "MIPS 2.0 code") rather than adding CC.200 to newscc and a
-per-object compiler to the build. MIPS 2.0 itself (package CC.200 on the same NEWS-OS 4.2.1R
-disc) reproduces them for anyone checking.
+## The 1991 build of 2.11 in the v1.0 shell
+
+Sony shipped MIPS compilers 2.11 more than once. The NEWS-OS 4.1R install kit NWF-672R (July 1991)
+has packages `cc` (2.0) and `cc211` (2.11) whose passes all differ from the 4.2.1R disc's; both
+code generators print the same banner, "MIPS RISCompiler 2.11 (from NEWS-OS 4.0R)", with build
+dates of 29 June 1991 and 3 February 1993.
+
+v1.0's sprite.o is the 1991 build's code, and the build compiles src/shell/sprite.c with it for
+SCPH-1000 (`shell/sprite@scph1000: cc2.11-1991` in cflags.yaml). The evidence is one statement:
+in spr_init_from_image, `info = *info_in` copies 6 bytes, and after such a copy (16 bytes or less)
+the 1991 code generator releases its scratch register before the destination's, the 1993 one
+after. From there on two temporaries change places (23 register differences, no other change).
+No source form or edited ucode makes the 1993 build emit the other order; the 1991 build emits it
+from the same source that v1.1 and later compile with the 1993 build.
+
+How far it goes, measured by compiling every C file of an image with both builds:
+- v1.0 (SCPH-1000) and v1.1 (SCPH-3000), about 920 functions each: the two builds differ in that
+  one function only. It is the only small struct copy in the shells' own code.
+- SCPH-1000 and DTL-H2000 build byte-exact entirely with the 1991 compilers; SCPH-3000, v2.0 and
+  SCPH-5501 do not (v1.1's sprite.o has the 1993 order).
+
+So the 1993 compilers came into use between v1.0 (1994) and v1.1 (dated 22 January 1995), and
+nothing but this object shows which build compiled the rest of v1.0 or the DTL-H2000 ROM: the
+code is the same either way, and the build uses the 1993 compilers for it. The 1991 cc 2.0 gives
+the same libsnd code as the 1993 one.
+
+Not explained by it: v1.0's gfx_flip_display_buffer needs its stand-in under either build.
 
 ## Names don't affect code generation
 

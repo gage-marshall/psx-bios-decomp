@@ -2,7 +2,6 @@
  * DTL-H SCN2681 DUART tty; needs -signed; owns its .data
  * (DUART base, baud table {110..19200} at 0xE54C, strings, DCB, GetSystemInfo short table)
  * and the GetSystemInfo jump table in .rdata.
- * 9/11 match. Open: D11C, D34C.
  */
 #include "common.h"
 

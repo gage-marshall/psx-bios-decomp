@@ -26,7 +26,7 @@ spliced (the image isn't byte-exact then, but it runs, which tests the C's behav
 
 ## Flags
 
-Everything is `cc2.11 -c -EL -O2 -G 0`, plus `-signed` or `-unsigned` per file (`cflags.yaml`:
+Everything is `cc2.11 -c -EL -O2 -G 0` (except the v1.x shells' libsnd, `cc2.0`, and v1.0's sprite.c, `cc2.11-1991`: `docs/toolchain.md`), plus `-signed` or `-unsigned` per file (`cflags.yaml`:
 2.11's `char` is signed by default; files written for unsigned chars need `-unsigned`). `-O1` is
 far off; `-O3` is the same as `-O2` here. 2.11's uopt already shrink-wraps the saves of
 callee-saved registers the way the ROM does.
@@ -136,7 +136,7 @@ at the spot in the source. A natural form that still matches should replace any 
 
 | Function | File | Stand-in |
 |---|---|---|
-| `SsVabOpenHead` | `src/shell/libsnd/voice.c` | `((int)vab + 0x20) \| 0` |
+| `SsVabOpenHead` | `src/shell/libsnd/voice.c`, `src/scph1000/shell/libsnd/voice.c` | `((int)vab + 0x20) \| 0` |
 | `duart_set_baud` | `src/rom/duart.c` | `mr1 \| 0` (perhaps a zero-valued mode-bit macro) |
 | `notps_build_text_sprites` | `src/shell/notps.c` | `NOTPS_X(x)` with identical arms; a dead `if (!hires)` block (v1.x) |
 | `cdp_handle_number_key` (v1.0) | `src/scph1000/shell/cdplayer.c` | four empty `else { CDP_DEBUG_PRINT(...) }` branches (any four dead blocks match) |
@@ -147,7 +147,9 @@ at the spot in the source. A natural form that still matches should replace any 
 | `ptr_hit_test_buttons` (European) | `src/shell/pointer.c` | empty `if (i == 0x60) { }` |
 | `ptr_poll_input` (European v2.0) | `src/shell/pointer.c` | empty `else if (ret == 0x10 \|\| ret == 0x20) { }` |
 | `ccs_poll` (DTL-H2000) | `src/dtlh2000/rom/fiload.c` | dead `char unused[16]` for the frame |
-| `obj_update_and_draw_all` (draft, still NON_MATCHING) | `src/shell/object.c` | three empty `if (...) ;` tests |
+| `mc_select_entry` (European draft, still NON_MATCHING) | `src/shell/memcard.c` | in `SET_LABEL_UVS()`, the empty `if (first >= 4 \|\| second >= 4) {}` the inner `do { ... } while (0)`, and `first = second` after the first label's pointer is formed (it only changes which index the second pointer is taken from, to keep both `addiu -0x1C0`), all for register allocation |
+| `gfx_flip_display_buffer` (v1.0) | `src/shell/dispbuf.c` | 12 uses of an empty `DBUF_DEBUG_PRINT((""))` macro (`do { if (0) ; } while (0)`): the function needs about 23 more basic blocks than its code shows for uopt not to hoist two loop constants; a switched-off debug print is the guess, the contents unknown |
+| `obj_update_and_draw_all` | `src/shell/object.c` | one empty test, `if (obj_move_done[i]) ;` (keeps uopt from reloading the table's end address); the unused local `char *done` is the ROM's frame word |
 
 ## Hand-patched ROM code (cannot match from C)
 

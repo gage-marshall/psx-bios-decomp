@@ -37,14 +37,18 @@ toolchain.
 ### The toolchain
 
 The BIOS was built with **MIPS compilers 2.11 as shipped on Sony NEWS-OS 4.2.1R** (1993), on
-Sony's own NEWS workstations. [newscc](https://github.com/gage-marshall/newscc) recompiles those
+Sony's own NEWS workstations. Two objects come from older Sony compilers: one library object of
+the v1.x shells from the previous release, 2.0, and one object of the v1.0 shell from the 1991
+build of 2.11 (`docs/toolchain.md`). [newscc](https://github.com/gage-marshall/newscc) recompiles those
 binaries to native executables; unpatched, they reproduce every byte. The release archive bundles
 newscc's prebuilt toolchains in `newscc-bin/` (macOS arm64, Linux x86-64 and arm64); configure
 picks the one for the host by itself, or takes `--newscc PREFIX`. Without them (a git clone
 has no `newscc-bin/`) it builds the toolchain with newscc, a submodule in `newscc/`
-(`git clone --recursive`, or `git submodule update --init`), from the NEWS-OS disc's `CC.211`
-and `MAN` packages placed in `ref/newsos/`; or point `--newscc` at a prefix unzipped from
-[newscc's releases](https://github.com/gage-marshall/newscc/releases).
+(`git clone --recursive`, or `git submodule update --init`), from the NEWS-OS disc's `CC.200`,
+`CC.211` and `MAN` packages placed in `ref/newsos/` (and, for SCPH-1000, the NEWS-OS 4.1R kit's
+`root.cc_tar.Z`, `root.cc211_tar.Z` and `root.man_tar.Z` in `ref/newsos-nwf672r/`); or point `--newscc` at a prefix unzipped from
+[newscc's releases](https://github.com/gage-marshall/newscc/releases)
+(0.4.0 or later: the v1.x images need cc 2.0, SCPH-1000 the 1991 build).
 
 ## The BIOSes
 
@@ -74,42 +78,45 @@ for nearly every release. One codebase covers them all: the differences are `#if
 ## Progress
 
 <!-- progress: tools/progress.py --readme -->
-**99.8% of functions match** across all 25 BIOS images (32,023 of 32,084; the rest are C drafts whose code the build still splices in).
+**99.9% of functions match** across all 25 BIOS images (32,080 of 32,084; the rest are C drafts whose code the build still splices in).
 
 | Segment | Functions (all images) | NON_MATCHING | Matching |
 |---|---|---|---|
 | rom | 8,195 | 0 | 100.0% |
 | kernel | 4,723 | 0 | 100.0% |
-| shell | 19,166 | 61 | 99.6% |
+| shell | 19,166 | 4 | 99.9% |
 
 | Image | Functions | NON_MATCHING | Matching | ROM | Kernel | Shell |
 |---|---|---|---|---|---|---|
-| `scph5501` | 1,294 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
+| `scph5501` | 1,294 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
 | `dtlh2000` | 606 | 0 | 100.0% | 100.0% | 100.0% | - |
-| `scph1000` | 1,243 | 16 | 98.7% | 100.0% | 100.0% | 97.8% |
-| `scph3000` | 1,223 | 14 | 98.8% | 100.0% | 100.0% | 98.0% |
-| `scph1001_v20` | 1,274 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
-| `scph1002_v20` | 1,262 | 2 | 99.8% | 100.0% | 100.0% | 99.7% |
-| `scph1001_v21` | 1,294 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
-| `scph1002_v21` | 1,282 | 2 | 99.8% | 100.0% | 100.0% | 99.7% |
-| `scph3500` | 1,251 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
-| `scph1001_v22` | 1,294 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
-| `dtlh1100` | 1,251 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
-| `scph1002_v22` | 1,282 | 2 | 99.8% | 100.0% | 100.0% | 99.7% |
-| `scph5000` | 1,251 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
-| `scph5903` | 1,296 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
-| `scph5502` | 1,282 | 2 | 99.8% | 100.0% | 100.0% | 99.7% |
-| `scph5500` | 1,251 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
-| `scph7000` | 1,382 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
-| `scph7001` | 1,382 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
-| `scph7002` | 1,382 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
-| `scph7000w` | 1,382 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
-| `scph100` | 1,384 | 2 | 99.8% | 100.0% | 100.0% | 99.7% |
-| `scph101_v44` | 1,384 | 2 | 99.8% | 100.0% | 100.0% | 99.7% |
-| `scph102_v44` | 1,384 | 2 | 99.8% | 100.0% | 100.0% | 99.7% |
-| `scph101_v45` | 1,384 | 2 | 99.8% | 100.0% | 100.0% | 99.7% |
-| `scph102_v45` | 1,384 | 2 | 99.8% | 100.0% | 100.0% | 99.7% |
+| `scph1000` | 1,243 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
+| `scph3000` | 1,223 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
+| `scph1001_v20` | 1,274 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
+| `scph1002_v20` | 1,262 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
+| `scph1001_v21` | 1,294 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
+| `scph1002_v21` | 1,282 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
+| `scph3500` | 1,251 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
+| `scph1001_v22` | 1,294 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
+| `dtlh1100` | 1,251 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
+| `scph1002_v22` | 1,282 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
+| `scph5000` | 1,251 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
+| `scph5903` | 1,296 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
+| `scph5502` | 1,282 | 1 | 99.9% | 100.0% | 100.0% | 99.8% |
+| `scph5500` | 1,251 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
+| `scph7000` | 1,382 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
+| `scph7001` | 1,382 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
+| `scph7002` | 1,382 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
+| `scph7000w` | 1,382 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
+| `scph100` | 1,384 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
+| `scph101_v44` | 1,384 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
+| `scph102_v44` | 1,384 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
+| `scph101_v45` | 1,384 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
+| `scph102_v45` | 1,384 | 0 | 100.0% | 100.0% | 100.0% | 100.0% |
 <!-- /progress -->
+
+One function is still open: `mc_select_entry` in the three European shells (four images). Its draft is 8 instructions
+from the ROM's 624; the comment above it in `src/shell/memcard.c` says what is left.
 
 ## Layout
 

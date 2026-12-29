@@ -254,31 +254,20 @@ extern SaveEnt mc_dir_entries[2][16];
 #endif
 
 /*
- * NON_MATCHING: 5 edits (every shell build; SCPH-5501 69 register differences, mostly branch
- * offsets), frame 176 as in the ROM. Left: one addu/slti pair scheduled the other way in the
- * explode block, and uopt reloads disp_buffer_index at the top of fly-in A's arrival block (the
- * ROM doesn't, and keeps a nop after the reload that follows mc_select_entry).
- * The three empty tests stand in for unknown compiled-out checks: they make the ROM's order for
- * the selected slot's address, keep the loop bound from being reloaded, and give fly-in A's
- * temporaries their numbers (261 -> 69 register differences).
- * Levers that got it here (from 54/520): mc_copy_slot's `else continue`; the source index
- * stored after the if; obj_explode_scale static; the explode block's own counter n, reused for
- * the count; lim at function scope; the card's x, y read before its target; the card list
- * cleared by index; util_clear_bytes with two arguments; `tick > 0x1E / nframes`.
- * No effect: a local for the selected object, declaration order inside the explode block,
- * `[2][15]` or a row pointer for the icon positions, rewriting `&= ~0x20`. A flat
- * `[0][tot + kind * 15]` index removed edits before the x/y order was found but shifted every
- * later temporary.
+ * Runs every object once per frame, then queues the sprites.
  * Flag bits in OBJ.h.flags: 1 pulse+scale, 2 blink, 4 animate, 8 colour select (0x80 = alt),
  * 0x10 fade-out/explode into child icons, 0x20 fly-in A (drives mc_fly_slot/F10/F14, loads a
  * sub-menu), 0x40 fly-in B, 0x80 colour alt.
+ * One stand-in (marked below): an empty test of obj_move_done[i] in fly-in A's copy block, for an
+ * unknown compiled-out check. It emits nothing; without it uopt reloads the object table's end
+ * address ($a2) once more, after the animate block's spr_set_color.
  */
 void obj_update_and_draw_all(layer)
     int layer;
 {
     int i, k, cur, d;
     int j;
-    char *done;
+    char *done;                 /* (never used: the ROM's frame has the word) */
     int lim;
 
     for (i = 0; i < NOBJ; i++) {
@@ -331,8 +320,6 @@ void obj_update_and_draw_all(layer)
                 obj_explode_scale -= 0x20 / n;
             if (obj_explode_scale < 0) {
                 cur = obj_table[i].h.id;
-                if (obj_table[obj_selected_slot].h.id) ;   /* (compiled-out check) */
-                obj_explode_scale = 0x1000;
                 if (cur < 0x3C) {
                     lim = 0x2D;
                     base = 0x1E;
@@ -365,7 +352,7 @@ void obj_update_and_draw_all(layer)
                             obj_move_state[slot].ty = mc_icon_positions[kind][tot].y + 0x19;
                         }
                         tot++;
-                        obj_move_state[slot].dx = (obj_move_state[slot].x < obj_move_state[slot].tx) ? 2 : -2;
+                        obj_move_state[slot].dx = (obj_move_state[slot].tx > obj_move_state[slot].x) ? 2 : -2;
 #else
                         obj_move_state[slot].x = obj_table[slot].h.x;
                         obj_move_state[slot].y = obj_table[slot].h.y;
@@ -375,7 +362,7 @@ void obj_update_and_draw_all(layer)
                         made = 1;
                         obj_move_state[slot].dx = (obj_table[slot].h.x < obj_move_state[slot].tx) ? 2 : -2;
 #endif
-                        obj_move_state[slot].dy = (obj_move_state[slot].y < obj_move_state[slot].ty) ? 2 : -2;
+                        obj_move_state[slot].dy = (obj_move_state[slot].ty > obj_move_state[slot].y) ? 2 : -2;
                         obj_table[slot].h.flags |= 0x40;
                     }
                 }
@@ -383,12 +370,12 @@ void obj_update_and_draw_all(layer)
                     mc_input_lock = 0;
                 if (obj_table[obj_selected_slot].h.id == 0)
                     obj_select(6);
+                obj_explode_scale = 0x1000;
                 continue;
             }
             spr_set_color(&obj_table[i].spr[disp_buffer_index], obj_table[i].level, obj_table[i].level, obj_table[i].level);
             spr_set_scale(&obj_table[i].spr[disp_buffer_index], obj_explode_scale, obj_explode_scale);
         } else {
-            done = &obj_move_done[i];
             if (obj_table[i].h.flags & 0x20) {
                 spr_set_color(&obj_table[i].spr[disp_buffer_index], DIM(obj_table[i].level), DIM(obj_table[i].level), DIM(obj_table[i].level));
                 cur = obj_table[i].h.id;
@@ -397,7 +384,7 @@ void obj_update_and_draw_all(layer)
                     if (mc_copy_group_id == -1) {
                         int idx, first, which;
 
-                        if (done) ;                 /* (compiled-out check) */
+                        if (obj_move_done[i]) ;     /* (stand-in for a compiled-out check: see above) */
                         if (cur < 0x3C) {
                             which = 0;
                             first = 1;
@@ -436,13 +423,12 @@ void obj_update_and_draw_all(layer)
                 } else if (mc_fly_slot != i)
                     continue;
                 obj_table[i].spr[disp_buffer_index].f.depth = 1;
-                if (*done == 0) {
-                    if (obj_table[i].spr[disp_buffer_index].f.depth) ;   /* (compiled-out check) */
+                if (obj_move_done[i] == 0) {
                     d = obj_move_state[i].dx;
                     obj_table[i].h.x += d;
                     if ((d >= 0 && obj_table[i].h.x >= obj_move_state[i].tx) || (d < 0 && obj_table[i].h.x < obj_move_state[i].tx)) {
                         obj_table[i].h.x = obj_move_state[i].tx;
-                        *done = 1;
+                        obj_move_done[i] = 1;
                     }
                 } else {
                     d = obj_move_state[i].dy;
@@ -451,7 +437,7 @@ void obj_update_and_draw_all(layer)
                         obj_table[i].h.y = obj_move_state[i].ty;
                         obj_table[i].h.flags &= ~0x20;
                         spr_set_depth(&obj_table[i].spr[disp_buffer_index], 0x203);
-                        *done = 0;
+                        obj_move_done[i] = 0;
                         mc_fly_slot = -1;
                         obj_table[i].tick = obj_table[obj_copy_src_slot].tick;
                         obj_table[i].frame = obj_table[obj_copy_src_slot].frame;
@@ -469,12 +455,12 @@ void obj_update_and_draw_all(layer)
                     break;
             } else if (obj_table[i].h.flags & 0x40) {
                 spr_set_depth(&obj_table[i].spr[disp_buffer_index], 1);
-                if (*done == 0) {
+                if (obj_move_done[i] == 0) {
                     d = obj_move_state[i].dx;
                     obj_table[i].h.x += d;
                     if ((d >= 0 && obj_table[i].h.x >= obj_move_state[i].tx) || (d < 0 && obj_table[i].h.x < obj_move_state[i].tx)) {
                         obj_table[i].h.x = obj_move_state[i].tx;
-                        *done = 1;
+                        obj_move_done[i] = 1;
                     }
                 } else {
                     d = obj_move_state[i].dy;
@@ -483,7 +469,7 @@ void obj_update_and_draw_all(layer)
                         obj_table[i].h.y = obj_move_state[i].ty;
                         obj_table[i].h.flags &= ~0x40;
                         spr_set_depth(&obj_table[i].spr[disp_buffer_index], 0x203);
-                        *done = 0;
+                        obj_move_done[i] = 0;
                         mc_input_lock = 0;
                     }
                 }
@@ -497,15 +483,17 @@ void obj_update_and_draw_all(layer)
             }
         }
         }
-        if (obj_table[obj_selected_slot].h.type != obj_table[i].h.type && obj_table[i].h.type != 0 && obj_table[i].h.type != 0x64)
+        if (obj_table[i].h.type != obj_table[obj_selected_slot].h.type && obj_table[i].h.type != 0 && obj_table[i].h.type != 0x64)
             spr_set_color(&obj_table[i].spr[disp_buffer_index], DIM(obj_table[i].level), DIM(obj_table[i].level), DIM(obj_table[i].level));
         for (k = 0; k < obj_selection_depth; k++) {
-            if (obj_selection_stack[k] == obj_table[i].h.id)
+            if (obj_table[i].h.id == obj_selection_stack[k])
                 spr_set_color(&obj_table[i].spr[disp_buffer_index], obj_blink_max, obj_blink_max, obj_blink_max);
         }
     }
     for (i = 0; i < NOBJ; i++) {
-        if (obj_table[i].h.id != 0 && obj_table[i].spr[disp_buffer_index].f.depth != 0x3FE)
+        if (obj_table[i].h.id == 0)
+            continue;
+        if (obj_table[i].spr[disp_buffer_index].f.depth != 0x3FE)
             spr_add_to_ot_by_depth(layer, &obj_table[i].spr[disp_buffer_index]);
     }
 #if defined(SHELL_V1X) || defined(SHELL_V41)   /* (v1.x, v4.1: no obj_select_scale_off) */
